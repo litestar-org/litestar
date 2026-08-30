@@ -6,6 +6,24 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Allow a route handler to opt out of security with ``security=[]``
+        :type: bugfix
+        :breaking:
+        :pr: 5027
+
+        Fix a bug where ``security=[]`` on a route handler had no effect: an empty list
+        was treated the same as no ``security`` at all, so the operation in the OpenAPI
+        schema still inherited the security requirements declared at the root of the
+        document, such as those set with ``OpenAPIConfig.security`` or registered by a
+        security config like ``JWTAuth``.
+
+        ``HTTPRouteHandler.security`` is now ``None`` when ``security`` was not passed
+        and an empty tuple when it was passed as an empty sequence; it was an empty
+        tuple in both cases before. Code that reads the attribute directly and iterates
+        over it must handle ``None``.
+        Requirements passed as ``security`` to the application, a router or a
+        controller still apply to the handler, and ``security=[]`` does not remove them.
+
     .. change:: Keep the definition order of the route handlers of a ``Controller``
         :type: bugfix
         :breaking:
