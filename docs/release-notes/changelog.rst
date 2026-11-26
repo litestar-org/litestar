@@ -209,6 +209,28 @@
         parameters; when a limit is exceeded, the oldest values are deleted. No limit is
         applied by default.
 
+    .. change:: DTO: Keep nested ``DTOData`` models as dicts until ``create_instance()``
+        :type: bugfix
+        :breaking:
+        :pr: 5069
+        :issue: 3620
+
+        Fix a bug where nested models inside collections, mappings and unions were
+        instantiated during request body decoding, even when the handler received
+        :class:`~litestar.dto.data_structures.DTOData`. Nested values are now kept as
+        plain ``dict`` values until
+        :meth:`~litestar.dto.data_structures.DTOData.create_instance` is called,
+        consistent with how the top-level model is handled.
+
+        As a result, :meth:`~litestar.dto.data_structures.DTOData.as_builtins` and
+        :meth:`~litestar.dto.data_structures.DTOData.update_instance` now keep ``dict``
+        values instead of model instances for those nested fields, and model-level
+        validation (such as Pydantic constraints) runs when
+        :meth:`~litestar.dto.data_structures.DTOData.create_instance` is called rather
+        than during request decoding. The request body is still validated against the
+        transfer model while decoding, so nested data with missing required fields or
+        wrong types still results in a ``400`` response before the handler is called.
+
     .. change:: DTO: Store DTO backends on the route handler
         :type: misc
         :breaking:
@@ -950,17 +972,6 @@
         ``/user/{user_id:int}``) instead; handlers excluded this way, or via
         ``exclude_opt_key``, bypass the middleware entirely at startup rather than per
         request.
-
-    .. change:: Defer nested model validation for ``DTOData``
-        :type: bugfix
-        :issue: 3620
-
-        ``DTOData`` is documented to keep payload data as builtins and only construct
-        the domain model when ``create_instance()`` is called. Nested models inside the
-        collections and mappings were still instantiated during decode, so Pydantic
-        constraints on nested types ran before the handler. Nested values now remain
-        dictionaries until ``create_instance()``, matching top-level ``DTOData``
-        behaviour.
 
     .. change:: Add support for ``leeway`` parameter in JWT security backends
         :type: feature
