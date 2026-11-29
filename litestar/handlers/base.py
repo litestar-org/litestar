@@ -202,8 +202,8 @@ class BaseRouteHandler:
             "fn": self.fn,
             "name": self.name,
             "path": [join_paths([path, p]) for p in self.paths],
-            "parameters": self.parameters,
         }
+        parameters = [self.parameters]
 
         other: BaseRouteHandler | Router
         for other in (self, *others):  # type: ignore[assignment]
@@ -227,13 +227,14 @@ class BaseRouteHandler:
                 merge_opts["dto"] = value_or_default(merge_opts.get("dto", Empty), other.dto)
                 merge_opts["return_dto"] = value_or_default(merge_opts.get("return_dto", Empty), other.return_dto)
                 try:
-                    parameters = narrow_parameters(other.parameters)
+                    parameters.append(narrow_parameters(other.parameters))
                 except ImproperlyConfiguredException as exc:
                     raise ImproperlyConfiguredException(
                         f"{exc.detail}, on the layer with the path {other.path!r}"
                     ) from exc
-                merge_opts["parameters"] = merge_opts["parameters"].over(parameters)
 
+        # from the outermost layer inwards: a parameter stays replaced when a closer layer replaces its replacement
+        merge_opts["parameters"] = functools.reduce(lambda outer, layer: layer.over(outer), reversed(parameters))
         merge_opts["dto"] = value_or_default(self._dto, merge_opts.get("dto", Empty))
         merge_opts["return_dto"] = value_or_default(self._return_dto, merge_opts.get("return_dto", Empty))
 

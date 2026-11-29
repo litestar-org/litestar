@@ -83,13 +83,21 @@ class LayerParameters:
     """Those given as a sequence, by :attr:`~litestar.di.RequestParameter.key`"""
 
     def over(self, outer: LayerParameters) -> LayerParameters:
-        """Return these parameters followed by those of ``outer`` they do not replace: one given as a
-        mapping replaces the one of its key, one given as a sequence the one declaring the same
-        request parameter
+        """Return these parameters followed by those of ``outer``, the next layer outwards, that they do not
+        replace. A parameter replaces the one declaring the same request parameter. Between two given in
+        mappings, it replaces the one under the same key instead
         """
+        declared = {parameter.key for parameter in (*self.keyed.values(), *self.named.values())}
         return LayerParameters(
-            keyed={**self.keyed, **{key: value for key, value in outer.keyed.items() if key not in self.keyed}},
-            named={**self.named, **{key: value for key, value in outer.named.items() if key not in self.named}},
+            keyed={
+                **self.keyed,
+                **{
+                    key: value
+                    for key, value in outer.keyed.items()
+                    if key not in self.keyed and value.key not in self.named
+                },
+            },
+            named={**self.named, **{key: value for key, value in outer.named.items() if key not in declared}},
         )
 
 
