@@ -8,6 +8,7 @@ from asyncio import CancelledError, Queue, Task, create_task
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
 from functools import partial
 from typing import TYPE_CHECKING
+from weakref import WeakSet
 
 import msgspec.json
 
@@ -48,7 +49,7 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         ws_handler_send_history: int = 0,
         ws_handler_base_path: str = "/",
         ws_send_mode: WebSocketMode = "text",
-        subscriber_max_backlog: int | None = None,
+        subscriber_max_backlog: int | None = 1000,
         subscriber_backlog_strategy: BacklogStrategy = "backoff",
         subscriber_class: type[Subscriber] = Subscriber,
         type_encoders: TypeEncodersMap | None = None,
@@ -72,10 +73,11 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
             ws_send_mode: Send mode to use for sending data through a :class:`WebSocket <.connection.WebSocket>`.
                 This will be used when sending within generated route handlers or :meth:`Subscriber.run_in_background`
             subscriber_max_backlog: Maximum amount of unsent messages to be held in memory for a given subscriber. If
-                that limit is reached, new messages will be treated accordingly to ``backlog_strategy``
-            subscriber_backlog_strategy: Define the behaviour if ``max_backlog`` is reached for a subscriber. `
-                `backoff`` will result in new messages being dropped until older ones have been processed. ``dropleft``
-                will drop older messages in favour of new ones.
+                that limit is reached, new messages will be treated accordingly to ``subscriber_backlog_strategy``.
+                ``None`` or ``0`` removes the limit
+            subscriber_backlog_strategy: Define the behaviour if ``subscriber_max_backlog`` is reached for a
+                subscriber. ``backoff`` will result in new messages being dropped until older ones have been
+                processed. ``dropleft`` will drop older messages in favour of new ones.
             subscriber_class: A :class:`Subscriber` subclass to return from :meth:`subscribe`
             type_encoders: An additional mapping of type encoders used to encode data before sending
 
@@ -322,9 +324,21 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
                 self._pub_queue.task_done()
 
     async def _sub_worker(self) -> None:
+        stalled_subscribers: WeakSet[Subscriber] = WeakSet()
         async for channel, payload in self._backend.stream_events():
+            full_subscribers = []
             for subscriber in self._channels.get(channel, []):
-                subscriber.put_nowait(payload)
+                if subscriber.put_nowait(payload):
+                    stalled_subscribers.discard(subscriber)
+                elif subscriber not in stalled_subscribers:
+                    full_subscribers.append(subscriber)
+
+            if full_subscribers:
+                await asyncio.sleep(0)
+                channel_subscribers = self._channels.get(channel, ())
+                for subscriber in full_subscribers:
+                    if subscriber in channel_subscribers and not subscriber.put_nowait(payload):
+                        stalled_subscribers.add(subscriber)
 
     async def _on_startup(self) -> None:
         await self._backend.on_startup()

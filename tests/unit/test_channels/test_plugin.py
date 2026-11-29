@@ -426,6 +426,85 @@ async def test_backlog(
     assert [call.args[0] for call in async_mock.call_args_list] == expected_messages
 
 
+async def test_backlog_limited_by_default(memory_backend: MemoryChannelsBackend) -> None:
+    plugin = ChannelsPlugin(backend=memory_backend, channels=["something"])
+
+    async with plugin:
+        subscriber = await plugin.subscribe("something")
+        for _ in range(1001):
+            await plugin.wait_published(b"foo", "something")
+        await asyncio.sleep(0.01)
+
+        assert subscriber.qsize == 1000
+
+
+async def test_backlog_limit_does_not_drop_events_of_subscriber_keeping_up(
+    memory_backend: MemoryChannelsBackend, async_mock: AsyncMock
+) -> None:
+    plugin = ChannelsPlugin(backend=memory_backend, channels=["something"], subscriber_max_backlog=10)
+
+    async with plugin:
+        subscriber = await plugin.subscribe("something")
+        async with subscriber.run_in_background(async_mock):
+            for i in range(100):
+                plugin.publish(str(i), "something")
+            await asyncio.sleep(0.01)
+
+    assert [call.args[0] for call in async_mock.call_args_list] == [str(i).encode() for i in range(100)]
+
+
+async def test_backlog_limit_stalled_subscriber_does_not_delay_other_subscribers(
+    memory_backend: MemoryChannelsBackend, mocker: MockerFixture
+) -> None:
+    plugin = ChannelsPlugin(backend=memory_backend, channels=["something"], subscriber_max_backlog=10)
+    sleep = mocker.spy(asyncio, "sleep")
+    received: list[bytes] = []
+
+    async def receive(data: bytes) -> None:
+        received.append(data)
+
+    async with plugin:
+        stalled_subscriber = await plugin.subscribe("something")
+        subscriber = await plugin.subscribe("something")
+        async with subscriber.run_in_background(receive):
+            for i in range(100):
+                await plugin.wait_published(str(i), "something")
+                await asyncio.sleep(0.001)
+            yields_for_full_backlog = [call for call in sleep.call_args_list if call.args == (0,)]
+
+    assert received == [str(i).encode() for i in range(100)]
+    assert stalled_subscriber.qsize == 10
+    assert len(yields_for_full_backlog) == 1
+
+
+async def test_backlog_limit_does_not_deliver_event_after_unsubscribe(memory_backend: MemoryChannelsBackend) -> None:
+    plugin = ChannelsPlugin(backend=memory_backend, channels=["foo", "bar"], subscriber_max_backlog=1)
+
+    async with plugin:
+        subscriber = await plugin.subscribe(["foo", "bar"])
+        await plugin.wait_published(b"first", "bar")
+        await asyncio.sleep(0.001)
+
+        await plugin.wait_published(b"second", "foo")
+        await plugin.unsubscribe(subscriber, "foo")
+        assert await get_from_stream(subscriber, 1) == [b"first"]
+        await asyncio.sleep(0.001)
+
+        assert subscriber.qsize == 0
+
+
+async def test_backlog_unlimited(memory_backend: MemoryChannelsBackend) -> None:
+    plugin = ChannelsPlugin(backend=memory_backend, channels=["something"], subscriber_max_backlog=None)
+
+    async with plugin:
+        subscriber = await plugin.subscribe("something")
+        for _ in range(1001):
+            await plugin.wait_published(b"foo", "something")
+        await asyncio.sleep(0.01)
+
+        assert subscriber.qsize == 1001
+
+
 async def test_pub_worker_survives_backend_error(
     memory_backend: MemoryChannelsBackend, mocker: MockerFixture, caplog: pytest.LogCaptureFixture
 ) -> None:

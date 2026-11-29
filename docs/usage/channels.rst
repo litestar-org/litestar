@@ -264,10 +264,11 @@ be used to fetch this :term:`history` and put it into a subscriber's :term:`even
 
 .. note::
     The publication of the :term:`history` happens sequentially, one :term:`channel` and one
-    :term:`event` at a time. This is done to ensure the correct ordering of events and to avoid
-    filling up a :term:`subscriber`'s backlog, which would result in dropped :term:`history` entries. Should the
-    amount of entries exceed the maximum backlog size, the execution will wait until
-    previous events have been processed.
+    :term:`event` at a time, to ensure the correct ordering of events. The entries are put
+    into the :term:`subscriber`'s backlog without waiting for it to be processed, so entries
+    exceeding the maximum backlog size are handled by the :term:`backpressure` strategy: with
+    the default limit of 1000 events and the ``backoff`` strategy, only the first 1000 entries
+    are kept.
 
    Read more: `Managing backpressure`_
 
@@ -349,9 +350,16 @@ Managing :term:`backpressure`
 -----------------------------
 
 Each subscriber manages its own backlog: A queue of unprocessed :term:`events <event>`.
-By default, this backlog is unlimited in size, allowing it to grow indefinitely. For
-most applications, this should be no issue, but when the recipient consistently can not
-process messages faster than they come in, an application might opt to handle this case.
+By default, this backlog is limited to 1000 events, so that a recipient which
+consistently can not process messages faster than they come in does not make it grow
+indefinitely. The limit can be changed with ``subscriber_max_backlog``; setting it to
+``None`` removes it.
+
+Before an event is dropped for a subscriber whose backlog just became full, the subscriber
+is given one chance to process its backlog. A subscriber that processes its events without
+waiting, such as one sending them to a WebSocket client that reads them, therefore still
+receives a burst of more events than its backlog can hold. A subscriber that has to wait
+while processing an event, for example for a database, can lose events of such a burst.
 
 The channels plugin provides two different strategies for managing this :term:`backpressure`:
 
@@ -367,8 +375,8 @@ The channels plugin provides two different strategies for managing this :term:`b
 
     channels = ChannelsPlugin(
         backend=MemoryChannelsBackend(),
-        max_backlog=1000,
-        backlog_strategy="backoff",
+        subscriber_max_backlog=1000,
+        subscriber_backlog_strategy="backoff",
     )
 
 .. code-block:: python
@@ -379,8 +387,8 @@ The channels plugin provides two different strategies for managing this :term:`b
 
     channels = ChannelsPlugin(
         backend=MemoryChannelsBackend(),
-        max_backlog=1000,
-        backlog_strategy="dropleft",
+        subscriber_max_backlog=1000,
+        subscriber_backlog_strategy="dropleft",
     )
 
 Backends

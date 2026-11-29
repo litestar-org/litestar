@@ -6,6 +6,23 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Channels: Limit the subscriber backlog by default
+        :type: feature
+        :breaking:
+
+        The backlog of a channels :class:`~litestar.channels.subscriber.Subscriber` was
+        unlimited by default, so a recipient that did not consume its events, such as a
+        WebSocket client that stopped reading, made it grow without bound.
+
+        ``subscriber_max_backlog`` of :class:`~litestar.channels.plugin.ChannelsPlugin`
+        now defaults to ``1000`` events; with the default ``backoff`` strategy, new events
+        are dropped for a subscriber while its backlog is full. A subscriber whose
+        backlog just became full is given one chance to process it before an event is
+        dropped, so one that processes its events without waiting still receives a burst
+        of more events than the limit; one that has to wait while processing an event can
+        lose events of such a burst. A history of more entries than the limit is cut to
+        the limit. Pass ``subscriber_max_backlog=None`` to remove the limit.
+
     .. change:: Limit the size of the default response cache store
         :type: bugfix
         :breaking:
