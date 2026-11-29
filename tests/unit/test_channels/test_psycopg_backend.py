@@ -237,6 +237,74 @@ async def test_subscription_change_without_effect_does_not_wait_for_listener() -
     await backend._stop_listener()
 
 
+async def test_listener_survives_failed_subscription_change(monkeypatch: pytest.MonkeyPatch) -> None:
+    backend = PsycoPgChannelsBackend("postgresql://unused")
+    connection = _PollingConnection()
+    execute = connection.execute
+
+    async def failing_execute(query: Any, *args: Any, **kwargs: Any) -> None:
+        if "bad" in query.as_string():
+            raise ValueError("cannot listen")
+        await execute(query, *args, **kwargs)
+
+    backend._listener_conn = connection  # type: ignore[assignment]
+    backend._start_listener()
+    monkeypatch.setattr(connection, "execute", failing_execute)
+
+    results = await asyncio.gather(backend.subscribe(["bad"]), backend.subscribe(["good"]), return_exceptions=True)
+    await backend._stop_listener()
+    await backend._stop_listener()
+
+    assert isinstance(results[0], ValueError)
+    assert results[1] is None
+    assert backend._subscribed_channels == {"good"}
+    assert backend._event_queue.empty()
+
+
+async def test_listener_survives_failed_subscription_change_cancelled_while_applied(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    backend = PsycoPgChannelsBackend("postgresql://unused")
+    connection = _PollingConnection()
+    execute_started = asyncio.Event()
+    fail_execute = asyncio.Event()
+
+    async def execute(*args: Any, **kwargs: Any) -> None:
+        execute_started.set()
+        await fail_execute.wait()
+        raise ValueError("cannot listen")
+
+    backend._listener_conn = connection  # type: ignore[assignment]
+    backend._start_listener()
+    monkeypatch.setattr(connection, "execute", execute)
+
+    cancelled = asyncio.create_task(backend.subscribe(["cancelled"]))
+    await execute_started.wait()
+    cancelled.cancel()
+    fail_execute.set()
+    await backend._stop_listener()
+
+    assert cancelled.cancelled()
+    assert backend._subscribed_channels == set()
+    assert backend._event_queue.empty()
+
+
+async def test_listener_failure_ignores_cancelled_subscription_changes() -> None:
+    backend = PsycoPgChannelsBackend("postgresql://unused")
+    backend._listener_conn = _PollingConnection(fail_after_passes=1)  # type: ignore[assignment]
+    backend._start_listener()
+
+    cancelled = asyncio.create_task(backend.subscribe(["cancelled"]))
+    failed = asyncio.create_task(backend.subscribe(["failed"]))
+    await asyncio.sleep(0)
+    cancelled.cancel()
+
+    with pytest.raises(RuntimeError, match="listener failed"):
+        await failed
+    assert cancelled.cancelled()
+    assert backend._subscribed_channels == set()
+
+
 async def test_listener_skips_cancelled_subscription_changes() -> None:
     backend = PsycoPgChannelsBackend("postgresql://unused")
     backend._listener_conn = _PollingConnection()  # type: ignore[assignment]
