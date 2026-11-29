@@ -8,6 +8,7 @@
 
     .. change:: Channels: Keep delivering events after a backend error
         :type: bugfix
+        :pr: 5283
 
         If streaming events from the backend raised, for example because the connection
         to Redis was lost, the :class:`~litestar.channels.plugin.ChannelsPlugin` stopped
