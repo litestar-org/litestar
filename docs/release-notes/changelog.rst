@@ -6,6 +6,15 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Channels: Skip events that cannot be sent as text
+        :type: bugfix
+
+        With ``ws_send_mode="text"`` (the default), an event that was not valid UTF-8
+        stopped the WebSocket handlers created by
+        :class:`~litestar.channels.plugin.ChannelsPlugin` from sending any further event
+        to the clients subscribed to its channel, while their connections stayed open.
+        Such an event is now skipped and logged.
+
     .. change:: Limit the size of the default response cache store
         :type: bugfix
         :breaking:
