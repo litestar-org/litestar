@@ -6,6 +6,20 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Channels: Redis streams backend no longer replays earlier events to new subscriptions
+        :type: bugfix
+
+        :class:`~litestar.channels.backends.redis.RedisChannelsStreamBackend` read a
+        stream from its beginning the first time a channel was subscribed to, so the
+        first subscriber received the events still stored in the stream even if it did
+        not ask for a history. A subscription now starts at the last event of the
+        stream; earlier events are available through the history only. This also
+        applies to a channel subscribed to again after being unsubscribed from, which
+        received the events published in between.
+
+        The backend also kept the position of every stream it had read from; it is now
+        dropped when the channel is unsubscribed from.
+
     .. change:: Limit the size of the default response cache store
         :type: bugfix
         :breaking:
