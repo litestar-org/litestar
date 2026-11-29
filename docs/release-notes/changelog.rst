@@ -8,6 +8,7 @@
 
     .. change:: Channels: Skip events that cannot be sent as text
         :type: bugfix
+        :pr: 5286
 
         With ``ws_send_mode="text"`` (the default), an event that was not valid UTF-8
         stopped the WebSocket handlers created by
