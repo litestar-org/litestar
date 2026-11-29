@@ -108,6 +108,9 @@ def _merge_declarations(source: str, declarations: list[_Declaration]) -> FieldD
             default, constraint or other field.
     """
     first = declarations[0]
+    if len(declarations) == 1:
+        # performance: most request parameters only have one declaration, so we can skip the work below in that case
+        return first.field_definition
     typed = next((declaration for declaration in declarations if declaration.declares_type), first)
     defaulted = next((declaration for declaration in declarations if declaration.declares_default), None)
     kwarg_definition = first.parameter.marker
