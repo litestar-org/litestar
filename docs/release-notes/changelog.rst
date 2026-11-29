@@ -18,9 +18,10 @@
 
         Breaking changes:
 
-        - Only plain return values, :class:`~litestar.response.Response` and
-          :class:`~litestar.response.Redirect` are cached, and only with the default
-          ``response_class`` and ``to_response``. See :doc:`/usage/caching`.
+        - Streamed responses such as :class:`~litestar.response.Stream` and
+          :class:`~litestar.response.File`, responses that set cookies and the responses
+          of a handler that overrides ``to_response`` are not cached. See
+          :doc:`/usage/caching`.
         - ``after_request`` hooks receive cacheable responses with the body rendered to
           ``bytes``, and run on cache hits.
         - The cache entry format changed. Entries written by earlier versions are

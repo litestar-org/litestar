@@ -22,14 +22,16 @@ cacheable response with its body already rendered to ``bytes``. The handler, its
 hooks do not run on a cache hit, and neither does a background task attached to the returned
 :class:`~litestar.response.Response`.
 
-Only plain return values, :class:`~litestar.response.Response` and :class:`~litestar.response.Redirect` are cached, and
-only if the handler uses the default ``response_class`` and does not override
-:meth:`~litestar.handlers.HTTPRouteHandler.to_response`. Redirects are cached when the
-:attr:`~.config.response_cache.ResponseCacheConfig.cache_response_filter` accepts their status code, which by default is
-the case for ``301`` and ``308``, not the default ``302``. A response that sets cookies, other subclasses of
-:class:`~litestar.response.Response` (such as :class:`~litestar.response.Stream`, :class:`~litestar.response.File` and
-:class:`~litestar.response.Template`), ASGI applications and responses created by ``before_request`` hooks or exception
-handlers are not cached.
+A response is cached as its own ``to_asgi_response`` method rendered it for the first request. This includes subclasses
+of :class:`~litestar.response.Response`, a custom ``response_class`` and :class:`~litestar.response.Template`: whatever
+they take from that request, such as a CSRF token in a template, is the same in every cached response. Redirects are
+cached when the :attr:`~.config.response_cache.ResponseCacheConfig.cache_response_filter` accepts their status code,
+which by default is the case for ``301`` and ``308``, not the default ``302``.
+
+Not cached are streamed responses (:class:`~litestar.response.Stream`, :class:`~litestar.response.File` and any response
+rendered to a streaming ASGI response), responses that set cookies, ASGI applications, responses created by
+``before_request`` hooks or exception handlers, and the responses of a handler that overrides
+:meth:`~litestar.handlers.HTTPRouteHandler.to_response`.
 
 .. note:: If the default :paramref:`~litestar.config.response_cache.ResponseCacheConfig.default_expiration` is set to
     ``None``, setting up the route handler with :paramref:`~litestar.handlers.HTTPRouteHandler.cache` set to ``True``

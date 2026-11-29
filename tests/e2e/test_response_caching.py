@@ -25,6 +25,7 @@ from litestar.handlers import HTTPRouteHandler
 from litestar.plugins.jinja import JinjaTemplateEngine
 from litestar.response import File, Redirect, Stream, Template
 from litestar.response.base import ASGIResponse
+from litestar.response.streaming import ASGIStreamingResponse
 from litestar.status_codes import (
     HTTP_200_OK,
     HTTP_201_CREATED,
@@ -49,6 +50,11 @@ class _RequestIdResponse(Response):
         asgi_response = super().to_asgi_response(request, **kwargs)
         asgi_response.headers["x-request-id"] = request.headers.get("x-request-id", "")
         return asgi_response
+
+
+class _EnvelopeResponse(Response):
+    def render(self, content: Any, media_type: str, enc_hook: Any = None) -> bytes:
+        return msgspec.json.encode({"data": content})
 
 
 class _Point:
@@ -418,7 +424,36 @@ def test_background_task_runs_on_every_hit(mock: MagicMock) -> None:
     assert mock.call_count == 1
 
 
-def test_custom_response_class_not_cached(mock: MagicMock) -> None:
+def test_custom_response_class_is_cached_as_rendered(mock: MagicMock) -> None:
+    @get("/", cache=True, sync_to_thread=False, response_class=_EnvelopeResponse)
+    def handler() -> dict[str, int]:
+        mock()
+        return {"a": 1}
+
+    with create_test_client([handler]) as client:
+        first = client.get("/")
+        second = client.get("/")
+
+    assert mock.call_count == 1
+    assert first.json() == second.json() == {"data": {"a": 1}}
+
+
+def test_returned_response_subclass_is_cached_as_rendered(mock: MagicMock) -> None:
+    @get("/", cache=True, sync_to_thread=False)
+    def handler() -> _EnvelopeResponse:
+        mock()
+        return _EnvelopeResponse({"a": 1}, headers={"x-own": "1"})
+
+    with create_test_client([handler]) as client:
+        first = client.get("/")
+        second = client.get("/")
+
+    assert mock.call_count == 1
+    assert first.json() == second.json() == {"data": {"a": 1}}
+    assert first.headers["x-own"] == second.headers["x-own"] == "1"
+
+
+def test_headers_set_in_to_asgi_response_are_cached(mock: MagicMock) -> None:
     @get("/", cache=True, sync_to_thread=False, response_class=_RequestIdResponse)
     def handler() -> dict[str, int]:
         mock()
@@ -428,9 +463,40 @@ def test_custom_response_class_not_cached(mock: MagicMock) -> None:
         first = client.get("/", headers={"x-request-id": "r1"})
         second = client.get("/", headers={"x-request-id": "r2"})
 
-    assert mock.call_count == 2
-    assert first.headers["x-request-id"] == "r1"
-    assert second.headers["x-request-id"] == "r2"
+    assert mock.call_count == 1
+    assert first.headers["x-request-id"] == second.headers["x-request-id"] == "r1"
+    assert first.headers["content-length"] == second.headers["content-length"] == "7"
+
+
+def test_template_is_cached_as_rendered(mock: MagicMock, tmp_path: Path) -> None:
+    @get("/", cache=True, sync_to_thread=False)
+    def handler() -> Template:
+        return Template(template_str="hello {{ value }}", context={"value": mock()})
+
+    with create_test_client(
+        [handler], template_config=TemplateConfig(directory=tmp_path, engine=JinjaTemplateEngine)
+    ) as client:
+        first = client.get("/")
+        second = client.get("/")
+
+    assert mock.call_count == 1
+    assert first.text == second.text == f"hello {mock.return_value}"
+    assert first.headers["content-type"] == second.headers["content-type"] == "text/html; charset=utf-8"
+
+
+def test_response_rendered_to_streaming_response_not_cached() -> None:
+    class StreamingResponse(Response):
+        def to_asgi_response(self, request: Request, **kwargs: Any) -> ASGIResponse:
+            return ASGIStreamingResponse(iterator=iter([b"a", b"b"]), media_type=MediaType.TEXT)
+
+    @get("/", cache=True, sync_to_thread=False, response_class=StreamingResponse)
+    def handler() -> str:
+        return ""
+
+    with create_test_client([handler]) as client:
+        assert client.get("/").text == "ab"
+        assert client.get("/").text == "ab"
+        assert not client.app.stores.get("response_cache")._store  # type: ignore[attr-defined]
 
 
 def test_csrf_cookie_set_per_request_on_cached_route() -> None:
@@ -457,7 +523,6 @@ def test_csrf_cookie_set_per_request_on_cached_route() -> None:
         (lambda _: Response("x", cookies=[Cookie(key="a", value="b")]), "x"),
         (lambda _: Response("x", headers={"Set-Cookie": "a=b"}), "x"),
         (lambda path: File(path / "file.txt"), "file"),
-        (lambda _: Template(template_str="hello"), "hello"),
     ],
 )
 def test_uncacheable_responses_not_cached(
