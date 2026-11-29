@@ -216,7 +216,7 @@ class BaseRouteHandler:
             merge_opts["type_decoders"] = (*merge_opts.get("type_decoders", ()), *other.type_decoders)
             merge_opts["type_encoders"] = {**other.type_encoders, **merge_opts.get("type_encoders", {})}
             merge_opts["signature_namespace"] = merge_signature_namespaces(
-                merge_opts.get("signature_namespace", {}), other.signature_namespace
+                dict(other.signature_namespace), merge_opts.get("signature_namespace", {})
             )
 
             # '.dto' on the router is the dto config value supplied by the users,
