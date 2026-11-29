@@ -219,18 +219,29 @@ class RedisChannelsStreamBackend(RedisChannelsBackend):
 
     async def subscribe(self, channels: Iterable[str]) -> None:
         """Subscribe to ``channels``, receiving the events published to them from now on"""
-        try:
-            for channel in set(channels) - self._subscribed_channels:
-                key = self._make_key(channel)
-                if key not in self._stream_ids:
-                    last_event = await self._redis.xrevrange(key, count=1)
-                    self._stream_ids.setdefault(key, last_event[0][0] if last_event else b"0-0")
-                if channel not in self._subscribed_channels:
-                    self._subscribed_channels.add(channel)
-                    self._stream_subscriptions[key] += 1
-        finally:
-            if self._subscribed_channels:
-                self._has_subscribed_channels.set()
+        keys = {channel: self._make_key(channel) for channel in set(channels) - self._subscribed_channels}
+        pending = {channel: key for channel, key in keys.items() if key not in self._stream_ids}
+        self._add_channels({channel: key for channel, key in keys.items() if channel not in pending})
+        if not pending:
+            return
+
+        stream_keys = list(set(pending.values()))
+        async with self._redis.pipeline(transaction=False) as pipe:
+            for key in stream_keys:
+                pipe.xrevrange(key, count=1)
+            last_events = await pipe.execute()
+
+        for key, last_event in zip(stream_keys, last_events, strict=True):
+            self._stream_ids.setdefault(key, last_event[0][0] if last_event else b"0-0")
+        self._add_channels(pending)
+
+    def _add_channels(self, keys: dict[str, str]) -> None:
+        for channel, key in keys.items():
+            if channel not in self._subscribed_channels:
+                self._subscribed_channels.add(channel)
+                self._stream_subscriptions[key] += 1
+        if self._subscribed_channels:
+            self._has_subscribed_channels.set()
 
     async def unsubscribe(self, channels: Iterable[str]) -> None:
         """Unsubscribe from ``channels``"""
