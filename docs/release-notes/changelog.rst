@@ -9,6 +9,7 @@
     .. change:: Channels: Redis backends use ``key_prefix`` and the exact channel name
         :type: bugfix
         :breaking:
+        :pr: 5288
 
         :class:`~litestar.channels.backends.redis.RedisChannelsStreamBackend` upper-cased
         channel names to build its stream keys, so channels whose names differed only by
