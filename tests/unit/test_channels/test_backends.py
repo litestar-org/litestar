@@ -233,24 +233,26 @@ def test_postgres_truncated_channel_name_message_fits_websocket_close_reason(cha
     assert len(str(exc_info.value).encode()) <= 123
 
 
-@pytest.mark.parametrize(
-    "postgres_backend",
-    [
-        pytest.param("postgres_asyncpg_backend", marks=pytest.mark.xdist_group("postgres")),
-        pytest.param("postgres_psycopg_backend", marks=pytest.mark.xdist_group("postgres")),
-    ],
+@pytest.fixture(
+    params=[
+        pytest.param("postgres_asyncpg_backend", id="asyncpg", marks=pytest.mark.xdist_group("postgres")),
+        pytest.param("postgres_psycopg_backend", id="psycopg", marks=pytest.mark.xdist_group("postgres")),
+    ]
 )
-async def test_postgres_longest_channel_name(postgres_backend: str, request: FixtureRequest) -> None:
-    backend = cast("ChannelsBackend", request.getfixturevalue(postgres_backend))
-    channel = "a" * 63
-    await backend.on_startup()
-    try:
-        await backend.subscribe([channel])
-        await backend.publish(b"foo", [channel])
+def postgres_backend(request: FixtureRequest) -> ChannelsBackend:
+    return cast("ChannelsBackend", request.getfixturevalue(request.param))
 
-        assert await asyncio.wait_for(anext(backend.stream_events()), timeout=1) == (channel, b"foo")
+
+async def test_postgres_longest_channel_name(postgres_backend: ChannelsBackend) -> None:
+    channel = "a" * 63
+    await postgres_backend.on_startup()
+    try:
+        await postgres_backend.subscribe([channel])
+        await postgres_backend.publish(b"foo", [channel])
+
+        assert await asyncio.wait_for(anext(postgres_backend.stream_events()), timeout=1) == (channel, b"foo")
     finally:
-        await backend.on_shutdown()
+        await postgres_backend.on_shutdown()
 
 
 async def test_asyncpg_make_connection() -> None:
