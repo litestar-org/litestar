@@ -6,6 +6,16 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Channels: Keep delivering events after a backend error
+        :type: bugfix
+
+        If streaming events from the backend raised, for example because the connection
+        to Redis was lost, the :class:`~litestar.channels.plugin.ChannelsPlugin` stopped
+        delivering events to its subscribers for good and raised the error again on
+        shutdown. The error is now logged and the stream is started again after one
+        second, so the Redis backends deliver events again once Redis is reachable. The
+        PostgreSQL backends do not reconnect their listener connection.
+
     .. change:: Limit the size of the default response cache store
         :type: bugfix
         :breaking:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncGenerator
 from secrets import token_hex
 from typing import cast
 from unittest.mock import AsyncMock, MagicMock
@@ -447,6 +448,75 @@ async def test_pub_worker_survives_backend_error(
     assert await get_from_stream(subscriber, 1) == [b"good"]
     assert "boom" in caplog.text
     await asyncio.wait_for(plugin._on_shutdown(), timeout=1)
+
+
+async def test_sub_worker_survives_backend_error(
+    memory_backend: MemoryChannelsBackend, mocker: MockerFixture, caplog: pytest.LogCaptureFixture
+) -> None:
+    stream_events = memory_backend.stream_events
+    calls = 0
+
+    async def failing_stream_events() -> AsyncGenerator[tuple[str, bytes], None]:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("boom")
+        async for event in stream_events():
+            yield event
+
+    mocker.patch("litestar.channels.plugin._STREAM_EVENTS_RETRY_DELAY", 0)
+    mocker.patch.object(memory_backend, "stream_events", side_effect=failing_stream_events)
+    plugin = ChannelsPlugin(backend=memory_backend, channels=["something"])
+    await plugin._on_startup()
+    subscriber = await plugin.subscribe("something")
+
+    await plugin.wait_published(b"good", "something")
+
+    assert await get_from_stream(subscriber, 1) == [b"good"]
+    assert "boom" in caplog.text
+    await asyncio.wait_for(plugin._on_shutdown(), timeout=1)
+
+
+async def test_sub_worker_logs_traceback_of_first_backend_error_only(
+    memory_backend: MemoryChannelsBackend, mocker: MockerFixture, caplog: pytest.LogCaptureFixture
+) -> None:
+    stream_events = memory_backend.stream_events
+    calls = 0
+
+    async def failing_stream_events() -> AsyncGenerator[tuple[str, bytes], None]:
+        nonlocal calls
+        calls += 1
+        if calls <= 3:
+            raise RuntimeError("boom")
+        async for event in stream_events():
+            yield event
+
+    mocker.patch("litestar.channels.plugin._STREAM_EVENTS_RETRY_DELAY", 0)
+    mocker.patch.object(memory_backend, "stream_events", side_effect=failing_stream_events)
+    plugin = ChannelsPlugin(backend=memory_backend, channels=["something"])
+
+    async with plugin:
+        subscriber = await plugin.subscribe("something")
+        await plugin.wait_published(b"good", "something")
+        assert await get_from_stream(subscriber, 1) == [b"good"]
+
+    records = [record for record in caplog.records if "Error while receiving events" in record.message]
+    assert [record.exc_info is not None for record in records] == [True, False, False]
+
+
+async def test_sub_worker_stops_when_backend_stream_ends(
+    memory_backend: MemoryChannelsBackend, mocker: MockerFixture
+) -> None:
+    async def ending_stream_events() -> AsyncGenerator[tuple[str, bytes], None]:
+        return
+        yield
+
+    mocker.patch.object(memory_backend, "stream_events", side_effect=ending_stream_events)
+    plugin = ChannelsPlugin(backend=memory_backend, channels=["something"])
+
+    async with plugin:
+        assert plugin._sub_task
+        await asyncio.wait_for(plugin._sub_task, timeout=1)
 
 
 async def test_shutdown_idempotent(memory_backend: MemoryChannelsBackend) -> None:

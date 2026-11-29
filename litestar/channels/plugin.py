@@ -32,6 +32,9 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+_STREAM_EVENTS_RETRY_DELAY = 1.0
+"""Seconds to wait before streaming events from the backend again after it failed."""
+
 
 class ChannelsException(LitestarException):
     pass
@@ -322,9 +325,22 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
                 self._pub_queue.task_done()
 
     async def _sub_worker(self) -> None:
-        async for channel, payload in self._backend.stream_events():
-            for subscriber in self._channels.get(channel, []):
-                subscriber.put_nowait(payload)
+        is_failing = False
+        while True:
+            try:
+                async for channel, payload in self._backend.stream_events():
+                    is_failing = False
+                    for subscriber in self._channels.get(channel, []):
+                        subscriber.put_nowait(payload)
+            except Exception as exc:
+                if is_failing:
+                    logger.warning("Error while receiving events from the channels backend: %r", exc)
+                else:
+                    logger.exception("Error while receiving events from the channels backend")
+                is_failing = True
+            else:
+                return
+            await asyncio.sleep(_STREAM_EVENTS_RETRY_DELAY)
 
     async def _on_startup(self) -> None:
         await self._backend.on_startup()
