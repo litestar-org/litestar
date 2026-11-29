@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from psycopg import AsyncConnection
 from psycopg.sql import SQL, Identifier
 
+from litestar.channels.backends._postgres import validate_channel_names
 from litestar.channels.backends.base import ChannelsBackend
 
 if TYPE_CHECKING:
@@ -49,12 +50,15 @@ class PsycoPgChannelsBackend(ChannelsBackend):
 
     async def publish(self, data: bytes, channels: Iterable[str]) -> None:
         dec_data = data.decode("utf-8")
+        channels = list(channels)
+        validate_channel_names(channels)
         async with await AsyncConnection[Any].connect(self._pg_dsn, autocommit=True) as conn:
             for channel in channels:
                 await conn.execute(SQL("NOTIFY {channel}, {data}").format(channel=Identifier(channel), data=dec_data))
 
     async def subscribe(self, channels: Iterable[str]) -> None:
         requested_channels = set(channels)
+        validate_channel_names(requested_channels)
         async with self._listener_lock:
             channels_to_subscribe = requested_channels - self._subscribed_channels
             if not channels_to_subscribe:
