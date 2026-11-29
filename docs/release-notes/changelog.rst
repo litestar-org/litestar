@@ -8,6 +8,7 @@
 
     .. change:: Channels: Reject channel names PostgreSQL would truncate
         :type: bugfix
+        :pr: 5284
 
         PostgreSQL truncates channel names to 63 bytes. With
         :class:`~litestar.channels.backends.psycopg.PsycoPgChannelsBackend`, an event
