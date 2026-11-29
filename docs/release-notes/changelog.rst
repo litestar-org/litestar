@@ -8,6 +8,7 @@
 
     .. change:: Channels: Apply concurrent subscription changes together in the psycopg backend
         :type: bugfix
+        :pr: 5287
 
         :class:`~litestar.channels.backends.psycopg.PsycoPgChannelsBackend` stopped and
         restarted its listener for every ``LISTEN`` and ``UNLISTEN``, one at a time,
