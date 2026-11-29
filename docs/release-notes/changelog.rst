@@ -8,6 +8,7 @@
 
     .. change:: Channels: Redis streams backend no longer replays earlier events to new subscriptions
         :type: bugfix
+        :pr: 5282
 
         :class:`~litestar.channels.backends.redis.RedisChannelsStreamBackend` read a
         stream from its beginning the first time a channel was subscribed to, so the
