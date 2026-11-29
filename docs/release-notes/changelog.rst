@@ -9,6 +9,7 @@
     .. change:: Channels: Limit the subscriber backlog by default
         :type: feature
         :breaking:
+        :pr: 5285
 
         The backlog of a channels :class:`~litestar.channels.subscriber.Subscriber` was
         unlimited by default, so a recipient that did not consume its events, such as a
