@@ -8,6 +8,7 @@
 
     .. change:: Channels: Remove channels and subscribers that are no longer subscribed
         :type: bugfix
+        :pr: 5281
 
         With ``arbitrary_channels_allowed=True``, the
         :class:`~litestar.channels.plugin.ChannelsPlugin` kept an entry for every channel
