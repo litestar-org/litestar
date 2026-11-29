@@ -211,7 +211,7 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
                 await self._backend.subscribe(channels_to_subscribe)
             except BaseException:
                 for channel in channels:
-                    self._remove_subscriber(subscriber, channel)
+                    self._remove_subscription(subscriber, channel)
                 raise
             self._backend_channels.update(channels_to_subscribe)
 
@@ -237,33 +237,28 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         elif isinstance(channels, str):
             channels = [channels]
 
-        channels_to_unsubscribe: set[str] = set()
-
-        for channel in channels:
-            if self._remove_subscriber(subscriber, channel):
-                channels_to_unsubscribe.add(channel)
+        removed_from = {channel for channel in channels if self._remove_subscription(subscriber, channel)}
 
         if all(subscriber not in queues for queues in self._channels.values()):
             subscriber._close()  # this will stop any running task or generator by breaking the inner loop
             if subscriber.is_running:
                 await subscriber.stop()
 
-        channels_to_unsubscribe = {channel for channel in channels_to_unsubscribe if not self._channels.get(channel)}
+        channels_to_unsubscribe = {
+            channel for channel in removed_from & self._backend_channels if not self._channels.get(channel)
+        }
         if channels_to_unsubscribe:
             self._backend_channels -= channels_to_unsubscribe
             await self._backend.unsubscribe(channels_to_unsubscribe)
 
-    def _remove_subscriber(self, subscriber: Subscriber, channel: str) -> bool:
-        """Remove ``subscriber`` from ``channel`` and return whether it was the last subscriber of the channel."""
+    def _remove_subscription(self, subscriber: Subscriber, channel: str) -> bool:
+        """Remove the subscription of ``subscriber`` to ``channel`` and return whether there was one."""
         channel_subscribers = self._channels.get(channel)
         if channel_subscribers is None or subscriber not in channel_subscribers:
             return False
 
         channel_subscribers.remove(subscriber)
-        if channel_subscribers:
-            return False
-
-        if channel not in self._declared_channels:
+        if not channel_subscribers and channel not in self._declared_channels:
             del self._channels[channel]
         return True
 

@@ -482,6 +482,32 @@ async def test_unsubscribe_keeps_backend_subscription_of_channel_subscribed_to_m
         assert await get_from_stream(second, 1) == [b"baz"]
 
 
+async def test_unsubscribe_does_not_unsubscribe_backend_twice_from_channel_emptied_meanwhile(
+    memory_backend: MemoryChannelsBackend, mocker: MockerFixture
+) -> None:
+    plugin = ChannelsPlugin(backend=memory_backend, arbitrary_channels_allowed=True)
+    send_started = asyncio.Event()
+
+    async def send(data: bytes) -> None:
+        send_started.set()
+        await asyncio.sleep(0.01)
+
+    async with plugin:
+        first = await plugin.subscribe("foo")
+        second = await plugin.subscribe("foo")
+        first._start_in_background(send)
+        await plugin.wait_published(b"bar", "foo")
+        await send_started.wait()
+        backend_unsubscribe = mocker.spy(memory_backend, "unsubscribe")
+
+        unsubscribe = asyncio.create_task(plugin.unsubscribe(first))
+        await asyncio.sleep(0)
+        await plugin.unsubscribe(second)
+        await unsubscribe
+
+        backend_unsubscribe.assert_called_once_with({"foo"})
+
+
 async def test_backend_subscriptions_follow_startup_and_shutdown(
     memory_backend: MemoryChannelsBackend, mocker: MockerFixture
 ) -> None:
