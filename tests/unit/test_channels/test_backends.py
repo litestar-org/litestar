@@ -188,6 +188,48 @@ async def test_redis_stream_backend_expires(redis_client: Redis) -> None:
     assert await backend._redis.xrange(backend._make_key("bar"))
 
 
+@pytest.mark.xdist_group("redis")
+async def test_redis_stream_backend_channel_names_are_case_sensitive(redis_client: Redis) -> None:
+    backend = RedisChannelsStreamBackend(redis=redis_client, history=10)
+
+    await backend.publish(b"upper", ["FOO"])
+    await backend.publish(b"lower", ["foo"])
+
+    assert await backend.get_history("FOO") == [b"upper"]
+    assert await backend.get_history("foo") == [b"lower"]
+
+
+@pytest.mark.xdist_group("redis")
+async def test_redis_pubsub_backend_uses_key_prefix_if_given(redis_client: Redis) -> None:
+    backend_one = RedisChannelsPubSubBackend(redis=redis_client, key_prefix="ONE")
+    backend_two = RedisChannelsPubSubBackend(redis=redis_client, key_prefix="TWO")
+    await backend_one.subscribe(["foo"])
+    await backend_two.subscribe(["foo"])
+
+    try:
+        await backend_two.publish(b"two", ["foo"])
+        await backend_one.publish(b"one", ["foo"])
+
+        assert await asyncio.wait_for(anext(backend_one.stream_events()), timeout=1) == ("foo", b"one")
+        assert await asyncio.wait_for(anext(backend_two.stream_events()), timeout=1) == ("foo", b"two")
+    finally:
+        await backend_one.on_shutdown()
+        await backend_two.on_shutdown()
+
+
+@pytest.mark.xdist_group("redis")
+async def test_redis_pubsub_backend_uses_channel_name_without_key_prefix(redis_client: Redis) -> None:
+    backend = RedisChannelsPubSubBackend(redis=redis_client)
+    await backend.subscribe(["foo"])
+
+    try:
+        await redis_client.publish("foo", b"bar")
+
+        assert await asyncio.wait_for(anext(backend.stream_events()), timeout=1) == ("foo", b"bar")
+    finally:
+        await backend.on_shutdown()
+
+
 async def test_memory_publish_not_initialized_raises() -> None:
     backend = MemoryChannelsBackend()
 
