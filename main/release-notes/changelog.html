@@ -547,6 +547,38 @@ data-aria-dark="Switch to auto color mode">
 <strong>Released: </strong>2364-01-27<section id="3.0.0-feature">
 <h3>Features<a class="headerlink" href="#3.0.0-feature" title="Link to this heading">¶</a></h3>
 <dl>
+<dt>Layer parameters as a sequence<a class="headerlink reference internal" href="#3.0.0-layer parameters as a sequence" id="3.0.0-layer parameters as a sequence">#</a></dt><dd><div class="changelog-change docutils container">
+<p><code class="docutils literal notranslate"><span class="pre">parameters</span></code> on the application, routers, controllers, and route handlers can
+now be declared as a sequence, e.g.
+<code class="docutils literal notranslate"><span class="pre">parameters=[QueryParameter(name=&quot;limit&quot;,</span> <span class="pre">annotation=int,</span> <span class="pre">gt=0)]</span></code>.</p>
+<p>Compared to the old declaration, using the mapping’s key to refer to both the
+name of the parameter on the request, and to determine if any handler on the
+layer refers to the same layer parameter via the handler’s function parameter
+name, the sequence declaration only matches via one canonical name: That
+explicit passed to the parameter.</p>
+<p>As a consequence:</p>
+<ul class="simple">
+<li><p>A parameter declared in a handler or dependency provider will match a
+parameter with the same <code class="docutils literal notranslate"><span class="pre">name</span></code>, either by explicitly declaring a <code class="docutils literal notranslate"><span class="pre">name</span></code>
+argument, or by using a marker on a function parameter with the same name.
+For a layer parameter <code class="docutils literal notranslate"><span class="pre">QueryParameter(name=&quot;limit&quot;;</span> <span class="pre">annotation=int,</span> <span class="pre">gt=0)</span></code>,
+both of these will match it: <code class="docutils literal notranslate"><span class="pre">limit:</span> <span class="pre">FromQuery[int]</span></code>,
+<code class="docutils literal notranslate"><span class="pre">page_size:</span> <span class="pre">Annotated[int,</span> <span class="pre">QueryParameter(name=&quot;limit&quot;)]</span></code></p></li>
+<li><p>A matching parameter declared in a handler or dependency provider will
+override a layer parameter if it defines any constraints itself</p></li>
+</ul>
+<p>That is to say, layer parameters defined in the new way now behave the same as
+any other parameter declaration in Litestar, with the declaration on the lowest
+layer always overriding that of layers above it.</p>
+<p>Declaring layer parameters as a mapping is deprecated in 3.0, and will be
+removed in 4.0.</p>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<p><a class="reference internal" href="../usage/routing/parameters.html#layered-parameters"><span class="std std-ref">Layered Parameters</span></a></p>
+</div>
+<p>References: </p>
+</div>
+</dd>
 <dt><code class="docutils literal notranslate"><span class="pre">MemoryStore</span></code>: Add <code class="docutils literal notranslate"><span class="pre">max_size</span></code> and <code class="docutils literal notranslate"><span class="pre">max_entries</span></code><a class="headerlink reference internal" href="#3.0.0-memorystore" id="3.0.0-memorystore">#</a></dt><dd><div class="changelog-change docutils container">
 <p><a class="reference internal" href="../reference/stores/memory.html#litestar.stores.memory.MemoryStore" title="litestar.stores.memory.MemoryStore"><code class="xref py py-class docutils literal notranslate"><span class="pre">MemoryStore</span></code></a> can be limited with the new
 <code class="docutils literal notranslate"><span class="pre">max_size</span></code> (total size of the keys and values in bytes) and <code class="docutils literal notranslate"><span class="pre">max_entries</span></code>
@@ -1475,6 +1507,28 @@ to indicate whether to bypass the middleware for the current request.</p>
 <section id="3.0.0-bugfix">
 <h3>Bugfixes<a class="headerlink" href="#3.0.0-bugfix" title="Link to this heading">¶</a></h3>
 <dl>
+<dt>Override a layer parameter with a parameter declared in a handler / DI provider of the same name<a class="headerlink reference internal" href="#3.0.0-override a layer parameter with a parameter declared in a handler / di provider of the same name" id="3.0.0-override a layer parameter with a parameter declared in a handler / di provider of the same name">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
+<p>A handler or dependency parameter with a parameter marker, named like the key
+of a layer parameter given in a mapping, replaces it for that handler, unless
+its marker is of the layer parameter’s kind and has no arguments (e.g.
+<code class="docutils literal notranslate"><span class="pre">limit:</span> <span class="pre">FromQuery[int]</span></code>), which uses the layer’s declaration. Previously:</p>
+<p>Fix a bug that would cause overrides and merging of layer parameter to not
+always occur as expected. In particular:</p>
+<ul class="simple">
+<li><p>A marker that only set documentation field, (e.g.
+<code class="docutils literal notranslate"><span class="pre">limit:</span> <span class="pre">Annotated[int,</span> <span class="pre">QueryParameter(description=&quot;...&quot;)]</span></code>) was ignored in
+the OpenAPI schema, which instead only documented the layer parameter</p></li>
+<li><p>A marker of another type, and without arguments declared after a layer
+parameter received the value of the layer parameter (e.g.
+<code class="docutils literal notranslate"><span class="pre">limit:</span> <span class="pre">FromHeader[int]</span></code> on a handler with
+<code class="docutils literal notranslate"><span class="pre">parameters={&quot;limit&quot;:</span> <span class="pre">QueryParameter(annotation=int)}</span></code> would make <code class="docutils literal notranslate"><span class="pre">limit</span></code>
+a query parameter)</p></li>
+<li><p>A dependency parameter with the same name as a layer parameter raised an
+exception during OpenAPI schema generation</p></li>
+</ul>
+<p>References: </p>
+</div>
+</dd>
 <dt>Limit the size of the default response cache store<a class="headerlink reference internal" href="#3.0.0-limit the size of the default response cache store" id="3.0.0-limit the size of the default response cache store">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
 <p>The <a class="reference internal" href="../reference/stores/memory.html#litestar.stores.memory.MemoryStore" title="litestar.stores.memory.MemoryStore"><code class="xref py py-class docutils literal notranslate"><span class="pre">MemoryStore</span></code></a> created by default for the
 response cache had no size limit. Since the cache key includes the query
@@ -1541,14 +1595,6 @@ declared last, it will always win against a dependency of the same name.</p>
 <p>Fix a bug that would cause a layer parameter declared with
 <code class="docutils literal notranslate"><span class="pre">include_in_schema=False</span></code> to still be included in the OpenAPI schema, if it
 was also consumed by a handler of a dependency of that handler.</p>
-<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5227">https://github.com/litestar-org/litestar/pull/5227</a></span></p>
-</div>
-</dd>
-<dt>OpenAPI: Include a layer parameter defined next to a handler parameter of the same name that doesn’t bind it<a class="headerlink reference internal" href="#3.0.0-openapi: include a layer parameter defined next to a handler parameter of the same name that doesn't bind it" id="3.0.0-openapi: include a layer parameter defined next to a handler parameter of the same name that doesn't bind it">#</a></dt><dd><div class="changelog-change docutils container">
-<p>A handler parameter named like a layer parameter, with a marker that sets a field, is a
-parameter of its own, e.g. <code class="docutils literal notranslate"><span class="pre">limit:</span> <span class="pre">Annotated[int,</span> <span class="pre">QueryParameter(ge=1)]</span></code> under a layer
-parameter <code class="docutils literal notranslate"><span class="pre">limit</span></code> declared with <code class="docutils literal notranslate"><span class="pre">name=&quot;page-limit&quot;</span></code>. The OpenAPI schema documents
-both. Previously, it documented only the handler parameter.</p>
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5227">https://github.com/litestar-org/litestar/pull/5227</a></span></p>
 </div>
 </dd>

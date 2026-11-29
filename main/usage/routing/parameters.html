@@ -466,6 +466,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#openapi-metadata">OpenAPI metadata</a></li>
 <li><a class="reference internal" href="#customizing-enum-schemas">Customizing enum schemas</a></li>
 <li><a class="reference internal" href="#layered-parameters">Layered Parameters</a><ul>
+<li><a class="reference internal" href="#applying-layer-parameters-to-handlers">Applying layer parameters to handlers</a></li>
 <li><a class="reference internal" href="#the-type-of-a-layered-parameter">The type of a layered parameter</a></li>
 <li><a class="reference internal" href="#documenting-constraints-without-applying-them">Documenting constraints without applying them</a></li>
 </ul>
@@ -1147,53 +1148,54 @@ with description “My enum accepts two values”; and the schema for <code clas
 application:</p>
 <div class="literal-block-wrapper docutils container" id="id13">
 <div class="code-block-caption"><span class="caption-text">Declaring parameters on different layers of the application</span><a class="headerlink" href="#id13" title="Link to this code">¶</a></div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Controller</span><span class="p">,</span> <span class="n">Litestar</span><span class="p">,</span> <span class="n">Router</span><span class="p">,</span> <span class="n">get</span>
-</span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.params</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-</span><span data-line="3">    <span class="n">CookieParameter</span><span class="p">,</span>
-</span><span data-line="4">    <span class="n">FromHeader</span><span class="p">,</span>
-</span><span data-line="5">    <span class="n">FromPath</span><span class="p">,</span>
-</span><span data-line="6">    <span class="n">FromQuery</span><span class="p">,</span>
-</span><span data-line="7">    <span class="n">HeaderParameter</span><span class="p">,</span>
-</span><span data-line="8">    <span class="n">QueryParameter</span><span class="p">,</span>
-</span><span data-line="9"><span class="p">)</span>
-</span><span data-line="10">
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Annotated</span>
+</span><span data-line="2">
+</span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Controller</span><span class="p">,</span> <span class="n">Litestar</span><span class="p">,</span> <span class="n">Router</span><span class="p">,</span> <span class="n">get</span>
+</span><span data-line="4"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.params</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+</span><span data-line="5">    <span class="n">CookieParameter</span><span class="p">,</span>
+</span><span data-line="6">    <span class="n">FromPath</span><span class="p">,</span>
+</span><span data-line="7">    <span class="n">FromQuery</span><span class="p">,</span>
+</span><span data-line="8">    <span class="n">HeaderParameter</span><span class="p">,</span>
+</span><span data-line="9">    <span class="n">QueryParameter</span><span class="p">,</span>
+</span><span data-line="10"><span class="p">)</span>
 </span><span data-line="11">
-</span><span data-line="12"><span class="k">class</span><span class="w"> </span><span class="nc">MyController</span><span class="p">(</span><span class="n">Controller</span><span class="p">):</span>
-</span><span data-line="13">    <span class="n">path</span> <span class="o">=</span> <span class="s2">&quot;/controller&quot;</span>
-</span><span data-line="14">    <span class="n">parameters</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="15">        <span class="s2">&quot;controller_param&quot;</span><span class="p">:</span> <span class="n">QueryParameter</span><span class="p">(</span><span class="n">annotation</span><span class="o">=</span><span class="nb">int</span><span class="p">,</span> <span class="n">lt</span><span class="o">=</span><span class="mi">100</span><span class="p">),</span>
-</span><span data-line="16">    <span class="p">}</span>
-</span><span data-line="17">
-</span><span data-line="18">    <span class="nd">@get</span><span class="p">(</span><span class="s2">&quot;/{path_param:int}&quot;</span><span class="p">,</span> <span class="n">sync_to_thread</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-</span><span data-line="19">    <span class="k">def</span><span class="w"> </span><span class="nf">my_handler</span><span class="p">(</span>
-</span><span data-line="20">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="21">        <span class="n">path_param</span><span class="p">:</span> <span class="n">FromPath</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span>
-</span><span data-line="22">        <span class="n">local_param</span><span class="p">:</span> <span class="n">FromQuery</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
-</span><span data-line="23">        <span class="n">router_param</span><span class="p">:</span> <span class="n">FromHeader</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
-</span><span data-line="24">        <span class="n">controller_param</span><span class="p">:</span> <span class="n">FromQuery</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span>
-</span><span data-line="25">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">]:</span>
-</span><span data-line="26">        <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="27">            <span class="s2">&quot;path_param&quot;</span><span class="p">:</span> <span class="n">path_param</span><span class="p">,</span>
-</span><span data-line="28">            <span class="s2">&quot;local_param&quot;</span><span class="p">:</span> <span class="n">local_param</span><span class="p">,</span>
-</span><span data-line="29">            <span class="s2">&quot;router_param&quot;</span><span class="p">:</span> <span class="n">router_param</span><span class="p">,</span>
-</span><span data-line="30">            <span class="s2">&quot;controller_param&quot;</span><span class="p">:</span> <span class="n">controller_param</span><span class="p">,</span>
-</span><span data-line="31">        <span class="p">}</span>
-</span><span data-line="32">
+</span><span data-line="12">
+</span><span data-line="13"><span class="k">class</span><span class="w"> </span><span class="nc">MyController</span><span class="p">(</span><span class="n">Controller</span><span class="p">):</span>
+</span><span data-line="14">    <span class="n">path</span> <span class="o">=</span> <span class="s2">&quot;/controller&quot;</span>
+</span><span data-line="15">    <span class="n">parameters</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="16">        <span class="n">QueryParameter</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;controller_param&quot;</span><span class="p">,</span> <span class="n">annotation</span><span class="o">=</span><span class="nb">int</span><span class="p">,</span> <span class="n">lt</span><span class="o">=</span><span class="mi">100</span><span class="p">),</span>
+</span><span data-line="17">    <span class="p">]</span>
+</span><span data-line="18">
+</span><span data-line="19">    <span class="nd">@get</span><span class="p">(</span><span class="s2">&quot;/{path_param:int}&quot;</span><span class="p">,</span> <span class="n">sync_to_thread</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span data-line="20">    <span class="k">def</span><span class="w"> </span><span class="nf">my_handler</span><span class="p">(</span>
+</span><span data-line="21">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="22">        <span class="n">path_param</span><span class="p">:</span> <span class="n">FromPath</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span>
+</span><span data-line="23">        <span class="n">local_param</span><span class="p">:</span> <span class="n">FromQuery</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+</span><span data-line="24">        <span class="n">router_param</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">HeaderParameter</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;MyHeader&quot;</span><span class="p">)],</span>
+</span><span data-line="25">        <span class="n">controller_param</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">QueryParameter</span><span class="p">(</span><span class="n">lt</span><span class="o">=</span><span class="mi">50</span><span class="p">)],</span>
+</span><span data-line="26">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">]:</span>
+</span><span data-line="27">        <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="28">            <span class="s2">&quot;path_param&quot;</span><span class="p">:</span> <span class="n">path_param</span><span class="p">,</span>
+</span><span data-line="29">            <span class="s2">&quot;local_param&quot;</span><span class="p">:</span> <span class="n">local_param</span><span class="p">,</span>
+</span><span data-line="30">            <span class="s2">&quot;router_param&quot;</span><span class="p">:</span> <span class="n">router_param</span><span class="p">,</span>
+</span><span data-line="31">            <span class="s2">&quot;controller_param&quot;</span><span class="p">:</span> <span class="n">controller_param</span><span class="p">,</span>
+</span><span data-line="32">        <span class="p">}</span>
 </span><span data-line="33">
-</span><span data-line="34"><span class="n">router</span> <span class="o">=</span> <span class="n">Router</span><span class="p">(</span>
-</span><span data-line="35">    <span class="n">path</span><span class="o">=</span><span class="s2">&quot;/router&quot;</span><span class="p">,</span>
-</span><span data-line="36">    <span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="n">MyController</span><span class="p">],</span>
-</span><span data-line="37">    <span class="n">parameters</span><span class="o">=</span><span class="p">{</span>
-</span><span data-line="38">        <span class="s2">&quot;router_param&quot;</span><span class="p">:</span> <span class="n">HeaderParameter</span><span class="p">(</span><span class="n">annotation</span><span class="o">=</span><span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;MyHeader&quot;</span><span class="p">,</span> <span class="n">pattern</span><span class="o">=</span><span class="s2">&quot;^[a-zA-Z]+$&quot;</span><span class="p">),</span>
-</span><span data-line="39">    <span class="p">},</span>
-</span><span data-line="40"><span class="p">)</span>
-</span><span data-line="41">
-</span><span data-line="42"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span>
-</span><span data-line="43">    <span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="n">router</span><span class="p">],</span>
-</span><span data-line="44">    <span class="n">parameters</span><span class="o">=</span><span class="p">{</span>
-</span><span data-line="45">        <span class="s2">&quot;app_param&quot;</span><span class="p">:</span> <span class="n">CookieParameter</span><span class="p">(</span><span class="n">annotation</span><span class="o">=</span><span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;special-cookie&quot;</span><span class="p">,</span> <span class="n">required</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
-</span><span data-line="46">    <span class="p">},</span>
-</span><span data-line="47"><span class="p">)</span>
+</span><span data-line="34">
+</span><span data-line="35"><span class="n">router</span> <span class="o">=</span> <span class="n">Router</span><span class="p">(</span>
+</span><span data-line="36">    <span class="n">path</span><span class="o">=</span><span class="s2">&quot;/router&quot;</span><span class="p">,</span>
+</span><span data-line="37">    <span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="n">MyController</span><span class="p">],</span>
+</span><span data-line="38">    <span class="n">parameters</span><span class="o">=</span><span class="p">[</span>
+</span><span data-line="39">        <span class="n">HeaderParameter</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;MyHeader&quot;</span><span class="p">,</span> <span class="n">annotation</span><span class="o">=</span><span class="nb">str</span><span class="p">,</span> <span class="n">pattern</span><span class="o">=</span><span class="s2">&quot;^[a-zA-Z]+$&quot;</span><span class="p">),</span>
+</span><span data-line="40">    <span class="p">],</span>
+</span><span data-line="41"><span class="p">)</span>
+</span><span data-line="42">
+</span><span data-line="43"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span>
+</span><span data-line="44">    <span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="n">router</span><span class="p">],</span>
+</span><span data-line="45">    <span class="n">parameters</span><span class="o">=</span><span class="p">[</span>
+</span><span data-line="46">        <span class="n">CookieParameter</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;special-cookie&quot;</span><span class="p">,</span> <span class="n">annotation</span><span class="o">=</span><span class="nb">str</span><span class="p">,</span> <span class="n">required</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
+</span><span data-line="47">    <span class="p">],</span>
+</span><span data-line="48"><span class="p">)</span>
 </span></pre></div>
 </div>
 </div>
@@ -1201,17 +1203,17 @@ application:</p>
 <a class="reference internal" href="../../reference/router.html#litestar.router.Router" title="litestar.router.Router"><code class="xref py py-class docutils literal notranslate"><span class="pre">router</span></code></a>, and <a class="reference internal" href="../../reference/controller.html#litestar.controller.Controller" title="litestar.controller.Controller"><code class="xref py py-class docutils literal notranslate"><span class="pre">controller</span></code></a> layers in addition to those
 declared in the route handler. Examine these more closely:</p>
 <ul>
-<li><p><code class="docutils literal notranslate"><span class="pre">app_param</span></code> is a cookie parameter with the key <code class="docutils literal notranslate"><span class="pre">special-cookie</span></code>, declared via
+<li><p><code class="docutils literal notranslate"><span class="pre">special-cookie</span></code> is a cookie parameter, declared via
 <a class="reference internal" href="../../reference/params.html#litestar.params.CookieParameter" title="litestar.params.CookieParameter"><code class="xref py py-class docutils literal notranslate"><span class="pre">CookieParameter</span></code></a> on the <a class="reference internal" href="../../reference/app.html#litestar.app.Litestar" title="litestar.app.Litestar"><code class="xref py py-class docutils literal notranslate"><span class="pre">Litestar</span> <span class="pre">app</span></code></a> with <code class="docutils literal notranslate"><span class="pre">annotation=str</span></code>.
 <code class="docutils literal notranslate"><span class="pre">required=False</span></code> makes it optional; without that argument it would be required by default.</p>
-<p>Because the route handler function does not declare <code class="docutils literal notranslate"><span class="pre">app_param</span></code> at all, the parameter is still extracted and
+<p>Because the route handler function does not declare <code class="docutils literal notranslate"><span class="pre">special-cookie</span></code> at all, the parameter is still extracted and
 validated at the application level even though the handler never sees it.</p>
 </li>
 <li><p><code class="docutils literal notranslate"><span class="pre">router_param</span></code> is a header parameter with the key <code class="docutils literal notranslate"><span class="pre">MyHeader</span></code>, declared via <a class="reference internal" href="../../reference/params.html#litestar.params.HeaderParameter" title="litestar.params.HeaderParameter"><code class="xref py py-class docutils literal notranslate"><span class="pre">HeaderParameter</span></code></a>
-on the router. On the handler, it is declared as <a class="reference internal" href="../../reference/params.html#litestar.params.FromHeader" title="litestar.params.FromHeader"><code class="xref py py-class docutils literal notranslate"><span class="pre">FromHeader[str]</span></code></a>, taking on
+on the router. On the handler, it is declared as <code class="docutils literal notranslate"><span class="pre">Annotated[str,</span> <span class="pre">HeaderParameter(name=&quot;MyHeader&quot;)]</span></code>, taking on
 the router’s declaration. If a value <em>is</em> provided, it is also tested against the router-declared regex.</p>
 <p>Had the router declared it <code class="docutils literal notranslate"><span class="pre">required=False</span></code>, the handler would have to give it a default, e.g.
-<code class="docutils literal notranslate"><span class="pre">router_param:</span> <span class="pre">FromHeader[str]</span> <span class="pre">=</span> <span class="pre">&quot;a&quot;</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">router_param:</span> <span class="pre">Annotated[str,</span> <span class="pre">HeaderParameter(name=&quot;MyHeader&quot;)]</span> <span class="pre">=</span> <span class="pre">&quot;a&quot;</span></code>.</p>
 </li>
 <li><p><code class="docutils literal notranslate"><span class="pre">controller_param</span></code> is a query parameter with the key <code class="docutils literal notranslate"><span class="pre">controller_param</span></code>, declared via
 <a class="reference internal" href="../../reference/params.html#litestar.params.QueryParameter" title="litestar.params.QueryParameter"><code class="xref py py-class docutils literal notranslate"><span class="pre">QueryParameter</span></code></a> on the controller with <code class="docutils literal notranslate"><span class="pre">lt=100</span></code> (value must be less than 100). The handler
@@ -1221,6 +1223,26 @@ particular route.</p></li>
 (<code class="docutils literal notranslate"><span class="pre">FromQuery[str]</span></code>), and <code class="docutils literal notranslate"><span class="pre">path_param</span></code> is a <a class="reference internal" href="#path-parameters"><span class="std std-ref">path parameter</span></a>
 (<code class="docutils literal notranslate"><span class="pre">FromPath[int]</span></code>).</p></li>
 </ul>
+<section id="applying-layer-parameters-to-handlers">
+<h3>Applying layer parameters to handlers<a class="headerlink" href="#applying-layer-parameters-to-handlers" title="Link to this heading">¶</a></h3>
+<p>Constraints and other metadata declared on a layer parameter will apply to parameters
+declared in handler / DI provider at and below that layer, if they match the layer
+parameter, and the parameter in the handler / DI provider does not declare constraints
+or other metadata on its own. If the declaration contains anything other than a name,
+it will override the declaration on the layer.</p>
+<p>Parameters match if their name and kind (query, cookie, header, path) are the same.
+If one of them differ, they are two independent declarations.</p>
+<div class="admonition important">
+<p class="admonition-title">Important</p>
+<p>Parameters declared in handlers / DI providers <em>replace</em> matching layer parameters.
+Constraints are not merged. The rule is simply “latest declaration with metadata
+wins” This means, declaring <code class="docutils literal notranslate"><span class="pre">QueryParameter(name=&quot;limit&quot;,</span> <span class="pre">annotation=int,</span> <span class="pre">gt=0)</span></code>
+on a layer and <code class="docutils literal notranslate"><span class="pre">limit:</span> <span class="pre">Annotated[int,</span> <span class="pre">QueryParameter(le=100)]</span></code> on a handler won’t
+result in one parameter with
+<code class="docutils literal notranslate"><span class="pre">QueryParameter(name=&quot;limit&quot;,</span> <span class="pre">annotation=int,</span> <span class="pre">gt=0,</span> <span class="pre">le=100)</span></code>, but
+<code class="docutils literal notranslate"><span class="pre">QueryParameter(le=100)</span></code>.</p>
+</div>
+</section>
 <section id="the-type-of-a-layered-parameter">
 <h3>The type of a layered parameter<a class="headerlink" href="#the-type-of-a-layered-parameter" title="Link to this heading">¶</a></h3>
 <p>The type information of a layer parameter can come from one of two sources:</p>
@@ -1258,12 +1280,10 @@ skip this validation step:</p>
 </span><span data-line="9">
 </span><span data-line="10"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span>
 </span><span data-line="11">    <span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="n">handler</span><span class="p">],</span>
-</span><span data-line="12">    <span class="n">parameters</span><span class="o">=</span><span class="p">{</span>
-</span><span data-line="13">        <span class="s2">&quot;api_version&quot;</span><span class="p">:</span> <span class="n">HeaderParameter</span><span class="p">(</span>
-</span><span data-line="14">            <span class="n">annotation</span><span class="o">=</span><span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;X-API-Version&quot;</span><span class="p">,</span> <span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">&quot;^\d+\.\d+$&quot;</span><span class="p">,</span> <span class="n">documentation_only</span><span class="o">=</span><span class="kc">True</span>
-</span><span data-line="15">        <span class="p">),</span>
-</span><span data-line="16">    <span class="p">},</span>
-</span><span data-line="17"><span class="p">)</span>
+</span><span data-line="12">    <span class="n">parameters</span><span class="o">=</span><span class="p">[</span>
+</span><span data-line="13">        <span class="n">HeaderParameter</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;X-API-Version&quot;</span><span class="p">,</span> <span class="n">annotation</span><span class="o">=</span><span class="nb">str</span><span class="p">,</span> <span class="n">pattern</span><span class="o">=</span><span class="sa">r</span><span class="s2">&quot;^\d+\.\d+$&quot;</span><span class="p">,</span> <span class="n">documentation_only</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+</span><span data-line="14">    <span class="p">],</span>
+</span><span data-line="15"><span class="p">)</span>
 </span></pre></div>
 </div>
 </div>

@@ -547,7 +547,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="45">        <span class="n">LifespanHook</span><span class="p">,</span>
 </span><span data-line="46">        <span class="n">Middleware</span><span class="p">,</span>
 </span><span data-line="47">        <span class="n">OnAppInitHandler</span><span class="p">,</span>
-</span><span data-line="48">        <span class="n">ParametersMap</span><span class="p">,</span>
+</span><span data-line="48">        <span class="n">Parameters</span><span class="p">,</span>
 </span><span data-line="49">        <span class="n">ResponseCookies</span><span class="p">,</span>
 </span><span data-line="50">        <span class="n">ResponseHeaders</span><span class="p">,</span>
 </span><span data-line="51">        <span class="n">TypeEncodersMap</span><span class="p">,</span>
@@ -588,7 +588,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="84">    <span class="n">on_startup</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">LifespanHook</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 </span><span data-line="85">    <span class="n">openapi_config</span><span class="p">:</span> <span class="n">OpenAPIConfig</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">DEFAULT_OPENAPI_CONFIG</span><span class="p">,</span>
 </span><span data-line="86">    <span class="n">opt</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="87">    <span class="n">parameters</span><span class="p">:</span> <span class="n">ParametersMap</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="87">    <span class="n">parameters</span><span class="p">:</span> <span class="n">Parameters</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 </span><span data-line="88">    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 </span><span data-line="89">    <span class="n">plugins</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">PluginProtocol</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 </span><span data-line="90">    <span class="n">lifespan</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="n">Litestar</span><span class="p">],</span> <span class="n">AbstractAsyncContextManager</span><span class="p">]</span> <span class="o">|</span> <span class="n">AbstractAsyncContextManager</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -702,8 +702,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="198"><span class="sd">        opt: A string keyed mapping of arbitrary values that can be accessed in :class:`Guards &lt;.types.Guard&gt;` or</span>
 </span><span data-line="199"><span class="sd">            wherever you have access to :class:`Request &lt;litestar.connection.request.Request&gt;` or</span>
 </span><span data-line="200"><span class="sd">            :class:`ASGI Scope &lt;.types.Scope&gt;`.</span>
-</span><span data-line="201"><span class="sd">        parameters: A mapping of :class:`Parameter &lt;.params.ParameterKwarg&gt;` definitions available to all application</span>
-</span><span data-line="202"><span class="sd">            paths.</span>
+</span><span data-line="201"><span class="sd">        parameters: A sequence of :class:`parameter &lt;.params.ParameterKwarg&gt;` definitions that each set ``name``, available to all</span>
+</span><span data-line="202"><span class="sd">            application paths. A mapping of them is deprecated.</span>
 </span><span data-line="203"><span class="sd">        path: A path fragment that is prefixed to all route handlers, controllers and routers associated</span>
 </span><span data-line="204"><span class="sd">            with the application instance.</span>
 </span><span data-line="205">
@@ -847,7 +847,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="340">    <span class="n">on_startup</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">LifespanHook</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 </span><span data-line="341">    <span class="n">openapi_config</span><span class="p">:</span> <span class="n">OpenAPIConfig</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">DEFAULT_OPENAPI_CONFIG</span><span class="p">,</span>
 </span><span data-line="342">    <span class="n">opt</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="343">    <span class="n">parameters</span><span class="p">:</span> <span class="n">ParametersMap</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="343">    <span class="n">parameters</span><span class="p">:</span> <span class="n">Parameters</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 </span><span data-line="344">    <span class="n">pdb_on_exception</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 </span><span data-line="345">    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 </span><span data-line="346">    <span class="n">plugins</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">PluginProtocol</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -959,8 +959,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="452"><span class="sd">        opt: A string keyed mapping of arbitrary values that can be accessed in :class:`Guards &lt;.types.Guard&gt;` or</span>
 </span><span data-line="453"><span class="sd">            wherever you have access to :class:`Request &lt;litestar.connection.request.Request&gt;` or</span>
 </span><span data-line="454"><span class="sd">            :class:`ASGI Scope &lt;.types.Scope&gt;`.</span>
-</span><span data-line="455"><span class="sd">        parameters: A mapping of :class:`Parameter &lt;.params.ParameterKwarg&gt;` definitions available to all application</span>
-</span><span data-line="456"><span class="sd">            paths.</span>
+</span><span data-line="455"><span class="sd">        parameters: A sequence of :class:`parameter &lt;.params.ParameterKwarg&gt;` definitions that each set ``name``, available to all</span>
+</span><span data-line="456"><span class="sd">            application paths. A mapping of them is deprecated.</span>
 </span><span data-line="457"><span class="sd">        path: A path fragment that is prefixed to all route handlers, controllers and routers associated</span>
 </span><span data-line="458"><span class="sd">            with the application instance.</span>
 </span><span data-line="459">

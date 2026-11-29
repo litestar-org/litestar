@@ -553,6 +553,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#litestar.types.Scopes"><code class="docutils literal notranslate"><span class="pre">Scopes</span></code></a></li>
 <li><a class="reference internal" href="#litestar.types.TypeEncodersMap"><code class="docutils literal notranslate"><span class="pre">TypeEncodersMap</span></code></a></li>
 <li><a class="reference internal" href="#litestar.types.TypeDecodersSequence"><code class="docutils literal notranslate"><span class="pre">TypeDecodersSequence</span></code></a></li>
+<li><a class="reference internal" href="#litestar.types.Parameters"><code class="docutils literal notranslate"><span class="pre">Parameters</span></code></a></li>
 <li><a class="reference internal" href="#litestar.types.ParametersMap"><code class="docutils literal notranslate"><span class="pre">ParametersMap</span></code></a></li>
 </ul>
 </li>
@@ -1318,6 +1319,12 @@ errors defaults to ‘strict’.</p>
 <dt class="sig sig-object py" id="litestar.types.TypeDecodersSequence">
 <span class="sig-prename descclassname"><span class="pre">litestar.types.</span></span><span class="sig-name descname"><span class="pre">TypeDecodersSequence</span></span><a class="headerlink" href="#litestar.types.TypeDecodersSequence" title="Link to this definition">¶</a></dt>
 <dd><p>alias of Sequence[tuple[Callable[[Any], bool], Callable[[Any, Any], Any]]]</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.types.Parameters">
+<span class="sig-prename descclassname"><span class="pre">litestar.types.</span></span><span class="sig-name descname"><span class="pre">Parameters</span></span><a class="headerlink" href="#litestar.types.Parameters" title="Link to this definition">¶</a></dt>
+<dd><p>alias of Union[Sequence[ParameterKwarg], ParametersMap]</p>
 </dd></dl>
 
 <dl class="py attribute">

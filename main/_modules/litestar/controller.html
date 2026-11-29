@@ -536,7 +536,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="34">        <span class="n">ExceptionHandlersMap</span><span class="p">,</span>
 </span><span data-line="35">        <span class="n">Guard</span><span class="p">,</span>
 </span><span data-line="36">        <span class="n">Middleware</span><span class="p">,</span>
-</span><span data-line="37">        <span class="n">ParametersMap</span><span class="p">,</span>
+</span><span data-line="37">        <span class="n">Parameters</span><span class="p">,</span>
 </span><span data-line="38">        <span class="n">ResponseCookies</span><span class="p">,</span>
 </span><span data-line="39">        <span class="n">TypeEncodersMap</span><span class="p">,</span>
 </span><span data-line="40">    <span class="p">)</span>
@@ -625,185 +625,187 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="121"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A string key mapping of arbitrary values that can be accessed in :class:`Guards &lt;.types.Guard&gt;` or wherever you</span>
 </span><span data-line="122"><span class="sd">    have access to :class:`Request &lt;.connection.Request&gt;` or :class:`ASGI Scope &lt;.types.Scope&gt;`.</span>
 </span><span data-line="123"><span class="sd">    &quot;&quot;&quot;</span>
-</span><span data-line="124">    <span class="n">parameters</span><span class="p">:</span> <span class="n">ParametersMap</span> <span class="o">|</span> <span class="kc">None</span>
-</span><span data-line="125"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A mapping of :class:`Parameter &lt;.params.ParameterKwarg&gt;` definitions available to all application paths.&quot;&quot;&quot;</span>
-</span><span data-line="126">    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="127"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A path fragment for the controller.</span>
-</span><span data-line="128">
-</span><span data-line="129"><span class="sd">    All route handlers under the controller will have the fragment appended to them. If not set it defaults to ``/``.</span>
-</span><span data-line="130"><span class="sd">    &quot;&quot;&quot;</span>
-</span><span data-line="131">    <span class="n">request_class</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">Request</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
-</span><span data-line="132"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A custom subclass of :class:`Request &lt;.connection.Request&gt;` to be used as the default request for all route</span>
-</span><span data-line="133"><span class="sd">    handlers under the controller.</span>
-</span><span data-line="134"><span class="sd">    &quot;&quot;&quot;</span>
-</span><span data-line="135">    <span class="n">request_max_body_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">EmptyType</span>
-</span><span data-line="136"><span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-</span><span data-line="137"><span class="sd">    Maximum allowed size of the request body in bytes. If this size is exceeded, a &#39;413 - Request Entity Too Large&#39;</span>
-</span><span data-line="138"><span class="sd">    error response is returned.&quot;&quot;&quot;</span>
-</span><span data-line="139">
-</span><span data-line="140">    <span class="n">response_class</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">Response</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
-</span><span data-line="141"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A custom subclass of :class:`Response &lt;.response.Response&gt;` to be used as the default response for all route</span>
-</span><span data-line="142"><span class="sd">    handlers under the controller.</span>
-</span><span data-line="143"><span class="sd">    &quot;&quot;&quot;</span>
-</span><span data-line="144">    <span class="n">response_cookies</span><span class="p">:</span> <span class="n">ResponseCookies</span> <span class="o">|</span> <span class="kc">None</span>
-</span><span data-line="145"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A list of :class:`Cookie &lt;.datastructures.Cookie&gt;` instances.&quot;&quot;&quot;</span>
-</span><span data-line="146">    <span class="n">response_headers</span><span class="p">:</span> <span class="n">ResponseHeaders</span> <span class="o">|</span> <span class="kc">None</span>
-</span><span data-line="147"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A string keyed dictionary mapping :class:`ResponseHeader &lt;.datastructures.ResponseHeader&gt;` instances.&quot;&quot;&quot;</span>
-</span><span data-line="148">    <span class="n">return_dto</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">AbstractDTO</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">EmptyType</span>
-</span><span data-line="149"><span class="w">    </span><span class="sd">&quot;&quot;&quot;:class:`AbstractDTO &lt;.dto.base_dto.AbstractDTO&gt;` to use for serializing outbound response</span>
-</span><span data-line="150"><span class="sd">    data.</span>
-</span><span data-line="151"><span class="sd">    &quot;&quot;&quot;</span>
-</span><span data-line="152">    <span class="n">tags</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
-</span><span data-line="153"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A sequence of string tags that will be appended to the schema of all route handlers under the controller.&quot;&quot;&quot;</span>
-</span><span data-line="154">    <span class="n">security</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">SecurityRequirement</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
-</span><span data-line="155"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A sequence of dictionaries that to the schema of all route handlers under the controller.&quot;&quot;&quot;</span>
-</span><span data-line="156">    <span class="n">signature_namespace</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
-</span><span data-line="157"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A mapping of names to types for use in forward reference resolution during signature modelling.&quot;&quot;&quot;</span>
-</span><span data-line="158">    <span class="n">signature_types</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span>
-</span><span data-line="159"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A sequence of types for use in forward reference resolution during signature modelling.</span>
-</span><span data-line="160">
-</span><span data-line="161"><span class="sd">    These types will be added to the signature namespace using their ``__name__`` attribute.</span>
-</span><span data-line="162"><span class="sd">    &quot;&quot;&quot;</span>
-</span><span data-line="163">    <span class="n">type_decoders</span><span class="p">:</span> <span class="n">TypeDecodersSequence</span> <span class="o">|</span> <span class="kc">None</span>
-</span><span data-line="164"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A sequence of tuples, each composed of a predicate testing for type identity and a msgspec hook for deserialization.&quot;&quot;&quot;</span>
-</span><span data-line="165">    <span class="n">type_encoders</span><span class="p">:</span> <span class="n">TypeEncodersMap</span> <span class="o">|</span> <span class="kc">None</span>
-</span><span data-line="166"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A mapping of types to callables that transform them into types supported for serialization.&quot;&quot;&quot;</span>
-</span><span data-line="167">    <span class="n">websocket_class</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">WebSocket</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
-</span><span data-line="168"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A custom subclass of :class:`WebSocket &lt;.connection.WebSocket&gt;` to be used as the default websocket for all route</span>
-</span><span data-line="169"><span class="sd">    handlers under the controller.</span>
-</span><span data-line="170"><span class="sd">    &quot;&quot;&quot;</span>
-</span><span data-line="171">
+</span><span data-line="124">    <span class="n">parameters</span><span class="p">:</span> <span class="n">Parameters</span> <span class="o">|</span> <span class="kc">None</span>
+</span><span data-line="125"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A sequence of :class:`parameter &lt;.params.ParameterKwarg&gt;` definitions that each set ``name``, available to all</span>
+</span><span data-line="126"><span class="sd">    application paths. A mapping of them is deprecated.</span>
+</span><span data-line="127"><span class="sd">    &quot;&quot;&quot;</span>
+</span><span data-line="128">    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="129"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A path fragment for the controller.</span>
+</span><span data-line="130">
+</span><span data-line="131"><span class="sd">    All route handlers under the controller will have the fragment appended to them. If not set it defaults to ``/``.</span>
+</span><span data-line="132"><span class="sd">    &quot;&quot;&quot;</span>
+</span><span data-line="133">    <span class="n">request_class</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">Request</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
+</span><span data-line="134"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A custom subclass of :class:`Request &lt;.connection.Request&gt;` to be used as the default request for all route</span>
+</span><span data-line="135"><span class="sd">    handlers under the controller.</span>
+</span><span data-line="136"><span class="sd">    &quot;&quot;&quot;</span>
+</span><span data-line="137">    <span class="n">request_max_body_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">EmptyType</span>
+</span><span data-line="138"><span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+</span><span data-line="139"><span class="sd">    Maximum allowed size of the request body in bytes. If this size is exceeded, a &#39;413 - Request Entity Too Large&#39;</span>
+</span><span data-line="140"><span class="sd">    error response is returned.&quot;&quot;&quot;</span>
+</span><span data-line="141">
+</span><span data-line="142">    <span class="n">response_class</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">Response</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
+</span><span data-line="143"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A custom subclass of :class:`Response &lt;.response.Response&gt;` to be used as the default response for all route</span>
+</span><span data-line="144"><span class="sd">    handlers under the controller.</span>
+</span><span data-line="145"><span class="sd">    &quot;&quot;&quot;</span>
+</span><span data-line="146">    <span class="n">response_cookies</span><span class="p">:</span> <span class="n">ResponseCookies</span> <span class="o">|</span> <span class="kc">None</span>
+</span><span data-line="147"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A list of :class:`Cookie &lt;.datastructures.Cookie&gt;` instances.&quot;&quot;&quot;</span>
+</span><span data-line="148">    <span class="n">response_headers</span><span class="p">:</span> <span class="n">ResponseHeaders</span> <span class="o">|</span> <span class="kc">None</span>
+</span><span data-line="149"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A string keyed dictionary mapping :class:`ResponseHeader &lt;.datastructures.ResponseHeader&gt;` instances.&quot;&quot;&quot;</span>
+</span><span data-line="150">    <span class="n">return_dto</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">AbstractDTO</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">EmptyType</span>
+</span><span data-line="151"><span class="w">    </span><span class="sd">&quot;&quot;&quot;:class:`AbstractDTO &lt;.dto.base_dto.AbstractDTO&gt;` to use for serializing outbound response</span>
+</span><span data-line="152"><span class="sd">    data.</span>
+</span><span data-line="153"><span class="sd">    &quot;&quot;&quot;</span>
+</span><span data-line="154">    <span class="n">tags</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
+</span><span data-line="155"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A sequence of string tags that will be appended to the schema of all route handlers under the controller.&quot;&quot;&quot;</span>
+</span><span data-line="156">    <span class="n">security</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">SecurityRequirement</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
+</span><span data-line="157"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A sequence of dictionaries that to the schema of all route handlers under the controller.&quot;&quot;&quot;</span>
+</span><span data-line="158">    <span class="n">signature_namespace</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
+</span><span data-line="159"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A mapping of names to types for use in forward reference resolution during signature modelling.&quot;&quot;&quot;</span>
+</span><span data-line="160">    <span class="n">signature_types</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span>
+</span><span data-line="161"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A sequence of types for use in forward reference resolution during signature modelling.</span>
+</span><span data-line="162">
+</span><span data-line="163"><span class="sd">    These types will be added to the signature namespace using their ``__name__`` attribute.</span>
+</span><span data-line="164"><span class="sd">    &quot;&quot;&quot;</span>
+</span><span data-line="165">    <span class="n">type_decoders</span><span class="p">:</span> <span class="n">TypeDecodersSequence</span> <span class="o">|</span> <span class="kc">None</span>
+</span><span data-line="166"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A sequence of tuples, each composed of a predicate testing for type identity and a msgspec hook for deserialization.&quot;&quot;&quot;</span>
+</span><span data-line="167">    <span class="n">type_encoders</span><span class="p">:</span> <span class="n">TypeEncodersMap</span> <span class="o">|</span> <span class="kc">None</span>
+</span><span data-line="168"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A mapping of types to callables that transform them into types supported for serialization.&quot;&quot;&quot;</span>
+</span><span data-line="169">    <span class="n">websocket_class</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">WebSocket</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
+</span><span data-line="170"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A custom subclass of :class:`WebSocket &lt;.connection.WebSocket&gt;` to be used as the default websocket for all route</span>
+</span><span data-line="171"><span class="sd">    handlers under the controller.</span>
+</span><span data-line="172"><span class="sd">    &quot;&quot;&quot;</span>
+</span><span data-line="173">
 <div class="viewcode-block" id="Controller.__init__">
 <a class="viewcode-back" href="../../reference/controller.html#litestar.controller.Controller.__init__">[docs]</a>
-</span><span data-line="172">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="173"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Initialize a controller.</span>
-</span><span data-line="174">
-</span><span data-line="175"><span class="sd">        Should only be called by routers as part of controller registration.</span>
-</span><span data-line="176"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="177">        <span class="c1"># Since functions set on classes are bound, we need replace the bound instance with the class version</span>
-</span><span data-line="178">        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;after_request&quot;</span><span class="p">,</span> <span class="s2">&quot;after_response&quot;</span><span class="p">,</span> <span class="s2">&quot;before_request&quot;</span><span class="p">):</span>
-</span><span data-line="179">            <span class="n">cls_value</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">),</span> <span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-</span><span data-line="180">            <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">cls_value</span><span class="p">):</span>
-</span><span data-line="181">                <span class="nb">setattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">cls_value</span><span class="p">)</span>
-</span><span data-line="182">
-</span><span data-line="183">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;dto&quot;</span><span class="p">):</span>
-</span><span data-line="184">            <span class="bp">self</span><span class="o">.</span><span class="n">dto</span> <span class="o">=</span> <span class="n">Empty</span>
-</span><span data-line="185">
-</span><span data-line="186">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;return_dto&quot;</span><span class="p">):</span>
-</span><span data-line="187">            <span class="bp">self</span><span class="o">.</span><span class="n">return_dto</span> <span class="o">=</span> <span class="n">Empty</span>
-</span><span data-line="188">
-</span><span data-line="189">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;include_in_schema&quot;</span><span class="p">):</span>
-</span><span data-line="190">            <span class="bp">self</span><span class="o">.</span><span class="n">include_in_schema</span> <span class="o">=</span> <span class="n">Empty</span>
-</span><span data-line="191">
-</span><span data-line="192">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;request_max_body_size&quot;</span><span class="p">):</span>
-</span><span data-line="193">            <span class="bp">self</span><span class="o">.</span><span class="n">request_max_body_size</span> <span class="o">=</span> <span class="n">Empty</span>
-</span><span data-line="194">
-</span><span data-line="195">        <span class="bp">self</span><span class="o">.</span><span class="n">signature_namespace</span> <span class="o">=</span> <span class="n">add_types_to_signature_namespace</span><span class="p">(</span>
-</span><span data-line="196">            <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;signature_types&quot;</span><span class="p">,</span> <span class="p">[]),</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;signature_namespace&quot;</span><span class="p">,</span> <span class="p">{})</span>
-</span><span data-line="197">        <span class="p">)</span>
-</span><span data-line="198">
-</span><span data-line="199">        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__slots__</span><span class="p">:</span>
-</span><span data-line="200">            <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
-</span><span data-line="201">                <span class="nb">setattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-</span><span data-line="202">
-</span><span data-line="203">        <span class="bp">self</span><span class="o">.</span><span class="n">response_cookies</span> <span class="o">=</span> <span class="n">narrow_response_cookies</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">response_cookies</span><span class="p">)</span>
-</span><span data-line="204">        <span class="bp">self</span><span class="o">.</span><span class="n">response_headers</span> <span class="o">=</span> <span class="n">narrow_response_headers</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">response_headers</span><span class="p">)</span>
-</span><span data-line="205">        <span class="bp">self</span><span class="o">.</span><span class="n">path</span> <span class="o">=</span> <span class="n">normalize_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">path</span> <span class="ow">or</span> <span class="s2">&quot;/&quot;</span><span class="p">)</span></div>
+</span><span data-line="174">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="175"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Initialize a controller.</span>
+</span><span data-line="176">
+</span><span data-line="177"><span class="sd">        Should only be called by routers as part of controller registration.</span>
+</span><span data-line="178"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="179">        <span class="c1"># Since functions set on classes are bound, we need replace the bound instance with the class version</span>
+</span><span data-line="180">        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;after_request&quot;</span><span class="p">,</span> <span class="s2">&quot;after_response&quot;</span><span class="p">,</span> <span class="s2">&quot;before_request&quot;</span><span class="p">):</span>
+</span><span data-line="181">            <span class="n">cls_value</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">),</span> <span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="182">            <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">cls_value</span><span class="p">):</span>
+</span><span data-line="183">                <span class="nb">setattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">cls_value</span><span class="p">)</span>
+</span><span data-line="184">
+</span><span data-line="185">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;dto&quot;</span><span class="p">):</span>
+</span><span data-line="186">            <span class="bp">self</span><span class="o">.</span><span class="n">dto</span> <span class="o">=</span> <span class="n">Empty</span>
+</span><span data-line="187">
+</span><span data-line="188">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;return_dto&quot;</span><span class="p">):</span>
+</span><span data-line="189">            <span class="bp">self</span><span class="o">.</span><span class="n">return_dto</span> <span class="o">=</span> <span class="n">Empty</span>
+</span><span data-line="190">
+</span><span data-line="191">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;include_in_schema&quot;</span><span class="p">):</span>
+</span><span data-line="192">            <span class="bp">self</span><span class="o">.</span><span class="n">include_in_schema</span> <span class="o">=</span> <span class="n">Empty</span>
+</span><span data-line="193">
+</span><span data-line="194">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;request_max_body_size&quot;</span><span class="p">):</span>
+</span><span data-line="195">            <span class="bp">self</span><span class="o">.</span><span class="n">request_max_body_size</span> <span class="o">=</span> <span class="n">Empty</span>
+</span><span data-line="196">
+</span><span data-line="197">        <span class="bp">self</span><span class="o">.</span><span class="n">signature_namespace</span> <span class="o">=</span> <span class="n">add_types_to_signature_namespace</span><span class="p">(</span>
+</span><span data-line="198">            <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;signature_types&quot;</span><span class="p">,</span> <span class="p">[]),</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;signature_namespace&quot;</span><span class="p">,</span> <span class="p">{})</span>
+</span><span data-line="199">        <span class="p">)</span>
+</span><span data-line="200">
+</span><span data-line="201">        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__slots__</span><span class="p">:</span>
+</span><span data-line="202">            <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
+</span><span data-line="203">                <span class="nb">setattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="204">
+</span><span data-line="205">        <span class="bp">self</span><span class="o">.</span><span class="n">response_cookies</span> <span class="o">=</span> <span class="n">narrow_response_cookies</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">response_cookies</span><span class="p">)</span>
+</span><span data-line="206">        <span class="bp">self</span><span class="o">.</span><span class="n">response_headers</span> <span class="o">=</span> <span class="n">narrow_response_headers</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">response_headers</span><span class="p">)</span>
+</span><span data-line="207">        <span class="bp">self</span><span class="o">.</span><span class="n">path</span> <span class="o">=</span> <span class="n">normalize_path</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">path</span> <span class="ow">or</span> <span class="s2">&quot;/&quot;</span><span class="p">)</span></div>
 
-</span><span data-line="206">
-</span><span data-line="207">    <span class="k">def</span><span class="w"> </span><span class="nf">as_router</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Router</span><span class="p">:</span>
-</span><span data-line="208">        <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.router</span><span class="w"> </span><span class="kn">import</span> <span class="n">Router</span>
-</span><span data-line="209">
-</span><span data-line="210">        <span class="k">return</span> <span class="n">Router</span><span class="p">(</span>
-</span><span data-line="211">            <span class="n">path</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="p">,</span>
-</span><span data-line="212">            <span class="n">route_handlers</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">get_route_handlers</span><span class="p">(),</span>  <span class="c1"># type: ignore[arg-type]</span>
-</span><span data-line="213">            <span class="n">after_request</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">after_request</span><span class="p">,</span>
-</span><span data-line="214">            <span class="n">after_response</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">after_response</span><span class="p">,</span>
-</span><span data-line="215">            <span class="n">before_request</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">before_request</span><span class="p">,</span>
-</span><span data-line="216">            <span class="n">cache_control</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">cache_control</span><span class="p">,</span>
-</span><span data-line="217">            <span class="n">dependencies</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">dependencies</span><span class="p">,</span>
-</span><span data-line="218">            <span class="n">dto</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">dto</span><span class="p">,</span>
-</span><span data-line="219">            <span class="n">etag</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">etag</span><span class="p">,</span>
-</span><span data-line="220">            <span class="n">exception_handlers</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">exception_handlers</span><span class="p">,</span>
-</span><span data-line="221">            <span class="n">guards</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">guards</span><span class="p">,</span>
-</span><span data-line="222">            <span class="n">include_in_schema</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">include_in_schema</span><span class="p">,</span>
-</span><span data-line="223">            <span class="n">middleware</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">middleware</span><span class="p">,</span>
-</span><span data-line="224">            <span class="n">opt</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">opt</span><span class="p">,</span>
-</span><span data-line="225">            <span class="n">parameters</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">,</span>
-</span><span data-line="226">            <span class="n">request_class</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">request_class</span><span class="p">,</span>
-</span><span data-line="227">            <span class="n">response_class</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">response_class</span><span class="p">,</span>
-</span><span data-line="228">            <span class="n">response_cookies</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">response_cookies</span><span class="p">,</span>
-</span><span data-line="229">            <span class="n">response_headers</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">response_headers</span><span class="p">,</span>
-</span><span data-line="230">            <span class="n">return_dto</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">return_dto</span><span class="p">,</span>
-</span><span data-line="231">            <span class="n">security</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">security</span><span class="p">,</span>
-</span><span data-line="232">            <span class="n">signature_types</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">signature_types</span><span class="p">,</span>
-</span><span data-line="233">            <span class="n">signature_namespace</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">signature_namespace</span><span class="p">,</span>
-</span><span data-line="234">            <span class="n">tags</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">tags</span><span class="p">,</span>
-</span><span data-line="235">            <span class="n">type_encoders</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">type_encoders</span><span class="p">,</span>
-</span><span data-line="236">            <span class="n">type_decoders</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">type_decoders</span><span class="p">,</span>
-</span><span data-line="237">            <span class="n">websocket_class</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">websocket_class</span><span class="p">,</span>
-</span><span data-line="238">            <span class="n">request_max_body_size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">request_max_body_size</span><span class="p">,</span>
-</span><span data-line="239">        <span class="p">)</span>
-</span><span data-line="240">
+</span><span data-line="208">
+</span><span data-line="209">    <span class="k">def</span><span class="w"> </span><span class="nf">as_router</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Router</span><span class="p">:</span>
+</span><span data-line="210">        <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.router</span><span class="w"> </span><span class="kn">import</span> <span class="n">Router</span>
+</span><span data-line="211">
+</span><span data-line="212">        <span class="k">return</span> <span class="n">Router</span><span class="p">(</span>
+</span><span data-line="213">            <span class="n">path</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">path</span><span class="p">,</span>
+</span><span data-line="214">            <span class="n">route_handlers</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">get_route_handlers</span><span class="p">(),</span>  <span class="c1"># type: ignore[arg-type]</span>
+</span><span data-line="215">            <span class="n">after_request</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">after_request</span><span class="p">,</span>
+</span><span data-line="216">            <span class="n">after_response</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">after_response</span><span class="p">,</span>
+</span><span data-line="217">            <span class="n">before_request</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">before_request</span><span class="p">,</span>
+</span><span data-line="218">            <span class="n">cache_control</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">cache_control</span><span class="p">,</span>
+</span><span data-line="219">            <span class="n">dependencies</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">dependencies</span><span class="p">,</span>
+</span><span data-line="220">            <span class="n">dto</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">dto</span><span class="p">,</span>
+</span><span data-line="221">            <span class="n">etag</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">etag</span><span class="p">,</span>
+</span><span data-line="222">            <span class="n">exception_handlers</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">exception_handlers</span><span class="p">,</span>
+</span><span data-line="223">            <span class="n">guards</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">guards</span><span class="p">,</span>
+</span><span data-line="224">            <span class="n">include_in_schema</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">include_in_schema</span><span class="p">,</span>
+</span><span data-line="225">            <span class="n">middleware</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">middleware</span><span class="p">,</span>
+</span><span data-line="226">            <span class="n">opt</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">opt</span><span class="p">,</span>
+</span><span data-line="227">            <span class="n">parameters</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">,</span>
+</span><span data-line="228">            <span class="n">request_class</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">request_class</span><span class="p">,</span>
+</span><span data-line="229">            <span class="n">response_class</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">response_class</span><span class="p">,</span>
+</span><span data-line="230">            <span class="n">response_cookies</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">response_cookies</span><span class="p">,</span>
+</span><span data-line="231">            <span class="n">response_headers</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">response_headers</span><span class="p">,</span>
+</span><span data-line="232">            <span class="n">return_dto</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">return_dto</span><span class="p">,</span>
+</span><span data-line="233">            <span class="n">security</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">security</span><span class="p">,</span>
+</span><span data-line="234">            <span class="n">signature_types</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">signature_types</span><span class="p">,</span>
+</span><span data-line="235">            <span class="n">signature_namespace</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">signature_namespace</span><span class="p">,</span>
+</span><span data-line="236">            <span class="n">tags</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">tags</span><span class="p">,</span>
+</span><span data-line="237">            <span class="n">type_encoders</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">type_encoders</span><span class="p">,</span>
+</span><span data-line="238">            <span class="n">type_decoders</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">type_decoders</span><span class="p">,</span>
+</span><span data-line="239">            <span class="n">websocket_class</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">websocket_class</span><span class="p">,</span>
+</span><span data-line="240">            <span class="n">request_max_body_size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">request_max_body_size</span><span class="p">,</span>
+</span><span data-line="241">        <span class="p">)</span>
+</span><span data-line="242">
 <div class="viewcode-block" id="Controller.get_route_handlers">
 <a class="viewcode-back" href="../../reference/controller.html#litestar.controller.Controller.get_route_handlers">[docs]</a>
-</span><span data-line="241">    <span class="k">def</span><span class="w"> </span><span class="nf">get_route_handlers</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">BaseRouteHandler</span><span class="p">]:</span>
-</span><span data-line="242"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Get a controller&#39;s route handlers</span>
-</span><span data-line="243">
-</span><span data-line="244"><span class="sd">        Returns:</span>
-</span><span data-line="245"><span class="sd">            A list containing a copy of the route handlers defined on the controller</span>
-</span><span data-line="246"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="247">
-</span><span data-line="248">        <span class="n">route_handlers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">BaseRouteHandler</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="249">        <span class="n">controller_names</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="nb">dir</span><span class="p">(</span><span class="n">Controller</span><span class="p">))</span>
-</span><span data-line="250">        <span class="n">self_handlers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">BaseRouteHandler</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="251">            <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
-</span><span data-line="252">            <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">dir</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
-</span><span data-line="253">            <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">controller_names</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">),</span> <span class="n">BaseRouteHandler</span><span class="p">)</span>
-</span><span data-line="254">        <span class="p">]</span>
-</span><span data-line="255">        <span class="n">self_handlers</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="n">attrgetter</span><span class="p">(</span><span class="s2">&quot;handler_id&quot;</span><span class="p">))</span>
-</span><span data-line="256">        <span class="k">for</span> <span class="n">self_handler</span> <span class="ow">in</span> <span class="n">self_handlers</span><span class="p">:</span>
-</span><span data-line="257">            <span class="c1"># at the point we get a reference to the handler function, it&#39;s unbound, so</span>
-</span><span data-line="258">            <span class="c1"># we replace it with a regular bound method here</span>
-</span><span data-line="259">            <span class="n">route_handlers</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">self_handler</span><span class="o">.</span><span class="n">_with_changes</span><span class="p">(</span><span class="n">fn</span><span class="o">=</span><span class="n">types</span><span class="o">.</span><span class="n">MethodType</span><span class="p">(</span><span class="n">self_handler</span><span class="o">.</span><span class="n">fn</span><span class="p">,</span> <span class="bp">self</span><span class="p">)))</span>
-</span><span data-line="260">
-</span><span data-line="261">        <span class="bp">self</span><span class="o">.</span><span class="n">validate_route_handlers</span><span class="p">(</span><span class="n">route_handlers</span><span class="o">=</span><span class="n">route_handlers</span><span class="p">)</span>
+</span><span data-line="243">    <span class="k">def</span><span class="w"> </span><span class="nf">get_route_handlers</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">BaseRouteHandler</span><span class="p">]:</span>
+</span><span data-line="244"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Get a controller&#39;s route handlers</span>
+</span><span data-line="245">
+</span><span data-line="246"><span class="sd">        Returns:</span>
+</span><span data-line="247"><span class="sd">            A list containing a copy of the route handlers defined on the controller</span>
+</span><span data-line="248"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="249">
+</span><span data-line="250">        <span class="n">route_handlers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">BaseRouteHandler</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="251">        <span class="n">controller_names</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="nb">dir</span><span class="p">(</span><span class="n">Controller</span><span class="p">))</span>
+</span><span data-line="252">        <span class="n">self_handlers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">BaseRouteHandler</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="253">            <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+</span><span data-line="254">            <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">dir</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+</span><span data-line="255">            <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">controller_names</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">),</span> <span class="n">BaseRouteHandler</span><span class="p">)</span>
+</span><span data-line="256">        <span class="p">]</span>
+</span><span data-line="257">        <span class="n">self_handlers</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="n">attrgetter</span><span class="p">(</span><span class="s2">&quot;handler_id&quot;</span><span class="p">))</span>
+</span><span data-line="258">        <span class="k">for</span> <span class="n">self_handler</span> <span class="ow">in</span> <span class="n">self_handlers</span><span class="p">:</span>
+</span><span data-line="259">            <span class="c1"># at the point we get a reference to the handler function, it&#39;s unbound, so</span>
+</span><span data-line="260">            <span class="c1"># we replace it with a regular bound method here</span>
+</span><span data-line="261">            <span class="n">route_handlers</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">self_handler</span><span class="o">.</span><span class="n">_with_changes</span><span class="p">(</span><span class="n">fn</span><span class="o">=</span><span class="n">types</span><span class="o">.</span><span class="n">MethodType</span><span class="p">(</span><span class="n">self_handler</span><span class="o">.</span><span class="n">fn</span><span class="p">,</span> <span class="bp">self</span><span class="p">)))</span>
 </span><span data-line="262">
-</span><span data-line="263">        <span class="k">return</span> <span class="n">route_handlers</span></div>
-
+</span><span data-line="263">        <span class="bp">self</span><span class="o">.</span><span class="n">validate_route_handlers</span><span class="p">(</span><span class="n">route_handlers</span><span class="o">=</span><span class="n">route_handlers</span><span class="p">)</span>
 </span><span data-line="264">
+</span><span data-line="265">        <span class="k">return</span> <span class="n">route_handlers</span></div>
+
+</span><span data-line="266">
 <div class="viewcode-block" id="Controller.validate_route_handlers">
 <a class="viewcode-back" href="../../reference/controller.html#litestar.controller.Controller.validate_route_handlers">[docs]</a>
-</span><span data-line="265">    <span class="k">def</span><span class="w"> </span><span class="nf">validate_route_handlers</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">route_handlers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">BaseRouteHandler</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="266"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Validate that the combination of path and decorator method or type are unique on the controller.</span>
-</span><span data-line="267">
-</span><span data-line="268"><span class="sd">        Args:</span>
-</span><span data-line="269"><span class="sd">            route_handlers: The controller&#39;s route handlers.</span>
-</span><span data-line="270">
-</span><span data-line="271"><span class="sd">        Raises:</span>
-</span><span data-line="272"><span class="sd">            ImproperlyConfiguredException</span>
-</span><span data-line="273">
-</span><span data-line="274"><span class="sd">        Returns:</span>
-</span><span data-line="275"><span class="sd">            None</span>
-</span><span data-line="276"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="277">        <span class="n">paths</span><span class="p">:</span> <span class="n">defaultdict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">set</span><span class="p">)</span>
-</span><span data-line="278">
-</span><span data-line="279">        <span class="k">for</span> <span class="n">route_handler</span> <span class="ow">in</span> <span class="n">route_handlers</span><span class="p">:</span>
-</span><span data-line="280">            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">route_handler</span><span class="p">,</span> <span class="n">HTTPRouteHandler</span><span class="p">):</span>
-</span><span data-line="281">                <span class="n">methods</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="s2">&quot;set[str]&quot;</span><span class="p">,</span> <span class="n">route_handler</span><span class="o">.</span><span class="n">http_methods</span><span class="p">)</span>
-</span><span data-line="282">            <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">route_handler</span><span class="p">,</span> <span class="n">WebsocketRouteHandler</span><span class="p">):</span>
-</span><span data-line="283">                <span class="n">methods</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;websocket&quot;</span><span class="p">}</span>
-</span><span data-line="284">            <span class="k">else</span><span class="p">:</span>
-</span><span data-line="285">                <span class="n">methods</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;asgi&quot;</span><span class="p">}</span>
-</span><span data-line="286">
-</span><span data-line="287">            <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">route_handler</span><span class="o">.</span><span class="n">paths</span><span class="p">:</span>
-</span><span data-line="288">                <span class="k">if</span> <span class="p">(</span><span class="n">entry</span> <span class="o">:=</span> <span class="n">paths</span><span class="p">[</span><span class="n">path</span><span class="p">])</span> <span class="ow">and</span> <span class="p">(</span><span class="n">intersection</span> <span class="o">:=</span> <span class="n">entry</span><span class="o">.</span><span class="n">intersection</span><span class="p">(</span><span class="n">methods</span><span class="p">)):</span>
-</span><span data-line="289">                    <span class="k">raise</span> <span class="n">ImproperlyConfiguredException</span><span class="p">(</span>
-</span><span data-line="290">                        <span class="sa">f</span><span class="s2">&quot;the combination of path and method must be unique in a controller - &quot;</span>
-</span><span data-line="291">                        <span class="sa">f</span><span class="s2">&quot;the following methods </span><span class="si">{</span><span class="s1">&#39;&#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">intersection</span><span class="p">)</span><span class="si">}</span><span class="s2"> for </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> &quot;</span>
-</span><span data-line="292">                        <span class="sa">f</span><span class="s2">&quot;controller path </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> are not unique&quot;</span>
-</span><span data-line="293">                    <span class="p">)</span>
-</span><span data-line="294">                <span class="n">paths</span><span class="p">[</span><span class="n">path</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">methods</span><span class="p">)</span></div>
+</span><span data-line="267">    <span class="k">def</span><span class="w"> </span><span class="nf">validate_route_handlers</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">route_handlers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">BaseRouteHandler</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="268"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Validate that the combination of path and decorator method or type are unique on the controller.</span>
+</span><span data-line="269">
+</span><span data-line="270"><span class="sd">        Args:</span>
+</span><span data-line="271"><span class="sd">            route_handlers: The controller&#39;s route handlers.</span>
+</span><span data-line="272">
+</span><span data-line="273"><span class="sd">        Raises:</span>
+</span><span data-line="274"><span class="sd">            ImproperlyConfiguredException</span>
+</span><span data-line="275">
+</span><span data-line="276"><span class="sd">        Returns:</span>
+</span><span data-line="277"><span class="sd">            None</span>
+</span><span data-line="278"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="279">        <span class="n">paths</span><span class="p">:</span> <span class="n">defaultdict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">set</span><span class="p">)</span>
+</span><span data-line="280">
+</span><span data-line="281">        <span class="k">for</span> <span class="n">route_handler</span> <span class="ow">in</span> <span class="n">route_handlers</span><span class="p">:</span>
+</span><span data-line="282">            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">route_handler</span><span class="p">,</span> <span class="n">HTTPRouteHandler</span><span class="p">):</span>
+</span><span data-line="283">                <span class="n">methods</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="s2">&quot;set[str]&quot;</span><span class="p">,</span> <span class="n">route_handler</span><span class="o">.</span><span class="n">http_methods</span><span class="p">)</span>
+</span><span data-line="284">            <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">route_handler</span><span class="p">,</span> <span class="n">WebsocketRouteHandler</span><span class="p">):</span>
+</span><span data-line="285">                <span class="n">methods</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;websocket&quot;</span><span class="p">}</span>
+</span><span data-line="286">            <span class="k">else</span><span class="p">:</span>
+</span><span data-line="287">                <span class="n">methods</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;asgi&quot;</span><span class="p">}</span>
+</span><span data-line="288">
+</span><span data-line="289">            <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">route_handler</span><span class="o">.</span><span class="n">paths</span><span class="p">:</span>
+</span><span data-line="290">                <span class="k">if</span> <span class="p">(</span><span class="n">entry</span> <span class="o">:=</span> <span class="n">paths</span><span class="p">[</span><span class="n">path</span><span class="p">])</span> <span class="ow">and</span> <span class="p">(</span><span class="n">intersection</span> <span class="o">:=</span> <span class="n">entry</span><span class="o">.</span><span class="n">intersection</span><span class="p">(</span><span class="n">methods</span><span class="p">)):</span>
+</span><span data-line="291">                    <span class="k">raise</span> <span class="n">ImproperlyConfiguredException</span><span class="p">(</span>
+</span><span data-line="292">                        <span class="sa">f</span><span class="s2">&quot;the combination of path and method must be unique in a controller - &quot;</span>
+</span><span data-line="293">                        <span class="sa">f</span><span class="s2">&quot;the following methods </span><span class="si">{</span><span class="s1">&#39;&#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">intersection</span><span class="p">)</span><span class="si">}</span><span class="s2"> for </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> &quot;</span>
+</span><span data-line="294">                        <span class="sa">f</span><span class="s2">&quot;controller path </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> are not unique&quot;</span>
+</span><span data-line="295">                    <span class="p">)</span>
+</span><span data-line="296">                <span class="n">paths</span><span class="p">[</span><span class="n">path</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">methods</span><span class="p">)</span></div>
 </div>
 
 </span></pre></div>
