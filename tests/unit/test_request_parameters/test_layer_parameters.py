@@ -167,13 +167,69 @@ def test_provider_replacing_sequence_parameter_handler_binds_raises() -> None:
     )
 
 
-def test_sequence_parameter_of_closer_layer_replaces_outer() -> None:
-    @get("/")
+@pytest.mark.parametrize(
+    "app_parameters, router_parameters, handler_parameters",
+    [
+        pytest.param(
+            None,
+            [QueryParameter(name="limit", annotation=int, lt=50)],
+            [QueryParameter(name="limit", annotation=int, lt=100)],
+            id="sequence-under-sequence",
+        ),
+        pytest.param(
+            None,
+            {"limit": QueryParameter(annotation=int, lt=50)},
+            {"limit": QueryParameter(annotation=int, lt=100)},
+            id="mapping-under-mapping",
+        ),
+        pytest.param(
+            None,
+            {"limit": QueryParameter(annotation=int, lt=50)},
+            [QueryParameter(name="limit", annotation=int, lt=100)],
+            id="sequence-under-mapping",
+        ),
+        pytest.param(
+            None,
+            [QueryParameter(name="limit", annotation=int, lt=50)],
+            {"limit": QueryParameter(annotation=int, lt=100)},
+            id="mapping-under-sequence",
+        ),
+        pytest.param(
+            None,
+            {"size": QueryParameter(name="limit", annotation=int, lt=50)},
+            [QueryParameter(name="limit", annotation=int, lt=100)],
+            id="sequence-under-mapping-of-other-key",
+        ),
+        pytest.param(
+            None,
+            [QueryParameter(name="limit", annotation=int, lt=50)],
+            {"size": QueryParameter(name="limit", annotation=int, lt=100)},
+            id="mapping-of-other-key-under-sequence",
+        ),
+        # what the router's parameter replaces stays replaced under the handler's
+        pytest.param(
+            {"size": QueryParameter(annotation=int, lt=10)},
+            {"size": QueryParameter(name="limit", annotation=int, lt=50)},
+            [QueryParameter(name="limit", annotation=int, lt=100)],
+            id="sequence-under-mapping-under-mapping",
+        ),
+        pytest.param(
+            {"limit": QueryParameter(annotation=int, lt=10)},
+            [QueryParameter(name="limit", annotation=int, lt=50)],
+            {"size": QueryParameter(name="limit", annotation=int, lt=100)},
+            id="mapping-under-sequence-under-mapping",
+        ),
+    ],
+)
+def test_parameter_of_closer_layer_replaces_outer(
+    app_parameters: Any, router_parameters: Any, handler_parameters: Any
+) -> None:
+    @get("/", parameters=handler_parameters)
     async def handler() -> None:
         return None
 
-    router = Router("/", route_handlers=[handler], parameters=[QueryParameter(name="limit", annotation=int, lt=100)])
-    app = Litestar([router], parameters=[QueryParameter(name="limit", annotation=int, lt=50)], openapi_config=None)
+    router = Router("/", route_handlers=[handler], parameters=router_parameters)
+    app = Litestar([router], parameters=app_parameters, openapi_config=None)
     with TestClient(app) as client:
         assert client.get("/?limit=75").status_code == 200
         assert client.get("/?limit=100").status_code == 400
@@ -192,18 +248,6 @@ def test_sequence_header_parameter_of_closer_layer_replaces_outer_named_in_other
         assert client.get("/", headers={"X-Token": "ab"}).status_code == 200
 
 
-def test_mapping_parameter_of_closer_layer_replaces_outer() -> None:
-    @get("/")
-    async def handler() -> None:
-        return None
-
-    router = Router("/", route_handlers=[handler], parameters={"limit": QueryParameter(annotation=int, lt=100)})
-    app = Litestar([router], parameters={"limit": QueryParameter(annotation=int, lt=50)}, openapi_config=None)
-    with TestClient(app) as client:
-        assert client.get("/?limit=75").status_code == 200
-        assert client.get("/?limit=100").status_code == 400
-
-
 def test_layers_in_both_forms() -> None:
     @get("/")
     async def handler(limit: FromQuery[int], page: FromQuery[int]) -> dict:
@@ -215,36 +259,6 @@ def test_layers_in_both_forms() -> None:
         assert client.get("/?limit=99&page=1").json() == {"limit": 99, "page": 1}
         assert client.get("/?limit=100&page=1").status_code == 400
         assert client.get("/?limit=99&page=0").status_code == 400
-
-
-def test_mapping_and_sequence_parameter_declaring_differently_raises() -> None:
-    @get("/")
-    async def handler() -> None:
-        return None
-
-    router = Router("/", route_handlers=[handler], parameters=[QueryParameter(name="limit", annotation=int, lt=50)])
-
-    with pytest.raises(ImproperlyConfiguredException) as exc_info:
-        Litestar([router], parameters={"limit": QueryParameter(annotation=int, lt=100)}, openapi_config=None)
-    assert exc_info.value.detail == (
-        "[paths='/', handler='handler'] layer parameter 'limit' and layer parameter 'limit' declare the query "
-        "parameter 'limit' differently: lt 100 and lt 50"
-    )
-
-
-def test_mapping_and_sequence_parameter_declaring_differently_bound_by_key_raises() -> None:
-    @get("/")
-    async def handler(limit: FromQuery[int]) -> None:
-        return None
-
-    router = Router("/", route_handlers=[handler], parameters=[QueryParameter(name="limit", annotation=int, lt=50)])
-
-    with pytest.raises(ImproperlyConfiguredException) as exc_info:
-        Litestar([router], parameters={"limit": QueryParameter(annotation=int, lt=100)}, openapi_config=None)
-    assert exc_info.value.detail == (
-        "[paths='/', handler='handler'] layer parameter 'limit' and layer parameter 'limit' declare the query "
-        "parameter 'limit' differently: lt 100 and lt 50"
-    )
 
 
 def test_parameter_under_mapping_key_and_sequence_name_binds_mapping_parameter() -> None:
