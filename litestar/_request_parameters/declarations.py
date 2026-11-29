@@ -155,8 +155,9 @@ def _bound_layer_parameter(
     marker, keyed = parameter.marker, layer_parameters.keyed.get(name)
     if keyed is not None and keyed.param_type is parameter.param_type and marker == type(marker)():
         return keyed
-    if dataclasses.replace(marker, name=None) == type(marker)():
-        return layer_parameters.named.get(parameter.key)
+    named = layer_parameters.named.get(parameter.key)
+    if named is not None and dataclasses.replace(marker, name=None) == type(marker)():
+        return named
     return None
 
 
@@ -177,6 +178,8 @@ def apply_layer_parameters(signature: ParsedSignature, layer_parameters: LayerPa
         signature: The signature of a callable
         layer_parameters: The layer parameters
     """
+    if not (layer_parameters.keyed or layer_parameters.named):
+        return signature
     bound = {
         name: FieldDefinition.from_kwarg(
             annotation=field.raw, name=name, default=field.default, kwarg_definition=layer_parameter.marker
@@ -198,6 +201,8 @@ def _kept_layer_parameters(
     :func:`apply_layer_parameters`. If it does not bind it, it also replaces the layer parameter
     given in a sequence that declares the same request parameter, unless it binds that one.
     """
+    if not (layer_parameters.keyed or layer_parameters.named):
+        return []
     keyed, named = dict(layer_parameters.keyed), dict(layer_parameters.named)
     for parameter in request_parameters:
         marker, name = parameter.marker, parameter.parameter_name
