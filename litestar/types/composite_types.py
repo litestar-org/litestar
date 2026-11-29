@@ -13,6 +13,7 @@ __all__ = (
     "ExceptionHandlersMap",
     "Middleware",
     "MiddlewareFactory",
+    "Parameters",
     "ParametersMap",
     "PathType",
     "ResponseCookies",
@@ -43,6 +44,7 @@ ExceptionHandlersMap: TypeAlias = "MutableMapping[Union[int, type[Exception]], E
 Middleware: TypeAlias = Callable[..., "ASGIApp"]
 MiddlewareFactory: TypeAlias = Callable[..., Middleware]
 ParametersMap: TypeAlias = "Mapping[str, ParameterKwarg]"
+Parameters: TypeAlias = "Union[Sequence[ParameterKwarg], ParametersMap]"
 PathType: TypeAlias = "Union[Path, PathLike, str]"
 ResponseCookies: TypeAlias = "Union[Sequence[Cookie], Mapping[str, str]]"
 ResponseHeaders: TypeAlias = "Union[Sequence[ResponseHeader], Mapping[str, str]]"
