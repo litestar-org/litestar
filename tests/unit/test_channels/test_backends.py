@@ -308,6 +308,22 @@ async def test_redis_stream_backend_shutdown_forgets_channels(redis_client: Redi
 
 
 @pytest.mark.xdist_group("redis")
+async def test_redis_stream_backend_subscribe_error_without_subscribed_channels(
+    redis_client: Redis, mocker: MockerFixture
+) -> None:
+    backend = RedisChannelsStreamBackend(redis=redis_client, history=10)
+    mocker.patch.object(redis_client, "xrevrange", new=AsyncMock(side_effect=ValueError("redis down")))
+
+    with pytest.raises(ValueError, match="redis down"):
+        await backend.subscribe(["foo"])
+
+    next_event = asyncio.create_task(anext(backend.stream_events()))
+    await asyncio.sleep(0.01)
+    assert not next_event.done()
+    next_event.cancel()
+
+
+@pytest.mark.xdist_group("redis")
 async def test_redis_stream_backend_unsubscribe_forgets_channel(redis_client: Redis) -> None:
     backend = RedisChannelsStreamBackend(redis=redis_client, history=10)
 
