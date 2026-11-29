@@ -114,7 +114,7 @@ async def test_listener_failure_is_raised_by_pending_subscription_changes() -> N
     assert backend._subscribed_channels == set()
 
 
-async def test_listener_survives_subscription_change_cancelled_while_applied() -> None:
+async def test_listener_survives_subscription_change_cancelled_while_applied(monkeypatch: pytest.MonkeyPatch) -> None:
     backend = PsycoPgChannelsBackend("postgresql://unused")
     connection = _PollingConnection()
     execute_started = asyncio.Event()
@@ -126,7 +126,7 @@ async def test_listener_survives_subscription_change_cancelled_while_applied() -
 
     backend._listener_conn = connection  # type: ignore[assignment]
     backend._start_listener()
-    connection.execute = execute  # type: ignore[method-assign]
+    monkeypatch.setattr(connection, "execute", execute)
 
     cancelled = asyncio.create_task(backend.subscribe(["cancelled"]))
     kept = asyncio.create_task(backend.subscribe(["kept"]))
@@ -152,7 +152,7 @@ async def test_cancelled_listener_fails_pending_subscription_changes(monkeypatch
 
     backend._listener_conn = connection  # type: ignore[assignment]
     backend._start_listener()
-    connection.execute = execute  # type: ignore[method-assign]
+    monkeypatch.setattr(connection, "execute", execute)
 
     applying = asyncio.create_task(backend.subscribe(["one"]))
     queued = asyncio.create_task(backend.subscribe(["two"]))
@@ -194,7 +194,9 @@ async def test_subscription_change_without_effect_does_not_restart_failed_listen
     assert backend._event_queue.empty()
 
 
-async def test_stopping_listener_applies_subscription_change_requested_during_last_pass() -> None:
+async def test_stopping_listener_applies_subscription_change_requested_during_last_pass(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     backend = PsycoPgChannelsBackend("postgresql://unused")
     connection = _PollingConnection()
     execute_started = asyncio.Event()
@@ -206,7 +208,7 @@ async def test_stopping_listener_applies_subscription_change_requested_during_la
 
     backend._listener_conn = connection  # type: ignore[assignment]
     backend._start_listener()
-    connection.execute = execute  # type: ignore[method-assign]
+    monkeypatch.setattr(connection, "execute", execute)
 
     first = asyncio.create_task(backend.subscribe(["one"]))
     await execute_started.wait()
