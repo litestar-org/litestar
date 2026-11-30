@@ -716,6 +716,10 @@ class HTTPRouteHandler(BaseRouteHandler):
         kwargs = {name: seeds[key] for name, key in setup.fn_seed_parameters}
         if not setup.fn_has_dependencies_to_resolve:
             # nothing is resolved in a handler context: the function takes seeds only
+            if self.cache:
+                if cached_response := await self._get_cached_response(request=request):
+                    return cached_response
+                ScopeState.from_scope(request.scope).do_cache = True
             response_data = self.fn(**kwargs) if self.has_sync_callable else await self.fn(**kwargs)
             return await self.to_response(data=response_data, request=request)
 
@@ -725,8 +729,7 @@ class HTTPRouteHandler(BaseRouteHandler):
                 if cached_response := await self._get_cached_response(request=request):
                     return cached_response
                 ScopeState.from_scope(request.scope).do_cache = True
-
-                response_data = self.fn(**kwargs) if self.has_sync_callable else await self.fn(**kwargs)
+            response_data = self.fn(**kwargs) if self.has_sync_callable else await self.fn(**kwargs)
             return await self.to_response(data=response_data, request=request)
 
     async def _get_cached_response(self, request: Request) -> ASGIApp | None:
