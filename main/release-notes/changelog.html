@@ -1507,6 +1507,16 @@ to indicate whether to bypass the middleware for the current request.</p>
 <section id="3.0.0-bugfix">
 <h3>Bugfixes<a class="headerlink" href="#3.0.0-bugfix" title="Link to this heading">¶</a></h3>
 <dl>
+<dt>Run dependencies and <code class="docutils literal notranslate"><span class="pre">before_request</span></code> hooks before serving a cached response<a class="headerlink reference internal" href="#3.0.0-run dependencies and" id="3.0.0-run dependencies and">#</a></dt><dd><div class="changelog-change docutils container">
+<p>Fix a bug where a cached response was served before <code class="docutils literal notranslate"><span class="pre">before_request</span></code> hooks,
+parameter parsing and dependencies ran, so access checks done there were
+skipped on a cache hit. The cache is now checked just before the handler is
+called, so hooks, parameter validation and dependencies run on every request.
+Responses returned before the handler is called, such as a <code class="docutils literal notranslate"><span class="pre">before_request</span></code>
+result or a dependency error, are no longer cached.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5217">https://github.com/litestar-org/litestar/pull/5217</a></span></p>
+</div>
+</dd>
 <dt>Override a layer parameter with a parameter declared in a handler / DI provider of the same name<a class="headerlink reference internal" href="#3.0.0-override a layer parameter with a parameter declared in a handler / di provider of the same name" id="3.0.0-override a layer parameter with a parameter declared in a handler / di provider of the same name">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
 <p>A handler or dependency parameter with a parameter marker, named like the key
 of a layer parameter given in a mapping, replaces it for that handler, unless
