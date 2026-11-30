@@ -94,7 +94,7 @@ if TYPE_CHECKING:
         Message,
         Middleware,
         OnAppInitHandler,
-        ParametersMap,
+        Parameters,
         Receive,
         ResponseCookies,
         ResponseHeaders,
@@ -209,7 +209,7 @@ class Litestar(Router):
         on_startup: Sequence[LifespanHook] | None = None,
         openapi_config: OpenAPIConfig | None = DEFAULT_OPENAPI_CONFIG,
         opt: Mapping[str, Any] | None = None,
-        parameters: ParametersMap | None = None,
+        parameters: Parameters | None = None,
         path: str | None = None,
         plugins: Sequence[PluginProtocol] | None = None,
         request_class: type[Request] | None = None,
@@ -295,8 +295,8 @@ class Litestar(Router):
             opt: A string keyed mapping of arbitrary values that can be accessed in :class:`Guards <.types.Guard>` or
                 wherever you have access to :class:`Request <litestar.connection.request.Request>` or
                 :class:`ASGI Scope <.types.Scope>`.
-            parameters: A mapping of :class:`Parameter <.params.ParameterKwarg>` definitions available to all application
-                paths.
+            parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``, available to all
+                application paths. A mapping of them is deprecated.
             path: A path fragment that is prefixed to all route handlers, controllers and routers associated
                 with the application instance.
 
