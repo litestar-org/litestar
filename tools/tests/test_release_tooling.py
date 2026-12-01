@@ -18,6 +18,7 @@ from tools.prepare_release import (
     _release_line,
     _Thing,
     build_gh_release_notes,
+    read_highlights,
 )
 
 _API_BASE = "https://api.github.com/repos/litestar-org/litestar/"
@@ -453,6 +454,30 @@ class TestNotesBody:
 
         assert "## New contributors" in notes
         assert "* @contributor made their first contribution in" in notes
+
+
+class TestHighlights:
+    def test_highlights_lead_the_notes(self) -> None:
+        notes = build_gh_release_notes(_release_info(fix=[_pr("fix")]), "## Highlights\n\nHand-written.")
+
+        assert notes.startswith("## Highlights\n\nHand-written.\n\n## What's changed\n")
+
+    def test_notes_without_highlights_start_with_the_changes(self) -> None:
+        assert build_gh_release_notes(_release_info(fix=[_pr("fix")])).startswith("## What's changed\n")
+
+    def test_reads_the_file_of_the_exact_version(self, tmp_path: Path) -> None:
+        (tmp_path / "3.0.0.md").write_text("\n## Highlights\n\n")
+        (tmp_path / "3.0.0b1.md").write_text("beta")
+
+        assert read_highlights("3.0.0", tmp_path) == "## Highlights"
+        assert read_highlights("3.0.0b1", tmp_path) == "beta"
+
+    @pytest.mark.parametrize("content", [None, "", " \n"])
+    def test_a_missing_or_empty_file_gives_no_highlights(self, tmp_path: Path, content: str | None) -> None:
+        if content is not None:
+            (tmp_path / "3.0.0.md").write_text(content)
+
+        assert read_highlights("3.0.0", tmp_path) is None
 
 
 class TestReleaseLine:

@@ -36,17 +36,25 @@ resolve_version() {
 	fi
 
 	# Monotonic guard: the target must be greater than the current version. Uses uv to get
-	# `packaging` for a correct PEP 440 comparison; if that can't run, the guard is skipped
-	# (the malformed check above still applies).
-	if [ "$(uv run --no-project --with packaging python - "${CUR_VERSION}" "${NEW_VERSION}" 2>/dev/null <<'PY' || true
+	# `packaging` for a correct PEP 440 comparison.
+	local order
+	order="$(uv run --no-project --with packaging python - "${CUR_VERSION}" "${NEW_VERSION}" 2>/dev/null <<'PY' || true
 import sys
 from packaging.version import Version
 print("down" if Version(sys.argv[2]) <= Version(sys.argv[1]) else "ok")
 PY
-)" = "down" ]; then
+)"
+	case "${order}" in
+	ok) ;;
+	down)
 		echo "✖ target version ${NEW_VERSION} is not greater than the current ${CUR_VERSION}" >&2
 		exit 1
-	fi
+		;;
+	*)
+		echo "✖ could not compare ${NEW_VERSION} with the current ${CUR_VERSION}" >&2
+		exit 1
+		;;
+	esac
 
 	# While a pre-release is pending, a bump may only continue that line (another pre-release)
 	# or finish it (stable). Anything else leaves the pending final unreleased and its changelog

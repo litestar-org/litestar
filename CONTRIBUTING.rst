@@ -97,12 +97,15 @@ Create ``docs/release-notes/fragments/<PR_NUMBER>.change.rst`` with a single
 .. code-block:: rst
 
     .. change:: Short, imperative summary of the change
-        :type: bugfix          # one of: feature | bugfix | misc
+        :type: bugfix
         :pr: 1234
-        :issue: 567            # optional; space-separated for multiple
+        :issue: 567
 
-        A longer description in reStructuredText. For breaking changes, add a
-        ``:breaking:`` line under ``:type:`` and explain how to migrate.
+        A longer description in reStructuredText.
+
+``:type:`` is one of ``feature``, ``bugfix`` or ``misc``. ``:issue:`` is optional and takes
+several numbers separated by spaces. For a breaking change, add a ``:breaking:`` line under
+``:type:`` and explain how to migrate.
 
 If a single PR introduces several distinct entries, add ``<PR_NUMBER>-2.change.rst``,
 ``<PR_NUMBER>-3.change.rst``, and so on.
@@ -116,7 +119,7 @@ Preview the assembled changelog without writing anything::
     uvx --from 'towncrier>=24,<26' towncrier build --draft --version 3.0.0
 
 Docs-only, chore, CI, or other non-user-facing PRs don't need a fragment — apply the
-``skip-changelog`` label to bypass the check. The check is currently *advisory* (warn-only)
+``no changelog`` label to bypass the check. The check is currently *advisory* (warn-only)
 and will become required at the 3.0 final release.
 
 Guidelines for writing code
@@ -347,13 +350,18 @@ from the Actions tab:
 #. Open the draft release, edit the notes if needed, and click "Publish release". That
    triggers ``publish.yml``; approve it if prompted and check that it succeeds.
 
+To open the release notes with a hand-written section (news, highlights, upgrade notes),
+add ``docs/release-notes/highlights/<version>.md``, for example ``3.0.0.md``, before cutting
+the release. Its Markdown content is placed above the generated notes, and the dry run shows
+it. The file is read for that exact version only, so a pre-release needs its own file.
+
 While a pre-release is pending, a bump may only continue that line (``alpha`` / ``beta`` /
 ``rc``) or finish it (``stable``). Pass an explicit ``version`` to override. Versions follow
 `semantic versioning <https://semver.org/>`_, `PEP 440 <https://peps.python.org/pep-0440/>`_
 and the `versioning scheme <https://litestar.dev/about/litestar-releases#version-numbering>`_.
 
 Locally
-~~~~~~~
++++++++
 
 The same two steps, without touching GitHub:
 

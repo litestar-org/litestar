@@ -24,8 +24,11 @@ else
 	check "working tree clean" 0
 fi
 
-uv lock --check >/dev/null 2>&1
-check "uv.lock up to date" $?
+if uv lock --check >/dev/null 2>&1; then
+	check "uv.lock up to date" 0
+else
+	check "uv.lock up to date" 1
+fi
 
 if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null 2>&1 \
 	|| git ls-remote --exit-code --tags origin "${TAG}" >/dev/null 2>&1; then
