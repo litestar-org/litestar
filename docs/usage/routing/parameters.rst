@@ -97,6 +97,7 @@ have a default value.
 - Parameters declared with a default are optional
 - Parameters declared with ``| None`` are *nullable*, i.e. the may take a ``None``
   value; they are still required, unless they are given a default value
+- Parameters declared ``required=False`` must be given a default value
 
 Defaults work exactly like defaults in regular function parameters: If the value is
 missing from the request, the handler is called with the default:
@@ -340,19 +341,19 @@ In the above we declare :term:`parameters <parameter>` on the :class:`Litestar a
 :class:`router <.router.Router>`, and :class:`controller <.controller.Controller>` layers in addition to those
 declared in the route handler. Examine these more closely:
 
-* ``app_param`` is a cookie parameter with the key ``special-cookie``, declared via
+* ``special-cookie`` is a cookie parameter, declared via
   :class:`~.params.CookieParameter` on the :class:`Litestar app <.app.Litestar>` with ``annotation=str``.
   ``required=False`` makes it optional; without that argument it would be required by default.
 
-  Because the route handler function does not declare ``app_param`` at all, the parameter is still extracted and
+  Because the route handler function does not declare ``special-cookie`` at all, the parameter is still extracted and
   validated at the application level even though the handler never sees it.
 
 * ``router_param`` is a header parameter with the key ``MyHeader``, declared via :class:`~.params.HeaderParameter`
-  on the router. It is declared ``required=False`` on the router, so it does not fail validation if absent — unless
-  the handler explicitly opts in by re-declaring it (as this one does).
+  on the router. On the handler, it is declared as ``Annotated[str, HeaderParameter(name="MyHeader")]``, taking on
+  the router's declaration. If a value *is* provided, it is also tested against the router-declared regex.
 
-  The handler types it as :class:`FromHeader[str] <.params.FromHeader>` (rather than ``str | None``), making it
-  required at the handler level. If a value *is* provided, it is also tested against the router-declared regex.
+  Had the router declared it ``required=False``, the handler would have to give it a default, e.g.
+  ``router_param: Annotated[str, HeaderParameter(name="MyHeader")] = "a"``.
 
 * ``controller_param`` is a query parameter with the key ``controller_param``, declared via
   :class:`~.params.QueryParameter` on the controller with ``lt=100`` (value must be less than 100). The handler
@@ -362,3 +363,64 @@ declared in the route handler. Examine these more closely:
 * ``local_param`` is a route-handler-local :ref:`query parameter <usage/routing/parameters:query parameters>`
   (``FromQuery[str]``), and ``path_param`` is a :ref:`path parameter <usage/routing/parameters:path parameters>`
   (``FromPath[int]``).
+
+
+Applying layer parameters to handlers
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Constraints and other metadata declared on a layer parameter will apply to parameters
+declared in handler / DI provider at and below that layer, if they match the layer
+parameter, and the parameter in the handler / DI provider does not declare constraints
+or other metadata on its own. If the declaration contains anything other than a name,
+it will override the declaration on the layer.
+
+Parameters match if their name and kind (query, cookie, header, path) are the same.
+If one of them differ, they are two independent declarations.
+
+
+.. important::
+
+    Parameters declared in handlers / DI providers *replace* matching layer parameters.
+    Constraints are not merged. The rule is simply "latest declaration with metadata
+    wins" This means, declaring ``QueryParameter(name="limit", annotation=int, gt=0)``
+    on a layer and ``limit: Annotated[int, QueryParameter(le=100)]`` on a handler won't
+    result in one parameter with
+    ``QueryParameter(name="limit", annotation=int, gt=0, le=100)``, but
+    ``QueryParameter(le=100)``.
+
+
+The type of a layered parameter
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The type information of a layer parameter can come from one of two sources:
+
+1. The ``annotation`` parameter on the declaration itself
+2. The type annotation at the corresponding usage site
+
+A layer parameter *must* be declared with a type in at least one of those locations,
+so an OpenAPI schema can be generated for it, and validations performed against it.
+
+If a layer parameter does not have any type information associated with it, an exception
+will be raised at app startup.
+
+
+.. note::
+
+    A parameter declared on the application layer applies to *all* routes, including
+    the automatically generated ``OPTIONS``. Since these handlers don't declare any
+    parameters, layer parameters on the app level always needs to set ``annotation=``
+    explicitly.
+
+
+Documenting constraints without applying them
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Constraints set in layer parameters are enforced by Litestar's validation machinery, but
+should this not be desired, setting ``documentation_only=True`` on the parameter will
+skip this validation step:
+
+.. literalinclude:: /examples/parameters/layered_parameters_documentation_only.py
+    :language: python
+    :caption: Documenting the pattern of a header without validating it
+
+The header is still required, since it is not declared with ``required=False``.
