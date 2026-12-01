@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING, NamedTuple
 from msgspec import DecodeError
 from msgspec.msgpack import Decoder, encode
 
-from litestar.response import File, Response, Stream
+from litestar.response import Response
 from litestar.response.base import ASGIResponse
 from litestar.response.streaming import ASGIStreamingResponse
 
@@ -42,7 +42,7 @@ def _cache_key(handler: "HTTPRouteHandler", request: "Request") -> str:
 def is_cacheable(response: Response) -> bool:
     """Return whether ``response`` can be rendered into a cache entry."""
     return (
-        not isinstance(response, (Stream, File))
+        response.is_cacheable
         and not response.cookies
         and all(name.lower() != "set-cookie" for name in response.headers)
     )

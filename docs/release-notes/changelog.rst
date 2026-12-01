@@ -22,6 +22,8 @@
           :class:`~litestar.response.File`, responses that set cookies and the responses
           of a handler that overrides ``to_response`` are not cached. See
           :doc:`/usage/caching`.
+        - A subclass of :class:`~litestar.response.Response`, including a custom
+          ``response_class``, is only cached if it sets ``is_cacheable = True``.
         - ``after_request`` hooks receive cacheable responses with the body rendered to
           ``bytes``, and run on cache hits.
         - The cache entry format changed. Entries written by earlier versions are

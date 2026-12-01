@@ -23,7 +23,7 @@ from litestar.dto import DataclassDTO, DTOConfig
 from litestar.enums import CompressionEncoding, MediaType
 from litestar.handlers import HTTPRouteHandler
 from litestar.plugins.jinja import JinjaTemplateEngine
-from litestar.response import File, Redirect, Stream, Template
+from litestar.response import File, Redirect, ServerSentEvent, Stream, Template
 from litestar.response.base import ASGIResponse
 from litestar.response.streaming import ASGIStreamingResponse
 from litestar.status_codes import (
@@ -46,6 +46,8 @@ T = TypeVar("T")
 
 
 class _RequestIdResponse(Response):
+    is_cacheable = True
+
     def to_asgi_response(self, request: Request, **kwargs: Any) -> ASGIResponse:
         asgi_response = super().to_asgi_response(request, **kwargs)
         asgi_response.headers["x-request-id"] = request.headers.get("x-request-id", "")
@@ -53,6 +55,8 @@ class _RequestIdResponse(Response):
 
 
 class _EnvelopeResponse(Response):
+    is_cacheable = True
+
     def render(self, content: Any, media_type: str, enc_hook: Any = None) -> bytes:
         return msgspec.json.encode({"data": content})
 
@@ -484,8 +488,61 @@ def test_template_is_cached_as_rendered(mock: MagicMock, tmp_path: Path) -> None
     assert first.headers["content-type"] == second.headers["content-type"] == "text/html; charset=utf-8"
 
 
+@pytest.mark.parametrize("base", [Response, _EnvelopeResponse, Redirect, Template])
+def test_response_subclass_is_not_cacheable_unless_it_says_so(base: type[Response]) -> None:
+    class Undeclared(base):  # type: ignore[valid-type, misc]
+        pass
+
+    class Declared(base):  # type: ignore[valid-type, misc]
+        is_cacheable = True
+
+    assert base.is_cacheable
+    assert not Undeclared.is_cacheable
+    assert Declared.is_cacheable
+
+
+@pytest.mark.parametrize("response_class", [Stream, File, ServerSentEvent])
+def test_streamed_response_classes_are_not_cacheable(response_class: type[Response]) -> None:
+    assert not response_class.is_cacheable
+
+
+def test_custom_response_class_without_is_cacheable_not_cached(mock: MagicMock) -> None:
+    class PlainSubclass(Response):
+        pass
+
+    @get("/", cache=True, sync_to_thread=False, response_class=PlainSubclass)
+    def handler() -> dict[str, int]:
+        mock()
+        return {"a": 1}
+
+    with create_test_client([handler]) as client:
+        assert client.get("/").json() == {"a": 1}
+        assert client.get("/").json() == {"a": 1}
+        assert not client.app.stores.get("response_cache")._store  # type: ignore[attr-defined]
+
+    assert mock.call_count == 2
+
+
+def test_returned_response_subclass_without_is_cacheable_not_cached(mock: MagicMock) -> None:
+    class PlainSubclass(Response):
+        pass
+
+    @get("/", cache=True, sync_to_thread=False)
+    def handler() -> PlainSubclass:
+        mock()
+        return PlainSubclass({"a": 1})
+
+    with create_test_client([handler]) as client:
+        assert client.get("/").json() == {"a": 1}
+        assert client.get("/").json() == {"a": 1}
+
+    assert mock.call_count == 2
+
+
 def test_response_rendered_to_streaming_response_not_cached() -> None:
     class StreamingResponse(Response):
+        is_cacheable = True
+
         def to_asgi_response(self, request: Request, **kwargs: Any) -> ASGIResponse:
             return ASGIStreamingResponse(iterator=iter([b"a", b"b"]), media_type=MediaType.TEXT)
 

@@ -22,9 +22,18 @@ cacheable response with its body already rendered to ``bytes``. The handler, its
 hooks do not run on a cache hit, and neither does a background task attached to the returned
 :class:`~litestar.response.Response`.
 
-A response is cached as its own ``to_asgi_response`` method rendered it for the first request. This includes subclasses
-of :class:`~litestar.response.Response`, a custom ``response_class`` and :class:`~litestar.response.Template`: whatever
-they take from that request, such as a CSRF token in a template, is the same in every cached response. Redirects are
+A response is cached if its class sets :attr:`~litestar.response.Response.is_cacheable` to ``True``, which
+:class:`~litestar.response.Response`, :class:`~litestar.response.Redirect` and :class:`~litestar.response.Template` do.
+The attribute is not inherited: a subclass of them, including a custom ``response_class``, is not cached unless it sets
+``is_cacheable = True`` itself.
+
+.. code-block:: python
+
+    class EnvelopeResponse(Response):
+        is_cacheable = True
+
+A response is cached as its own ``to_asgi_response`` method rendered it for the first request: whatever a response
+class takes from that request, such as a CSRF token in a template, is the same in every cached response. Redirects are
 cached when the :attr:`~.config.response_cache.ResponseCacheConfig.cache_response_filter` accepts their status code,
 which by default is the case for ``301`` and ``308``, not the default ``302``.
 
