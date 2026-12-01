@@ -15,7 +15,8 @@
         delivering events to its subscribers for good and raised the error again on
         shutdown. The error is now logged and the stream is started again after one
         second, so the Redis backends deliver events again once Redis is reachable. The
-        PostgreSQL backends do not reconnect their listener connection.
+        delay can be set with the new ``backend_retry_delay`` argument of the plugin.
+        The PostgreSQL backends do not reconnect their listener connection.
 
     .. change:: Limit the size of the default response cache store
         :type: bugfix

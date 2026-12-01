@@ -464,9 +464,8 @@ async def test_sub_worker_survives_backend_error(
         async for event in stream_events():
             yield event
 
-    mocker.patch("litestar.channels.plugin._STREAM_EVENTS_RETRY_DELAY", 0)
     mocker.patch.object(memory_backend, "stream_events", side_effect=failing_stream_events)
-    plugin = ChannelsPlugin(backend=memory_backend, channels=["something"])
+    plugin = ChannelsPlugin(backend=memory_backend, channels=["something"], backend_retry_delay=0)
     await plugin._on_startup()
     subscriber = await plugin.subscribe("something")
 
@@ -491,9 +490,8 @@ async def test_sub_worker_logs_traceback_of_first_backend_error_only(
         async for event in stream_events():
             yield event
 
-    mocker.patch("litestar.channels.plugin._STREAM_EVENTS_RETRY_DELAY", 0)
     mocker.patch.object(memory_backend, "stream_events", side_effect=failing_stream_events)
-    plugin = ChannelsPlugin(backend=memory_backend, channels=["something"])
+    plugin = ChannelsPlugin(backend=memory_backend, channels=["something"], backend_retry_delay=0)
 
     async with plugin:
         subscriber = await plugin.subscribe("something")
@@ -502,6 +500,44 @@ async def test_sub_worker_logs_traceback_of_first_backend_error_only(
 
     records = [record for record in caplog.records if "Error while receiving events" in record.message]
     assert [record.exc_info is not None for record in records] == [True, False, False]
+
+
+async def test_sub_worker_logs_traceback_of_a_different_backend_error(
+    memory_backend: MemoryChannelsBackend, mocker: MockerFixture, caplog: pytest.LogCaptureFixture
+) -> None:
+    stream_events = memory_backend.stream_events
+    errors: list[Exception] = [RuntimeError("boom"), RuntimeError("boom"), ValueError("bang")]
+
+    async def failing_stream_events() -> AsyncGenerator[tuple[str, bytes], None]:
+        if errors:
+            raise errors.pop(0)
+        async for event in stream_events():
+            yield event
+
+    mocker.patch.object(memory_backend, "stream_events", side_effect=failing_stream_events)
+    plugin = ChannelsPlugin(backend=memory_backend, channels=["something"], backend_retry_delay=0)
+
+    async with plugin:
+        subscriber = await plugin.subscribe("something")
+        await plugin.wait_published(b"good", "something")
+        assert await get_from_stream(subscriber, 1) == [b"good"]
+
+    records = [record for record in caplog.records if "Error while receiving events" in record.message]
+    assert [record.exc_info is not None for record in records] == [True, False, True]
+
+
+async def test_sub_worker_waits_backend_retry_delay_before_streaming_again(
+    memory_backend: MemoryChannelsBackend, mocker: MockerFixture
+) -> None:
+    stream_events = mocker.patch.object(memory_backend, "stream_events", side_effect=RuntimeError("boom"))
+    sleep = mocker.patch("litestar.channels.plugin.asyncio.sleep", side_effect=asyncio.CancelledError)
+    plugin = ChannelsPlugin(backend=memory_backend, channels=["something"], backend_retry_delay=2.5)
+
+    with pytest.raises(asyncio.CancelledError):
+        await plugin._run_sub_worker()
+
+    sleep.assert_called_once_with(2.5)
+    assert stream_events.call_count == 1
 
 
 async def test_sub_worker_stops_when_backend_stream_ends(

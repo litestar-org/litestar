@@ -32,9 +32,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-_STREAM_EVENTS_RETRY_DELAY = 1.0
-"""Seconds to wait before streaming events from the backend again after it failed."""
-
 
 class ChannelsException(LitestarException):
     pass
@@ -55,6 +52,7 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         subscriber_backlog_strategy: BacklogStrategy = "backoff",
         subscriber_class: type[Subscriber] = Subscriber,
         type_encoders: TypeEncodersMap | None = None,
+        backend_retry_delay: float = 1.0,
     ) -> None:
         """Plugin to handle broadcasting to WebSockets with support for channels.
 
@@ -81,6 +79,8 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
                 will drop older messages in favour of new ones.
             subscriber_class: A :class:`Subscriber` subclass to return from :meth:`subscribe`
             type_encoders: An additional mapping of type encoders used to encode data before sending
+            backend_retry_delay: Seconds to wait before streaming events from the backend again after it raised an
+                error
 
         """
         self._backend = backend
@@ -107,6 +107,7 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         self._max_backlog = subscriber_max_backlog
         self._backlog_strategy: BacklogStrategy = subscriber_backlog_strategy
         self._subscriber_class = subscriber_class
+        self._backend_retry_delay = backend_retry_delay
 
         self._channels: dict[str, set[Subscriber]] = {channel: set() for channel in channels or []}
 
@@ -325,28 +326,31 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
                 self._pub_queue.task_done()
 
     async def _sub_worker(self) -> None:
-        is_failing = False
+        async for channel, payload in self._backend.stream_events():
+            for subscriber in self._channels.get(channel, []):
+                subscriber.put_nowait(payload)
+
+    async def _run_sub_worker(self) -> None:
+        """Run :meth:`_sub_worker`, starting it again after ``backend_retry_delay`` seconds whenever it raises."""
+        last_error: str | None = None
         while True:
             try:
-                async for channel, payload in self._backend.stream_events():
-                    is_failing = False
-                    for subscriber in self._channels.get(channel, []):
-                        subscriber.put_nowait(payload)
+                await self._sub_worker()
             except Exception as exc:
-                if is_failing:
+                if repr(exc) == last_error:
                     logger.warning("Error while receiving events from the channels backend: %r", exc)
                 else:
                     logger.exception("Error while receiving events from the channels backend")
-                is_failing = True
+                last_error = repr(exc)
             else:
                 return
-            await asyncio.sleep(_STREAM_EVENTS_RETRY_DELAY)
+            await asyncio.sleep(self._backend_retry_delay)
 
     async def _on_startup(self) -> None:
         await self._backend.on_startup()
         self._pub_queue = Queue()
         self._pub_task = create_task(self._pub_worker())
-        self._sub_task = create_task(self._sub_worker())
+        self._sub_task = create_task(self._run_sub_worker())
         if self._channels:
             await self._backend.subscribe(list(self._channels))
 
