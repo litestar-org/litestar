@@ -21,7 +21,9 @@ from litestar.datastructures import Cookie, ResponseHeader, State
 from litestar.di import NamedDependency, Provide
 from litestar.dto import DataclassDTO, DTOConfig
 from litestar.enums import CompressionEncoding, MediaType
+from litestar.exceptions import NotAuthorizedException
 from litestar.handlers import HTTPRouteHandler
+from litestar.params import FromQuery
 from litestar.plugins.jinja import JinjaTemplateEngine
 from litestar.response import File, Redirect, ServerSentEvent, Stream, Template
 from litestar.response.base import ASGIResponse
@@ -672,7 +674,7 @@ async def test_cached_content_type_and_body_match_uncached(
 
 
 def test_not_cached_when_dependency_cleanup_fails(mock: MagicMock) -> None:
-    cleanup = MagicMock(side_effect=[RuntimeError, None])
+    cleanup = MagicMock(side_effect=[RuntimeError, None, None])
 
     async def dep() -> AsyncGenerator[None, None]:
         yield
@@ -687,6 +689,7 @@ def test_not_cached_when_dependency_cleanup_fails(mock: MagicMock) -> None:
         assert [client.get("/").status_code for _ in range(3)] == [HTTP_500_INTERNAL_SERVER_ERROR, 200, 200]
 
     assert mock.call_count == 2
+    assert cleanup.call_count == 3
 
 
 def test_cached_return_dto_body_matches(mock: MagicMock) -> None:
@@ -728,6 +731,60 @@ async def test_legacy_cache_entry_is_a_miss(mock: MagicMock) -> None:
 
     assert mock.call_count == 1
     assert await store.get("GET/") != msgspec.msgpack.encode(legacy)
+
+
+def test_cache_hit_runs_dependencies_and_before_request() -> None:
+    def check_token(request: Request) -> str:
+        if request.headers.get("x-token") != "valid":
+            raise NotAuthorizedException()
+        return "alice"
+
+    @get("/dependency", cache=True, dependencies={"user": Provide(check_token, sync_to_thread=False)})
+    async def dependency(user: NamedDependency[str]) -> str:
+        return user
+
+    def require_token(request: Request) -> None:
+        check_token(request)
+
+    @get("/hook", cache=True, before_request=require_token)
+    async def hook() -> str:
+        return "alice"
+
+    @get("/param", cache=True, cache_key_builder=lambda _: "param")
+    async def param(value: FromQuery[int]) -> str:
+        return "alice"
+
+    with create_test_client([dependency, hook, param]) as client:
+        for path in ("/dependency", "/hook"):
+            assert client.get(path, headers={"x-token": "valid"}).text == "alice"
+            assert client.get(path).status_code == 401
+        assert client.get("/param?value=1").text == "alice"
+        assert client.get("/param").status_code == 400
+
+
+def test_responses_rejected_before_the_handler_are_not_cached() -> None:
+    def check_token(request: Request) -> str:
+        if request.headers.get("x-token") != "valid":
+            raise NotAuthorizedException()
+        return "alice"
+
+    @get("/dependency", cache=True, dependencies={"user": Provide(check_token, sync_to_thread=False)})
+    async def dependency(user: NamedDependency[str]) -> str:
+        return user
+
+    def deny_without_token(request: Request) -> Optional[str]:
+        return None if request.headers.get("x-token") == "valid" else "denied"
+
+    @get("/hook", cache=True, before_request=deny_without_token)
+    async def hook() -> str:
+        return "alice"
+
+    with create_test_client(
+        [dependency, hook], response_cache_config=ResponseCacheConfig(cache_response_filter=lambda *_: True)
+    ) as client:
+        for path in ("/dependency", "/hook"):
+            assert client.get(path).text != "alice"
+            assert client.get(path, headers={"x-token": "valid"}).text == "alice"
 
 
 async def test_compression_applied_per_request_on_cached_route() -> None:
