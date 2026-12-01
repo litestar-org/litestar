@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
     from litestar import Response
     from litestar.connection import ASGIConnection
-    from litestar.di import Provide
+    from litestar.types import Dependencies
 
 
 UserType = TypeVar("UserType")
@@ -73,6 +73,8 @@ class BaseJWTAuth(Generic[UserType, TokenT], AbstractSecurityConfig[UserType, To
     """
     token_cls: type[Token] = Token
     """Target type the JWT payload will be converted into"""
+    leeway: int = 0
+    """The number of potential seconds as a clock error for expired tokens."""
     accepted_audiences: Sequence[str] | None = None
     """Audiences to accept when verifying the token. If given, and the audience in the
     token does not match, a 401 response is returned
@@ -107,7 +109,6 @@ class BaseJWTAuth(Generic[UserType, TokenT], AbstractSecurityConfig[UserType, To
                 self.openapi_security_scheme_name: SecurityScheme(
                     type="http",
                     scheme="Bearer",
-                    name=self.auth_header,
                     bearer_format="JWT",
                     description=self.description,
                 )
@@ -153,6 +154,7 @@ class BaseJWTAuth(Generic[UserType, TokenT], AbstractSecurityConfig[UserType, To
             verify_expiry=self.verify_expiry,
             verify_not_before=self.verify_not_before,
             strict_audience=self.strict_audience,
+            leeway=self.leeway,
         )
 
     def login(
@@ -300,8 +302,8 @@ class JWTAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, TokenT]):
     processed."""
     route_handlers: Iterable[ControllerRouterHandler] | None = field(default=None)
     """An optional iterable of route handlers to register."""
-    dependencies: dict[str, Provide] | None = field(default=None)
-    """An optional dictionary of dependency providers."""
+    dependencies: Dependencies | None = field(default=None)
+    """A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables."""
 
     type_encoders: TypeEncodersMap | None = field(default=None)
     """A mapping of types to callables that transform them into types supported for serialization."""
@@ -326,6 +328,8 @@ class JWTAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, TokenT]):
     """
     token_cls: type[Token] = Token
     """Target type the JWT payload will be converted into"""
+    leeway: int = 0
+    """The number of potential seconds as a clock error for expired tokens."""
     accepted_audiences: Sequence[str] | None = None
     """Audiences to accept when verifying the token. If given, and the audience in the
     token does not match, a 401 response is returned
@@ -391,8 +395,8 @@ class JWTCookieAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, TokenT]):
     """A sequence of http methods that do not require authentication. Defaults to ['OPTIONS', 'HEAD']"""
     route_handlers: Iterable[ControllerRouterHandler] | None = field(default=None)
     """An optional iterable of route handlers to register."""
-    dependencies: dict[str, Provide] | None = field(default=None)
-    """An optional dictionary of dependency providers."""
+    dependencies: Dependencies | None = field(default=None)
+    """A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables."""
 
     type_encoders: TypeEncodersMap | None = field(default=None)
     """A mapping of types to callables that transform them into types supported for serialization."""
@@ -430,6 +434,8 @@ class JWTCookieAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, TokenT]):
     """
     token_cls: type[Token] = Token
     """Target type the JWT payload will be converted into"""
+    leeway: int = 0
+    """The number of potential seconds as a clock error for expired tokens."""
     accepted_audiences: Sequence[str] | None = None
     """Audiences to accept when verifying the token. If given, and the audience in the
     token does not match, a 401 response is returned
@@ -499,6 +505,7 @@ class JWTCookieAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, TokenT]):
             verify_expiry=self.verify_expiry,
             verify_not_before=self.verify_not_before,
             strict_audience=self.strict_audience,
+            leeway=self.leeway,
         )
 
     def login(
@@ -629,8 +636,8 @@ class OAuth2PasswordBearerAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, 
     processed."""
     route_handlers: Iterable[ControllerRouterHandler] | None = field(default=None)
     """An optional iterable of route handlers to register."""
-    dependencies: dict[str, Provide] | None = field(default=None)
-    """An optional dictionary of dependency providers."""
+    dependencies: Dependencies | None = field(default=None)
+    """A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables."""
     type_encoders: TypeEncodersMap | None = field(default=None)
     """A mapping of types to callables that transform them into types supported for serialization."""
     algorithm: str = field(default="HS256")
@@ -670,6 +677,8 @@ class OAuth2PasswordBearerAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, 
     """
     token_cls: type[Token] = Token
     """Target type the JWT payload will be converted into"""
+    leeway: int = 0
+    """The number of potential seconds as a clock error for expired tokens."""
     accepted_audiences: Sequence[str] | None = None
     """Audiences to accept when verifying the token. If given, and the audience in the
     token does not match, a 401 response is returned
@@ -719,6 +728,7 @@ class OAuth2PasswordBearerAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, 
             verify_expiry=self.verify_expiry,
             verify_not_before=self.verify_not_before,
             strict_audience=self.strict_audience,
+            leeway=self.leeway,
         )
 
     @property
