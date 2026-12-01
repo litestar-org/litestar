@@ -77,7 +77,9 @@ class AllowedHostsMiddleware(ASGIMiddleware):
 
         self.allowed_hosts_regex = re.compile("|".join(sorted(allowed_hosts_patterns)))
         if www_redirect and (
-            redirect_domains := {host.replace("www.", "") for host in self.allowed_hosts if host.startswith("www.")}
+            redirect_domains := {
+                re.escape(host.removeprefix("www.")) for host in self.allowed_hosts if host.startswith("www.")
+            }
         ):
             self.redirect_domains = re.compile("|".join(sorted(redirect_domains)))
 
