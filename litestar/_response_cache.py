@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, TypeAlias
+from typing import TYPE_CHECKING, NamedTuple
 
 from msgspec import DecodeError
 from msgspec.msgpack import Decoder, encode
@@ -21,8 +21,16 @@ __all__ = (
     "store_cache_entry",
 )
 
-CacheEntry: TypeAlias = tuple[int, str, str, dict[str, str], bytes]
-"""Status code, media type, encoding, headers and body of a cached response."""
+
+class CacheEntry(NamedTuple):
+    """A cached response."""
+
+    status_code: int
+    media_type: str
+    encoding: str
+    headers: dict[str, str]
+    body: bytes
+
 
 _cache_entry_decoder: Decoder[CacheEntry] = Decoder(CacheEntry)
 
@@ -59,20 +67,25 @@ def create_cache_entry(response: Response, asgi_response: "ASGIApp") -> CacheEnt
             headers[name] = value
 
     media_type = asgi_response.headers.get("content-type", "").partition(";")[0].strip()
-    return asgi_response.status_code, media_type, asgi_response.encoding, headers, asgi_response.body
+    return CacheEntry(
+        status_code=asgi_response.status_code,
+        media_type=media_type,
+        encoding=asgi_response.encoding,
+        headers=headers,
+        body=asgi_response.body,
+    )
 
 
 def response_from_cache_entry(
     cache_entry: CacheEntry, background: "BackgroundTask | BackgroundTasks | None" = None
 ) -> Response[bytes]:
     """Build the response for ``cache_entry``."""
-    status_code, media_type, encoding, headers, body = cache_entry
     return Response(
-        body,
-        status_code=status_code,
-        media_type=media_type or None,
-        encoding=encoding,
-        headers=headers,
+        cache_entry.body,
+        status_code=cache_entry.status_code,
+        media_type=cache_entry.media_type or None,
+        encoding=cache_entry.encoding,
+        headers=cache_entry.headers,
         background=background,
     )
 
@@ -92,7 +105,7 @@ async def get_cache_entry(handler: "HTTPRouteHandler", request: "Request") -> Ca
 async def store_cache_entry(handler: "HTTPRouteHandler", request: "Request", cache_entry: CacheEntry) -> None:
     """Store ``cache_entry`` for ``request`` if the ``cache_response_filter`` accepts its status code."""
     cache_config = request.app.response_cache_config
-    if not cache_config.cache_response_filter(request.scope, cache_entry[0]):
+    if not cache_config.cache_response_filter(request.scope, cache_entry.status_code):
         return
 
     cache = handler.cache
