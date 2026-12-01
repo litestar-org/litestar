@@ -355,12 +355,6 @@ consistently can not process messages faster than they come in does not make it 
 indefinitely. The limit can be changed with ``subscriber_max_backlog``; setting it to
 ``None`` removes it.
 
-Before an event is dropped for a subscriber whose backlog just became full, the subscriber
-is given one chance to process its backlog. A subscriber that processes its events without
-waiting, such as one sending them to a WebSocket client that reads them, therefore still
-receives a burst of more events than its backlog can hold. A subscriber that has to wait
-while processing an event, for example for a database, can lose events of such a burst.
-
 The channels plugin provides two different strategies for managing this :term:`backpressure`:
 
 1. A :term:`backoff` strategy, dropping newly incoming messages as long as the backlog is full

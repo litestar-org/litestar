@@ -8,7 +8,6 @@ from asyncio import CancelledError, Queue, Task, create_task
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
 from functools import partial
 from typing import TYPE_CHECKING
-from weakref import WeakSet
 
 import msgspec.json
 
@@ -324,21 +323,9 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
                 self._pub_queue.task_done()
 
     async def _sub_worker(self) -> None:
-        stalled_subscribers: WeakSet[Subscriber] = WeakSet()
         async for channel, payload in self._backend.stream_events():
-            full_subscribers = []
             for subscriber in self._channels.get(channel, []):
-                if subscriber.put_nowait(payload):
-                    stalled_subscribers.discard(subscriber)
-                elif subscriber not in stalled_subscribers:
-                    full_subscribers.append(subscriber)
-
-            if full_subscribers:
-                await asyncio.sleep(0)
-                channel_subscribers = self._channels.get(channel, ())
-                for subscriber in full_subscribers:
-                    if subscriber in channel_subscribers and not subscriber.put_nowait(payload):
-                        stalled_subscribers.add(subscriber)
+                subscriber.put_nowait(payload)
 
     async def _on_startup(self) -> None:
         await self._backend.on_startup()
