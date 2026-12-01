@@ -42,6 +42,8 @@ Imports
 +----------------------------------------------------+------------------------------------------------------------------------+
 | ``litestar.contrib.sqlalchemy``                    | ``advanced_alchemy.extensions.litestar``                               |
 +----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.pagination.OffsetPagination``           | ``advanced_alchemy.service.OffsetPagination``                          |
++----------------------------------------------------+------------------------------------------------------------------------+
 
 
 Removal of ``StaticFileConfig``
@@ -232,6 +234,78 @@ After:
         id: Annotated[int, DTOField(mark="read-only")]
 
 
+Removal of the ``litestar.pagination`` module
+---------------------------------------------
+
+The ``litestar.pagination`` module has been removed, together with the internal OpenAPI
+schema plugin that gave its containers a schema of their own:
+
+- ``ClassicPagination``
+- ``OffsetPagination``
+- ``CursorPagination``
+- ``AbstractSyncClassicPaginator``
+- ``AbstractAsyncClassicPaginator``
+- ``AbstractSyncOffsetPaginator``
+- ``AbstractAsyncOffsetPaginator``
+- ``AbstractSyncCursorPaginator``
+- ``AbstractAsyncCursorPaginator``
+
+``OffsetPagination`` has a direct replacement: Litestar re-exported Advanced Alchemy's
+container whenever the package was installed, so for an application that already depended
+on it the class is the same one and only the import changes, to
+``from advanced_alchemy.service import OffsetPagination``. It is exported from
+``advanced_alchemy.service``, not from ``advanced_alchemy.extensions.litestar``. An
+application that did not depend on Advanced Alchemy has to add it, directly or through the
+``litestar[sqlalchemy]`` extra, or declare the same four-field container itself --
+``items``, ``limit``, ``offset`` and ``total`` -- which serialises identically. Note that
+Advanced Alchemy declares ``items`` as a ``Sequence[T]``, where the removed fallback
+declared it as a ``list[T]``.
+
+The other two containers and the six paginator base classes have no replacement in
+Litestar or in Advanced Alchemy. Declare the container you need as a generic dataclass of
+your own, and implement the paginating logic in the handler, or in a dependency whose
+parameter is marked with :data:`~litestar.di.NamedDependency`. OpenAPI schema generation
+resolves a generic dataclass wrapping a collection the same way, and DTOs still apply to
+the models it holds.
+
+.. code-block:: python
+
+    from dataclasses import dataclass
+    from typing import Generic, TypeVar
+
+    T = TypeVar("T")
+
+
+    @dataclass
+    class ClassicPagination(Generic[T]):
+        items: list[T]
+        page_size: int
+        current_page: int
+        total_pages: int
+
+``CursorPagination`` was generic over the cursor type first and the item type second, so a
+handler annotated it as ``CursorPagination[str, Person]``:
+
+.. code-block:: python
+
+    C = TypeVar("C", int, str, UUID)
+
+
+    @dataclass
+    class CursorPagination(Generic[C, T]):
+        items: list[T]
+        results_per_page: int
+        cursor: Optional[C]
+
+The OpenAPI document changes for every paginated handler, including those of applications
+that never imported ``litestar.pagination``, since the removed plugin matched Advanced
+Alchemy's ``OffsetPagination`` as well. The response schema is now a reusable component
+referenced with ``$ref``, named after the container and its type argument, instead of a
+schema inlined per handler, with a ``required`` entry for each field and without the
+per-field descriptions the plugin wrote. Behaviour and the response body are unchanged,
+but regenerate any client generated from the document.
+
+
 Removal of semantic HTTP route handler classes
 -----------------------------------------------
 
@@ -336,7 +410,7 @@ this functionality are now required to inherit from
 Dropped support for starlette middleware protocol
 -------------------------------------------------
 
-The `starlette middleware protocol <https://www.starlette.io/middleware>`_ is no longer
+The `starlette middleware protocol <https://starlette.dev/middleware/>`_ is no longer
 supported.
 
 Only the "factory" pattern will now be supported, i.e. a callable that receives an ASGI
@@ -357,8 +431,10 @@ Built-in middleware migrated to ``ASGIMiddleware``
 
 Litestar's built-in middleware are being moved from the legacy ``AbstractMiddleware`` and
 ``MiddlewareProtocol`` bases onto :class:`~litestar.middleware.ASGIMiddleware`.
-``CORSMiddleware``, ``ResponseCacheMiddleware`` and ``CSRFMiddleware`` have made this
-move. ``ResponseCacheMiddleware`` and ``CSRFMiddleware`` have also been moved into
+``CORSMiddleware``, ``ResponseCacheMiddleware``, ``CSRFMiddleware``,
+``CompressionMiddleware``, ``AllowedHostsMiddleware``, ``RateLimitMiddleware``,
+``PrometheusMiddleware`` and ``SessionMiddleware`` have made this move.
+``ResponseCacheMiddleware`` and ``CSRFMiddleware`` have also been moved into
 ``litestar.middleware._internal``, removing them from the public API; for CSRF this
 includes the ``litestar.middleware.csrf`` module and its ``generate_csrf_token`` /
 ``generate_csrf_hash`` helpers.
@@ -368,14 +444,34 @@ CSRF, via a ``from_config`` classmethod on the middleware), so applications that
 configure them - for CORS, via
 :class:`~litestar.config.cors.CORSConfig`, for response caching, via
 :class:`~litestar.config.response_cache.ResponseCacheConfig` and the handler-level
-``cache`` argument, and for CSRF, via :class:`~litestar.config.csrf.CSRFConfig` - are
-unaffected, with one exception: :attr:`~litestar.config.csrf.CSRFConfig.exclude`
-patterns are now matched against the **handler's path template**
-(e.g. ``/user/{user_id:int}``) at startup, instead of the request path
-(e.g. ``/user/1``) at runtime. Patterns targeting literal paths keep working; patterns
-written to match expanded path parameters must be rewritten against the template.
+``cache`` argument, for CSRF, via :class:`~litestar.config.csrf.CSRFConfig`, for
+compression, via :class:`~litestar.config.compression.CompressionConfig`, and for
+allowed hosts, via :class:`~litestar.config.allowed_hosts.AllowedHostsConfig` - are
+unaffected. Their ``exclude`` patterns are still matched against the request path;
+``CSRFConfig``, ``CompressionConfig`` and ``AllowedHostsConfig`` additionally accept
+``exclude_path_pattern``, which is matched against the handler's path (e.g.
+``/user/{user_id:int}``) at startup,
+as described in :attr:`~litestar.middleware.ASGIMiddleware.exclude_path_pattern`.
 
-Code that composed one of them directly into an ASGI stack must drop the ``app``
+``CompressionMiddleware`` keeps its ``CompressionConfig``-based constructor (minus the
+``app`` argument), since the config remains part of the public ``CompressionFacade``
+protocol, which is unchanged. Subclasses set via
+:attr:`~litestar.config.compression.CompressionConfig.middleware_class` must rename
+``__call__`` to ``handle``, which receives the next ASGI app as an additional
+``next_app`` argument in place of ``self.app``.
+
+``SessionMiddleware`` keeps its backend-based constructor (minus the ``app`` argument),
+since the session backends remain a public extension point that receives the
+configuration unchanged. The ``middleware`` property of the session configurations now
+returns a ``SessionMiddleware`` instance instead of a ``DefineMiddleware``, so
+``middleware=[session_config.middleware]`` keeps working, while code reaching into
+``session_config.middleware.kwargs["backend"]`` must use
+``session_config.middleware.backend`` instead. The ``exclude`` patterns of the session
+configurations are still matched against the request path; the new
+``exclude_path_pattern`` option matches against the handler's path (e.g.
+``/user/{user_id:int}``) at startup.
+
+Code that composed one of the others directly into an ASGI stack must drop the ``app``
 argument, pass the settings as keyword arguments rather than a configuration object, and
 apply the instance to the next ASGI app:
 
@@ -405,6 +501,17 @@ attribute of each layer.
 
 Subclasses must also rename ``__call__`` to ``handle``, which receives the next ASGI app
 as an additional ``next_app`` argument in place of ``self.app``.
+
+For rate limiting and Prometheus metrics,
+:class:`~litestar.middleware.rate_limit.RateLimitMiddleware` and
+:class:`~litestar.plugins.prometheus.PrometheusMiddleware` are now directly
+constructible, making the :class:`~litestar.middleware.rate_limit.RateLimitConfig` and
+:class:`~litestar.plugins.prometheus.PrometheusConfig` objects obsolete: their
+``middleware`` properties are deprecated and will be removed in ``4.0``. Pass a
+configured middleware instance to the middleware list instead, e.g.
+``middleware=[RateLimitMiddleware(rate_limit=("minute", 10))]``. The ``exclude``
+patterns are still matched against the request path; the new ``exclude_path_pattern``
+argument matches against the handler's path (e.g. ``/user/{user_id:int}``) at startup.
 
 .. seealso::
     :ref:`asgi-middleware-migration`
