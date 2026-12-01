@@ -6,6 +6,30 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Cache the output of route handlers instead of their ASGI response
+        :type: feature
+        :pr: 5278
+        :breaking:
+
+        The route handler caches the status code, media type, encoding, body and headers
+        of its response and rebuilds the response on every request. Cookies, headers and
+        background tasks set on the handler or its layers, ``after_request`` hooks and
+        middleware apply to cached responses too. ``ResponseCacheMiddleware`` is removed.
+
+        Breaking changes:
+
+        - Streamed responses such as :class:`~litestar.response.Stream` and
+          :class:`~litestar.response.File`, responses that set cookies and the responses
+          of a handler that overrides ``to_response`` are not cached. See
+          :doc:`/usage/caching`.
+        - A subclass of :class:`~litestar.response.Response`, including a custom
+          ``response_class``, is only cached if it sets ``is_cacheable = True``.
+        - ``after_request`` hooks receive cacheable responses with the body rendered to
+          ``bytes``, and run on cache hits.
+        - The cache entry format changed. Entries written by earlier versions are
+          ignored and overwritten; earlier versions cannot read new entries, so do not
+          share a response cache store across versions during a rolling upgrade.
+
     .. change:: Run dependencies and ``before_request`` hooks before serving a cached response
         :type: bugfix
         :pr: 5217
@@ -1041,14 +1065,11 @@
         :type: bugfix
         :pr: 4953
 
-        ``ResponseCacheMiddleware`` is applied per route, so a handler that never set
-        ``cache`` still had its responses written to the store when it shared a path with
-        a handler that did -- for example a ``POST`` handler on a path whose ``GET``
-        handler sets ``cache=True``. Those entries were written on every request, without
-        an expiry, and were never read back, since responses are only served from the
-        cache for handlers that enable it.
+        A handler without ``cache`` had its responses written to the store, on every
+        request and without expiry, when it shared a path with a handler that set it,
+        e.g. a ``POST`` next to a cached ``GET``. These entries were never read and are no
+        longer written.
 
-        The middleware now passes such requests through untouched.
     .. change:: Harden the PsycoPg channels listener
         :type: bugfix
 
