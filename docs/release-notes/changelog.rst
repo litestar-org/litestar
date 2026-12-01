@@ -6,6 +6,16 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Channels: Do not drop events of a burst for a subscriber that keeps up
+        :type: bugfix
+
+        With ``subscriber_max_backlog`` set, a burst of more events than the limit was
+        cut to the limit even for a subscriber that processed its events without
+        waiting, because the events were put into its backlog without giving it a chance
+        to process them. A subscriber whose backlog just became full is now given one
+        chance to process it before an event is dropped. A subscriber that has to wait
+        while processing an event can still lose events of such a burst.
+
     .. change:: Channels: Limit the subscriber backlog by default
         :type: feature
         :breaking:
