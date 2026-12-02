@@ -288,6 +288,8 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
 
         for channel in channels:
             history = await self._backend.get_history(channel, limit)
+            if self._max_backlog:
+                history = history[-self._max_backlog :]
             for entry in history:
                 subscriber.put_nowait(entry)
 
@@ -323,9 +325,16 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
                 self._pub_queue.task_done()
 
     async def _sub_worker(self) -> None:
+        yield_every = self._max_backlog
+        events_since_yield = 0
         async for channel, payload in self._backend.stream_events():
             for subscriber in self._channels.get(channel, []):
                 subscriber.put_nowait(payload)
+            if yield_every:
+                events_since_yield += 1
+                if events_since_yield >= yield_every:
+                    events_since_yield = 0
+                    await asyncio.sleep(0)
 
     async def _on_startup(self) -> None:
         await self._backend.on_startup()

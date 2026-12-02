@@ -17,9 +17,19 @@
 
         ``subscriber_max_backlog`` of :class:`~litestar.channels.plugin.ChannelsPlugin`
         now defaults to ``1000`` events; with the default ``backoff`` strategy, new events
-        are dropped for a subscriber while its backlog is full. A history of more entries
-        than the limit is cut to the limit. Pass ``subscriber_max_backlog=None`` to remove
-        the limit.
+        are dropped for a subscriber while its backlog is full. The ``dropleft`` strategy,
+        which had no effect without a limit, now drops the oldest event instead. Pass
+        ``subscriber_max_backlog=None`` to remove the limit.
+
+        Events are handed to the subscribers at most ``subscriber_max_backlog`` at a time,
+        so a subscriber that processes its backlog without waiting, such as one sending
+        to a WebSocket client that reads, still receives a burst of more events than the
+        limit. One that has to wait while processing an event receives about as many
+        events of such a burst as its backlog holds. Of a history of more entries than the
+        limit, the newest are kept.
+
+        .. seealso::
+            :doc:`/usage/channels`
 
     .. change:: Run dependencies and ``before_request`` hooks before serving a cached response
         :type: bugfix
