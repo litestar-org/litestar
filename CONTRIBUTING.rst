@@ -343,8 +343,9 @@ from the Actions tab:
 #. Run it with ``dry_run: true``. Nothing is written — it reports readiness, previews the
    changelog entry and prints the GitHub release notes. Read the notes, especially the
    *Other changes* section: not every entry belongs in the final notes.
-#. Run it again with ``dry_run: false``. It bumps the version, assembles the changelog,
-   and opens a ``vX.Y.Z`` pull request. Each pre-release keeps its own changelog section.
+#. Run it again with ``dry_run: false`` and approve the run when prompted (it is gated by
+   the ``release`` environment). It bumps the version, assembles the changelog, and opens
+   a ``vX.Y.Z`` pull request. Each pre-release keeps its own changelog section.
 #. Review and merge that PR. Merging creates a **draft** GitHub release with the generated
    notes.
 #. Open the draft release, edit the notes if needed, and click "Publish release". That

@@ -33,44 +33,35 @@ on:
         default: ""
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
-  release:
-    name: ${{ inputs.dry_run && 'Preview release' || 'Cut release' }}
+  preview:
+    name: Preview release
+    if: ${{ inputs.dry_run }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
-      - name: Generate GitHub App Token
-        id: generate-token
-        if: ${{ !inputs.dry_run }}
-        uses: actions/create-github-app-token@v3.3.0
-        with:
-          app-id: ${{ secrets.APP_ID }}
-          private-key: ${{ secrets.APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
-
       - name: Check out repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          token: ${{ steps.generate-token.outputs.token || github.token }}
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: "0.8.8" # >= 0.7 for `uv version`
           enable-cache: true
 
       - name: Set up Python
-        uses: actions/setup-python@v7.1.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
-      # ---------------------------------------------------------------- dry run
       - name: Preview release (writes nothing)
-        if: ${{ inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
           BUMP: ${{ inputs.bump }}
@@ -78,9 +69,30 @@ jobs:
           BASE: ${{ inputs.base }}
         run: bash tools/release_preview.sh "${EXPLICIT_VERSION:-$BUMP}" "$BASE"
 
-      # ------------------------------------------------------------ real release
+  release:
+    name: Cut release
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.8.8" # >= 0.7 for `uv version`
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
       - name: Prepare the release commit
-        if: ${{ !inputs.dry_run }}
         env:
           BUMP: ${{ inputs.bump }}
           EXPLICIT_VERSION: ${{ inputs.version }}
@@ -91,15 +103,23 @@ jobs:
           bash tools/release_prepare.sh "${EXPLICIT_VERSION:-$BUMP}"
           echo "VERSION=$(uv version --short)" >> "$GITHUB_ENV"
 
+      - name: Generate GitHub App Token
+        id: generate-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       # The GitHub draft release is created by finalize-release.yml once this PR is
       # merged, so its notes reflect the final state of main.
       - name: Open release PR
-        if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ steps.generate-token.outputs.token }}
         run: |
           set -euo pipefail
-          git push origin "v$VERSION"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "v$VERSION"
           # --repo pins the PR to the repo running the workflow (a fork would otherwise
           # default to opening the PR against its upstream parent).
           gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "v$VERSION" \
