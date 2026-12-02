@@ -1538,6 +1538,14 @@ to indicate whether to bypass the middleware for the current request.</p>
 <section id="3.0.0-bugfix">
 <h3>Bugfixes<a class="headerlink" href="#3.0.0-bugfix" title="Link to this heading">¶</a></h3>
 <dl>
+<dt>Fix an error response for a request without an optional layer parameter<a class="headerlink reference internal" href="#3.0.0-fix an error response for a request without an optional layer parameter" id="3.0.0-fix an error response for a request without an optional layer parameter">#</a></dt><dd><div class="changelog-change docutils container">
+<p>Fix a bug where a request returned a <code class="docutils literal notranslate"><span class="pre">500</span></code> (<code class="docutils literal notranslate"><span class="pre">4500</span></code> for WebSocket handlers)
+status code if a layer parameter was declared as <code class="docutils literal notranslate"><span class="pre">required=False</span></code>, no route
+handler or dependency declared that parameter, and the route handler declared
+and requested a dependency.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5303">https://github.com/litestar-org/litestar/pull/5303</a></span></p>
+</div>
+</dd>
 <dt>Always close file uploads when a guard raises an exception<a class="headerlink reference internal" href="#3.0.0-always close file uploads when a guard raises an exception" id="3.0.0-always close file uploads when a guard raises an exception">#</a></dt><dd><div class="changelog-change docutils container">
 <p>Fix a bug where <code class="docutils literal notranslate"><span class="pre">UploadFile</span></code> instances were not closed, if a guard read
 <a class="reference internal" href="../reference/connection.html#litestar.connection.Request.form" title="litestar.connection.Request.form"><code class="xref py py-meth docutils literal notranslate"><span class="pre">form()</span></code></a>, and raised an exception
