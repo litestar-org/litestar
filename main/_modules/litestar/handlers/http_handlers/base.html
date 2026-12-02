@@ -1207,10 +1207,10 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="674"><span class="sd">                None</span>
 </span><span data-line="675"><span class="sd">        &quot;&quot;&quot;</span>
 </span><span data-line="676">
-</span><span data-line="677">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">guards</span><span class="p">:</span>
-</span><span data-line="678">            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">authorize_connection</span><span class="p">(</span><span class="n">connection</span><span class="o">=</span><span class="n">connection</span><span class="p">)</span>
-</span><span data-line="679">
-</span><span data-line="680">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="677">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="678">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">guards</span><span class="p">:</span>
+</span><span data-line="679">                <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">authorize_connection</span><span class="p">(</span><span class="n">connection</span><span class="o">=</span><span class="n">connection</span><span class="p">)</span>
+</span><span data-line="680">
 </span><span data-line="681">            <span class="n">response</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_handler_function</span><span class="p">(</span><span class="n">request</span><span class="o">=</span><span class="n">connection</span><span class="p">)</span>
 </span><span data-line="682">
 </span><span data-line="683">            <span class="k">await</span> <span class="n">response</span><span class="p">(</span><span class="n">connection</span><span class="o">.</span><span class="n">scope</span><span class="p">,</span> <span class="n">connection</span><span class="o">.</span><span class="n">receive</span><span class="p">,</span> <span class="n">connection</span><span class="o">.</span><span class="n">send</span><span class="p">)</span>
