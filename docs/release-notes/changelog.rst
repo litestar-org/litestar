@@ -478,10 +478,11 @@
         When ``auth_header`` is not ``Authorization``, :class:`~litestar.security.jwt.JWTAuth` and
         :class:`~litestar.security.jwt.JWTCookieAuth` document the header with an ``apiKey`` scheme naming that header
         instead of an ``http`` Bearer scheme, which implies the ``Authorization`` header. Its value is still
-        ``Bearer <token>``.
+        ``Bearer <token>``, which the description of the scheme now states.
 
-    .. change:: OpenAPI: Generate model schemas with pydantic and msgspec
-        :type: feature
+        .. seealso::
+            :ref:`release-notes/whats-new-3:OpenAPI security schemes of the JWT backends`
+
     .. change:: Deprecate request parameters ``Headers``, ``QueryParams``, ``RequestCookies`` and ``Scope``
         :type: feature
         :pr: 5238

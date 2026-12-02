@@ -8,6 +8,7 @@ from litestar.openapi.config import OpenAPIConfig
 from litestar.openapi.spec import Components
 from litestar.openapi.spec.security_scheme import SecurityScheme
 from litestar.security.jwt import JWTAuth, JWTCookieAuth, OAuth2PasswordBearerAuth, Token
+from litestar.testing import create_test_client
 
 if TYPE_CHECKING:
     from litestar.connection import ASGIConnection
@@ -248,8 +249,25 @@ def test_custom_auth_header_is_documented_as_api_key(auth_cls: Any) -> None:
 
     assert document["components"]["securitySchemes"]["BearerToken"] == {
         "type": "apiKey",
-        "description": jwt_auth.description,
+        "description": f"{jwt_auth.description} Send the token as `Bearer <token>`.",
         "name": "X-Api-Key",
         "in": "header",
     }
     assert jwt_auth.format_auth_header("token") == "Bearer token"
+
+
+@pytest.mark.parametrize("auth_cls", [JWTAuth, JWTCookieAuth])
+def test_custom_auth_header_needs_the_documented_bearer_prefix(auth_cls: Any) -> None:
+    async def retrieve_user(token: Token, connection: "ASGIConnection[Any, Any, Any, Any]") -> Any:
+        return token.sub
+
+    jwt_auth = auth_cls(token_secret=secrets.token_hex(), retrieve_user_handler=retrieve_user, auth_header="X-Api-Key")
+    token = jwt_auth.create_token(identifier="user")
+
+    @get("/")
+    async def handler() -> None:
+        return None
+
+    with create_test_client([handler], on_app_init=[jwt_auth.on_app_init]) as client:
+        assert client.get("/", headers={"X-Api-Key": f"Bearer {token}"}).status_code == 200
+        assert client.get("/", headers={"X-Api-Key": token}).status_code == 401
