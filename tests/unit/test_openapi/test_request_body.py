@@ -11,7 +11,7 @@ from litestar._openapi.datastructures import OpenAPIContext
 from litestar._openapi.request_body import create_request_body
 from litestar.datastructures.upload_file import UploadFile
 from litestar.di import NamedDependency, Provide
-from litestar.dto import AbstractDTO, DataclassDTO, DTOConfig
+from litestar.dto import AbstractDTO, DataclassDTO, DTOConfig, DTOData
 from litestar.handlers import BaseRouteHandler
 from litestar.openapi.config import OpenAPIConfig
 from litestar.openapi.spec import RequestBody
@@ -41,7 +41,7 @@ def create_request(openapi_context: OpenAPIContext) -> RequestBodyFactory:
     def _factory(route_handler: BaseRouteHandler, data_field: FieldDefinition) -> RequestBody:
         return create_request_body(
             context=openapi_context,
-            handler_id=route_handler.handler_id,
+            route_handler=route_handler,
             resolved_data_dto=route_handler.data_dto,
             data_field=data_field,
         )
@@ -176,7 +176,7 @@ def test_request_body_generation_with_dto(create_request: RequestBodyFactory) ->
     field_definition = FieldDefinition.from_annotation(dict[str, Any])
     create_request(resolved_handler, field_definition)
     mock_dto.create_openapi_schema.assert_called_once_with(
-        field_definition=field_definition, handler_id=resolved_handler.handler_id, schema_creator=ANY
+        field_definition=field_definition, route_handler=resolved_handler, schema_creator=ANY
     )
 
 
@@ -313,7 +313,8 @@ def test_nested_optional_upload_file_keeps_null_alternative() -> None:
     assert file_schema["format"] == "binary"
 
 
-def test_body_only_provider_declares_documented_without_handler_dto() -> None:
+@pytest.mark.parametrize("as_dto_data", [pytest.param(False, id="model"), pytest.param(True, id="dto-data")])
+def test_body_only_provider_declares_documented_with_handler_dto(as_dto_data: bool) -> None:
     @dataclass
     class User:
         name: str
@@ -322,14 +323,16 @@ def test_body_only_provider_declares_documented_without_handler_dto() -> None:
     class UserDTO(DataclassDTO[User]):
         config = DTOConfig(exclude={"secret"})
 
-    async def provide_user(data: Annotated[User, Body()]) -> User:
+    body_type = DTOData[User] if as_dto_data else User
+
+    async def provide_user(data: Annotated[body_type, Body()]) -> Any:  # type: ignore[valid-type]
         return data
 
     @post("/", dependencies={"user": Provide(provide_user)}, dto=UserDTO, return_dto=None)
-    async def handler(user: NamedDependency[User]) -> None:
+    async def handler(user: NamedDependency[Any]) -> None:
         return None
 
     schema = Litestar(route_handlers=[handler]).openapi_schema.to_schema()
 
     reference = schema["paths"]["/"]["post"]["requestBody"]["content"]["application/json"]["schema"]["$ref"]
-    assert set(schema["components"]["schemas"][reference.rsplit("/", 1)[1]]["properties"]) == {"name", "secret"}
+    assert set(schema["components"]["schemas"][reference.rsplit("/", 1)[1]]["properties"]) == {"name"}

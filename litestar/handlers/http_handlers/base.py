@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, AnyStr, TypedDict, cast
 from msgspec.msgpack import decode as _decode_msgpack_plain
 
 from litestar._layers.utils import narrow_response_cookies, narrow_response_headers
+from litestar._request_parameters.validation import create_request_param_validaton_fn
 from litestar.connection import Request
 from litestar.datastructures import CacheControlHeader, ETag, FormMultiDict, Header
 from litestar.datastructures.response_header import ResponseHeader
@@ -77,7 +78,7 @@ if TYPE_CHECKING:
         AsyncBeforeRequestHookHandler,
         OperationIDCreator,
     )
-    from litestar.types.composite_types import ParametersMap, TypeDecodersSequence
+    from litestar.types.composite_types import Parameters, TypeDecodersSequence
     from litestar.typing import FieldDefinition
 
 __all__ = ("HTTPRouteHandler",)
@@ -173,7 +174,7 @@ class HTTPRouteHandler(BaseRouteHandler):
         tags: Sequence[str] | None = None,
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
-        parameters: ParametersMap | None = None,
+        parameters: Parameters | None = None,
         **kwargs: Any,
     ) -> None:
         """Route handler for HTTP routes.
@@ -251,7 +252,8 @@ class HTTPRouteHandler(BaseRouteHandler):
             tags: A sequence of string tags that will be appended to the OpenAPI schema.
             type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec hook for deserialization.
             type_encoders: A mapping of types to callables that transform them into types supported for serialization.
-            parameters: A mapping of :func:`Parameter <.params.ParameterKwarg>` definitions
+            parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
+                A mapping of them is deprecated.
             **kwargs: Any additional kwarg - will be set in the opt dictionary.
         """
         if not http_method:
@@ -530,7 +532,28 @@ class HTTPRouteHandler(BaseRouteHandler):
         return value_or_default(self._request_max_body_size, None)  # pyright: ignore[reportReturnType]
 
     def on_registration(self, route: BaseRoute, app: Litestar) -> None:
+        from litestar.di._route_handler import create_handler_injection_setup
+
+        self._injection_setup = create_handler_injection_setup(
+            self, app, connection_class=self.request_class, accepts_body="GET" not in self.http_methods
+        )
+        definitions = self._injection_setup.request_parameter_definitions
+        # there is at most one definition of the request body, since declarations of it,
+        # by the handler and its dependencies are merged into one
+        for definition in definitions.values():
+            if definition.is_body:
+                self._parsed_data_field = definition.field_definition
+                break
+
         super().on_registration(route=route, app=app)
+
+        self._validate_request_parameters = (
+            create_request_param_validaton_fn(
+                definitions.values(), data_dto=self.data_dto, type_decoders=self.type_decoders
+            )
+            if definitions
+            else None
+        )
 
         if type(self).resolve_before_request is not HTTPRouteHandler.resolve_before_request:
             self._resolved_before_request = self.resolve_before_request()
@@ -551,12 +574,6 @@ class HTTPRouteHandler(BaseRouteHandler):
             status_code=self.status_code,
             background=self.background,
             after_request=self.after_request,
-        )
-
-        from litestar.di._route_handler import create_handler_injection_setup
-
-        self._injection_setup = create_handler_injection_setup(
-            self, app, connection_class=self.request_class, accepts_body="GET" not in self.http_methods
         )
 
     def _validate_handler_function(self) -> None:
@@ -661,7 +678,7 @@ class HTTPRouteHandler(BaseRouteHandler):
             await self.authorize_connection(connection=connection)
 
         try:
-            response = await self._get_response_for_request(request=connection)
+            response = await self._call_handler_function(request=connection)
 
             await response(connection.scope, connection.receive, connection.send)
 
@@ -671,33 +688,12 @@ class HTTPRouteHandler(BaseRouteHandler):
             if (form_data := ScopeState.from_scope(connection.scope).form) is not Empty:
                 await FormMultiDict.from_form_data(form_data).close()
 
-    async def _get_response_for_request(
-        self,
-        request: Request[Any, Any, Any],
-    ) -> ASGIApp:
-        """Return a response for the request.
-
-        If caching is enabled and a response exist in the cache, the cached response will be returned.
-        If caching is enabled and a response does not exist in the cache, the newly created
-        response will be cached.
-
-        Args:
-            request: The Request instance
-
-        Returns:
-            An instance of Response or a compatible ASGIApp or a subclass of it
-        """
-        if self.cache and (response := await self._get_cached_response(request=request)):
-            return response
-
-        return await self._call_handler_function(request=request)
-
     async def _call_handler_function(
         self,
         request: Request,
     ) -> ASGIApp:
-        """Call the before request handlers, retrieve any data required for the route handler, and call the route
-        handler's ``to_response`` method.
+        """Call the before request handlers, retrieve any data required for the route handler, then return the cached
+        response if there is one, or call the route handler's ``to_response`` method.
 
         This is wrapped in a try except block - and if an exception is raised,
         it tries to pass it to an appropriate exception handler - if defined.
@@ -713,18 +709,26 @@ class HTTPRouteHandler(BaseRouteHandler):
         setup = self._injection_setup
         # the seeds of the handler context, by key: the validated request parameters of the handler, its
         # dependencies and its layers, and the request
-        validate = setup.validate_request_parameters
+        validate = self._validate_request_parameters
         seeds: dict[Any, Any] = await validate(request) if validate else {}
         for key in setup.connection_seed_keys:
             seeds[key] = request
         kwargs = {name: seeds[key] for name, key in setup.fn_seed_parameters}
         if not setup.fn_has_dependencies_to_resolve:
             # nothing is resolved in a handler context: the function takes seeds only
+            if self.cache:
+                if cached_response := await self._get_cached_response(request=request):
+                    return cached_response
+                ScopeState.from_scope(request.scope).do_cache = True
             response_data = self.fn(**kwargs) if self.has_sync_callable else await self.fn(**kwargs)
             return await self.to_response(data=response_data, request=request)
 
         async with self._create_di_handler_context(request, seeds) as handler_context:
             kwargs.update(await handler_context.solve_arguments(setup.target, supplied=kwargs.keys()))
+            if self.cache:
+                if cached_response := await self._get_cached_response(request=request):
+                    return cached_response
+                ScopeState.from_scope(request.scope).do_cache = True
             response_data = self.fn(**kwargs) if self.has_sync_callable else await self.fn(**kwargs)
             return await self.to_response(data=response_data, request=request)
 

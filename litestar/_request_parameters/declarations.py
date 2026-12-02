@@ -13,7 +13,9 @@ from litestar.typing import FieldDefinition
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterable, Mapping
 
+    from litestar._layers.utils import LayerParameters
     from litestar.di import RequestParameter
+    from litestar.params import BodyKwarg
     from litestar.utils.signature import ParsedSignature
 
 __all__ = ("RequestParameterDefinition", "apply_layer_parameters", "merge_request_parameters")
@@ -34,6 +36,9 @@ class RequestParameterDefinition:
 
     field_definition: FieldDefinition
     """The merged declarations"""
+
+    marker: ParameterKwarg | BodyKwarg
+    """The parameter marker or body marker of the merged declarations"""
 
     @property
     def is_body(self) -> bool:
@@ -103,14 +108,13 @@ def _merge_declarations(source: str, declarations: list[_Declaration]) -> FieldD
             default, constraint or other field.
     """
     first = declarations[0]
+    if len(declarations) == 1:
+        # performance: most request parameters only have one declaration, so we can skip the work below in that case
+        return first.field_definition
     typed = next((declaration for declaration in declarations if declaration.declares_type), first)
     defaulted = next((declaration for declaration in declarations if declaration.declares_default), None)
-    kwarg_definition = first.field_definition.kwarg_definition
-    compared = [
-        field.name
-        for field in dataclasses.fields(kwarg_definition)  # type: ignore[arg-type]
-        if field.name not in _FIELDS_NOT_COMPARED
-    ]
+    kwarg_definition = first.parameter.marker
+    compared = [field.name for field in dataclasses.fields(kwarg_definition) if field.name not in _FIELDS_NOT_COMPARED]
     for other in declarations[1:]:
         if other.declares_type and other.field_definition.annotation != typed.field_definition.annotation:
             raise _mismatch(
@@ -144,69 +148,99 @@ def _merge_declarations(source: str, declarations: list[_Declaration]) -> FieldD
     )
 
 
-def _binds_layer_parameter(field: FieldDefinition, layer_parameter: FieldDefinition) -> bool:
-    kwarg_definition = field.kwarg_definition
-    return (
-        isinstance(kwarg_definition, ParameterKwarg)
-        and kwarg_definition.param_type is layer_parameter.kwarg_definition.param_type  # type: ignore[union-attr]
-        and all(
-            getattr(kwarg_definition, kwarg_field.name) == kwarg_field.default
-            for kwarg_field in dataclasses.fields(kwarg_definition)
-        )
-    )
+def _bound_layer_parameter(
+    name: str, field: FieldDefinition, layer_parameters: LayerParameters
+) -> RequestParameter | None:
+    """Return the layer parameter the parameter ``name`` of a callable binds, ``None`` if it binds none"""
+    parameter = _request_parameter_for(name, field)
+    if parameter is None or not isinstance(parameter.marker, ParameterKwarg):
+        return None
+    marker, keyed = parameter.marker, layer_parameters.keyed.get(name)
+    if keyed is not None and keyed.param_type is parameter.param_type and marker == type(marker)():
+        return keyed
+    named = layer_parameters.named.get(parameter.key)
+    if named is not None and dataclasses.replace(marker, name=None) == type(marker)():
+        return named
+    return None
 
 
-def apply_layer_parameters(
-    signature: ParsedSignature, layer_parameters: Mapping[str, FieldDefinition]
-) -> ParsedSignature:
+def apply_layer_parameters(signature: ParsedSignature, layer_parameters: LayerParameters) -> ParsedSignature:
     """Return ``signature`` with each parameter that binds a layer parameter carrying that layer
     parameter's declaration, ``signature`` itself if no parameter binds one.
 
-    A parameter binds the layer parameter of its name if its marker is of the layer parameter's
-    type and sets no field, e.g. ``FromQuery[int]``.
+    A parameter binds
+
+    - the layer parameter given in a mapping under its name as the key, if its marker is of the
+      layer parameter's kind (query, header, cookie or path) and sets no field, e.g.
+      ``FromQuery[int]``
+    - the layer parameter given in a sequence that declares the same request parameter, i.e. is of
+      the same kind and has the same name in the request, if its marker sets no field but
+      ``name``, e.g. ``FromQuery[int]`` or ``Annotated[int, QueryParameter(name="page-size")]``
 
     Args:
         signature: The signature of a callable
-        layer_parameters: The layer parameters, by name
+        layer_parameters: The layer parameters
     """
+    if not (layer_parameters.keyed or layer_parameters.named):
+        return signature
     bound = {
         name: FieldDefinition.from_kwarg(
-            annotation=field.raw,
-            name=name,
-            default=field.default,
-            kwarg_definition=layer_parameters[name].kwarg_definition,
+            annotation=field.raw, name=name, default=field.default, kwarg_definition=layer_parameter.marker
         )
         for name, field in signature.parameters.items()
-        if name in layer_parameters and _binds_layer_parameter(field, layer_parameters[name])
+        if (layer_parameter := _bound_layer_parameter(name, field, layer_parameters)) is not None
     }
     return dataclasses.replace(signature, parameters={**signature.parameters, **bound}) if bound else signature
 
 
+def _kept_layer_parameters(
+    request_parameters: Iterable[RequestParameter], layer_parameters: LayerParameters
+) -> list[RequestParameter]:
+    """Return the layer parameters that none of ``request_parameters``, the parameters of the
+    callables, replaces.
+
+    A parameter of a callable with a parameter marker replaces the layer parameter given in a
+    mapping under its name as the key, unless it binds that layer parameter, see
+    :func:`apply_layer_parameters`. If it does not bind it, it also replaces the layer parameter
+    given in a sequence that declares the same request parameter, unless it binds that one.
+    """
+    if not (layer_parameters.keyed or layer_parameters.named):
+        return []
+    keyed, named = dict(layer_parameters.keyed), dict(layer_parameters.named)
+    for parameter in request_parameters:
+        marker, name = parameter.marker, parameter.parameter_name
+        if parameter.is_body or (name in layer_parameters.keyed and marker == layer_parameters.keyed[name].marker):
+            continue
+        keyed.pop(name, None)
+        if parameter.key in named and marker != named[parameter.key].marker:
+            del named[parameter.key]
+    return [*keyed.values(), *named.values()]
+
+
 def merge_request_parameters(
-    request_parameters: Mapping[str, Iterable[RequestParameter]],
+    request_parameters: Mapping[str, Collection[RequestParameter]],
     *,
-    layer_parameters: Mapping[str, FieldDefinition],
+    layer_parameters: LayerParameters,
     paths: Mapping[str, Collection[str]],
 ) -> dict[str, RequestParameterDefinition]:
     """Return the request parameters of a handler, by key, each merged from the parameters and
-    layer parameters declaring it.
+    the layer parameters declaring it that no parameter replaces.
 
     Args:
         request_parameters: The request parameters of each callable, by a description of the
             callable used in error messages
-        layer_parameters: The layer parameters, by name
+        layer_parameters: The layer parameters
         paths: The names of the path parameters of each of the handler's paths, by path
 
     Raises:
         ImproperlyConfiguredException: If the declarations of a parameter differ, a parameter
-            declares a request parameter that is neither required nor has a default, or a
-            required path parameter is missing from one of ``paths``.
+            declares a request parameter that is neither required nor has a default, a
+            required path parameter is missing from one of ``paths``, or only layer parameters
+            without ``annotation`` declare a request parameter.
     """
     declarations: dict[str, list[_Declaration]] = {}
-    for name, field in layer_parameters.items():
-        layer_parameter = _request_parameter_for(name, field)
-        if layer_parameter is None:
-            raise ImproperlyConfiguredException(f"Layer parameter {name!r} declares no parameter type")
+    callable_parameters = (parameter for parameters in request_parameters.values() for parameter in parameters)
+    for layer_parameter in _kept_layer_parameters(callable_parameters, layer_parameters):
         declarations.setdefault(layer_parameter.key, []).append(_Declaration(owner=None, parameter=layer_parameter))
     for owner, parameters in request_parameters.items():
         for parameter in parameters:
@@ -218,6 +252,11 @@ def merge_request_parameters(
         source = _describe_source(param_type, name)
         field_definition = _merge_declarations(source, key_declarations)
         declarers = f"{' and '.join(map(str, key_declarations))} declare{'s' if len(key_declarations) == 1 else ''}"
+        if not any(declaration.declares_type for declaration in key_declarations):
+            raise ImproperlyConfiguredException(
+                f"{declarers} {source} without 'annotation', and no parameter of the handler or its "
+                "dependencies declares it"
+            )
         # a layer parameter cannot declare a default; a parameter receiving the value must
         if (
             not field_definition.is_required
@@ -232,6 +271,10 @@ def merge_request_parameters(
                         f"{declarers} the required path parameter {name!r}, which the route {path!r} does not have"
                     )
         definitions[key] = RequestParameterDefinition(
-            key=key, param_type=param_type, name=name, field_definition=field_definition
+            key=key,
+            param_type=param_type,
+            name=name,
+            field_definition=field_definition,
+            marker=key_declarations[0].parameter.marker,
         )
     return definitions

@@ -43,7 +43,7 @@ if TYPE_CHECKING:
         ExceptionHandlersMap,
         Guard,
         Middleware,
-        ParametersMap,
+        Parameters,
         ResponseCookies,
         ResponseHeaders,
         TypeEncodersMap,
@@ -153,8 +153,10 @@ class AppConfig:
 
     Can be overridden by routers and router handlers.
     """
-    parameters: ParametersMap = field(default_factory=dict)
-    """A mapping of :class:`Parameter <.params.ParameterKwarg>` definitions available to all application paths."""
+    parameters: Parameters = field(default_factory=dict)
+    """A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``, available to all
+    application paths. A mapping of them is deprecated.
+    """
     path: str = field(default="")
     """A base path that prefixed to all route handlers, controllers and routers associated with the
     application instance.

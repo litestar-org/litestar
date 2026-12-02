@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from litestar._request_parameters.validation import create_request_param_validaton_fn
 from litestar.connection import WebSocket
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.handlers import BaseRouteHandler
@@ -14,7 +15,7 @@ if TYPE_CHECKING:
 
     from litestar import Litestar, Router
     from litestar.routes import BaseRoute
-    from litestar.types import AsyncAnyCallable, Dependencies, ExceptionHandler, Guard, Middleware, ParametersMap
+    from litestar.types import AsyncAnyCallable, Dependencies, ExceptionHandler, Guard, Middleware, Parameters
 
 
 class WebsocketRouteHandler(BaseRouteHandler):
@@ -33,7 +34,7 @@ class WebsocketRouteHandler(BaseRouteHandler):
         opt: dict[str, Any] | None = None,
         signature_namespace: Mapping[str, Any] | None = None,
         websocket_class: type[WebSocket] | None = None,
-        parameters: ParametersMap | None = None,
+        parameters: Parameters | None = None,
         **kwargs: Any,
     ) -> None:
         """Route handler for WebSocket routes.
@@ -56,7 +57,8 @@ class WebsocketRouteHandler(BaseRouteHandler):
             type_encoders: A mapping of types to callables that transform them into types supported for serialization.
             websocket_class: A custom subclass of :class:`WebSocket <.connection.WebSocket>` to be used as route handler's
                 default websocket class.
-            parameters: A mapping of :func:`Parameter <.params.ParameterKwarg>` definitions
+            parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
+                A mapping of them is deprecated.
             **kwargs: Any additional kwarg - will be set in the opt dictionary.
         """
         self._websocket_class = websocket_class
@@ -116,6 +118,12 @@ class WebsocketRouteHandler(BaseRouteHandler):
         self._injection_setup = create_handler_injection_setup(
             self, app, connection_class=self.websocket_class, accepts_body=False
         )
+        definitions = self._injection_setup.request_parameter_definitions
+        self._validate_request_parameters = (
+            create_request_param_validaton_fn(definitions.values(), data_dto=None, type_decoders=self.type_decoders)
+            if definitions
+            else None
+        )
 
     async def handle(self, connection: WebSocket[Any, Any, Any]) -> None:
         """ASGI app that creates a WebSocket from the passed in args, and then awaits the handler function.
@@ -131,7 +139,7 @@ class WebsocketRouteHandler(BaseRouteHandler):
             await self.authorize_connection(connection=connection)
 
         setup = self._injection_setup
-        validate = setup.validate_request_parameters
+        validate = self._validate_request_parameters
         seeds: dict[Any, Any] = await validate(connection) if validate else {}
         for key in setup.connection_seed_keys:
             seeds[key] = connection
