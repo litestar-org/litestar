@@ -484,6 +484,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#removal-of-resolve-symlinks-parameter-to-create-static-files-router">Removal of <code class="docutils literal notranslate"><span class="pre">resolve_symlinks</span></code> parameter to <code class="docutils literal notranslate"><span class="pre">create_static_files_router</span></code></a></li>
 <li><a class="reference internal" href="#middleware-configuration-constraints">Middleware configuration constraints</a></li>
 <li><a class="reference internal" href="#copy-scope-defaults-to-true-for-asgi-handlers"><code class="docutils literal notranslate"><span class="pre">copy_scope</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">True</span></code> for ASGI handlers</a></li>
+<li><a class="reference internal" href="#channels-subscriber-backlog-is-limited-by-default">Channels subscriber backlog is limited by default</a></li>
 </ul>
 </div><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/litestar-org/litestar"
   data-type="github" data-user="litestar-org" data-repo="litestar">
@@ -1230,6 +1231,26 @@ parameter and forward it, because <a class="reference internal" href="../referen
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
 <p><a class="reference internal" href="../usage/routing/handlers.html#asgi-route-handler-considerations"><span class="std std-ref">ASGI route handler considerations</span></a></p>
+</div>
+</section>
+<section id="channels-subscriber-backlog-is-limited-by-default">
+<h2>Channels subscriber backlog is limited by default<a class="headerlink" href="#channels-subscriber-backlog-is-limited-by-default" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">subscriber_max_backlog</span></code> of <a class="reference internal" href="../reference/channels/plugin.html#litestar.channels.plugin.ChannelsPlugin" title="litestar.channels.plugin.ChannelsPlugin"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelsPlugin</span></code></a> defaults
+to <code class="docutils literal notranslate"><span class="pre">1000</span></code> events. In 2.x the backlog of a subscriber was unlimited, so a recipient that
+did not consume its events, such as a WebSocket client that stopped reading, made it grow
+without bound.</p>
+<p>With the default <code class="docutils literal notranslate"><span class="pre">backoff</span></code> strategy, new events are dropped for a subscriber while its
+backlog is full. A subscriber that processes its events without waiting still receives a
+burst of more events than the limit; one that has to wait while processing an event
+receives about as many events of such a burst as its backlog holds. Of a history of more
+entries than the limit, the newest are kept.</p>
+<p>To get the previous behaviour, remove the limit:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">channels</span> <span class="o">=</span> <span class="n">ChannelsPlugin</span><span class="p">(</span><span class="n">backend</span><span class="o">=...</span><span class="p">,</span> <span class="n">channels</span><span class="o">=</span><span class="p">[</span><span class="o">...</span><span class="p">],</span> <span class="n">subscriber_max_backlog</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+</span></pre></div>
+</div>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<p><a class="reference internal" href="../usage/channels.html"><span class="doc">Channels</span></a></p>
 </div>
 </section>
 </section>

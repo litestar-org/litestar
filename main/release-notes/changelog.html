@@ -547,6 +547,28 @@ data-aria-dark="Switch to auto color mode">
 <strong>Released: </strong>2364-01-27<section id="3.0.0-feature">
 <h3>Features<a class="headerlink" href="#3.0.0-feature" title="Link to this heading">¶</a></h3>
 <dl>
+<dt>Channels: Limit the subscriber backlog by default<a class="headerlink reference internal" href="#3.0.0-channels: limit the subscriber backlog by default" id="3.0.0-channels: limit the subscriber backlog by default">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
+<p>The backlog of a channels <a class="reference internal" href="../reference/channels/subscriber.html#litestar.channels.subscriber.Subscriber" title="litestar.channels.subscriber.Subscriber"><code class="xref py py-class docutils literal notranslate"><span class="pre">Subscriber</span></code></a> was
+unlimited by default, so a recipient that did not consume its events, such as a
+WebSocket client that stopped reading, made it grow without bound.</p>
+<p><code class="docutils literal notranslate"><span class="pre">subscriber_max_backlog</span></code> of <a class="reference internal" href="../reference/channels/plugin.html#litestar.channels.plugin.ChannelsPlugin" title="litestar.channels.plugin.ChannelsPlugin"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelsPlugin</span></code></a>
+now defaults to <code class="docutils literal notranslate"><span class="pre">1000</span></code> events; with the default <code class="docutils literal notranslate"><span class="pre">backoff</span></code> strategy, new events
+are dropped for a subscriber while its backlog is full. The <code class="docutils literal notranslate"><span class="pre">dropleft</span></code> strategy,
+which had no effect without a limit, now drops the oldest event instead. Pass
+<code class="docutils literal notranslate"><span class="pre">subscriber_max_backlog=None</span></code> to remove the limit.</p>
+<p>Events are handed to the subscribers at most <code class="docutils literal notranslate"><span class="pre">subscriber_max_backlog</span></code> at a time,
+so a subscriber that processes its backlog without waiting, such as one sending
+to a WebSocket client that reads, still receives a burst of more events than the
+limit. One that has to wait while processing an event receives about as many
+events of such a burst as its backlog holds. Of a history of more entries than the
+limit, the newest are kept.</p>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<p><a class="reference internal" href="../usage/channels.html"><span class="doc">Channels</span></a></p>
+</div>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5285">https://github.com/litestar-org/litestar/pull/5285</a></span></p>
+</div>
+</dd>
 <dt>Layer parameters as a sequence<a class="headerlink reference internal" href="#3.0.0-layer parameters as a sequence" id="3.0.0-layer parameters as a sequence">#</a></dt><dd><div class="changelog-change docutils container">
 <p><code class="docutils literal notranslate"><span class="pre">parameters</span></code> on the application, routers, controllers, and route handlers can
 now be declared as a sequence, e.g.

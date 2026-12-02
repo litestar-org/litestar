@@ -825,10 +825,10 @@ be used to fetch this <a class="reference internal" href="#term-history"><span c
 <p class="admonition-title">Note</p>
 <blockquote>
 <div><p>The publication of the <a class="reference internal" href="#term-history"><span class="xref std std-term">history</span></a> happens sequentially, one <a class="reference internal" href="#term-channel"><span class="xref std std-term">channel</span></a> and one
-<a class="reference internal" href="#term-event"><span class="xref std std-term">event</span></a> at a time. This is done to ensure the correct ordering of events and to avoid
-filling up a <a class="reference internal" href="#term-subscriber"><span class="xref std std-term">subscriber</span></a>’s backlog, which would result in dropped <a class="reference internal" href="#term-history"><span class="xref std std-term">history</span></a> entries. Should the
-amount of entries exceed the maximum backlog size, the execution will wait until
-previous events have been processed.</p>
+<a class="reference internal" href="#term-event"><span class="xref std std-term">event</span></a> at a time, to ensure the correct ordering of events. The entries are put
+into the <a class="reference internal" href="#term-subscriber"><span class="xref std std-term">subscriber</span></a>’s backlog without waiting for it to be processed, so entries
+exceeding the maximum backlog size are not kept: with the default limit of 1000 events,
+only the newest 1000 entries of a <a class="reference internal" href="#term-channel"><span class="xref std std-term">channel</span></a> are put into the backlog.</p>
 </div></blockquote>
 <p>Read more: <a class="reference internal" href="#managing-backpressure">Managing backpressure</a></p>
 </div>
@@ -949,9 +949,21 @@ will be raised to break the loop.</p>
 <section id="managing-backpressure">
 <h2>Managing <a class="reference internal" href="#term-backpressure"><span class="xref std std-term">backpressure</span></a><a class="headerlink" href="#managing-backpressure" title="Link to this heading">¶</a></h2>
 <p>Each subscriber manages its own backlog: A queue of unprocessed <a class="reference internal" href="#term-event"><span class="xref std std-term">events</span></a>.
-By default, this backlog is unlimited in size, allowing it to grow indefinitely. For
-most applications, this should be no issue, but when the recipient consistently can not
-process messages faster than they come in, an application might opt to handle this case.</p>
+By default, this backlog is limited to 1000 events, so that a recipient which
+consistently can not process messages faster than they come in does not make it grow
+indefinitely. The limit can be changed with <code class="docutils literal notranslate"><span class="pre">subscriber_max_backlog</span></code>; setting it to
+<code class="docutils literal notranslate"><span class="pre">None</span></code> removes it.</p>
+<p>Events are handed to the subscribers at most <code class="docutils literal notranslate"><span class="pre">subscriber_max_backlog</span></code> at a time, after
+which they get a chance to process them. A subscriber that processes its backlog without
+waiting, such as one sending to a WebSocket client that reads, therefore receives a burst of
+more events than the limit. A subscriber that has to wait while processing an event, for
+example for a database, receives about as many events of such a burst as its backlog holds.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The limit applies to each subscriber, and to the events Litestar holds for it. It relies
+on the ASGI server to stop accepting data for a client that does not read; a server that
+buffers everything it is asked to send will grow regardless of this limit.</p>
+</div>
 <p>The channels plugin provides two different strategies for managing this <a class="reference internal" href="#term-backpressure"><span class="xref std std-term">backpressure</span></a>:</p>
 <ol class="arabic simple">
 <li><p>A <a class="reference internal" href="#term-backoff"><span class="xref std std-term">backoff</span></a> strategy, dropping newly incoming messages as long as the backlog is full</p></li>
@@ -965,9 +977,10 @@ added while the backlog is full</p></li>
 </span><span data-line="3">
 </span><span data-line="4"><span class="n">channels</span> <span class="o">=</span> <span class="n">ChannelsPlugin</span><span class="p">(</span>
 </span><span data-line="5">    <span class="n">backend</span><span class="o">=</span><span class="n">MemoryChannelsBackend</span><span class="p">(),</span>
-</span><span data-line="6">    <span class="n">max_backlog</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span>
-</span><span data-line="7">    <span class="n">backlog_strategy</span><span class="o">=</span><span class="s2">&quot;backoff&quot;</span><span class="p">,</span>
-</span><span data-line="8"><span class="p">)</span>
+</span><span data-line="6">    <span class="n">channels</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;foo&quot;</span><span class="p">],</span>
+</span><span data-line="7">    <span class="n">subscriber_max_backlog</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span>
+</span><span data-line="8">    <span class="n">subscriber_backlog_strategy</span><span class="o">=</span><span class="s2">&quot;backoff&quot;</span><span class="p">,</span>
+</span><span data-line="9"><span class="p">)</span>
 </span></pre></div>
 </div>
 </div>
@@ -978,9 +991,10 @@ added while the backlog is full</p></li>
 </span><span data-line="3">
 </span><span data-line="4"><span class="n">channels</span> <span class="o">=</span> <span class="n">ChannelsPlugin</span><span class="p">(</span>
 </span><span data-line="5">    <span class="n">backend</span><span class="o">=</span><span class="n">MemoryChannelsBackend</span><span class="p">(),</span>
-</span><span data-line="6">    <span class="n">max_backlog</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span>
-</span><span data-line="7">    <span class="n">backlog_strategy</span><span class="o">=</span><span class="s2">&quot;dropleft&quot;</span><span class="p">,</span>
-</span><span data-line="8"><span class="p">)</span>
+</span><span data-line="6">    <span class="n">channels</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;foo&quot;</span><span class="p">],</span>
+</span><span data-line="7">    <span class="n">subscriber_max_backlog</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span>
+</span><span data-line="8">    <span class="n">subscriber_backlog_strategy</span><span class="o">=</span><span class="s2">&quot;dropleft&quot;</span><span class="p">,</span>
+</span><span data-line="9"><span class="p">)</span>
 </span></pre></div>
 </div>
 </div>
