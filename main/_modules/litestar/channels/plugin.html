@@ -827,86 +827,93 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="293">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_ws_handler_func</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">channel_name</span><span class="p">:</span> <span class="n">FromPath</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">socket</span><span class="p">:</span> <span class="n">WebSocket</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="294">        <span class="k">await</span> <span class="n">socket</span><span class="o">.</span><span class="n">accept</span><span class="p">()</span>
 </span><span data-line="295">
-</span><span data-line="296">        <span class="c1"># the ternary operator triggers a mypy bug: https://github.com/python/mypy/issues/10740</span>
-</span><span data-line="297">        <span class="n">on_event</span><span class="p">:</span> <span class="n">EventCallback</span> <span class="o">=</span> <span class="n">socket</span><span class="o">.</span><span class="n">send_text</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_socket_send_mode</span> <span class="o">==</span> <span class="s2">&quot;text&quot;</span> <span class="k">else</span> <span class="n">socket</span><span class="o">.</span><span class="n">send_bytes</span>  <span class="c1"># type: ignore[assignment]</span>
-</span><span data-line="298">
-</span><span data-line="299">        <span class="k">async</span> <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">start_subscription</span><span class="p">(</span><span class="n">channel_name</span><span class="p">)</span> <span class="k">as</span> <span class="n">subscriber</span><span class="p">:</span>
-</span><span data-line="300">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_handler_should_send_history</span><span class="p">:</span>
-</span><span data-line="301">                <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">put_subscriber_history</span><span class="p">(</span><span class="n">subscriber</span><span class="p">,</span> <span class="n">channels</span><span class="o">=</span><span class="n">channel_name</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_history_limit</span><span class="p">)</span>
-</span><span data-line="302">
-</span><span data-line="303">            <span class="c1"># use the background task, so we can block on receive(), breaking the loop when a connection closes</span>
-</span><span data-line="304">            <span class="k">async</span> <span class="k">with</span> <span class="n">subscriber</span><span class="o">.</span><span class="n">run_in_background</span><span class="p">(</span><span class="n">on_event</span><span class="p">,</span> <span class="n">join</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-</span><span data-line="305">                <span class="k">while</span> <span class="p">(</span><span class="k">await</span> <span class="n">socket</span><span class="o">.</span><span class="n">receive</span><span class="p">())[</span><span class="s2">&quot;type&quot;</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">&quot;websocket.disconnect&quot;</span><span class="p">:</span>
-</span><span data-line="306">                    <span class="k">continue</span>
-</span><span data-line="307">
-</span><span data-line="308">    <span class="k">def</span><span class="w"> </span><span class="nf">_create_ws_handler_func</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">channel_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">WebSocket</span><span class="p">],</span> <span class="n">Awaitable</span><span class="p">[</span><span class="kc">None</span><span class="p">]]:</span>
-</span><span data-line="309">        <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">ws_handler_func</span><span class="p">(</span><span class="n">socket</span><span class="p">:</span> <span class="n">WebSocket</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="310">            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ws_handler_func</span><span class="p">(</span><span class="n">channel_name</span><span class="o">=</span><span class="n">channel_name</span><span class="p">,</span> <span class="n">socket</span><span class="o">=</span><span class="n">socket</span><span class="p">)</span>
-</span><span data-line="311">
-</span><span data-line="312">        <span class="k">return</span> <span class="n">ws_handler_func</span>
-</span><span data-line="313">
-</span><span data-line="314">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_pub_worker</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="315">        <span class="k">while</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pub_queue</span><span class="p">:</span>
-</span><span data-line="316">            <span class="n">data</span><span class="p">,</span> <span class="n">channels</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pub_queue</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
-</span><span data-line="317">            <span class="k">try</span><span class="p">:</span>
-</span><span data-line="318">                <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_backend</span><span class="o">.</span><span class="n">publish</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">channels</span><span class="p">)</span>
-</span><span data-line="319">            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-</span><span data-line="320">                <span class="n">logger</span><span class="o">.</span><span class="n">exception</span><span class="p">(</span><span class="s2">&quot;Error while publishing to channels </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">channels</span><span class="p">)</span>
-</span><span data-line="321">            <span class="k">finally</span><span class="p">:</span>
-</span><span data-line="322">                <span class="bp">self</span><span class="o">.</span><span class="n">_pub_queue</span><span class="o">.</span><span class="n">task_done</span><span class="p">()</span>
-</span><span data-line="323">
-</span><span data-line="324">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_sub_worker</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="325">        <span class="k">async</span> <span class="k">for</span> <span class="n">channel</span><span class="p">,</span> <span class="n">payload</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_backend</span><span class="o">.</span><span class="n">stream_events</span><span class="p">():</span>
-</span><span data-line="326">            <span class="k">for</span> <span class="n">subscriber</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_channels</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="p">[]):</span>
-</span><span data-line="327">                <span class="n">subscriber</span><span class="o">.</span><span class="n">put_nowait</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
-</span><span data-line="328">
-</span><span data-line="329">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_on_startup</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="330">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_backend</span><span class="o">.</span><span class="n">on_startup</span><span class="p">()</span>
-</span><span data-line="331">        <span class="bp">self</span><span class="o">.</span><span class="n">_pub_queue</span> <span class="o">=</span> <span class="n">Queue</span><span class="p">()</span>
-</span><span data-line="332">        <span class="bp">self</span><span class="o">.</span><span class="n">_pub_task</span> <span class="o">=</span> <span class="n">create_task</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_pub_worker</span><span class="p">())</span>
-</span><span data-line="333">        <span class="bp">self</span><span class="o">.</span><span class="n">_sub_task</span> <span class="o">=</span> <span class="n">create_task</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_sub_worker</span><span class="p">())</span>
-</span><span data-line="334">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_channels</span><span class="p">:</span>
-</span><span data-line="335">            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_backend</span><span class="o">.</span><span class="n">subscribe</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_channels</span><span class="p">))</span>
-</span><span data-line="336">
-</span><span data-line="337">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_on_shutdown</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="338">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pub_queue</span><span class="p">:</span>
-</span><span data-line="339">            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pub_queue</span><span class="o">.</span><span class="n">join</span><span class="p">()</span>
-</span><span data-line="340">            <span class="bp">self</span><span class="o">.</span><span class="n">_pub_queue</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="341">
-</span><span data-line="342">        <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">gather</span><span class="p">(</span>
-</span><span data-line="343">            <span class="o">*</span><span class="p">[</span>
-</span><span data-line="344">                <span class="n">subscriber</span><span class="o">.</span><span class="n">stop</span><span class="p">(</span><span class="n">join</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-</span><span data-line="345">                <span class="k">for</span> <span class="n">subscribers</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_channels</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
-</span><span data-line="346">                <span class="k">for</span> <span class="n">subscriber</span> <span class="ow">in</span> <span class="n">subscribers</span>
-</span><span data-line="347">                <span class="k">if</span> <span class="n">subscriber</span><span class="o">.</span><span class="n">is_running</span>
-</span><span data-line="348">            <span class="p">]</span>
-</span><span data-line="349">        <span class="p">)</span>
-</span><span data-line="350">
-</span><span data-line="351">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sub_task</span><span class="p">:</span>
-</span><span data-line="352">            <span class="bp">self</span><span class="o">.</span><span class="n">_sub_task</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
-</span><span data-line="353">            <span class="k">with</span> <span class="n">suppress</span><span class="p">(</span><span class="n">CancelledError</span><span class="p">):</span>
-</span><span data-line="354">                <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sub_task</span>
-</span><span data-line="355">            <span class="bp">self</span><span class="o">.</span><span class="n">_sub_task</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="356">
-</span><span data-line="357">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pub_task</span><span class="p">:</span>
-</span><span data-line="358">            <span class="bp">self</span><span class="o">.</span><span class="n">_pub_task</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
-</span><span data-line="359">            <span class="k">with</span> <span class="n">suppress</span><span class="p">(</span><span class="n">CancelledError</span><span class="p">):</span>
-</span><span data-line="360">                <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pub_task</span>
-</span><span data-line="361">            <span class="bp">self</span><span class="o">.</span><span class="n">_pub_task</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="362">
-</span><span data-line="363">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_backend</span><span class="o">.</span><span class="n">on_shutdown</span><span class="p">()</span>
-</span><span data-line="364">
-</span><span data-line="365">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="fm">__aenter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ChannelsPlugin</span><span class="p">:</span>
-</span><span data-line="366">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_on_startup</span><span class="p">()</span>
-</span><span data-line="367">        <span class="k">return</span> <span class="bp">self</span>
-</span><span data-line="368">
-</span><span data-line="369">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="fm">__aexit__</span><span class="p">(</span>
-</span><span data-line="370">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="371">        <span class="n">exc_type</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="ne">BaseException</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="372">        <span class="n">exc_val</span><span class="p">:</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="373">        <span class="n">exc_tb</span><span class="p">:</span> <span class="n">TracebackType</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="374">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="375">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_on_shutdown</span><span class="p">()</span></div>
+</span><span data-line="296">        <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_text</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="297">            <span class="k">try</span><span class="p">:</span>
+</span><span data-line="298">                <span class="k">await</span> <span class="n">socket</span><span class="o">.</span><span class="n">send_text</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+</span><span data-line="299">            <span class="k">except</span> <span class="ne">UnicodeDecodeError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="300">                <span class="k">if</span> <span class="n">exc</span><span class="o">.</span><span class="n">object</span> <span class="o">!=</span> <span class="n">data</span><span class="p">:</span>
+</span><span data-line="301">                    <span class="k">raise</span>
+</span><span data-line="302">                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Skipping an event of channel </span><span class="si">%r</span><span class="s2">: it cannot be sent as text&quot;</span><span class="p">,</span> <span class="n">channel_name</span><span class="p">)</span>
+</span><span data-line="303">
+</span><span data-line="304">        <span class="n">on_event</span><span class="p">:</span> <span class="n">EventCallback</span> <span class="o">=</span> <span class="n">send_text</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_socket_send_mode</span> <span class="o">==</span> <span class="s2">&quot;text&quot;</span> <span class="k">else</span> <span class="n">socket</span><span class="o">.</span><span class="n">send_bytes</span>
+</span><span data-line="305">
+</span><span data-line="306">        <span class="k">async</span> <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">start_subscription</span><span class="p">(</span><span class="n">channel_name</span><span class="p">)</span> <span class="k">as</span> <span class="n">subscriber</span><span class="p">:</span>
+</span><span data-line="307">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_handler_should_send_history</span><span class="p">:</span>
+</span><span data-line="308">                <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">put_subscriber_history</span><span class="p">(</span><span class="n">subscriber</span><span class="p">,</span> <span class="n">channels</span><span class="o">=</span><span class="n">channel_name</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_history_limit</span><span class="p">)</span>
+</span><span data-line="309">
+</span><span data-line="310">            <span class="c1"># use the background task, so we can block on receive(), breaking the loop when a connection closes</span>
+</span><span data-line="311">            <span class="k">async</span> <span class="k">with</span> <span class="n">subscriber</span><span class="o">.</span><span class="n">run_in_background</span><span class="p">(</span><span class="n">on_event</span><span class="p">,</span> <span class="n">join</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+</span><span data-line="312">                <span class="k">while</span> <span class="p">(</span><span class="k">await</span> <span class="n">socket</span><span class="o">.</span><span class="n">receive</span><span class="p">())[</span><span class="s2">&quot;type&quot;</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">&quot;websocket.disconnect&quot;</span><span class="p">:</span>
+</span><span data-line="313">                    <span class="k">continue</span>
+</span><span data-line="314">
+</span><span data-line="315">    <span class="k">def</span><span class="w"> </span><span class="nf">_create_ws_handler_func</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">channel_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">WebSocket</span><span class="p">],</span> <span class="n">Awaitable</span><span class="p">[</span><span class="kc">None</span><span class="p">]]:</span>
+</span><span data-line="316">        <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">ws_handler_func</span><span class="p">(</span><span class="n">socket</span><span class="p">:</span> <span class="n">WebSocket</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="317">            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ws_handler_func</span><span class="p">(</span><span class="n">channel_name</span><span class="o">=</span><span class="n">channel_name</span><span class="p">,</span> <span class="n">socket</span><span class="o">=</span><span class="n">socket</span><span class="p">)</span>
+</span><span data-line="318">
+</span><span data-line="319">        <span class="k">return</span> <span class="n">ws_handler_func</span>
+</span><span data-line="320">
+</span><span data-line="321">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_pub_worker</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="322">        <span class="k">while</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pub_queue</span><span class="p">:</span>
+</span><span data-line="323">            <span class="n">data</span><span class="p">,</span> <span class="n">channels</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pub_queue</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
+</span><span data-line="324">            <span class="k">try</span><span class="p">:</span>
+</span><span data-line="325">                <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_backend</span><span class="o">.</span><span class="n">publish</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">channels</span><span class="p">)</span>
+</span><span data-line="326">            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+</span><span data-line="327">                <span class="n">logger</span><span class="o">.</span><span class="n">exception</span><span class="p">(</span><span class="s2">&quot;Error while publishing to channels </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">channels</span><span class="p">)</span>
+</span><span data-line="328">            <span class="k">finally</span><span class="p">:</span>
+</span><span data-line="329">                <span class="bp">self</span><span class="o">.</span><span class="n">_pub_queue</span><span class="o">.</span><span class="n">task_done</span><span class="p">()</span>
+</span><span data-line="330">
+</span><span data-line="331">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_sub_worker</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="332">        <span class="k">async</span> <span class="k">for</span> <span class="n">channel</span><span class="p">,</span> <span class="n">payload</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_backend</span><span class="o">.</span><span class="n">stream_events</span><span class="p">():</span>
+</span><span data-line="333">            <span class="k">for</span> <span class="n">subscriber</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_channels</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">channel</span><span class="p">,</span> <span class="p">[]):</span>
+</span><span data-line="334">                <span class="n">subscriber</span><span class="o">.</span><span class="n">put_nowait</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
+</span><span data-line="335">
+</span><span data-line="336">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_on_startup</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="337">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_backend</span><span class="o">.</span><span class="n">on_startup</span><span class="p">()</span>
+</span><span data-line="338">        <span class="bp">self</span><span class="o">.</span><span class="n">_pub_queue</span> <span class="o">=</span> <span class="n">Queue</span><span class="p">()</span>
+</span><span data-line="339">        <span class="bp">self</span><span class="o">.</span><span class="n">_pub_task</span> <span class="o">=</span> <span class="n">create_task</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_pub_worker</span><span class="p">())</span>
+</span><span data-line="340">        <span class="bp">self</span><span class="o">.</span><span class="n">_sub_task</span> <span class="o">=</span> <span class="n">create_task</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_sub_worker</span><span class="p">())</span>
+</span><span data-line="341">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_channels</span><span class="p">:</span>
+</span><span data-line="342">            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_backend</span><span class="o">.</span><span class="n">subscribe</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_channels</span><span class="p">))</span>
+</span><span data-line="343">
+</span><span data-line="344">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_on_shutdown</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="345">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pub_queue</span><span class="p">:</span>
+</span><span data-line="346">            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pub_queue</span><span class="o">.</span><span class="n">join</span><span class="p">()</span>
+</span><span data-line="347">            <span class="bp">self</span><span class="o">.</span><span class="n">_pub_queue</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="348">
+</span><span data-line="349">        <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">gather</span><span class="p">(</span>
+</span><span data-line="350">            <span class="o">*</span><span class="p">[</span>
+</span><span data-line="351">                <span class="n">subscriber</span><span class="o">.</span><span class="n">stop</span><span class="p">(</span><span class="n">join</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span data-line="352">                <span class="k">for</span> <span class="n">subscribers</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_channels</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+</span><span data-line="353">                <span class="k">for</span> <span class="n">subscriber</span> <span class="ow">in</span> <span class="n">subscribers</span>
+</span><span data-line="354">                <span class="k">if</span> <span class="n">subscriber</span><span class="o">.</span><span class="n">is_running</span>
+</span><span data-line="355">            <span class="p">]</span>
+</span><span data-line="356">        <span class="p">)</span>
+</span><span data-line="357">
+</span><span data-line="358">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sub_task</span><span class="p">:</span>
+</span><span data-line="359">            <span class="bp">self</span><span class="o">.</span><span class="n">_sub_task</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
+</span><span data-line="360">            <span class="k">with</span> <span class="n">suppress</span><span class="p">(</span><span class="n">CancelledError</span><span class="p">):</span>
+</span><span data-line="361">                <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sub_task</span>
+</span><span data-line="362">            <span class="bp">self</span><span class="o">.</span><span class="n">_sub_task</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="363">
+</span><span data-line="364">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pub_task</span><span class="p">:</span>
+</span><span data-line="365">            <span class="bp">self</span><span class="o">.</span><span class="n">_pub_task</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
+</span><span data-line="366">            <span class="k">with</span> <span class="n">suppress</span><span class="p">(</span><span class="n">CancelledError</span><span class="p">):</span>
+</span><span data-line="367">                <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pub_task</span>
+</span><span data-line="368">            <span class="bp">self</span><span class="o">.</span><span class="n">_pub_task</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="369">
+</span><span data-line="370">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_backend</span><span class="o">.</span><span class="n">on_shutdown</span><span class="p">()</span>
+</span><span data-line="371">
+</span><span data-line="372">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="fm">__aenter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ChannelsPlugin</span><span class="p">:</span>
+</span><span data-line="373">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_on_startup</span><span class="p">()</span>
+</span><span data-line="374">        <span class="k">return</span> <span class="bp">self</span>
+</span><span data-line="375">
+</span><span data-line="376">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="fm">__aexit__</span><span class="p">(</span>
+</span><span data-line="377">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="378">        <span class="n">exc_type</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="ne">BaseException</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="379">        <span class="n">exc_val</span><span class="p">:</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="380">        <span class="n">exc_tb</span><span class="p">:</span> <span class="n">TracebackType</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="381">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="382">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_on_shutdown</span><span class="p">()</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
