@@ -6,6 +6,16 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Channels: Skip events that cannot be sent as text
+        :type: bugfix
+        :pr: 5286
+
+        With ``ws_send_mode="text"`` (the default), an event that was not valid UTF-8
+        stopped the WebSocket handlers created by
+        :class:`~litestar.channels.plugin.ChannelsPlugin` from sending any further event
+        to the clients subscribed to its channel, while their connections stayed open.
+        Such an event is now skipped and logged.
+
     .. change:: Channels: Reject channel names PostgreSQL would truncate
         :type: bugfix
         :pr: 5284
@@ -20,6 +30,74 @@
         to a channel name that is longer than 63 bytes or contains a NUL character, at
         which psycopg also cut the name. A channel passed to ``channels`` with such a
         name raises on startup.
+
+    .. change:: Run dependencies and ``before_request`` hooks before serving a cached response
+        :type: bugfix
+        :pr: 5217
+
+        Fix a bug where a cached response was served before ``before_request`` hooks,
+        parameter parsing and dependencies ran, so access checks done there were
+        skipped on a cache hit. The cache is now checked just before the handler is
+        called, so hooks, parameter validation and dependencies run on every request.
+        Responses returned before the handler is called, such as a ``before_request``
+        result or a dependency error, are no longer cached.
+
+    .. change:: Layer parameters as a sequence
+        :type: feature
+
+        ``parameters`` on the application, routers, controllers, and route handlers can
+        now be declared as a sequence, e.g.
+        ``parameters=[QueryParameter(name="limit", annotation=int, gt=0)]``.
+
+        Compared to the old declaration, using the mapping's key to refer to both the
+        name of the parameter on the request, and to determine if any handler on the
+        layer refers to the same layer parameter via the handler's function parameter
+        name, the sequence declaration only matches via one canonical name: That
+        explicit passed to the parameter.
+
+        As a consequence:
+
+        - A parameter declared in a handler or dependency provider will match a
+          parameter with the same ``name``, either by explicitly declaring a ``name``
+          argument, or by using a marker on a function parameter with the same name.
+          For a layer parameter ``QueryParameter(name="limit"; annotation=int, gt=0)``,
+          both of these will match it: ``limit: FromQuery[int]``,
+          ``page_size: Annotated[int, QueryParameter(name="limit")]``
+        - A matching parameter declared in a handler or dependency provider will
+          override a layer parameter if it defines any constraints itself
+
+        That is to say, layer parameters defined in the new way now behave the same as
+        any other parameter declaration in Litestar, with the declaration on the lowest
+        layer always overriding that of layers above it.
+
+        Declaring layer parameters as a mapping is deprecated in 3.0, and will be
+        removed in 4.0.
+
+        .. seealso::
+            :ref:`usage/routing/parameters:layered parameters`
+
+    .. change:: Override a layer parameter with a parameter declared in a handler / DI provider of the same name
+        :type: bugfix
+        :breaking:
+
+        A handler or dependency parameter with a parameter marker, named like the key
+        of a layer parameter given in a mapping, replaces it for that handler, unless
+        its marker is of the layer parameter's kind and has no arguments (e.g.
+        ``limit: FromQuery[int]``), which uses the layer's declaration. Previously:
+
+        Fix a bug that would cause overrides and merging of layer parameter to not
+        always occur as expected. In particular:
+
+        - A marker that only set documentation field, (e.g.
+          ``limit: Annotated[int, QueryParameter(description="...")]``) was ignored in
+          the OpenAPI schema, which instead only documented the layer parameter
+        - A marker of another type, and without arguments declared after a layer
+          parameter received the value of the layer parameter (e.g.
+          ``limit: FromHeader[int]`` on a handler with
+          ``parameters={"limit": QueryParameter(annotation=int)}`` would make ``limit``
+          a query parameter)
+        - A dependency parameter with the same name as a layer parameter raised an
+          exception during OpenAPI schema generation
 
     .. change:: Limit the size of the default response cache store
         :type: bugfix
@@ -203,15 +281,6 @@
         Fix a bug that would cause a layer parameter declared with
         ``include_in_schema=False`` to still be included in the OpenAPI schema, if it
         was also consumed by a handler of a dependency of that handler.
-
-    .. change:: OpenAPI: Include a layer parameter defined next to a handler parameter of the same name that doesn't bind it
-        :type: bugfix
-        :pr: 5227
-
-        A handler parameter named like a layer parameter, with a marker that sets a field, is a
-        parameter of its own, e.g. ``limit: Annotated[int, QueryParameter(ge=1)]`` under a layer
-        parameter ``limit`` declared with ``name="page-limit"``. The OpenAPI schema documents
-        both. Previously, it documented only the handler parameter.
 
     .. change:: OpenAPI: Document header parameters case insensitively across handlers and dependencies
         :type: bugfix
