@@ -93,6 +93,13 @@ before, there's a simple migration path to using ``ASGIMiddleware``.
 Using MiddlewareProtocol
 ------------------------
 
+.. deprecated:: 2.26.0
+
+    ``MiddlewareProtocol`` is deprecated and will be removed in Litestar 3.0. Use
+    :class:`~litestar.middleware.ASGIMiddleware` instead. Middleware classes that take
+    the next ASGI app in their constructor and implement ``__call__`` keep working
+    without subclassing it.
+
 The :class:`~litestar.middleware.base.MiddlewareProtocol` class is a
 `PEP 544 Protocol <https://peps.python.org/pep-0544/>`_ that specifies the minimal implementation of a middleware as
 follows:

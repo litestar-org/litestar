@@ -1,13 +1,14 @@
 from typing import TYPE_CHECKING, List, Tuple, Union
 from unittest.mock import MagicMock
-from warnings import catch_warnings
+from warnings import catch_warnings, simplefilter
 
 import pytest
 
 from litestar import MediaType, asgi, get
 from litestar.datastructures.headers import MutableScopeHeaders
 from litestar.exceptions import LitestarWarning, ValidationException
-from litestar.middleware import AbstractMiddleware, ASGIMiddleware, DefineMiddleware
+from litestar.middleware import AbstractMiddleware, ASGIMiddleware, DefineMiddleware, MiddlewareProtocol
+from litestar.middleware.csrf import CSRFMiddleware
 from litestar.params import FromPath
 from litestar.response.base import ASGIResponse
 from litestar.status_codes import HTTP_400_BAD_REQUEST
@@ -177,6 +178,34 @@ def test_abstract_middleware_deprecation_warning() -> None:
 
         class MyMiddleware(AbstractMiddleware):
             pass
+
+
+def test_middleware_protocol_deprecation_warning() -> None:
+    with pytest.warns(DeprecationWarning, match="MiddlewareProtocol.*ASGIMiddleware"):
+
+        class MyMiddleware(MiddlewareProtocol):
+            def __init__(self, app: "ASGIApp") -> None:
+                self.app = app
+
+
+def test_middleware_protocol_deprecation_warning_for_third_party_package() -> None:
+    with pytest.warns(DeprecationWarning, match="MiddlewareProtocol"):
+        type("MyMiddleware", (MiddlewareProtocol,), {"__module__": "litestar_third_party.middleware"})
+
+
+def test_middleware_protocol_deprecation_warning_with_unrelated_litestar_base() -> None:
+    with pytest.warns(DeprecationWarning, match="MiddlewareProtocol"):
+        type("MyMiddleware", (MiddlewareProtocol, ASGIMiddleware), {})
+
+
+def test_middleware_protocol_no_deprecation_warning_for_builtin_subclass() -> None:
+    with catch_warnings(record=True) as warnings:
+        simplefilter("always")
+
+        class MyMiddleware(CSRFMiddleware):
+            pass
+
+    assert not warnings
 
 
 def test_asgi_middleware() -> None:
