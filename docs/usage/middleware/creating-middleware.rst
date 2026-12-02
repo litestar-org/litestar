@@ -95,7 +95,7 @@ Using MiddlewareProtocol
 
 .. deprecated:: 2.26.0
 
-    ``MiddlewareProtocol`` is deprecated and removed in Litestar 3.0. Use
+    ``MiddlewareProtocol`` is deprecated and will be removed in Litestar 3.0. Use
     :class:`~litestar.middleware.ASGIMiddleware` instead. Middleware classes that take
     the next ASGI app in their constructor and implement ``__call__`` keep working
     without subclassing it.
