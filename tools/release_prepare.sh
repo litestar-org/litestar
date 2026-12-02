@@ -80,10 +80,10 @@ cat <<EOF
 Next:
   git push origin ${TAG}
   gh pr create --base main --head ${TAG} --title "chore(release): ${TAG}" --body ""
-  # merging the PR triggers finalize-release.yml, which creates the draft GitHub release.
+  # once the PR is merged:
+  git switch main && git pull
+  make release-draft
   # then review and click "Publish" on the draft release  ->  publish.yml  ->  PyPI
-
-(Or skip all of the above and just run the "Release" workflow with dry_run off.)
 EOF
 
 warn_review_notes

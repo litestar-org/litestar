@@ -387,6 +387,66 @@ class TestHasNewsFragments:
 
 
 @pytest.mark.skipif(os.name != "posix" or shutil.which("bash") is None, reason="the release scripts need a POSIX shell")
+class TestReleaseCommit:
+    """``release_commit`` must tag the commit that set the version, not whatever came after."""
+
+    @staticmethod
+    def _git(repo: Path, *args: str) -> str:
+        return subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", *args],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+
+    def _commit(self, repo: Path, version: str | None = None, extra: str = "") -> str:
+        if version is not None:
+            (repo / "pyproject.toml").write_text(f'[project]\nname = "x"\nversion = "{version}"\n{extra}')
+        else:
+            (repo / "other.txt").write_text(extra)
+        self._git(repo, "add", "-A")
+        self._git(repo, "commit", "-q", "-m", "c")
+        return self._git(repo, "rev-parse", "HEAD")
+
+    @staticmethod
+    def _release_commit(repo: Path) -> subprocess.CompletedProcess[str]:
+        lib = Path(__file__).parents[2] / "tools" / "release_lib.sh"
+        return subprocess.run(
+            ["bash", "-c", f'set -euo pipefail; source "{lib}"; release_commit HEAD'],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_later_commits_are_not_the_release(self, tmp_path: Path) -> None:
+        self._git(tmp_path, "init", "-q")
+        self._commit(tmp_path, "1.0.0")
+        self._commit(tmp_path, "1.0.0", 'description = "a"\n')
+        release = self._commit(tmp_path, "1.1.0", 'description = "a"\n')
+        self._commit(tmp_path, extra="a later pull request")
+        self._commit(tmp_path, "1.1.0", 'description = "a later dependency change"\n')
+
+        res = self._release_commit(tmp_path)
+
+        assert res.stdout.strip() == release
+
+    def test_the_tip_is_the_release_when_nothing_followed(self, tmp_path: Path) -> None:
+        self._git(tmp_path, "init", "-q")
+        self._commit(tmp_path, "1.0.0")
+        release = self._commit(tmp_path, "1.1.0")
+
+        assert self._release_commit(tmp_path).stdout.strip() == release
+
+    def test_no_version_is_an_error(self, tmp_path: Path) -> None:
+        self._git(tmp_path, "init", "-q")
+        self._commit(tmp_path, extra="no pyproject")
+
+        assert self._release_commit(tmp_path).returncode != 0
+
+
+@pytest.mark.skipif(os.name != "posix" or shutil.which("bash") is None, reason="the release scripts need a POSIX shell")
 class TestReleaseFinalOf:
     """``release_final_of`` in tools/release_lib.sh guards against skipping a pending final."""
 

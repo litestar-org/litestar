@@ -83,7 +83,7 @@ warn_review_notes
 
 printf '\n'
 if [ "${fail}" -eq 0 ]; then
-	echo "✅ READY to release ${NEW_VERSION} (re-run release.yml with dry_run=false to cut it)."
+	echo "✅ READY to release ${NEW_VERSION} (cut it with: make release-prepare)."
 else
 	echo "❌ NOT READY — resolve the ❌ items above."
 fi
@@ -92,7 +92,7 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
 	{
 		printf '## Release preview: `%s` → `%s` (`%s`)\n\n' "${CUR_VERSION}" "${NEW_VERSION}" "${ARG}"
 		if [ "${fail}" -eq 0 ]; then
-			printf '**✅ READY** — re-run with `dry_run: false` to cut the release.\n\n'
+			printf '**✅ READY** — cut the release locally with `make release-prepare`.\n\n'
 		else
 			printf '**❌ NOT READY** — resolve the failing checks.\n\n'
 		fi

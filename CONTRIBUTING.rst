@@ -337,23 +337,29 @@ This is equivalent to:
 Creating a New Release
 ----------------------
 
-Run the `Release workflow <https://github.com/litestar-org/litestar/actions/workflows/release.yml>`_
-from the Actions tab:
+A release is cut by a maintainer from their own machine, so no workflow needs write access
+to the repository. ``BUMP`` is one of ``patch``, ``minor``, ``major``, ``stable``, ``alpha``,
+``beta`` or ``rc``; pass ``VERSION=4.0.0b1`` instead for an explicit version.
 
-#. Run it with ``dry_run: true``. Nothing is written — it reports readiness, previews the
-   changelog entry and prints the GitHub release notes. Read the notes, especially the
-   *Other changes* section: not every entry belongs in the final notes.
-#. Run it again with ``dry_run: false`` and approve the run when prompted (it is gated by
-   the ``release`` environment). It bumps the version, assembles the changelog, and opens
-   a ``vX.Y.Z`` pull request. Each pre-release keeps its own changelog section.
-#. Review and merge that PR. Merging creates a **draft** GitHub release with the generated
-   notes.
+#. Run ``make release-preview BUMP=minor``, or the read-only `Release preview workflow
+   <https://github.com/litestar-org/litestar/actions/workflows/release.yml>`_ from the
+   Actions tab. Nothing is written — it reports readiness, previews the changelog entry and
+   prints the GitHub release notes. Read the notes, especially the *Other changes* section:
+   not every entry belongs in the final notes.
+#. On an up-to-date ``main``, run ``make release-prepare BUMP=minor``. It bumps the version
+   and assembles the changelog in a single commit on a new ``vX.Y.Z`` branch. Each
+   pre-release keeps its own changelog section.
+#. Push that branch and open a pull request against ``main``; the command prints the exact
+   ``git push`` and ``gh pr create`` lines. Review and merge it.
+#. Pull ``main`` and run ``make release-draft``. It creates a **draft** GitHub release with
+   the generated notes, using your GitHub CLI login or ``GH_TOKEN``. The release points at
+   the commit that set the version, so anything merged after the release PR is left out.
 #. Open the draft release, edit the notes if needed, and click "Publish release". That
    triggers ``publish.yml``; approve it if prompted and check that it succeeds.
 
 To open the release notes with a hand-written section (news, highlights, upgrade notes),
 add ``docs/release-notes/highlights/<version>.md``, for example ``3.0.0.md``, before cutting
-the release. Its Markdown content is placed above the generated notes, and the dry run shows
+the release. Its Markdown content is placed above the generated notes, and the preview shows
 it. The file is read for that exact version only, so a pre-release needs its own file.
 
 While a pre-release is pending, a bump may only continue that line (``alpha`` / ``beta`` /

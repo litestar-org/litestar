@@ -160,3 +160,7 @@ release-preview: 									## Preview a release (no writes). Usage: make release-
 .PHONY: release-prepare
 release-prepare: 									## Prepare a release locally (branch+bump+changelog+commit, no push). Usage: make release-prepare BUMP=minor | VERSION=4.0.0b1
 	@bash tools/release_prepare.sh "$(or $(VERSION),$(BUMP),patch)"
+
+.PHONY: release-draft
+release-draft: 										## Create the draft GitHub release for the version on main (after the release PR is merged)
+	@bash tools/release_draft.sh

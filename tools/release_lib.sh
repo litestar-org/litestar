@@ -30,7 +30,7 @@ resolve_version() {
 	fi
 
 	if ! is_release_version "${NEW_VERSION}"; then
-		echo "✖ ${NEW_VERSION} is not a release shape the workflows recognise." >&2
+		echo "✖ ${NEW_VERSION} is not a release shape the release tooling recognises." >&2
 		echo "  expected X.Y.Z, optionally aN | bN | rcN | .postN | .devN" >&2
 		exit 1
 	fi
@@ -105,10 +105,35 @@ unrecognised_fragments() {
 
 # is_release_version <version>
 #   The shapes the whole chain understands: resolve_version, the vX.Y.Z branch name, and
-#   finalize-release.yml's head-ref guard. `uv version` accepts more than this (e.g. "4.0"),
+#   release_draft.sh's version guard. `uv version` accepts more than this (e.g. "4.0"),
 #   and anything else silently produces no draft release.
 is_release_version() {
 	printf '%s' "${1#v}" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+|\.(post|dev)[0-9]+)?$'
+}
+
+# version_at <commit>
+#   The project version recorded in pyproject.toml at that commit.
+version_at() {
+	git show "$1:pyproject.toml" 2>/dev/null | sed -nE '/^version = "/{
+s/^version = "([^"]+)".*/\1/p
+q
+}'
+}
+
+# release_commit <ref>
+#   Print the commit on <ref>'s first-parent history that set the version <ref> is at, i.e.
+#   the merged release PR. Commits merged after it are not part of the release, so this, not
+#   the tip of <ref>, is what the tag must point to.
+release_commit() {
+	local ref="$1" version sha found=""
+	version="$(version_at "${ref}")"
+	[ -n "${version}" ] || return 1
+	while read -r sha; do
+		[ "$(version_at "${sha}")" = "${version}" ] || break
+		found="${sha}"
+	done < <(git log --first-parent --format=%H "${ref}" -- pyproject.toml)
+	[ -n "${found}" ] || return 1
+	printf '%s\n' "${found}"
 }
 
 warn_review_notes() {
