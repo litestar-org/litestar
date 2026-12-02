@@ -7,7 +7,8 @@ import pytest
 from litestar import MediaType, asgi, get
 from litestar.datastructures.headers import MutableScopeHeaders
 from litestar.exceptions import LitestarWarning, ValidationException
-from litestar.middleware import AbstractMiddleware, ASGIMiddleware, DefineMiddleware
+from litestar.middleware import AbstractMiddleware, ASGIMiddleware, DefineMiddleware, MiddlewareProtocol
+from litestar.middleware.csrf import CSRFMiddleware
 from litestar.params import FromPath
 from litestar.response.base import ASGIResponse
 from litestar.status_codes import HTTP_400_BAD_REQUEST
@@ -177,6 +178,37 @@ def test_abstract_middleware_deprecation_warning() -> None:
 
         class MyMiddleware(AbstractMiddleware):
             pass
+
+
+def test_middleware_protocol_deprecation_warning() -> None:
+    with pytest.warns(DeprecationWarning, match="MiddlewareProtocol"):
+
+        class MyMiddleware(MiddlewareProtocol):
+            def __init__(self, app: "ASGIApp") -> None:
+                self.app = app
+
+
+def test_middleware_protocol_no_deprecation_warning_for_builtin_subclass() -> None:
+    with catch_warnings(record=True) as warnings:
+
+        class MyMiddleware(CSRFMiddleware):
+            pass
+
+    assert not warnings
+
+
+def test_middleware_protocol_structural_check_does_not_warn() -> None:
+    class MyMiddleware:
+        def __init__(self, app: "ASGIApp") -> None:
+            self.app = app
+
+        async def __call__(self, scope: "Scope", receive: "Receive", send: "Send") -> None:
+            await self.app(scope, receive, send)
+
+    with catch_warnings(record=True) as warnings:
+        assert isinstance(MyMiddleware(app=MagicMock()), MiddlewareProtocol)
+
+    assert not warnings
 
 
 def test_asgi_middleware() -> None:

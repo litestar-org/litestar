@@ -28,11 +28,27 @@ if TYPE_CHECKING:
 
 @runtime_checkable
 class MiddlewareProtocol(Protocol):
-    """Abstract middleware protocol."""
+    """Abstract middleware protocol.
+
+    .. deprecated:: 2.26.0
+        Use :class:`~litestar.middleware.ASGIMiddleware` instead.
+    """
 
     __slots__ = ("app",)
 
     app: ASGIApp
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        if not any(c.__module__.startswith("litestar") and c is not MiddlewareProtocol for c in cls.mro()):
+            warn_deprecation(
+                version="2.26.0",
+                deprecated_name="MiddlewareProtocol",
+                kind="class",
+                removal_in="3.0",
+                alternative="litestar.middleware.ASGIMiddleware",
+            )
+
+        super().__init_subclass__(**kwargs)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Execute the ASGI middleware.
