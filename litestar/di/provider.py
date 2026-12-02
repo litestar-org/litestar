@@ -567,6 +567,7 @@ class Provider:
         self._signature = signature
         self._resolved = False
         self._context_manager_factory: Callable[..., AbstractAsyncContextManager[Any]] | None = None
+        self.is_seed = False
 
         if fn is None:
             # it's a seed
@@ -586,10 +587,10 @@ class Provider:
             self.non_di_parameters = ()
             self.request_parameters = ()
             self._resolved = True
+            self.is_seed = True
             return
 
         self._form = _CallableForm.from_callable(fn)
-        self.is_seed = self._form == _CallableForm.SEED
         self.sync_to_thread = _should_run_sync_in_thread(
             fn,
             self._form,
