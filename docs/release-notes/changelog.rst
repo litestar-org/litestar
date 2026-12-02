@@ -6,6 +6,16 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: DI: Lazy seeding
+        :type: feature
+        :pr: TBD
+
+        Allow passing seeds to a DI context after it has been created, if
+        ``allow_lazy_seeds=True``. :meth:`DIContext.seed <litestar.di.DIContext.seed>`,
+        can be used to supply seeds that have been left out during the context's
+        creation. Trying to resolve a missing seed, or to nest a context in one with a
+        missing seed, will raise :exc:`~litestar.di.exceptions.MissingSeedError`.
+
     .. change:: Channels: Redis backends use ``key_prefix`` and the exact channel name
         :type: bugfix
         :breaking:

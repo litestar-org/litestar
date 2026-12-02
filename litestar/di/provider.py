@@ -589,6 +589,7 @@ class Provider:
             return
 
         self._form = _CallableForm.from_callable(fn)
+        self.is_seed = self._form == _CallableForm.SEED
         self.sync_to_thread = _should_run_sync_in_thread(
             fn,
             self._form,
@@ -643,11 +644,6 @@ class Provider:
         """Sub-dependencies of this provider that carry a parameter or body marker"""
         self.resolve_signature()
         return self.request_parameters
-
-    @functools.cached_property
-    def is_seed(self) -> bool:
-        """Whether this provider is a seed"""
-        return self._form is _CallableForm.SEED
 
     def resolve_signature(self, signature: ParsedSignature | None = None) -> None:
         """Extract sub-dependencies and the remaining parameters from the provider callable's
