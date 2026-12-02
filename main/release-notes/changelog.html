@@ -1507,6 +1507,25 @@ to indicate whether to bypass the middleware for the current request.</p>
 <section id="3.0.0-bugfix">
 <h3>Bugfixes<a class="headerlink" href="#3.0.0-bugfix" title="Link to this heading">¶</a></h3>
 <dl>
+<dt>Channels: Redis backends use <code class="docutils literal notranslate"><span class="pre">key_prefix</span></code> and the exact channel name<a class="headerlink reference internal" href="#3.0.0-channels: redis backends use" id="3.0.0-channels: redis backends use">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
+<p><a class="reference internal" href="../reference/channels/backends/redis.html#litestar.channels.backends.redis.RedisChannelsStreamBackend" title="litestar.channels.backends.redis.RedisChannelsStreamBackend"><code class="xref py py-class docutils literal notranslate"><span class="pre">RedisChannelsStreamBackend</span></code></a> upper-cased
+channel names to build its stream keys, so channels whose names differed only by
+case shared one stream and one history. The stream key now contains the channel
+name as given. The key of a channel whose name is not all upper case changes:
+for such channels, instances running an earlier version do not exchange events
+with upgraded ones, and the history stored before the upgrade is not returned.</p>
+<p><a class="reference internal" href="../reference/channels/backends/redis.html#litestar.channels.backends.redis.RedisChannelsPubSubBackend" title="litestar.channels.backends.redis.RedisChannelsPubSubBackend"><code class="xref py py-class docutils literal notranslate"><span class="pre">RedisChannelsPubSubBackend</span></code></a> ignored
+<code class="docutils literal notranslate"><span class="pre">key_prefix</span></code> and always used the channel name as the Redis channel, so
+applications with different prefixes on the same Redis received each other’s
+events. <code class="docutils literal notranslate"><span class="pre">key_prefix</span></code> now defaults to <code class="docutils literal notranslate"><span class="pre">None</span></code>, which keeps using the channel
+name; if a prefix is given, the Redis channel is <code class="docutils literal notranslate"><span class="pre">&lt;key_prefix&gt;_&lt;channel&gt;</span></code>.
+Applications that already pass <code class="docutils literal notranslate"><span class="pre">key_prefix</span></code> to this backend therefore change
+Redis channel: they no longer exchange events with instances running an earlier
+version or with other clients using the channel name. Remove the argument to
+keep the previous behaviour.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5288">https://github.com/litestar-org/litestar/pull/5288</a></span></p>
+</div>
+</dd>
 <dt>Channels: Apply concurrent subscription changes together in the psycopg backend<a class="headerlink reference internal" href="#3.0.0-channels: apply concurrent subscription changes together in the psycopg backend" id="3.0.0-channels: apply concurrent subscription changes together in the psycopg backend">#</a></dt><dd><div class="changelog-change docutils container">
 <p><a class="reference internal" href="../reference/channels/backends/psycopg.html#litestar.channels.backends.psycopg.PsycoPgChannelsBackend" title="litestar.channels.backends.psycopg.PsycoPgChannelsBackend"><code class="xref py py-class docutils literal notranslate"><span class="pre">PsycoPgChannelsBackend</span></code></a> stopped and
 restarted its listener for every <code class="docutils literal notranslate"><span class="pre">LISTEN</span></code> and <code class="docutils literal notranslate"><span class="pre">UNLISTEN</span></code>, one at a time,
