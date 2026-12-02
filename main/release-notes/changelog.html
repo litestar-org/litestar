@@ -1516,6 +1516,20 @@ Such an event is now skipped and logged.</p>
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5286">https://github.com/litestar-org/litestar/pull/5286</a></span></p>
 </div>
 </dd>
+<dt>Channels: Reject channel names PostgreSQL would truncate<a class="headerlink reference internal" href="#3.0.0-channels: reject channel names postgresql would truncate" id="3.0.0-channels: reject channel names postgresql would truncate">#</a></dt><dd><div class="changelog-change docutils container">
+<p>PostgreSQL truncates channel names to 63 bytes. With
+<a class="reference internal" href="../reference/channels/backends/psycopg.html#litestar.channels.backends.psycopg.PsycoPgChannelsBackend" title="litestar.channels.backends.psycopg.PsycoPgChannelsBackend"><code class="xref py py-class docutils literal notranslate"><span class="pre">PsycoPgChannelsBackend</span></code></a>, an event
+published to a longer name was delivered to the subscribers of the truncated
+name, and not to its own; with
+<a class="reference internal" href="../reference/channels/backends/asyncpg.html#litestar.channels.backends.asyncpg.AsyncPgChannelsBackend" title="litestar.channels.backends.asyncpg.AsyncPgChannelsBackend"><code class="xref py py-class docutils literal notranslate"><span class="pre">AsyncPgChannelsBackend</span></code></a>, the
+subscribers of a longer name never received anything. Both backends now raise a
+<a class="reference internal" href="../reference/channels/plugin.html#litestar.channels.plugin.ChannelsException" title="litestar.channels.plugin.ChannelsException"><code class="xref py py-exc docutils literal notranslate"><span class="pre">ChannelsException</span></code></a> when subscribing or publishing
+to a channel name that is longer than 63 bytes or contains a NUL character, at
+which psycopg also cut the name. A channel passed to <code class="docutils literal notranslate"><span class="pre">channels</span></code> with such a
+name raises on startup.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5284">https://github.com/litestar-org/litestar/pull/5284</a></span></p>
+</div>
+</dd>
 <dt>Run dependencies and <code class="docutils literal notranslate"><span class="pre">before_request</span></code> hooks before serving a cached response<a class="headerlink reference internal" href="#3.0.0-run dependencies and" id="3.0.0-run dependencies and">#</a></dt><dd><div class="changelog-change docutils container">
 <p>Fix a bug where a cached response was served before <code class="docutils literal notranslate"><span class="pre">before_request</span></code> hooks,
 parameter parsing and dependencies ran, so access checks done there were

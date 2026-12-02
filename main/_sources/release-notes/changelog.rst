@@ -16,6 +16,21 @@
         to the clients subscribed to its channel, while their connections stayed open.
         Such an event is now skipped and logged.
 
+    .. change:: Channels: Reject channel names PostgreSQL would truncate
+        :type: bugfix
+        :pr: 5284
+
+        PostgreSQL truncates channel names to 63 bytes. With
+        :class:`~litestar.channels.backends.psycopg.PsycoPgChannelsBackend`, an event
+        published to a longer name was delivered to the subscribers of the truncated
+        name, and not to its own; with
+        :class:`~litestar.channels.backends.asyncpg.AsyncPgChannelsBackend`, the
+        subscribers of a longer name never received anything. Both backends now raise a
+        :exc:`~litestar.channels.plugin.ChannelsException` when subscribing or publishing
+        to a channel name that is longer than 63 bytes or contains a NUL character, at
+        which psycopg also cut the name. A channel passed to ``channels`` with such a
+        name raises on startup.
+
     .. change:: Run dependencies and ``before_request`` hooks before serving a cached response
         :type: bugfix
         :pr: 5217
