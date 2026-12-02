@@ -605,7 +605,7 @@ def test_response_generation_with_dto(create_factory: CreateFactoryFixture) -> N
     mock_dto.create_openapi_schema.assert_called_once()
     kwargs = mock_dto.create_openapi_schema.call_args.kwargs
     assert kwargs["field_definition"] == field_definition
-    assert kwargs["handler_id"] == resolved_handler.handler_id
+    assert kwargs["route_handler"] is resolved_handler
     schema_creator = kwargs["schema_creator"]
     assert schema_creator.library_models is False
     assert schema_creator.schema_mode == "serialization"

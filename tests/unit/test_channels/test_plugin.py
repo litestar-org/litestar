@@ -11,7 +11,7 @@ import pytest
 from _pytest.fixtures import FixtureRequest
 from pytest_mock import MockerFixture
 
-from litestar import Litestar, get
+from litestar import Litestar, WebSocket, get
 from litestar.channels import ChannelsBackend, ChannelsPlugin
 from litestar.channels.backends.memory import MemoryChannelsBackend
 from litestar.channels.subscriber import BacklogStrategy
@@ -165,6 +165,58 @@ async def test_ws_route_handlers_receive_arbitrary_message(channels_backend: Cha
         ws.send("bar")
         # the subscription should still be alive
         assert ws.receive_json(timeout=2) == ["foo"]
+
+
+def test_ws_route_handler_skips_event_that_is_not_text(
+    memory_backend: MemoryChannelsBackend, caplog: pytest.LogCaptureFixture
+) -> None:
+    channels_plugin = ChannelsPlugin(backend=memory_backend, create_ws_route_handlers=True, channels=["something"])
+    app = Litestar(plugins=[channels_plugin])
+
+    with TestClient(app) as client, client.websocket_connect("/something") as ws:
+        channels_plugin.publish(b"\xff", "something")
+        channels_plugin.publish(b"not text \xff\xfe", "something")
+        channels_plugin.publish("foo", "something")
+
+        assert ws.receive_text(timeout=2) == "foo"
+
+    assert "it cannot be sent as text" in caplog.text
+
+
+async def test_ws_handler_does_not_skip_event_on_unrelated_decode_error(
+    memory_backend: MemoryChannelsBackend, caplog: pytest.LogCaptureFixture
+) -> None:
+    plugin = ChannelsPlugin(backend=memory_backend, channels=["foo"])
+
+    class FailingSocket:
+        async def accept(self) -> None:
+            pass
+
+        async def send_text(self, data: bytes) -> None:
+            raise UnicodeDecodeError("utf-8", b"other", 0, 1, "invalid start byte")
+
+        async def receive(self) -> dict[str, str]:
+            await plugin.wait_published(b"bar", "foo")
+            await asyncio.sleep(0.01)
+            return {"type": "websocket.disconnect"}
+
+    async with plugin:
+        await plugin._ws_handler_func(channel_name="foo", socket=cast(WebSocket, FailingSocket()))
+
+    assert "it cannot be sent as text" not in caplog.text
+    assert "Error while sending event to subscriber" in caplog.text
+
+
+def test_ws_route_handler_sends_bytes(memory_backend: MemoryChannelsBackend) -> None:
+    channels_plugin = ChannelsPlugin(
+        backend=memory_backend, create_ws_route_handlers=True, channels=["something"], ws_send_mode="binary"
+    )
+    app = Litestar(plugins=[channels_plugin])
+
+    with TestClient(app) as client, client.websocket_connect("/something") as ws:
+        channels_plugin.publish(b"\xff", "something")
+
+        assert ws.receive_bytes(timeout=2) == b"\xff"
 
 
 @pytest.mark.flaky(reruns=5)
@@ -485,3 +537,70 @@ async def test_startup_shutdown_cycle(memory_backend: MemoryChannelsBackend) -> 
     assert messages == [b"final_message"]
 
     await plugin._on_shutdown()
+
+
+async def test_subscription_exits_when_on_event_raises(memory_backend: MemoryChannelsBackend) -> None:
+    on_event = AsyncMock(side_effect=RuntimeError)
+    plugin = ChannelsPlugin(backend=memory_backend, channels=["foo"])
+
+    async with plugin.start_subscription("foo") as subscriber:
+        async with subscriber.run_in_background(on_event):
+            subscriber.put_nowait(b"foo")
+            subscriber.put_nowait(b"bar")
+
+    on_event.assert_awaited_once_with(b"foo")
+
+
+async def test_unsubscribe_does_not_block_on_full_backlog(memory_backend: MemoryChannelsBackend) -> None:
+    plugin = ChannelsPlugin(backend=memory_backend, channels=["foo"], subscriber_max_backlog=1)
+
+    async with plugin.start_subscription("foo") as subscriber:
+        subscriber.put_nowait(b"foo")
+
+
+async def test_dropleft_backlog_overflow_does_not_block_join(memory_backend: MemoryChannelsBackend) -> None:
+    plugin = ChannelsPlugin(
+        backend=memory_backend, channels=["foo"], subscriber_max_backlog=1, subscriber_backlog_strategy="dropleft"
+    )
+
+    async with plugin.start_subscription("foo") as subscriber:
+        subscriber.put_nowait(b"foo")
+        subscriber.put_nowait(b"bar")
+        async with subscriber.run_in_background(AsyncMock()):
+            pass
+
+
+async def test_put_subscriber_history_does_not_block_on_full_backlog(
+    memory_backend_with_history: MemoryChannelsBackend,
+) -> None:
+    plugin = ChannelsPlugin(backend=memory_backend_with_history, channels=["foo"], subscriber_max_backlog=1)
+
+    async with plugin:
+        await plugin.wait_published(b"bar", "foo")
+        await plugin.wait_published(b"baz", "foo")
+
+        async with plugin.start_subscription("foo") as subscriber:
+            await plugin.put_subscriber_history(subscriber, "foo", limit=2)
+
+            assert subscriber.qsize == 1
+
+
+async def test_ws_handler_does_not_wait_for_a_stalled_send(memory_backend: MemoryChannelsBackend) -> None:
+    plugin = ChannelsPlugin(backend=memory_backend, channels=["foo"])
+
+    class StalledSocket:
+        async def accept(self) -> None:
+            pass
+
+        async def send_text(self, data: str) -> None:
+            await asyncio.Event().wait()
+
+        async def receive(self) -> dict[str, str]:
+            await plugin.wait_published(b"bar", "foo")
+            await asyncio.sleep(0.01)
+            return {"type": "websocket.disconnect"}
+
+    async with plugin:
+        await plugin._ws_handler_func(channel_name="foo", socket=cast(WebSocket, StalledSocket()))
+
+        assert not plugin._channels.get("foo")

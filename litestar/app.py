@@ -20,13 +20,13 @@ from typing import TYPE_CHECKING, Any, Literal, TypedDict, cast
 from uuid import UUID
 
 from litestar._asgi import ASGIRouter
-from litestar._asgi.utils import get_route_handlers, wrap_in_exception_handler
+from litestar._asgi.utils import get_route_handlers, run_asgi_lifespan, wrap_in_exception_handler
 from litestar._layers.utils import narrow_dependencies
 from litestar._openapi.plugin import OpenAPIPlugin
 from litestar._openapi.schema_generation import openapi_schema_plugins
 from litestar.config.allowed_hosts import AllowedHostsConfig
 from litestar.config.app import AppConfig, ExperimentalFeatures
-from litestar.config.response_cache import ResponseCacheConfig
+from litestar.config.response_cache import DEFAULT_STORE_MAX_ENTRIES, DEFAULT_STORE_MAX_SIZE, ResponseCacheConfig
 from litestar.connection import Request, WebSocket
 from litestar.constants import DEFAULT_MULTIPART_FORM_ALLOWED_CHARSETS
 from litestar.datastructures.state import State
@@ -50,6 +50,7 @@ from litestar.plugins import (
 )
 from litestar.router import Router
 from litestar.routes import ASGIRoute, HTTPRoute, WebSocketRoute
+from litestar.stores.memory import MemoryStore
 from litestar.stores.registry import StoreRegistry
 from litestar.types import Empty, TypeDecodersSequence
 from litestar.types.internal_types import PathParameterDefinition, RouteHandlerMapItem, TemplateConfigType
@@ -93,7 +94,7 @@ if TYPE_CHECKING:
         Message,
         Middleware,
         OnAppInitHandler,
-        ParametersMap,
+        Parameters,
         Receive,
         ResponseCookies,
         ResponseHeaders,
@@ -208,7 +209,7 @@ class Litestar(Router):
         on_startup: Sequence[LifespanHook] | None = None,
         openapi_config: OpenAPIConfig | None = DEFAULT_OPENAPI_CONFIG,
         opt: Mapping[str, Any] | None = None,
-        parameters: ParametersMap | None = None,
+        parameters: Parameters | None = None,
         path: str | None = None,
         plugins: Sequence[PluginProtocol] | None = None,
         request_class: type[Request] | None = None,
@@ -294,8 +295,8 @@ class Litestar(Router):
             opt: A string keyed mapping of arbitrary values that can be accessed in :class:`Guards <.types.Guard>` or
                 wherever you have access to :class:`Request <litestar.connection.request.Request>` or
                 :class:`ASGI Scope <.types.Scope>`.
-            parameters: A mapping of :class:`Parameter <.params.ParameterKwarg>` definitions available to all application
-                paths.
+            parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``, available to all
+                application paths. A mapping of them is deprecated.
             path: A path fragment that is prefixed to all route handlers, controllers and routers associated
                 with the application instance.
 
@@ -421,7 +422,9 @@ class Litestar(Router):
         self._openapi_schema: OpenAPI | None = None
         self._debug: bool = True
         self.stores: StoreRegistry = (
-            config.stores if isinstance(config.stores, StoreRegistry) else StoreRegistry(config.stores)
+            config.stores
+            if isinstance(config.stores, StoreRegistry)
+            else StoreRegistry(config.stores, default_factory=self._create_default_store)
         )
         self._lifespan_managers = config.lifespan
         for store in self.stores._stores.values():
@@ -542,6 +545,11 @@ class Litestar(Router):
 
         self.asgi_handler = self._create_asgi_handler()
 
+    def _create_default_store(self, name: str) -> Store:
+        if name == self.response_cache_config.store:
+            return MemoryStore(max_size=DEFAULT_STORE_MAX_SIZE, max_entries=DEFAULT_STORE_MAX_ENTRIES)
+        return MemoryStore()
+
     @staticmethod
     def _patch_opentelemetry_middleware(config: AppConfig) -> AppConfig:
         # workaround to support otel middleware priority. Should be replaced by regular
@@ -653,8 +661,13 @@ class Litestar(Router):
         managers, before the ``on_startup`` hooks, and closes it before the lifespan
         managers exit.
 
+        It runs the ASGI lifespan of every :class:`~.handlers.ASGIRouteHandler` declared
+        with ``lifespan=True``.
+
         Raises:
-            RuntimeError: If the lifespan of this app is already running.
+            RuntimeError: If the lifespan of this app is already running, or if an ASGI
+                application run with ``lifespan=True`` does not complete its startup or
+                shutdown and raises no exception of its own.
         """
         from litestar.di import DIContext
 
@@ -685,6 +698,14 @@ class Litestar(Router):
 
             for hook in self.on_startup:
                 await self._call_lifespan_hook(hook)
+
+            # a handler has a route per path
+            for handler in dict.fromkeys(
+                route.route_handler
+                for route in self.routes
+                if isinstance(route, ASGIRoute) and route.route_handler.lifespan
+            ):
+                await exit_stack.enter_async_context(run_asgi_lifespan(handler))
 
             yield
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from dataclasses import replace
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -13,6 +14,7 @@ from litestar._layers.utils import narrow_dependencies
 from litestar.connection import WebSocket
 from litestar.di import NamedDependency
 from litestar.exceptions import ImproperlyConfiguredException, WebSocketDisconnect
+from litestar.params import BodyKwarg
 from litestar.types import (
     AnyCallable,
     Dependencies,
@@ -43,7 +45,7 @@ if TYPE_CHECKING:
     from litestar.dto import AbstractDTO
     from litestar.routes import BaseRoute
     from litestar.types.asgi_types import WebSocketMode
-    from litestar.types.composite_types import ParametersMap, TypeDecodersSequence
+    from litestar.types.composite_types import Parameters, TypeDecodersSequence
 
 
 __all__ = ("WebsocketListener", "WebsocketListenerRouteHandler", "websocket_listener")
@@ -87,7 +89,7 @@ class WebsocketListenerRouteHandler(WebsocketRouteHandler):
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
         websocket_class: type[WebSocket] | None = None,
-        parameters: ParametersMap | None = None,
+        parameters: Parameters | None = None,
         **kwargs: Any,
     ) -> None: ...
 
@@ -114,7 +116,7 @@ class WebsocketListenerRouteHandler(WebsocketRouteHandler):
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
         websocket_class: type[WebSocket] | None = None,
-        parameters: ParametersMap | None = None,
+        parameters: Parameters | None = None,
         **kwargs: Any,
     ) -> None: ...
 
@@ -141,7 +143,7 @@ class WebsocketListenerRouteHandler(WebsocketRouteHandler):
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
         websocket_class: type[WebSocket] | None = None,
-        parameters: ParametersMap | None = None,
+        parameters: Parameters | None = None,
         **kwargs: Any,
     ) -> None:
         """Initialize ``WebsocketRouteHandler``
@@ -180,7 +182,8 @@ class WebsocketListenerRouteHandler(WebsocketRouteHandler):
             type_encoders: A mapping of types to callables that transform them into types supported for serialization.
             websocket_class: A custom subclass of :class:`WebSocket <.connection.WebSocket>` to be used as route handler's
                 default websocket class.
-            parameters: A mapping of :func:`Parameter <.params.ParameterKwarg>` definitions
+            parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
+                A mapping of them is deprecated.
             **kwargs: Any additional kwarg - will be set in the opt dictionary.
         """
         if connection_lifespan and any([on_accept, on_disconnect, connection_accept_handler is not WebSocket.accept]):
@@ -255,7 +258,8 @@ class WebsocketListenerRouteHandler(WebsocketRouteHandler):
         # we are manipulating the signature of the decorated function below, so we must store the original values for
         # use elsewhere.
         self._parsed_return_field = parsed_signature.return_type
-        self._parsed_data_field = parsed_signature.parameters.get("data")
+        # a DTO takes a field declared as a body to be the data a handler receives
+        self._parsed_data_field = replace(parsed_signature.parameters["data"], kwarg_definition=BodyKwarg())
         self._parsed_fn_signature = ParsedSignature.from_signature(
             create_handler_signature(parsed_signature.original_signature),
             fn_type_hints={

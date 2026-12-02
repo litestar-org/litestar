@@ -11,7 +11,6 @@ from litestar._request_parameters.declarations import (
     apply_layer_parameters,
     merge_request_parameters,
 )
-from litestar._request_parameters.validation import create_request_param_validaton_fn
 from litestar.connection import WebSocket
 from litestar.datastructures import Headers, ImmutableState
 from litestar.di._helpers import _describe_provider, _format_key
@@ -29,15 +28,15 @@ from litestar.utils.signature import ParsedSignature
 from litestar.utils.warnings import warn_implicit_sync_to_thread
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Coroutine, Generator, Iterable, Mapping
+    from collections.abc import Callable, Generator, Iterable
 
+    from litestar._layers.utils import LayerParameters
     from litestar.app import Litestar
     from litestar.connection import ASGIConnection
     from litestar.di.provider import DependencyKey
     from litestar.handlers import BaseRouteHandler
     from litestar.plugins import PluginRegistry
     from litestar.types import AnyCallable
-    from litestar.typing import FieldDefinition
 
 __all__ = ("HandlerInjectionSetup", "ProvideConverter", "create_handler_injection_setup")
 
@@ -66,12 +65,6 @@ class HandlerInjectionSetup:
     connection_seed_keys: tuple[DependencyKey, ...]
     """The keys the registry seeds the handler's connection under: its class and each class it inherits
     from up to :class:`~litestar.connection.ASGIConnection`
-    """
-
-    validate_request_parameters: Callable[[ASGIConnection], Coroutine[Any, Any, dict[str, Any]]] | None
-    """The validation pass over the request parameters, see
-    :func:`~litestar._request_parameters.validation.create_validation_pass`. ``None`` if there are
-    no request parameters
     """
 
     fn_seed_parameters: tuple[tuple[str, DependencyKey], ...]
@@ -186,7 +179,7 @@ def _has_handler_scope(declaration: Provider | Provide | AnyCallable) -> bool:
 
 
 def _create_fn_injection_target(handler: BaseRouteHandler) -> InjectionTarget:
-    signature = apply_layer_parameters(handler.parsed_fn_signature, handler.parameter_field_definitions)
+    signature = apply_layer_parameters(handler.parsed_fn_signature, handler.parameters)
     target = InjectionTarget(handler.fn, signature=signature)
     declared = {dependency.parameter_name for dependency in target.dependencies}
     for name, field in signature.parameters.items():
@@ -196,9 +189,7 @@ def _create_fn_injection_target(handler: BaseRouteHandler) -> InjectionTarget:
     return target
 
 
-def _apply_layer_parameters_to_provider(
-    provider: Provider, layer_parameters: Mapping[str, FieldDefinition]
-) -> Provider:
+def _apply_layer_parameters_to_provider(provider: Provider, layer_parameters: LayerParameters) -> Provider:
     """Return ``provider`` if none of its parameters binds one of ``layer_parameters``, otherwise a
     provider of the same callable, kind, key, scope and ``sync_to_thread`` whose parameters that
     bind a layer parameter carry that layer parameter's declaration, see
@@ -299,9 +290,11 @@ def create_handler_injection_setup(
 ) -> HandlerInjectionSetup:
     """Return what injecting ``handler``'s function takes.
 
-    A parameter of the function or of a provider with a bare marker named like a layer parameter
-    declares that layer parameter, see
-    :func:`~litestar._request_parameters.declarations.apply_layer_parameters`.
+    A parameter of the function or of a provider that binds a layer parameter takes on that layer
+    parameter's declaration, see
+    :func:`~litestar._request_parameters.declarations.apply_layer_parameters`. One that corresponds
+    to a layer parameter without binding it replaces that layer parameter, see
+    :func:`~litestar._request_parameters.declarations.merge_request_parameters`.
 
     The registry holds the app's seeds, the seeds of ``connection_class``, the providers of the
     reserved request values and of the state classes the providers and the function depend on,
@@ -343,7 +336,7 @@ def create_handler_injection_setup(
                 continue
             with replace(prefix, dependencies=chain).wrap_config_exception():
                 reached[key] = provider = _apply_layer_parameters_to_provider(
-                    app._provide_converter.convert(handler.dependencies[key], key), handler.parameter_field_definitions
+                    app._provide_converter.convert(handler.dependencies[key], key), handler.parameters
                 )
             pending.extend((*chain, dependency.key) for dependency in provider.dependencies)
 
@@ -362,16 +355,13 @@ def create_handler_injection_setup(
             _check_body_not_declared(callables, connection_class)
         definitions = merge_request_parameters(
             {owner: callable_.request_parameters for owner, callable_ in callables},
-            layer_parameters=handler.parameter_field_definitions,
+            layer_parameters=handler.parameters,
             paths={path: BaseRoute._parse_path(path)[3].keys() for path in handler.paths},
         )
 
     provider_factory = app._builtin_provider_factory
     app_registry = app.dependency_registry
     connection_seeds = provider_factory.connection_seeds(connection_class)
-    # the handler's DTO decodes the body the handler declares; a body only providers declare is decoded
-    # by its type, as the OpenAPI schema documents it
-    handler_declares_body = any(parameter.is_body for parameter in target.request_parameters)
     providers = [
         *(provider_factory.app_seeds if app_registry is not None else ()),
         *connection_seeds,
@@ -418,13 +408,6 @@ def create_handler_injection_setup(
         handler_context=handler_context,
         request_parameter_definitions=definitions,
         connection_seed_keys=connection_seed_keys,
-        validate_request_parameters=create_request_param_validaton_fn(
-            definitions.values(),
-            data_dto=handler.data_dto if handler_declares_body else None,
-            type_decoders=handler.type_decoders,
-        )
-        if definitions
-        else None,
         fn_seed_parameters=fn_seed_parameters,
         fn_has_dependencies_to_resolve=len(target.dependencies) > len(fn_seed_parameters),
     )
