@@ -6,6 +6,18 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Channels: Apply concurrent subscription changes together in the psycopg backend
+        :type: bugfix
+        :pr: 5287
+
+        :class:`~litestar.channels.backends.psycopg.PsycoPgChannelsBackend` stopped and
+        restarted its listener for every ``LISTEN`` and ``UNLISTEN``, one at a time,
+        each waiting up to 0.1 seconds. With many clients subscribing to and
+        unsubscribing from channels at the same time, a subscription could wait for
+        seconds. The listener now applies all pending changes together between two
+        polls, so a change waits for the current poll and the changes applied with it
+        instead of one poll for each change requested before it.
+
     .. change:: Channels: Skip events that cannot be sent as text
         :type: bugfix
         :pr: 5286
