@@ -6,6 +6,65 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Channels: Redis backends use ``key_prefix`` and the exact channel name
+        :type: bugfix
+        :breaking:
+        :pr: 5288
+
+        :class:`~litestar.channels.backends.redis.RedisChannelsStreamBackend` upper-cased
+        channel names to build its stream keys, so channels whose names differed only by
+        case shared one stream and one history. The stream key now contains the channel
+        name as given. The key of a channel whose name is not all upper case changes:
+        for such channels, instances running an earlier version do not exchange events
+        with upgraded ones, and the history stored before the upgrade is not returned.
+
+        :class:`~litestar.channels.backends.redis.RedisChannelsPubSubBackend` ignored
+        ``key_prefix`` and always used the channel name as the Redis channel, so
+        applications with different prefixes on the same Redis received each other's
+        events. ``key_prefix`` now defaults to ``None``, which keeps using the channel
+        name; if a prefix is given, the Redis channel is ``<key_prefix>_<channel>``.
+        Applications that already pass ``key_prefix`` to this backend therefore change
+        Redis channel: they no longer exchange events with instances running an earlier
+        version or with other clients using the channel name. Remove the argument to
+        keep the previous behaviour.
+
+    .. change:: Channels: Apply concurrent subscription changes together in the psycopg backend
+        :type: bugfix
+        :pr: 5287
+
+        :class:`~litestar.channels.backends.psycopg.PsycoPgChannelsBackend` stopped and
+        restarted its listener for every ``LISTEN`` and ``UNLISTEN``, one at a time,
+        each waiting up to 0.1 seconds. With many clients subscribing to and
+        unsubscribing from channels at the same time, a subscription could wait for
+        seconds. The listener now applies all pending changes together between two
+        polls, so a change waits for the current poll and the changes applied with it
+        instead of one poll for each change requested before it.
+
+    .. change:: Channels: Skip events that cannot be sent as text
+        :type: bugfix
+        :pr: 5286
+
+        With ``ws_send_mode="text"`` (the default), an event that was not valid UTF-8
+        stopped the WebSocket handlers created by
+        :class:`~litestar.channels.plugin.ChannelsPlugin` from sending any further event
+        to the clients subscribed to its channel, while their connections stayed open.
+        Such an event is now skipped and logged.
+
+    .. change:: Channels: Reject channel names PostgreSQL would truncate
+        :type: bugfix
+        :pr: 5284
+
+        PostgreSQL truncates channel names to 63 bytes. With
+        :class:`~litestar.channels.backends.psycopg.PsycoPgChannelsBackend`, an event
+        published to a longer name was delivered to the subscribers of the truncated
+        name, and not to its own; with
+        :class:`~litestar.channels.backends.asyncpg.AsyncPgChannelsBackend`, the
+        subscribers of a longer name never received anything. Both backends now raise a
+        :exc:`~litestar.channels.plugin.ChannelsException` when subscribing or publishing
+        to a channel name that is longer than 63 bytes or contains a NUL character, at
+        which psycopg also cut the name. A channel passed to ``channels`` with such a
+        name raises on startup.
+
     .. change:: Run dependencies and ``before_request`` hooks before serving a cached response
         :type: bugfix
         :pr: 5217

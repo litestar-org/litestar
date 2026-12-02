@@ -293,8 +293,15 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
     async def _ws_handler_func(self, channel_name: FromPath[str], socket: WebSocket) -> None:
         await socket.accept()
 
-        # the ternary operator triggers a mypy bug: https://github.com/python/mypy/issues/10740
-        on_event: EventCallback = socket.send_text if self._socket_send_mode == "text" else socket.send_bytes  # type: ignore[assignment]
+        async def send_text(data: bytes) -> None:
+            try:
+                await socket.send_text(data)
+            except UnicodeDecodeError as exc:
+                if exc.object != data:
+                    raise
+                logger.warning("Skipping an event of channel %r: it cannot be sent as text", channel_name)
+
+        on_event: EventCallback = send_text if self._socket_send_mode == "text" else socket.send_bytes
 
         async with self.start_subscription(channel_name) as subscriber:
             if self._handler_should_send_history:
