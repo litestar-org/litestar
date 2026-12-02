@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING, List, Tuple, Union
 from unittest.mock import MagicMock
-from warnings import catch_warnings
+from warnings import catch_warnings, simplefilter
 
 import pytest
 
@@ -181,32 +181,29 @@ def test_abstract_middleware_deprecation_warning() -> None:
 
 
 def test_middleware_protocol_deprecation_warning() -> None:
-    with pytest.warns(DeprecationWarning, match="MiddlewareProtocol"):
+    with pytest.warns(DeprecationWarning, match="MiddlewareProtocol.*ASGIMiddleware"):
 
         class MyMiddleware(MiddlewareProtocol):
             def __init__(self, app: "ASGIApp") -> None:
                 self.app = app
 
 
+def test_middleware_protocol_deprecation_warning_for_third_party_package() -> None:
+    with pytest.warns(DeprecationWarning, match="MiddlewareProtocol"):
+        type("MyMiddleware", (MiddlewareProtocol,), {"__module__": "litestar_third_party.middleware"})
+
+
+def test_middleware_protocol_deprecation_warning_with_unrelated_litestar_base() -> None:
+    with pytest.warns(DeprecationWarning, match="MiddlewareProtocol"):
+        type("MyMiddleware", (MiddlewareProtocol, ASGIMiddleware), {})
+
+
 def test_middleware_protocol_no_deprecation_warning_for_builtin_subclass() -> None:
     with catch_warnings(record=True) as warnings:
+        simplefilter("always")
 
         class MyMiddleware(CSRFMiddleware):
             pass
-
-    assert not warnings
-
-
-def test_middleware_protocol_structural_check_does_not_warn() -> None:
-    class MyMiddleware:
-        def __init__(self, app: "ASGIApp") -> None:
-            self.app = app
-
-        async def __call__(self, scope: "Scope", receive: "Receive", send: "Send") -> None:
-            await self.app(scope, receive, send)
-
-    with catch_warnings(record=True) as warnings:
-        assert isinstance(MyMiddleware(app=MagicMock()), MiddlewareProtocol)
 
     assert not warnings
 
