@@ -547,6 +547,15 @@ data-aria-dark="Switch to auto color mode">
 <strong>Released: </strong>2364-01-27<section id="3.0.0-feature">
 <h3>Features<a class="headerlink" href="#3.0.0-feature" title="Link to this heading">¶</a></h3>
 <dl>
+<dt>DI: Lazy seeding<a class="headerlink reference internal" href="#3.0.0-di: lazy seeding" id="3.0.0-di: lazy seeding">#</a></dt><dd><div class="changelog-change docutils container">
+<p>Allow passing seeds to a DI context after it has been created, if
+<code class="docutils literal notranslate"><span class="pre">allow_lazy_seeds=True</span></code>. <a class="reference internal" href="../reference/di.html#litestar.di.DIContext.seed" title="litestar.di.DIContext.seed"><code class="xref py py-meth docutils literal notranslate"><span class="pre">DIContext.seed</span></code></a>,
+can be used to supply seeds that have been left out during the context’s
+creation. Trying to resolve a missing seed, or to nest a context in one with a
+missing seed, will raise <a class="reference internal" href="../reference/di.html#litestar.di.exceptions.MissingSeedError" title="litestar.di.exceptions.MissingSeedError"><code class="xref py py-exc docutils literal notranslate"><span class="pre">MissingSeedError</span></code></a>.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/TBD">https://github.com/litestar-org/litestar/pull/TBD</a></span></p>
+</div>
+</dd>
 <dt>Channels: Limit the subscriber backlog by default<a class="headerlink reference internal" href="#3.0.0-channels: limit the subscriber backlog by default" id="3.0.0-channels: limit the subscriber backlog by default">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
 <p>The backlog of a channels <a class="reference internal" href="../reference/channels/subscriber.html#litestar.channels.subscriber.Subscriber" title="litestar.channels.subscriber.Subscriber"><code class="xref py py-class docutils literal notranslate"><span class="pre">Subscriber</span></code></a> was
 unlimited by default, so a recipient that did not consume its events, such as a
