@@ -286,10 +286,11 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         if isinstance(channels, str):
             channels = [channels]
 
+        if self._max_backlog:
+            limit = min(limit, self._max_backlog) if limit else self._max_backlog
+
         for channel in channels:
             history = await self._backend.get_history(channel, limit)
-            if self._max_backlog:
-                history = history[-self._max_backlog :]
             for entry in history:
                 subscriber.put_nowait(entry)
 
