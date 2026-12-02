@@ -115,7 +115,10 @@ class BaseJWTAuth(Generic[UserType, TokenT], AbstractSecurityConfig[UserType, To
         if self.auth_header.lower() == "authorization":
             return SecurityScheme(type="http", scheme="Bearer", bearer_format="JWT", description=self.description)
         return SecurityScheme(
-            type="apiKey", name=self.auth_header, security_scheme_in="header", description=self.description
+            type="apiKey",
+            name=self.auth_header,
+            security_scheme_in="header",
+            description=f"{self.description} Send the token as `Bearer <token>`.",
         )
 
     @property
