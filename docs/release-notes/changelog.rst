@@ -11,7 +11,7 @@
         :pr: 5302
 
         Fix a bug where ``UploadFile`` instances were not closed, if a guard read
-        :meth:`~litestar.connection.request.Request.form`, and raised an exception
+        :meth:`~litestar.connection.Request.form`, and raised an exception
         afterwards.
 
     .. change:: DI: Lazy seeding
