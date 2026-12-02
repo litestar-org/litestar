@@ -536,7 +536,7 @@ async def test_history_longer_than_backlog_limit_keeps_newest_entries(
 ) -> None:
     plugin = ChannelsPlugin(
         backend=MemoryChannelsBackend(history=30),
-        channels=["something"],
+        arbitrary_channels_allowed=True,
         subscriber_max_backlog=10,
         subscriber_backlog_strategy=backlog_strategy,
     )
