@@ -11,13 +11,11 @@
         :issue: 4009
         :breaking:
 
-        The legacy middleware API has been removed, now that all built-in middleware use
-        :class:`~litestar.middleware.ASGIMiddleware`:
+        Remove ``AbstractMiddleware`` and ``MiddlewareProtocol``. Use
+        :class:`~litestar.middleware.ASGIMiddleware` instead.
 
-        - ``AbstractMiddleware``, deprecated since ``2.15``: extend ``ASGIMiddleware``
-          instead.
-        - ``MiddlewareProtocol``: middleware classes that take the next ASGI app in their
-          constructor keep working without it.
+        .. seealso::
+            :ref:`asgi-middleware-migration`
 
     .. change:: Migrate ``OpenTelemetryInstrumentationMiddleware`` to ``ASGIMiddleware``
         :type: feature
