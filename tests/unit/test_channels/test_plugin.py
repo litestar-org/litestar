@@ -19,7 +19,7 @@ from litestar.di import NamedDependency, TypeDependency
 from litestar.exceptions import ImproperlyConfiguredException, LitestarException
 from litestar.testing import AsyncTestClient, TestClient, create_test_client
 from litestar.types.asgi_types import WebSocketMode
-from tests.unit.test_channels.util import get_from_stream
+from tests.unit.test_channels.util import get_from_stream, wait_until
 
 
 @pytest.fixture(
@@ -503,7 +503,7 @@ async def test_backlog_limit_does_not_drop_events_of_subscriber_keeping_up(
         async with subscriber.run_in_background(async_mock):
             for i in range(100):
                 plugin.publish(str(i), "something")
-            await asyncio.sleep(0.01)
+            await wait_until(lambda: async_mock.call_count == 100)
 
     assert [call.args[0] for call in async_mock.call_args_list] == [str(i).encode() for i in range(100)]
 
@@ -523,7 +523,7 @@ async def test_backlog_limit_stalled_subscriber_does_not_delay_other_subscribers
         async with subscriber.run_in_background(receive):
             for i in range(100):
                 plugin.publish(str(i), "something")
-            await asyncio.sleep(0.01)
+            await wait_until(lambda: len(received) == 100)
 
     assert received == [str(i).encode() for i in range(100)]
     assert stalled_subscriber.qsize == 10
