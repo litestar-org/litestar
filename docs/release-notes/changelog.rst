@@ -6,6 +6,15 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Fix an error response for a request without an optional layer parameter
+        :type: bugfix
+        :pr: 5303
+
+        Fix a bug where a request returned a ``500`` (``4500`` for WebSocket handlers)
+        status code if a layer parameter was declared as ``required=False``, no route
+        handler or dependency declared that parameter, and the route handler declared
+        and requested a dependency.
+
     .. change:: Always close file uploads when a guard raises an exception
         :type: bugfix
         :pr: 5302
