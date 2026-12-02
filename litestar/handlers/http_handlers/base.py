@@ -78,7 +78,7 @@ if TYPE_CHECKING:
         AsyncBeforeRequestHookHandler,
         OperationIDCreator,
     )
-    from litestar.types.composite_types import ParametersMap, TypeDecodersSequence
+    from litestar.types.composite_types import Parameters, TypeDecodersSequence
     from litestar.typing import FieldDefinition
 
 __all__ = ("HTTPRouteHandler",)
@@ -174,7 +174,7 @@ class HTTPRouteHandler(BaseRouteHandler):
         tags: Sequence[str] | None = None,
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
-        parameters: ParametersMap | None = None,
+        parameters: Parameters | None = None,
         **kwargs: Any,
     ) -> None:
         """Route handler for HTTP routes.
@@ -252,7 +252,8 @@ class HTTPRouteHandler(BaseRouteHandler):
             tags: A sequence of string tags that will be appended to the OpenAPI schema.
             type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec hook for deserialization.
             type_encoders: A mapping of types to callables that transform them into types supported for serialization.
-            parameters: A mapping of :func:`Parameter <.params.ParameterKwarg>` definitions
+            parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
+                A mapping of them is deprecated.
             **kwargs: Any additional kwarg - will be set in the opt dictionary.
         """
         if not http_method:
@@ -677,7 +678,7 @@ class HTTPRouteHandler(BaseRouteHandler):
             await self.authorize_connection(connection=connection)
 
         try:
-            response = await self._get_response_for_request(request=connection)
+            response = await self._call_handler_function(request=connection)
 
             await response(connection.scope, connection.receive, connection.send)
 
@@ -687,33 +688,12 @@ class HTTPRouteHandler(BaseRouteHandler):
             if (form_data := ScopeState.from_scope(connection.scope).form) is not Empty:
                 await FormMultiDict.from_form_data(form_data).close()
 
-    async def _get_response_for_request(
-        self,
-        request: Request[Any, Any, Any],
-    ) -> ASGIApp:
-        """Return a response for the request.
-
-        If caching is enabled and a response exist in the cache, the cached response will be returned.
-        If caching is enabled and a response does not exist in the cache, the newly created
-        response will be cached.
-
-        Args:
-            request: The Request instance
-
-        Returns:
-            An instance of Response or a compatible ASGIApp or a subclass of it
-        """
-        if self.cache and (response := await self._get_cached_response(request=request)):
-            return response
-
-        return await self._call_handler_function(request=request)
-
     async def _call_handler_function(
         self,
         request: Request,
     ) -> ASGIApp:
-        """Call the before request handlers, retrieve any data required for the route handler, and call the route
-        handler's ``to_response`` method.
+        """Call the before request handlers, retrieve any data required for the route handler, then return the cached
+        response if there is one, or call the route handler's ``to_response`` method.
 
         This is wrapped in a try except block - and if an exception is raised,
         it tries to pass it to an appropriate exception handler - if defined.
@@ -736,11 +716,19 @@ class HTTPRouteHandler(BaseRouteHandler):
         kwargs = {name: seeds[key] for name, key in setup.fn_seed_parameters}
         if not setup.fn_has_dependencies_to_resolve:
             # nothing is resolved in a handler context: the function takes seeds only
+            if self.cache:
+                if cached_response := await self._get_cached_response(request=request):
+                    return cached_response
+                ScopeState.from_scope(request.scope).do_cache = True
             response_data = self.fn(**kwargs) if self.has_sync_callable else await self.fn(**kwargs)
             return await self.to_response(data=response_data, request=request)
 
         async with self._create_di_handler_context(request, seeds) as handler_context:
             kwargs.update(await handler_context.solve_arguments(setup.target, supplied=kwargs.keys()))
+            if self.cache:
+                if cached_response := await self._get_cached_response(request=request):
+                    return cached_response
+                ScopeState.from_scope(request.scope).do_cache = True
             response_data = self.fn(**kwargs) if self.has_sync_callable else await self.fn(**kwargs)
             return await self.to_response(data=response_data, request=request)
 

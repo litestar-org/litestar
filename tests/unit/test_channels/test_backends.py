@@ -11,10 +11,12 @@ from _pytest.fixtures import FixtureRequest
 from redis.asyncio.client import Redis
 
 from litestar.channels import ChannelsBackend
+from litestar.channels.backends._postgres import validate_channel_names
 from litestar.channels.backends.asyncpg import AsyncPgChannelsBackend
 from litestar.channels.backends.memory import MemoryChannelsBackend
 from litestar.channels.backends.psycopg import PsycoPgChannelsBackend
 from litestar.channels.backends.redis import RedisChannelsPubSubBackend, RedisChannelsStreamBackend
+from litestar.channels.plugin import ChannelsException
 from litestar.exceptions import ImproperlyConfiguredException
 
 
@@ -205,6 +207,52 @@ async def test_asyncpg_get_history(postgres_asyncpg_backend: AsyncPgChannelsBack
 async def test_psycopg_get_history(postgres_psycopg_backend: PsycoPgChannelsBackend) -> None:
     with pytest.raises(NotImplementedError):
         await postgres_psycopg_backend.get_history("something")
+
+
+@pytest.mark.parametrize("backend_class", [AsyncPgChannelsBackend, PsycoPgChannelsBackend])
+@pytest.mark.parametrize("channel", ["a" * 64, "é" * 32, "a\x00b"])
+async def test_postgres_truncated_channel_name_raises(
+    backend_class: type[AsyncPgChannelsBackend | PsycoPgChannelsBackend], channel: str
+) -> None:
+    backend = backend_class("postgres://unused")
+    if isinstance(backend, AsyncPgChannelsBackend):
+        backend._queue = asyncio.Queue()
+
+    with pytest.raises(ChannelsException, match="Channel name"):
+        await backend.subscribe([channel])
+
+    with pytest.raises(ChannelsException, match="Channel name"):
+        await backend.publish(b"foo", ["foo", channel])
+
+
+@pytest.mark.parametrize("channel", ["a" * 1000, "\N{GRINNING FACE}" * 16, "\x00" * 63])
+def test_postgres_truncated_channel_name_message_fits_websocket_close_reason(channel: str) -> None:
+    with pytest.raises(ChannelsException) as exc_info:
+        validate_channel_names([channel])
+
+    assert len(str(exc_info.value).encode()) <= 123
+
+
+@pytest.fixture(
+    params=[
+        pytest.param("postgres_asyncpg_backend", id="asyncpg", marks=pytest.mark.xdist_group("postgres")),
+        pytest.param("postgres_psycopg_backend", id="psycopg", marks=pytest.mark.xdist_group("postgres")),
+    ]
+)
+def postgres_backend(request: FixtureRequest) -> ChannelsBackend:
+    return cast("ChannelsBackend", request.getfixturevalue(request.param))
+
+
+async def test_postgres_longest_channel_name(postgres_backend: ChannelsBackend) -> None:
+    channel = "a" * 63
+    await postgres_backend.on_startup()
+    try:
+        await postgres_backend.subscribe([channel])
+        await postgres_backend.publish(b"foo", [channel])
+
+        assert await asyncio.wait_for(anext(postgres_backend.stream_events()), timeout=1) == (channel, b"foo")
+    finally:
+        await postgres_backend.on_shutdown()
 
 
 async def test_asyncpg_make_connection() -> None:
