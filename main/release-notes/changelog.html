@@ -1803,6 +1803,13 @@ as <code class="docutils literal notranslate"><span class="pre">windows-1252</sp
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5211">https://github.com/litestar-org/litestar/pull/5211</a></span></p>
 </div>
 </dd>
+<dt>Only strip <code class="docutils literal notranslate"><span class="pre">root_path</span></code> from the start of the request path<a class="headerlink reference internal" href="#3.0.0-only strip" id="3.0.0-only strip">#</a></dt><dd><div class="changelog-change docutils container">
+<p>Fix a bug that removed the <code class="docutils literal notranslate"><span class="pre">root_path</span></code> from anywhere in the request path when
+routing, instead of only from its start. With a <code class="docutils literal notranslate"><span class="pre">root_path</span></code> of <code class="docutils literal notranslate"><span class="pre">/api</span></code>, a
+request to <code class="docutils literal notranslate"><span class="pre">/public/api/admin</span></code> was routed to <code class="docutils literal notranslate"><span class="pre">/admin</span></code>.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5209">https://github.com/litestar-org/litestar/pull/5209</a></span></p>
+</div>
+</dd>
 <dt>Fix the paths of the <code class="docutils literal notranslate"><span class="pre">OPTIONS</span></code> handler added under an app with a <code class="docutils literal notranslate"><span class="pre">path</span></code><a class="headerlink reference internal" href="#3.0.0-fix the paths of the" id="3.0.0-fix the paths of the">#</a></dt><dd><div class="changelog-change docutils container">
 <p>Fix a bug that gave the <code class="docutils literal notranslate"><span class="pre">OPTIONS</span></code> handler Litestar adds to a route the app’s
 <code class="docutils literal notranslate"><span class="pre">path</span></code> twice in its <code class="docutils literal notranslate"><span class="pre">paths</span></code>, e.g. <code class="docutils literal notranslate"><span class="pre">/api/api/members</span></code> on an app with
