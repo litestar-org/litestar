@@ -946,6 +946,14 @@
         Custom token classes overriding either method must accept it and forward to
         ``super()``, otherwise decoding raises ``TypeError``.
 
+    .. change:: Build the CORS ``Access-Control-Allow-Headers`` and ``Access-Control-Allow-Methods`` values once
+        :type: misc
+        :pr: 5035
+
+        The CORS middleware builds the values of the ``Access-Control-Allow-Headers`` and
+        ``Access-Control-Allow-Methods`` response headers once, when it is created,
+        instead of sorting and joining the configured lists for every response.
+
     .. change:: Fix ``TypeError`` when generating a schema for a union of enums
         :type: bugfix
         :pr: 4997

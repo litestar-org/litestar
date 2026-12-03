@@ -2058,6 +2058,13 @@ name (<code class="docutils literal notranslate"><span class="pre">data</span></
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5242">https://github.com/litestar-org/litestar/pull/5242</a></span></p>
 </div>
 </dd>
+<dt>Build the CORS <code class="docutils literal notranslate"><span class="pre">Access-Control-Allow-Headers</span></code> and <code class="docutils literal notranslate"><span class="pre">Access-Control-Allow-Methods</span></code> values once<a class="headerlink reference internal" href="#3.0.0-build the cors" id="3.0.0-build the cors">#</a></dt><dd><div class="changelog-change docutils container">
+<p>The CORS middleware builds the values of the <code class="docutils literal notranslate"><span class="pre">Access-Control-Allow-Headers</span></code> and
+<code class="docutils literal notranslate"><span class="pre">Access-Control-Allow-Methods</span></code> response headers once, when it is created,
+instead of sorting and joining the configured lists for every response.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5035">https://github.com/litestar-org/litestar/pull/5035</a></span></p>
+</div>
+</dd>
 </dl>
 </section>
 </section>
