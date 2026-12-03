@@ -6,6 +6,15 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
+        :type: bugfix
+        :pr: 5307
+
+        Escape the configured session cookie ``key`` with ``re.escape()`` when
+        compiling ``ClientSideSessionBackend.cookie_re`` so regex metacharacters
+        in cookie names match literally instead of acting as wildcards or raising
+        ``re.error``.
+
     .. change:: Fix an error response for a request without an optional layer parameter
         :type: bugfix
         :pr: 5303
