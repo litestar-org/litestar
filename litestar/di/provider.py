@@ -567,6 +567,7 @@ class Provider:
         self._signature = signature
         self._resolved = False
         self._context_manager_factory: Callable[..., AbstractAsyncContextManager[Any]] | None = None
+        self.is_seed = False
 
         if fn is None:
             # it's a seed
@@ -586,6 +587,7 @@ class Provider:
             self.non_di_parameters = ()
             self.request_parameters = ()
             self._resolved = True
+            self.is_seed = True
             return
 
         self._form = _CallableForm.from_callable(fn)
@@ -643,11 +645,6 @@ class Provider:
         """Sub-dependencies of this provider that carry a parameter or body marker"""
         self.resolve_signature()
         return self.request_parameters
-
-    @functools.cached_property
-    def is_seed(self) -> bool:
-        """Whether this provider is a seed"""
-        return self._form is _CallableForm.SEED
 
     def resolve_signature(self, signature: ParsedSignature | None = None) -> None:
         """Extract sub-dependencies and the remaining parameters from the provider callable's

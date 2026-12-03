@@ -6,6 +6,33 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Fix an error response for a request without an optional layer parameter
+        :type: bugfix
+        :pr: 5303
+
+        Fix a bug where a request returned a ``500`` (``4500`` for WebSocket handlers)
+        status code if a layer parameter was declared as ``required=False``, no route
+        handler or dependency declared that parameter, and the route handler declared
+        and requested a dependency.
+
+    .. change:: Always close file uploads when a guard raises an exception
+        :type: bugfix
+        :pr: 5302
+
+        Fix a bug where ``UploadFile`` instances were not closed, if a guard read
+        :meth:`~litestar.connection.Request.form`, and raised an exception
+        afterwards.
+
+    .. change:: DI: Lazy seeding
+        :type: feature
+        :pr: 5301
+
+        Allow passing seeds to a DI context after it has been created, if
+        ``allow_lazy_seeds=True``. :meth:`DIContext.seed <litestar.di.DIContext.seed>`,
+        can be used to supply seeds that have been left out during the context's
+        creation. Trying to resolve a missing seed, or to nest a context in one with a
+        missing seed, will raise :exc:`~litestar.di.exceptions.MissingSeedError`.
+
     .. change:: Channels: Redis backends use ``key_prefix`` and the exact channel name
         :type: bugfix
         :breaking:
@@ -49,6 +76,31 @@
         :class:`~litestar.channels.plugin.ChannelsPlugin` from sending any further event
         to the clients subscribed to its channel, while their connections stayed open.
         Such an event is now skipped and logged.
+
+    .. change:: Channels: Limit the subscriber backlog by default
+        :type: feature
+        :breaking:
+        :pr: 5285
+
+        The backlog of a channels :class:`~litestar.channels.subscriber.Subscriber` was
+        unlimited by default, so a recipient that did not consume its events, such as a
+        WebSocket client that stopped reading, made it grow without bound.
+
+        ``subscriber_max_backlog`` of :class:`~litestar.channels.plugin.ChannelsPlugin`
+        now defaults to ``1000`` events; with the default ``backoff`` strategy, new events
+        are dropped for a subscriber while its backlog is full. The ``dropleft`` strategy,
+        which had no effect without a limit, now drops the oldest event instead. Pass
+        ``subscriber_max_backlog=None`` to remove the limit.
+
+        Events are handed to the subscribers at most ``subscriber_max_backlog`` at a time,
+        so a subscriber that processes its backlog without waiting, such as one sending
+        to a WebSocket client that reads, still receives a burst of more events than the
+        limit. One that has to wait while processing an event receives about as many
+        events of such a burst as its backlog holds. Of a history of more entries than the
+        limit, the newest are kept.
+
+        .. seealso::
+            :doc:`/usage/channels`
 
     .. change:: Channels: Reject channel names PostgreSQL would truncate
         :type: bugfix

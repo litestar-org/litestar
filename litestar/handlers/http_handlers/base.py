@@ -674,10 +674,10 @@ class HTTPRouteHandler(BaseRouteHandler):
                 None
         """
 
-        if self.guards:
-            await self.authorize_connection(connection=connection)
-
         try:
+            if self.guards:
+                await self.authorize_connection(connection=connection)
+
             response = await self._call_handler_function(request=connection)
 
             await response(connection.scope, connection.receive, connection.send)
