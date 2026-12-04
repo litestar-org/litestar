@@ -301,6 +301,24 @@
         :class:`~litestar.connection.ASGIConnection`\ 's ``headers``, ``query_params``,
         ``cookies``, or ``scope`` attributes should be used instead.
 
+    .. change:: OpenAPI: Load Redoc 3 in the Redoc page
+        :type: bugfix
+        :breaking:
+        :pr: 5235
+
+        Fix the page of :class:`~litestar.openapi.plugins.RedocRenderPlugin`, which stayed blank since Redoc 3 was
+        released: the plugin loaded the ``latest`` Redoc bundle as a classic script and called ``Redoc.init``, while
+        the Redoc 3 bundle is an ES module. The page now imports ``init`` from the bundle as a module, and the
+        default ``version`` is ``"v3.1.0"`` instead of ``"latest"``. A ``version`` or ``js_url`` must now refer to a
+        Redoc 3 bundle.
+
+    .. change:: OpenAPI: Update the default versions of Swagger UI and Stoplight Elements
+        :type: misc
+        :pr: 5235
+
+        :class:`~litestar.openapi.plugins.SwaggerRenderPlugin` now loads Swagger UI 5.35.0 instead of 5.18.2, and
+        :class:`~litestar.openapi.plugins.StoplightRenderPlugin` loads Stoplight Elements 9.0.29 instead of 7.7.18.
+
     .. change:: Apply the constraints of a layer parameter to corresponding handler / DI parameters
         :type: bugfix
         :breaking:
@@ -482,6 +500,14 @@
         ``litestar.constants.DEFAULT_MULTIPART_FORM_ALLOWED_CHARSETS``, accepts UTF-8,
         ASCII and ISO-8859-1, and any alias Python knows for them. Other charsets, such
         as ``windows-1252`` or ``shift_jis``, must now be added explicitly.
+
+    .. change:: Only strip ``root_path`` from the start of the request path
+        :type: bugfix
+        :pr: 5209
+
+        Fix a bug that removed the ``root_path`` from anywhere in the request path when
+        routing, instead of only from its start. With a ``root_path`` of ``/api``, a
+        request to ``/public/api/admin`` was routed to ``/admin``.
 
     .. change:: Fix the paths of the ``OPTIONS`` handler added under an app with a ``path``
         :type: bugfix
@@ -937,6 +963,14 @@
         ``Token.decode`` and ``Token.decode_payload`` now take a ``leeway`` argument.
         Custom token classes overriding either method must accept it and forward to
         ``super()``, otherwise decoding raises ``TypeError``.
+
+    .. change:: Build the CORS ``Access-Control-Allow-Headers`` and ``Access-Control-Allow-Methods`` values once
+        :type: misc
+        :pr: 5035
+
+        The CORS middleware builds the values of the ``Access-Control-Allow-Headers`` and
+        ``Access-Control-Allow-Methods`` response headers once, when it is created,
+        instead of sorting and joining the configured lists for every response.
 
     .. change:: Fix ``TypeError`` when generating a schema for a union of enums
         :type: bugfix
