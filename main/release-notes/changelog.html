@@ -1538,6 +1538,14 @@ to indicate whether to bypass the middleware for the current request.</p>
 <section id="3.0.0-bugfix">
 <h3>Bugfixes<a class="headerlink" href="#3.0.0-bugfix" title="Link to this heading">¶</a></h3>
 <dl>
+<dt>Escape cookie key in <code class="docutils literal notranslate"><span class="pre">ClientSideSessionBackend</span></code> regex<a class="headerlink reference internal" href="#3.0.0-escape cookie key in" id="3.0.0-escape cookie key in">#</a></dt><dd><div class="changelog-change docutils container">
+<p>Escape the configured session cookie <code class="docutils literal notranslate"><span class="pre">key</span></code> with <code class="docutils literal notranslate"><span class="pre">re.escape()</span></code> when
+compiling <code class="docutils literal notranslate"><span class="pre">ClientSideSessionBackend.cookie_re</span></code> so regex metacharacters
+in cookie names match literally instead of acting as wildcards or raising
+<code class="docutils literal notranslate"><span class="pre">re.error</span></code>.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5307">https://github.com/litestar-org/litestar/pull/5307</a></span></p>
+</div>
+</dd>
 <dt>Fix an error response for a request without an optional layer parameter<a class="headerlink reference internal" href="#3.0.0-fix an error response for a request without an optional layer parameter" id="3.0.0-fix an error response for a request without an optional layer parameter">#</a></dt><dd><div class="changelog-change docutils container">
 <p>Fix a bug where a request returned a <code class="docutils literal notranslate"><span class="pre">500</span></code> (<code class="docutils literal notranslate"><span class="pre">4500</span></code> for WebSocket handlers)
 status code if a layer parameter was declared as <code class="docutils literal notranslate"><span class="pre">required=False</span></code>, no route
