@@ -1,0 +1,66 @@
+name: "Release preview"
+
+# Read-only: reports readiness and previews the changelog entry and the GitHub release
+# notes. Cutting the release is done locally (see CONTRIBUTING.rst), so no workflow needs
+# write access to the repository.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump (ignored if 'version' is set)"
+        type: choice
+        required: true
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+          - stable
+          - alpha
+          - beta
+          - rc
+      version:
+        description: "Explicit version (overrides bump; e.g. 4.0.0b1 for a major beta)"
+        type: string
+        required: false
+        default: ""
+      base:
+        description: "Previous release tag (optional; needed for the first 3.x release)"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  preview:
+    name: Preview release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.8.8" # >= 0.7 for `uv version`
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Preview release (writes nothing)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUMP: ${{ inputs.bump }}
+          EXPLICIT_VERSION: ${{ inputs.version }}
+          BASE: ${{ inputs.base }}
+        run: bash tools/release_preview.sh "${EXPLICIT_VERSION:-$BUMP}" "$BASE"
