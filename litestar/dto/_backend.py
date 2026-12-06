@@ -4,10 +4,8 @@ back again, to bytes.
 
 from __future__ import annotations
 
-import hashlib
-import re
-from collections.abc import Mapping
-from dataclasses import fields, replace
+import string
+from dataclasses import replace
 from typing import (
     TYPE_CHECKING,
     Annotated,
@@ -44,7 +42,7 @@ from litestar.typing import FieldDefinition
 from litestar.utils import unique_name_for_scope
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Iterator, Sequence, Set
+    from collections.abc import Collection, Iterator, Mapping, Sequence, Set
 
     from litestar.connection import ASGIConnection
     from litestar.dto import AbstractDTO, RenameStrategy
@@ -52,7 +50,7 @@ if TYPE_CHECKING:
 
 __all__ = ("DTOBackend", "TransferModelRegistry")
 
-_INVALID_NAME_CHARACTER = re.compile(r"[^A-Za-z0-9_]")
+_NAME_CHARACTERS = frozenset(f"{string.ascii_letters}{string.digits}_")
 
 
 class CompositeTypeHandler(Protocol):
@@ -95,9 +93,9 @@ class TransferModelRegistry:
             registered_key, registered_dto, registered_field_definitions, registered_model = registered
             if registered_key != key:
                 raise ImproperlyConfiguredException(
-                    f"DTO transfer model name {name!r} is used for two different shapes, by "
-                    f"{_describe_dto(registered_dto)} and {_describe_dto(dto_factory)}. Set '__schema_name__' on "
-                    "one of them, or on a DTO subclass replacing it."
+                    f"DTO transfer model name {name!r} is used for two different transfer models, by "
+                    f"{_describe_clash(registered_dto, dto_factory)}. Give one of them its own name, with a DTO "
+                    "subclass or '__schema_name__'."
                 )
             return registered_field_definitions, registered_model
 
@@ -109,6 +107,7 @@ class TransferModelRegistry:
 
 class DTOBackend:
     __slots__ = (
+        "_direction_suffix",
         "_encode_data",
         "_has_directional_fields",
         "_transfer_model_names",
@@ -159,6 +158,7 @@ class DTOBackend:
         self.wrapper_attribute_name: Final[str | None] = wrapper_attribute_name
         self.attribute_accessor = dto_factory.attribute_accessor
         self._transfer_model_names: set[str] = set()
+        self._direction_suffix: Final[str] = "RequestBody" if is_data_field else "ResponseBody"
         self._has_directional_fields = False
 
         name = self._create_transfer_model_name()
@@ -196,10 +196,6 @@ class DTOBackend:
             destination_type=self.transfer_model_type,
             field_definition=self.field_definition,
         )
-
-    @property
-    def _direction_suffix(self) -> str:
-        return "RequestBody" if self.is_data_field else "ResponseBody"
 
     def _parse_root_model(self, name: str) -> tuple[TransferDTOFieldDefinition, ...]:
         return self.parse_model(
@@ -288,10 +284,7 @@ class DTOBackend:
         if self.dto_factory.__schema_name__:
             return self.dto_factory.__schema_name__
         if _is_anonymous(self.dto_factory):
-            name = f"{_escape(self.model_type.__name__)}{self._direction_suffix}"
-            if fingerprint := _config_fingerprint(self.dto_factory, self.model_type):
-                name = f"{name}_{fingerprint}"
-            return name
+            return f"{_escape(self.model_type.__name__)}{self._direction_suffix}"
         name = _escape(self.dto_factory.__name__)
         if self.model_type != getattr(self.dto_factory, "model_type", self.model_type):
             name += _escape(self.model_type.__name__)
@@ -650,11 +643,11 @@ class DTOBackend:
 
 
 def _escape(name_part: str) -> str:
-    return _INVALID_NAME_CHARACTER.sub(lambda match: f"_{ord(match.group()):x}", name_part)
+    return "".join(character if character in _NAME_CHARACTERS else f"_{ord(character):x}" for character in name_part)
 
 
 def _is_anonymous(dto_factory: type[AbstractDTO]) -> bool:
-    return "[" in dto_factory.__name__
+    return "_is_anonymous" in vars(dto_factory)
 
 
 def _dto_identity(dto_factory: type[AbstractDTO]) -> Any:
@@ -663,35 +656,18 @@ def _dto_identity(dto_factory: type[AbstractDTO]) -> Any:
     return dto_factory
 
 
-def _config_fingerprint(dto_factory: type[AbstractDTO], model_type: type[Any]) -> str | None:
-    config = dto_factory.config
-    default = dto_factory.get_config_for_model_type(type(config)(), getattr(dto_factory, "model_type", model_type))
-    rendered = ";".join(
-        f"{name}={_render_config_value(getattr(config, name))}"
-        for name in sorted(config_field.name for config_field in fields(config))
-        if getattr(config, name) != getattr(default, name)
-    )
-    return hashlib.sha256(rendered.encode()).hexdigest()[:8] if rendered else None
-
-
-def _render_config_value(value: Any) -> str:
-    if isinstance(value, (set, frozenset)):
-        return f"{{{','.join(sorted(map(_render_config_value, value)))}}}"
-    if isinstance(value, Mapping):
-        items = sorted(f"{_render_config_value(key)}:{_render_config_value(item)}" for key, item in value.items())
-        return f"{{{','.join(items)}}}"
-    if isinstance(value, (list, tuple)):
-        return f"[{','.join(map(_render_config_value, value))}]"
-    if callable(value):
-        return f"{value.__module__}.{getattr(value, '__qualname__', type(value).__qualname__)}"
-    return repr(value)
-
-
 def _describe_dto(dto_factory: type[AbstractDTO]) -> str:
     if _is_anonymous(dto_factory):
         model_type = getattr(dto_factory, "model_type", object)
         return f"'{dto_factory.__bases__[0].__qualname__}[{model_type.__module__}.{model_type.__qualname__}]'"
     return f"'{dto_factory.__module__}.{dto_factory.__qualname__}'"
+
+
+def _describe_clash(first: type[AbstractDTO], second: type[AbstractDTO]) -> str:
+    first_description, second_description = _describe_dto(first), _describe_dto(second)
+    if _is_anonymous(first) and first_description == second_description and first.config != second.config:
+        return f"two {first_description} DTOs with different configs"
+    return f"{first_description} and {second_description}"
 
 
 def _iter_transfer_types(transfer_type: TransferType) -> Iterator[SimpleType]:
