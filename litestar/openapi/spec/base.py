@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, fields, is_dataclass
 from enum import Enum
+from reprlib import recursive_repr
 from typing import TYPE_CHECKING, Any
 
 from litestar.utils.dataclass import repr_without_defaults
@@ -46,9 +47,10 @@ class BaseSchemaObject:
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
-        if "__repr__" not in cls.__dict__:
+        if cls.__repr__ is BaseSchemaObject.__repr__:
             setattr(cls, "__repr__", BaseSchemaObject.__repr__)
 
+    @recursive_repr()
     def __repr__(self) -> str:
         return repr_without_defaults(self)
 

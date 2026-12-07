@@ -204,3 +204,19 @@ def test_repr_without_defaults() -> None:
         repr_without_defaults(Foo(required=1, optional="a", items=[2], hidden=3))
         == f"{Foo.__qualname__}(required=1, optional='a', items=[2])"
     )
+
+
+def test_repr_without_defaults_shows_values_that_only_compare_equal() -> None:
+    class Unequal:
+        def __eq__(self, other: object) -> bool:
+            raise RuntimeError
+
+        def __repr__(self) -> str:
+            return "Unequal()"
+
+    @dataclass
+    class Foo:
+        flag: bool | int | None = False
+        value: object = None
+
+    assert repr_without_defaults(Foo(flag=0, value=Unequal())) == f"{Foo.__qualname__}(flag=0, value=Unequal())"

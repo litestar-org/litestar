@@ -128,10 +128,14 @@ def repr_without_defaults(instance: Any) -> str:
     """
     items = []
     for field in fields(instance):
-        if not field.repr:
-            continue
-        value = getattr(instance, field.name)
-        default = field.default_factory() if field.default_factory is not MISSING else field.default
-        if default is MISSING or value != default:
-            items.append(f"{field.name}={value!r}")
+        if field.repr and not _is_default(field, getattr(instance, field.name)):
+            items.append(f"{field.name}={getattr(instance, field.name)!r}")
     return f"{type(instance).__qualname__}({', '.join(items)})"
+
+
+def _is_default(field: Field[Any], value: Any) -> bool:
+    try:
+        default = field.default_factory() if field.default_factory is not MISSING else field.default
+        return value is default or (type(value) is type(default) and bool(value == default))
+    except Exception:  # noqa: BLE001
+        return False

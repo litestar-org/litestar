@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Hashable, Sequence
 from dataclasses import asdict, dataclass, field
 from functools import cached_property
+from reprlib import recursive_repr
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, NewType, TypeAlias, TypeVar
 
 from msgspec import Meta
@@ -206,9 +207,10 @@ class KwargDefinition:
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
-        if "__repr__" not in cls.__dict__:
+        if cls.__repr__ is KwargDefinition.__repr__:
             setattr(cls, "__repr__", KwargDefinition.__repr__)
 
+    @recursive_repr()
     def __repr__(self) -> str:
         return repr_without_defaults(self)
 
