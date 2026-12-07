@@ -47,8 +47,13 @@ a native UUID data type, the UUID is stored as a 16-byte ``BYTES`` or ``RAW`` fi
 * :class:`UUIDv7AuditBase <advanced_alchemy.base.UUIDv7AuditBase>`
 
 These work like ``UUIDBase`` and ``UUIDAuditBase``, with a UUID version 6 or 7 primary key. Such UUIDs are sortable
-by creation time, which suits database indexes better than the random version 4 UUIDs of ``UUIDBase``. They require
-the `uuid-utils <https://pypi.org/project/uuid-utils/>`_ package, installed with ``pip install 'advanced-alchemy[uuid]'``.
+by creation time, which tends to suit database indexes better than the random version 4 UUIDs of ``UUIDBase``.
+
+.. note::
+
+    Before Python 3.14, generating version 6 and 7 UUIDs needs the
+    `uuid-utils <https://pypi.org/project/uuid-utils/>`_ package, installed with
+    ``pip install 'advanced-alchemy[uuid]'``. Without it, these bases fall back to version 4 UUIDs and log a warning.
 
 * :class:`BigIntBase <advanced_alchemy.base.BigIntBase>`
 * :class:`BigIntAuditBase <advanced_alchemy.base.BigIntAuditBase>`
