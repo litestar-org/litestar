@@ -9,6 +9,7 @@
     .. change:: Remove the unused ``PrometheusConfig.exclude_unhandled_paths`` option
         :type: misc
         :breaking:
+        :pr: 5322
         :issue: 3532
 
         Remove ``exclude_unhandled_paths`` from
