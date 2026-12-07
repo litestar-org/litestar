@@ -135,13 +135,14 @@ def test_litestar_env_from_env_files(mocker: MockerFixture, app_file: Path, tmp_
     first = tmp_path / "first.env"
     first.write_text("LITESTAR_HOST=from-first\nLITESTAR_PORT=7001\nSOME_OTHER_VAR=foo\n")
     second = tmp_path / "second.env"
-    second.write_text("LITESTAR_PORT=7002\n")
+    second.write_text("LITESTAR_PORT=7002\nVAR_WITHOUT_VALUE\n")
 
     env = LitestarEnv.from_env(f"{app_file.stem}:app", env_files=[first, second])
 
     assert env.host == "from-environment"
     assert env.port == 7002
     assert os.environ["SOME_OTHER_VAR"] == "foo"
+    assert "VAR_WITHOUT_VALUE" not in os.environ
 
 
 def test_litestar_env_from_env_files_replace_default_env_file(
