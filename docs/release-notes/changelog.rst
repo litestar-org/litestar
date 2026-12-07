@@ -44,6 +44,20 @@
         always controlled by ``litestar run``, and its other options take precedence
         over the corresponding variable when given.
 
+    .. change:: Add ``--env-file`` and ``--no-env-file`` options to the CLI
+        :type: feature
+        :pr: 5319
+        :issue: 4211, 3217
+
+        Add the ``--env-file`` option to the ``litestar`` command, to load environment
+        variables from one or more specific files instead of the default ``.env``
+        file, and the ``--no-env-file`` option, to not load the default ``.env`` file.
+        If several files are given, later ones take precedence. Variables already set
+        in the environment are never overridden.
+
+        .. seealso::
+            :ref:`usage/cli:Loading environment variables from a file`
+
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix
         :pr: 5307

@@ -73,6 +73,29 @@ the environment variable.
 
 
 
+Loading environment variables from a file
+-----------------------------------------
+
+If `python-dotenv <https://pypi.org/project/python-dotenv/>`_ is installed, the CLI loads
+environment variables from a ``.env`` file before the application is loaded. Variables
+that are already set in the environment are not overridden.
+
+Use ``--env-file`` to load one or more specific files instead of the default ``.env``
+file. If several files define the same variable, the file given last wins.
+``--no-env-file`` disables loading of the default ``.env`` file.
+
+.. code-block:: bash
+    :caption: Using 'litestar run' with specific env files
+
+    litestar --env-file=.env --env-file=.env.local run
+
+
+.. code-block:: bash
+    :caption: Using 'litestar run' without loading the default '.env' file
+
+    litestar --no-env-file run
+
+
 Configuring uvicorn with environment variables
 ----------------------------------------------
 
