@@ -1582,6 +1582,15 @@ installed in is no longer loaded.</p>
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5324">https://github.com/litestar-org/litestar/pull/5324</a></span></p>
 </div>
 </dd>
+<dt>Fix <code class="docutils literal notranslate"><span class="pre">RedisStore.get</span></code> and <code class="docutils literal notranslate"><span class="pre">ValkeyStore.get</span></code> with a <code class="docutils literal notranslate"><span class="pre">renew_for</span></code> of a day or longer<a class="headerlink reference internal" href="#3.0.0-fix" id="3.0.0-fix">#</a></dt><dd><div class="changelog-change docutils container">
+<p>Fix a bug where <a class="reference internal" href="../reference/stores/redis.html#litestar.stores.redis.RedisStore.get" title="litestar.stores.redis.RedisStore.get"><code class="xref py py-meth docutils literal notranslate"><span class="pre">RedisStore.get</span></code></a> and
+<a class="reference internal" href="../reference/stores/valkey.html#litestar.stores.valkey.ValkeyStore.get" title="litestar.stores.valkey.ValkeyStore.get"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ValkeyStore.get</span></code></a> converted a
+<a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.timedelta" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">timedelta</span></code></a> passed as <code class="docutils literal notranslate"><span class="pre">renew_for</span></code> with <code class="docutils literal notranslate"><span class="pre">timedelta.seconds</span></code>,
+which drops whole days. <code class="docutils literal notranslate"><span class="pre">timedelta(days=1)</span></code> became <code class="docutils literal notranslate"><span class="pre">0</span></code> seconds and deleted
+the key instead of renewing it.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5320">https://github.com/litestar-org/litestar/pull/5320</a></span></p>
+</div>
+</dd>
 <dt>Escape cookie key in <code class="docutils literal notranslate"><span class="pre">ClientSideSessionBackend</span></code> regex<a class="headerlink reference internal" href="#3.0.0-escape cookie key in" id="3.0.0-escape cookie key in">#</a></dt><dd><div class="changelog-change docutils container">
 <p>Escape the configured session cookie <code class="docutils literal notranslate"><span class="pre">key</span></code> with <code class="docutils literal notranslate"><span class="pre">re.escape()</span></code> when
 compiling <code class="docutils literal notranslate"><span class="pre">ClientSideSessionBackend.cookie_re</span></code> so regex metacharacters

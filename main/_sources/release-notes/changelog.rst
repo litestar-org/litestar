@@ -69,6 +69,16 @@
         :class:`~litestar.plugins.prometheus.PrometheusConfig`. The option had no
         effect: requests that do not match a route are never recorded.
 
+    .. change:: Fix ``RedisStore.get`` and ``ValkeyStore.get`` with a ``renew_for`` of a day or longer
+        :type: bugfix
+        :pr: 5320
+
+        Fix a bug where :meth:`RedisStore.get <litestar.stores.redis.RedisStore.get>` and
+        :meth:`ValkeyStore.get <litestar.stores.valkey.ValkeyStore.get>` converted a
+        :class:`~datetime.timedelta` passed as ``renew_for`` with ``timedelta.seconds``,
+        which drops whole days. ``timedelta(days=1)`` became ``0`` seconds and deleted
+        the key instead of renewing it.
+
     .. change:: Add ``--env-file`` and ``--no-env-file`` options to the CLI
         :type: feature
         :pr: 5319
