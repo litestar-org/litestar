@@ -8,6 +8,7 @@
 
     .. change:: Fix ``MemoryStore`` and ``FileStore`` treating ``expires_in=0`` as no expiry
         :type: bugfix
+        :pr: 5313
         :issue: 5308
 
         Fix a bug where a value set with ``expires_in=0`` or ``expires_in=timedelta(0)``
