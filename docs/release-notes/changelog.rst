@@ -8,6 +8,7 @@
 
     .. change:: Fix ``RedisStore.get`` and ``ValkeyStore.get`` with a ``renew_for`` of a day or longer
         :type: bugfix
+        :pr: 5320
 
         Fix a bug where :meth:`RedisStore.get <litestar.stores.redis.RedisStore.get>` and
         :meth:`ValkeyStore.get <litestar.stores.valkey.ValkeyStore.get>` converted a
