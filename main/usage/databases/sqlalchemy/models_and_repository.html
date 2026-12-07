@@ -591,6 +591,20 @@ and <code class="docutils literal notranslate"><span class="pre">UUIDAuditBase</
 <p>The <code class="docutils literal notranslate"><span class="pre">UUID</span></code> will be a native <code class="docutils literal notranslate"><span class="pre">UUID</span></code>/<code class="docutils literal notranslate"><span class="pre">GUID</span></code> type on databases that support it such as Postgres.  For other engines without
 a native UUID data type, the UUID is stored as a 16-byte <code class="docutils literal notranslate"><span class="pre">BYTES</span></code> or <code class="docutils literal notranslate"><span class="pre">RAW</span></code> field.</p>
 <ul class="simple">
+<li><p><a class="reference external" href="https://advanced-alchemy.litestar.dev/latest/reference/base.html#advanced_alchemy.base.UUIDv6Base" title="(in Advanced Alchemy)"><code class="xref py py-class docutils literal notranslate"><span class="pre">UUIDv6Base</span></code></a></p></li>
+<li><p><a class="reference external" href="https://advanced-alchemy.litestar.dev/latest/reference/base.html#advanced_alchemy.base.UUIDv6AuditBase" title="(in Advanced Alchemy)"><code class="xref py py-class docutils literal notranslate"><span class="pre">UUIDv6AuditBase</span></code></a></p></li>
+<li><p><a class="reference external" href="https://advanced-alchemy.litestar.dev/latest/reference/base.html#advanced_alchemy.base.UUIDv7Base" title="(in Advanced Alchemy)"><code class="xref py py-class docutils literal notranslate"><span class="pre">UUIDv7Base</span></code></a></p></li>
+<li><p><a class="reference external" href="https://advanced-alchemy.litestar.dev/latest/reference/base.html#advanced_alchemy.base.UUIDv7AuditBase" title="(in Advanced Alchemy)"><code class="xref py py-class docutils literal notranslate"><span class="pre">UUIDv7AuditBase</span></code></a></p></li>
+</ul>
+<p>These work like <code class="docutils literal notranslate"><span class="pre">UUIDBase</span></code> and <code class="docutils literal notranslate"><span class="pre">UUIDAuditBase</span></code>, with a UUID version 6 or 7 primary key. Such UUIDs are sortable
+by creation time, which tends to suit database indexes better than the random version 4 UUIDs of <code class="docutils literal notranslate"><span class="pre">UUIDBase</span></code>.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Before Python 3.14, generating version 6 and 7 UUIDs needs the
+<a class="reference external" href="https://pypi.org/project/uuid-utils/">uuid-utils</a> package, installed with
+<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">'advanced-alchemy[uuid]'</span></code>. Without it, these bases fall back to version 4 UUIDs and log a warning.</p>
+</div>
+<ul class="simple">
 <li><p><a class="reference external" href="https://advanced-alchemy.litestar.dev/latest/reference/base.html#advanced_alchemy.base.BigIntBase" title="(in Advanced Alchemy)"><code class="xref py py-class docutils literal notranslate"><span class="pre">BigIntBase</span></code></a></p></li>
 <li><p><a class="reference external" href="https://advanced-alchemy.litestar.dev/latest/reference/base.html#advanced_alchemy.base.BigIntAuditBase" title="(in Advanced Alchemy)"><code class="xref py py-class docutils literal notranslate"><span class="pre">BigIntAuditBase</span></code></a></p></li>
 </ul>
