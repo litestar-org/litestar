@@ -21,7 +21,9 @@
         a mapping.
 
         A plugin that expects a mapping in one of these attributes has to be changed to
-        handle a list. The types accepted by :class:`~litestar.app.Litestar` are unchanged.
+        handle a list, and type checkers now reject assigning a mapping or a tuple to
+        them. The sequence passed by the application is copied and no longer modified.
+        The types accepted by :class:`~litestar.app.Litestar` are unchanged.
 
     .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
         :type: misc
