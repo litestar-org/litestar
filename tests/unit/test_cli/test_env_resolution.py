@@ -133,27 +133,27 @@ def test_env_using_app_dir(
 def test_litestar_env_from_env_files(mocker: MockerFixture, app_file: Path, tmp_path: Path) -> None:
     mocker.patch.dict(os.environ, {"LITESTAR_HOST": "from-environment"})
     first = tmp_path / "first.env"
-    first.write_text("LITESTAR_HOST=from-first\nLITESTAR_PORT=7001\n")
+    first.write_text("LITESTAR_HOST=from-first\nLITESTAR_PORT=7001\nSOME_OTHER_VAR=foo\n")
     second = tmp_path / "second.env"
-    second.write_text("LITESTAR_PORT=7002\nSOME_OTHER_VAR=foo\n")
+    second.write_text("LITESTAR_PORT=7002\n")
 
     env = LitestarEnv.from_env(f"{app_file.stem}:app", env_files=[first, second])
 
     assert env.host == "from-environment"
-    assert env.port == 7001
+    assert env.port == 7002
     assert os.environ["SOME_OTHER_VAR"] == "foo"
 
 
 def test_litestar_env_from_env_files_replace_default_env_file(
     mocker: MockerFixture, app_file: Path, tmp_path: Path
 ) -> None:
-    mocker.patch.dict(os.environ)
     mock_load_dotenv = mocker.patch("dotenv.load_dotenv")
     env_file = tmp_path / "custom.env"
+    env_file.touch()
 
     LitestarEnv.from_env(f"{app_file.stem}:app", env_files=[env_file])
 
-    mock_load_dotenv.assert_called_once_with(env_file)
+    mock_load_dotenv.assert_not_called()
 
 
 @pytest.mark.parametrize("load_default_env_file", [True, False])
@@ -170,21 +170,27 @@ def test_litestar_env_from_env_default_env_file(
 def test_litestar_env_from_env_files_without_dotenv(mocker: MockerFixture, app_file: Path, tmp_path: Path) -> None:
     mocker.patch.dict(sys.modules, {"dotenv": None})
 
-    with pytest.raises(LitestarCLIException, match="python-dotenv"):
+    with pytest.raises(ClickException, match="python-dotenv") as exc_info:
         LitestarEnv.from_env(f"{app_file.stem}:app", env_files=[tmp_path / "custom.env"])
+
+    assert not isinstance(exc_info.value, LitestarCLIException)
 
 
 def test_cli_env_file_options(mocker: MockerFixture, app_file: Path, tmp_path: Path, runner: CliRunner) -> None:
     mocker.patch.dict(os.environ)
     mock_load_dotenv = mocker.patch("dotenv.load_dotenv")
     env_file = tmp_path / "custom.env"
-    env_file.write_text("LITESTAR_PORT=7001\n")
+    env_file.write_text("SOME_OTHER_VAR=foo\n")
 
     result = runner.invoke(litestar_group, ["--app", f"{app_file.stem}:app", "--env-file", str(env_file), "info"])
     assert result.exit_code == 0, result.output
-    mock_load_dotenv.assert_called_once_with(env_file)
+    assert os.environ["SOME_OTHER_VAR"] == "foo"
+    mock_load_dotenv.assert_not_called()
 
-    mock_load_dotenv.reset_mock()
     result = runner.invoke(litestar_group, ["--app", f"{app_file.stem}:app", "--no-env-file", "info"])
     assert result.exit_code == 0, result.output
     mock_load_dotenv.assert_not_called()
+
+    result = runner.invoke(litestar_group, ["--app", f"{app_file.stem}:app", "info"])
+    assert result.exit_code == 0, result.output
+    mock_load_dotenv.assert_called_once_with()

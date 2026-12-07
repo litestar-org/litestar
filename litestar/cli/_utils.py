@@ -114,8 +114,9 @@ class LitestarEnv:
             app_path: Module path to the application
             app_dir: Directory to look for the application in
             env_files: Files to load environment variables from, instead of the
-                ``.env`` file found by ``python-dotenv``. Variables that are already
-                set are not overridden
+                ``.env`` file found by ``python-dotenv``. Later files take precedence
+                over earlier ones; variables that are already set in the environment
+                are not overridden
             load_default_env_file: Whether to load the ``.env`` file found by
                 ``python-dotenv`` if no ``env_files`` are given
         """
@@ -128,9 +129,13 @@ class LitestarEnv:
             try:
                 import dotenv
             except ImportError as e:
-                raise LitestarCLIException("Loading an env file requires 'python-dotenv' to be installed") from e
+                raise ClickException("Loading an env file requires 'python-dotenv' to be installed") from e
+            variables: dict[str, str | None] = {}
             for env_file in env_files:
-                dotenv.load_dotenv(env_file)
+                variables.update(dotenv.dotenv_values(env_file))
+            for key, value in variables.items():
+                if value is not None:
+                    os.environ.setdefault(key, value)
         elif load_default_env_file:
             with contextlib.suppress(ImportError):
                 import dotenv

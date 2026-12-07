@@ -13,6 +13,8 @@
         Add the ``--env-file`` option to the ``litestar`` command, to load environment
         variables from one or more specific files instead of the default ``.env``
         file, and the ``--no-env-file`` option, to not load the default ``.env`` file.
+        If several files are given, later ones take precedence. Variables already set
+        in the environment are never overridden.
 
         .. seealso::
             :ref:`usage/cli:Loading environment variables from a file`

@@ -81,13 +81,13 @@ environment variables from a ``.env`` file before the application is loaded. Var
 that are already set in the environment are not overridden.
 
 Use ``--env-file`` to load one or more specific files instead of the default ``.env``
-file. If several files define the same variable, the first one wins. ``--no-env-file``
-disables loading of the default ``.env`` file.
+file. If several files define the same variable, the file given last wins.
+``--no-env-file`` disables loading of the default ``.env`` file.
 
 .. code-block:: bash
     :caption: Using 'litestar run' with specific env files
 
-    litestar --env-file=.env.local --env-file=.env.shared run
+    litestar --env-file=.env --env-file=.env.local run
 
 
 .. code-block:: bash

@@ -30,8 +30,9 @@ __all__ = ("litestar_group",)
 @click.option(
     "--env-file",
     "env_files",
-    help="Load environment variables from this file instead of the default '.env' file. Can be given multiple times; "
-    "variables that are already set are not overridden. Requires 'python-dotenv'.",
+    help="Load environment variables from this file instead of the default '.env' file. Can be given multiple times, "
+    "later files take precedence. Variables already set in the environment are not overridden. "
+    "Requires 'python-dotenv'.",
     multiple=True,
     type=ClickPath(dir_okay=False, file_okay=True, exists=True, path_type=Path),
     is_eager=True,
