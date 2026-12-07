@@ -228,9 +228,10 @@ base class is parametrised with, for validation as well as for the OpenAPI schem
 
     app = Litestar([UserController, OrderController])
 
-A type variable that is not bound to a type by any class in the hierarchy is treated like its bound or constraints,
-or :data:`~typing.Any` if it has neither. To set or override the type for a type variable explicitly, map the type
-variable to the type in the controller's ``signature_namespace``, for example ``signature_namespace = {T: User}``.
+A type variable that is not bound to a type by any class in the hierarchy is not resolved, and neither is one that
+the hierarchy binds to different types, for example when a class reuses the type variable of its base with another
+meaning. To set or override the type for a type variable explicitly, map the type variable to the type in the
+controller's ``signature_namespace``, for example ``signature_namespace = {T: User}``.
 
 .. note:: Only the annotations of the route handlers are resolved this way. Values set on the controller, such as
     ``dto`` and ``return_dto``, are not: ``return_dto = DataclassDTO[T]`` is not supported on a generic controller.

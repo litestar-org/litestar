@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, TypeVar, cast
 
 import msgspec
 import pytest
@@ -142,6 +142,11 @@ class _Other:
     count: int
 
 
+@dataclass
+class _Box(Generic[T]):
+    value: T
+
+
 class _GenericController(Controller, Generic[T]):
     @post()
     async def create(self, data: JSONBody[T]) -> T:
@@ -237,6 +242,29 @@ def test_generic_controller_nested_type_var() -> None:
     with create_test_client([ItemsController]) as client:
         assert client.post("/items", json=[{"name": "a"}]).json() == [{"name": "a"}]
         assert client.post("/items", json=[{"count": 1}]).status_code == HTTP_400_BAD_REQUEST
+        assert _post_schemas(client.app.openapi_schema.to_schema(), "/items")[1]["type"] == "array"
+
+
+def test_generic_controller_ambiguous_or_unresolvable_type_var_is_not_inferred() -> None:
+    class ReusedController(_GenericController[list[T]]):
+        pass
+
+    class LeafController(ReusedController[_Item]):
+        path = "/reused"
+
+    class ForwardRefController(_GenericController["_Item"]):
+        path = "/forward-ref"
+
+    class UnsubscriptedController(_GenericController[_Box]):
+        path = "/unsubscripted"
+
+    assert T not in cast("dict[Any, Any]", LeafController().signature_namespace)
+    assert T not in cast("dict[Any, Any]", ForwardRefController().signature_namespace)
+
+    with create_test_client([LeafController, ForwardRefController, UnsubscriptedController]) as client:
+        assert client.post("/reused", json={"count": 1}).status_code == HTTP_201_CREATED
+        assert client.post("/forward-ref", json={"count": 1}).status_code == HTTP_201_CREATED
+        assert client.post("/unsubscripted", json={"value": 1}).status_code == HTTP_201_CREATED
 
 
 def test_generic_controller_explicit_signature_namespace_takes_precedence() -> None:

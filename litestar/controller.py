@@ -3,7 +3,7 @@ from __future__ import annotations
 import types
 from collections import defaultdict
 from operator import attrgetter
-from typing import TYPE_CHECKING, Any, TypeVar, cast, get_args, get_origin
+from typing import TYPE_CHECKING, Any, ForwardRef, TypeVar, cast, get_args, get_origin
 
 from litestar._layers.utils import narrow_response_cookies, narrow_response_headers
 from litestar.exceptions import ImproperlyConfiguredException
@@ -44,16 +44,30 @@ if TYPE_CHECKING:
 
 def _get_type_var_map(controller: type) -> dict[Any, Any]:
     type_var_map: dict[Any, Any] = {}
-    for cls in controller.__mro__:
-        for base in cls.__dict__.get("__orig_bases__", ()):
-            for type_var, arg in zip(getattr(get_origin(base), "__parameters__", ()), get_args(base), strict=False):
-                if isinstance(arg, TypeVar):
-                    arg = type_var_map.get(arg, arg)
-                elif parameters := getattr(arg, "__parameters__", ()):
-                    arg = arg[tuple(type_var_map.get(parameter, parameter) for parameter in parameters)]
-                if not isinstance(arg, TypeVar):
-                    type_var_map.setdefault(type_var, arg)
-    return type_var_map
+    ambiguous: set[Any] = set()
+
+    def collect(cls: type, bindings: dict[Any, Any]) -> None:
+        for base in cls.__dict__.get("__orig_bases__", cls.__bases__):
+            origin = get_origin(base) or base
+            parameters = getattr(origin, "__parameters__", ())
+            args = get_args(base)
+            base_bindings: dict[Any, Any] = {}
+            if len(parameters) == len(args) and all(isinstance(parameter, TypeVar) for parameter in parameters):
+                for parameter, arg in zip(parameters, args, strict=True):
+                    if isinstance(arg, TypeVar):
+                        arg = bindings.get(arg, arg)
+                    elif get_origin(arg) is not None and (arg_parameters := getattr(arg, "__parameters__", ())):
+                        arg = arg[tuple(bindings.get(p, p) for p in arg_parameters)]
+                    if not isinstance(arg, (TypeVar, str, ForwardRef)) and not getattr(arg, "__parameters__", ()):
+                        base_bindings[parameter] = arg
+            for type_var, arg in base_bindings.items():
+                if type_var_map.setdefault(type_var, arg) != arg:
+                    ambiguous.add(type_var)
+            if isinstance(origin, type):
+                collect(origin, base_bindings)
+
+    collect(controller, {})
+    return {type_var: arg for type_var, arg in type_var_map.items() if type_var not in ambiguous}
 
 
 class Controller:
