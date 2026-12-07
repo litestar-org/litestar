@@ -649,14 +649,14 @@ class Schema(BaseSchemaObject):
 
     dynamic_ref: str | None = field(default=None, metadata={"alias": "$dynamicRef"})
     """A URI-reference to a schema. It behaves like ``$ref``, unless it resolves to a ``$dynamicAnchor``: it then
-    refers to the outermost schema resource in the dynamic scope of the evaluation that declares that anchor.
+    refers to the schema with that anchor in the outermost schema resource of the evaluation's dynamic scope.
 
     See `JSON Schema Core, section 8.2.3.2
     <https://json-schema.org/draft/2020-12/json-schema-core#section-8.2.3.2>`_.
     """
 
     dynamic_anchor: str | None = field(default=None, metadata={"alias": "$dynamicAnchor"})
-    """A name for this schema that a ``$dynamicRef``, or a ``$ref``, can refer to.
+    """A name for this schema, without the leading ``#``, that a ``$dynamicRef`` or a ``$ref`` can refer to.
 
     See `JSON Schema Core, section 8.2.2
     <https://json-schema.org/draft/2020-12/json-schema-core#section-8.2.2>`_.
