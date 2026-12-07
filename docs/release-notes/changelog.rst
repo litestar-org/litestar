@@ -8,6 +8,7 @@
 
     .. change:: Show option names in full in the CLI ``--help`` output
         :type: bugfix
+        :pr: 5346
         :issue: 3822
 
         With ``rich-click`` installed, the ``--help`` output of the CLI commands cut off
