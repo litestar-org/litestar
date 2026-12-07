@@ -609,6 +609,7 @@ class Litestar(Router):
 
     @property
     def debug(self) -> bool:
+        """Whether the application runs in debug mode."""
         return self._debug
 
     @debug.setter
