@@ -9,6 +9,7 @@
     .. change:: ``AppConfig.response_headers`` and ``AppConfig.response_cookies`` are always lists
         :type: bugfix
         :breaking:
+        :pr: 5340
         :issue: 3305
 
         :attr:`AppConfig.response_headers <litestar.config.app.AppConfig.response_headers>`
