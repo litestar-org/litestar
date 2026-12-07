@@ -99,10 +99,16 @@ async def test_raises_when_not_initialized() -> None:
         app.emit("x")
 
 
-async def test_raises_when_not_listener_are_registered_for_an_event_id(async_listener: EventListener) -> None:
+async def test_emit_without_listeners_for_an_event_id(async_listener: EventListener, mock: MagicMock) -> None:
     with create_test_client(route_handlers=[], listeners=[async_listener]) as client:
-        with pytest.raises(ImproperlyConfiguredException):
-            client.app.emit("x")
+        client.app.emit("x")
+
+    mock.assert_not_called()
+
+
+async def test_emit_without_any_listeners() -> None:
+    async with SimpleEventEmitter(listeners=[]) as emitter:
+        emitter.emit("x")
 
 
 async def test_event_listener_raises_exception(
