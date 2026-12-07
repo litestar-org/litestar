@@ -19,6 +19,8 @@ from litestar.enums import ParamType, ScopeType
 from litestar.exceptions import ClientException, SerializationException, ValidationException
 from litestar.params import ParameterKwarg, SkipValidationMarker
 from litestar.serialization import default_deserializer
+from litestar.types import Empty
+from litestar.typing import FieldDefinition
 from litestar.utils import get_origin_or_inner_type, is_class_and_subclass
 
 if TYPE_CHECKING:
@@ -29,7 +31,6 @@ if TYPE_CHECKING:
     from litestar.connection import ASGIConnection
     from litestar.dto import AbstractDTO
     from litestar.types import TypeDecodersSequence
-    from litestar.typing import FieldDefinition
 
 __all__ = ("RequestParameterValidationError", "RequestParameterValidator", "create_request_param_validaton_fn")
 
@@ -113,22 +114,69 @@ def _create_validation_exception(connection: ASGIConnection, messages: list[Erro
     return ValidationException(detail=f"Validation failed for {method} {path}", extra=messages)
 
 
-def _create_annotation(field_definition: FieldDefinition, meta_data: Meta | None = None) -> Any:
+_CONSTRAINTS = ("gt", "ge", "lt", "le", "multiple_of", "pattern", "min_length", "max_length", "tz")
+_EXCLUSIVE_CONSTRAINTS = {"gt": "ge", "ge": "gt", "lt": "le", "le": "lt"}
+
+
+def _constraints(field_definition: FieldDefinition, include_meta: bool) -> tuple[Meta, ...]:
+    kwarg_definition = field_definition.kwarg_definition
+    documentation_only = isinstance(kwarg_definition, ParameterKwarg) and kwarg_definition.documentation_only
+    return (
+        *((kwarg_definition._msgspec_meta,) if kwarg_definition and not documentation_only else ()),
+        *((meta for meta in field_definition.metadata if isinstance(meta, Meta)) if include_meta else ()),
+    )
+
+
+def _merge_constraints(meta_data: tuple[Meta, ...]) -> Meta | None:
+    constraints: dict[str, Any] = {}
+    for meta in reversed(meta_data):
+        for name in _CONSTRAINTS:
+            if (value := getattr(meta, name)) is not None:
+                constraints.pop(_EXCLUSIVE_CONSTRAINTS.get(name, ""), None)
+                constraints[name] = value
+    return Meta(**constraints) if constraints else None
+
+
+def _aliased_type(field_definition: FieldDefinition) -> Any:
+    annotation = field_definition.annotation
+    if field_definition.is_new_type:
+        return annotation.__supertype__
+    if field_definition.is_type_alias_type and not annotation.__type_params__:
+        try:
+            return annotation.__value__
+        except NameError:
+            pass
+    return Empty
+
+
+def _create_annotation(
+    field_definition: FieldDefinition, meta_data: tuple[Meta, ...] = (), unwrapped: tuple[Any, ...] = ()
+) -> Any:
     annotation = _normalize_annotation(field_definition=field_definition)
 
     if annotation is Any:
         return annotation
 
     if field_definition.is_union:
+        meta_data = (*meta_data, *_constraints(field_definition, include_meta=False))
         types = [
-            _create_annotation(field_definition=inner_type, meta_data=meta_data)
+            _create_annotation(field_definition=inner_type, meta_data=meta_data, unwrapped=unwrapped)
             for inner_type in field_definition.inner_types
             if not inner_type.is_none_type
         ]
         return Optional[Union[tuple(types)]] if field_definition.is_optional else Union[tuple(types)]  # pyright: ignore # noqa: UP045
 
-    if meta_data:
-        annotation = Annotated[annotation, meta_data]
+    meta_data = (*meta_data, *_constraints(field_definition, include_meta=bool(unwrapped)))
+
+    if annotation not in unwrapped and (aliased_type := _aliased_type(field_definition)) is not Empty:
+        return _create_annotation(
+            field_definition=FieldDefinition.from_annotation(aliased_type),
+            meta_data=meta_data,
+            unwrapped=(*unwrapped, annotation),
+        )
+
+    if constraints := _merge_constraints(meta_data):
+        annotation = Annotated[annotation, constraints]
     return annotation
 
 
@@ -142,13 +190,8 @@ class RequestParameterValidationError(Exception):
 
 
 def _annotation_for(field_definition: FieldDefinition) -> Any:
-    kwarg_definition = field_definition.kwarg_definition
-    documentation_only = isinstance(kwarg_definition, ParameterKwarg) and kwarg_definition.documentation_only
-    return _create_annotation(
-        # the name of a declaring parameter must not decide how the value is validated
-        field_definition=dataclasses.replace(field_definition, name=""),
-        meta_data=kwarg_definition._msgspec_meta if kwarg_definition and not documentation_only else None,
-    )
+    # the name of a declaring parameter must not decide how the value is validated
+    return _create_annotation(field_definition=dataclasses.replace(field_definition, name=""))
 
 
 def _struct_default(field_definition: FieldDefinition) -> Any:

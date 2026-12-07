@@ -6,6 +6,20 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Apply parameter constraints declared behind a type alias, union or ``NewType``
+        :type: bugfix
+        :pr: 5345
+        :issue: 5127
+
+        A constraint such as ``Interval(le=10)`` was documented in the OpenAPI schema but
+        not applied to the value of a query, path, header or cookie parameter when the
+        constrained type was declared with a PEP 695 ``type`` alias, was a member of a
+        union such as ``Annotated[int, Interval(le=10)] | None``, or was the supertype of
+        a ``NewType``. These constraints are now applied, so a request with a value
+        outside of them receives a ``400`` response instead of reaching the handler.
+        The same applies to a request body declared this way. If a marker and the type
+        behind the alias both set the same constraint, the one of the marker is applied.
+
     .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
         :type: bugfix
         :pr: 5332
