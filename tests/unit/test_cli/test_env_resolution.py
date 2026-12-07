@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 
+import dotenv
 import pytest
 from _pytest.monkeypatch import MonkeyPatch
 from click import ClickException
@@ -127,16 +128,25 @@ def test_env_using_app_dir(
     assert env.app_path == f"{dotted_path}:{app_file_app_name}"
 
 
-def test_litestar_env_from_env_loads_dotenv_file_from_cwd(
-    mocker: MockerFixture, monkeypatch: MonkeyPatch, app_file: Path, tmp_project_dir: Path
+def test_litestar_env_from_env_loads_dotenv_file_from_cwd_parent(
+    mocker: MockerFixture, app_file: Path, tmp_project_dir: Path
+) -> None:
+    mocker.patch.dict(os.environ)
+    find_dotenv = mocker.spy(dotenv, "find_dotenv")
+    (tmp_project_dir.parent / ".env").write_text("LITESTAR_PORT=7001\n")
+
+    assert LitestarEnv.from_env(f"{app_file.stem}:app").port == 7001
+    find_dotenv.assert_called_once_with(usecwd=True)
+
+
+def test_litestar_env_from_env_loads_dotenv_file_from_app_dir(
+    mocker: MockerFixture, monkeypatch: MonkeyPatch, app_file: Path, tmp_project_dir: Path, tmp_path: Path
 ) -> None:
     mocker.patch.dict(os.environ)
     (tmp_project_dir / ".env").write_text("LITESTAR_PORT=7001\n")
-    sub_dir = tmp_project_dir / "sub"
-    sub_dir.mkdir()
+    other_dir = tmp_path / "other"
+    other_dir.mkdir()
+    (other_dir / ".env").write_text("LITESTAR_PORT=7002\n")
+    monkeypatch.chdir(other_dir)
 
-    assert LitestarEnv.from_env(f"{app_file.stem}:app").port == 7001
-
-    del os.environ["LITESTAR_PORT"]
-    monkeypatch.chdir(sub_dir)
     assert LitestarEnv.from_env(f"{app_file.stem}:app", app_dir=tmp_project_dir).port == 7001
