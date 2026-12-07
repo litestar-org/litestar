@@ -6,6 +6,15 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: CLI: Show option names in full in the ``--help`` output
+        :type: bugfix
+        :issue: 3822
+
+        With ``rich-click`` installed, the ``--help`` output of the CLI commands cut off
+        long option names such as ``--create-self-signed-cert`` on a terminal 80 columns
+        wide. The separate column for the type of an option is removed to make room for
+        the names; the type is still shown after the description of the option.
+
     .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
         :type: misc
         :pr: 5330
