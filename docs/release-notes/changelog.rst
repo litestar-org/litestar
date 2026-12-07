@@ -7,6 +7,7 @@ Litestar 2 Changelog
 
     .. change:: Fix blank Redoc page
         :type: bugfix
+        :pr: 5311
         :issue: 5309
 
         The Redoc page was blank because the default version ``latest`` now resolves
