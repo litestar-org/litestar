@@ -650,10 +650,10 @@ class Pair(Generic[T, U]):
 def test_generic_wrapper_schema_key_with_a_repeated_transfer_model() -> None:
     from litestar._openapi.datastructures import _get_normalized_schema_key
 
-    transfer_model = UserDTO.create_for_field_definition(
+    transfer_model: Any = UserDTO.create_for_field_definition(
         FieldDefinition.from_annotation(User), handler_id="h"
     ).transfer_model_type
-    key = _get_normalized_schema_key(FieldDefinition.from_annotation(Pair[transfer_model, transfer_model]))  # type: ignore[valid-type]
+    key = _get_normalized_schema_key(FieldDefinition.from_annotation(Pair[transfer_model, transfer_model]))
 
     assert key[-1] == "Pair_UserDTOResponseBody_UserDTOResponseBody_"
     assert key.count("_backend") == 1
