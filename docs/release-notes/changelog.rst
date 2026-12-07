@@ -6,6 +6,17 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Expire the session cookie when a server-side session is cleared
+        :type: bugfix
+        :issue: 5171
+
+        The cookie set by
+        :class:`~litestar.middleware.session.server_side.ServerSideSessionBackend` after
+        the session was cleared, for example with ``request.clear_session()``, still
+        carried the configured ``Max-Age``. As ``Max-Age`` takes precedence over
+        ``Expires``, browsers kept the ``null`` cookie and sent it with every request.
+        The cookie is now set with ``Max-Age=0``, so it is removed.
+
     .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
         :type: misc
         :pr: 5330
