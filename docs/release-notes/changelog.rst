@@ -6,7 +6,7 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
-    .. change:: CLI: Show option names in full in the ``--help`` output
+    .. change:: Show option names in full in the CLI ``--help`` output
         :type: bugfix
         :issue: 3822
 

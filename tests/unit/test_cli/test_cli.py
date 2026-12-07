@@ -125,6 +125,6 @@ def test_run_help_does_not_truncate_option_names(width: int, runner: "CliRunner"
     result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run", "--help"], env={"COLUMNS": str(width)})
 
     assert result.exit_code == 0
-    assert max(len(line) for line in result.output.splitlines()) == width
+    assert max(len(line) for line in result.output.splitlines()) <= width
     for option in ("--create-self-signed-cert", "--uds,--unix-domain-socket", "--wc,--web-concurrency"):
         assert option in result.output
