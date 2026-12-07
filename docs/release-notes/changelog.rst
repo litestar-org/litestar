@@ -8,6 +8,7 @@
 
     .. change:: Let streaming responses clean up when the client disconnects
         :type: bugfix
+        :pr: 5333
         :issue: 3772
 
         Fix a bug where an asynchronous generator passed to
