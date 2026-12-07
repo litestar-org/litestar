@@ -6,6 +6,16 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Annotate the ``CORSConfig`` collections as ``Sequence``
+        :type: bugfix
+        :issue: 4143
+
+        Annotate ``allow_origins``, ``allow_methods``, ``allow_headers`` and
+        ``expose_headers`` of :class:`~litestar.config.cors.CORSConfig` as
+        :class:`~collections.abc.Sequence` instead of :class:`list`. Since ``list`` is
+        invariant, a ``list[Method]`` passed as ``allow_methods`` was rejected by type
+        checkers.
+
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix
         :pr: 5307

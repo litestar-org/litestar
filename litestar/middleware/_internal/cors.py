@@ -11,6 +11,7 @@ from litestar.response import Response
 from litestar.status_codes import HTTP_204_NO_CONTENT, HTTP_400_BAD_REQUEST
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from typing import Literal
 
     from litestar.types import ASGIApp, Message, Method, Receive, Scope, Send
@@ -26,12 +27,12 @@ class CORSMiddleware(ASGIMiddleware):
     def __init__(
         self,
         *,
-        allow_origins: list[str] | None = None,
-        allow_methods: list[Literal["*"] | Method] | None = None,
-        allow_headers: list[str] | None = None,
+        allow_origins: Sequence[str] | None = None,
+        allow_methods: Sequence[Literal["*"] | Method] | None = None,
+        allow_headers: Sequence[str] | None = None,
         allow_credentials: bool = False,
         allow_origin_regex: str | None = None,
-        expose_headers: list[str] | None = None,
+        expose_headers: Sequence[str] | None = None,
         max_age: int = 600,
     ) -> None:
         """Middleware that adds CORS validation to the application.

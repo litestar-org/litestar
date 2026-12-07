@@ -47,6 +47,36 @@ def test_cors_max_age_reaches_the_preflight_response() -> None:
         assert response.headers["Access-Control-Max-Age"] == "1234"
 
 
+def test_cors_config_accepts_sequences() -> None:
+    @get("/")
+    async def handler() -> None:
+        return None
+
+    allow_methods: list[Method] = ["GET", "POST"]
+    cors_config = CORSConfig(
+        allow_origins=("https://example.com",),
+        allow_methods=allow_methods,
+        allow_headers=("X-Foo",),
+        expose_headers=("x-bar",),
+    )
+
+    with create_test_client([handler], cors_config=cors_config) as client:
+        preflight = client.options(
+            "/",
+            headers={
+                "Origin": "https://example.com",
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "x-foo",
+            },
+        )
+        assert preflight.headers["Access-Control-Allow-Origin"] == "https://example.com"
+        assert preflight.headers["Access-Control-Allow-Methods"] == "GET, POST"
+        assert "x-foo" in preflight.headers["Access-Control-Allow-Headers"]
+
+        response = client.get("/", headers={"Origin": "https://example.com"})
+        assert response.headers["Access-Control-Expose-Headers"] == "x-bar"
+
+
 @pytest.mark.parametrize("origin", [None, "http://www.example.com", "https://moishe.zuchmir.com"])
 @pytest.mark.parametrize("allow_origins", ["*", "http://www.example.com", "https://moishe.zuchmir.com"])
 @pytest.mark.parametrize("allow_credentials", [True, False])
