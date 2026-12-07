@@ -1141,7 +1141,16 @@ Python 3.14+</label><div class="sd-tab-content docutils">
 </div>
 </div>
 </div>
-</details></section>
+</details><div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The login handler of this example receives its data as JSON. The “Authorize” dialog of Swagger UI, and other
+OAuth 2.0 clients using the password flow, send a URL encoded form to the <code class="docutils literal notranslate"><span class="pre">token_url</span></code> instead, with the fields
+<code class="docutils literal notranslate"><span class="pre">grant_type</span></code>, <code class="docutils literal notranslate"><span class="pre">username</span></code> and <code class="docutils literal notranslate"><span class="pre">password</span></code>, and optionally others such as <code class="docutils literal notranslate"><span class="pre">scope</span></code>. The handler of this
+example rejects such a request with a <code class="docutils literal notranslate"><span class="pre">400</span> <span class="pre">Bad</span> <span class="pre">Request</span></code>. To log in from these clients, declare the data of
+the login handler with <a class="reference internal" href="../../reference/params.html#litestar.params.URLEncodedBody" title="litestar.params.URLEncodedBody"><code class="xref py py-data docutils literal notranslate"><span class="pre">URLEncodedBody</span></code></a> and a model that has <code class="docutils literal notranslate"><span class="pre">username</span></code> and
+<code class="docutils literal notranslate"><span class="pre">password</span></code> fields and ignores unknown ones.</p>
+</div>
+</section>
 <section id="using-a-custom-token-class">
 <h2>Using a custom token class<a class="headerlink" href="#using-a-custom-token-class" title="Link to this heading">¶</a></h2>
 <p>The token class used can be customized with arbitrary fields, by creating a subclass of
