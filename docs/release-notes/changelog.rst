@@ -8,6 +8,7 @@
 
     .. change:: Add ``--env-file`` and ``--no-env-file`` options to the CLI
         :type: feature
+        :pr: 5319
         :issue: 4211, 3217
 
         Add the ``--env-file`` option to the ``litestar`` command, to load environment
