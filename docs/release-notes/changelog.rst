@@ -44,6 +44,21 @@
         always controlled by ``litestar run``, and its other options take precedence
         over the corresponding variable when given.
 
+    .. change:: CLI: Look for the ``.env`` file in the application and current working directory
+        :type: bugfix
+        :breaking:
+        :pr: 5324
+
+        Fix a bug where the ``litestar`` CLI looked for the ``.env`` file to load
+        starting from the directory Litestar is installed in, instead of the current
+        working directory. A ``.env`` file in the project directory was only found if
+        the virtual environment was located inside that directory.
+
+        The file is now taken from the directory given with ``--app-dir`` if it has
+        one, and otherwise from the current working directory or one of its parents.
+        A ``.env`` file that is only reachable from the directory Litestar is
+        installed in is no longer loaded.
+
     .. change:: Remove the unused ``PrometheusConfig.exclude_unhandled_paths`` option
         :type: misc
         :breaking:

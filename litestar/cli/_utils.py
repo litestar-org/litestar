@@ -114,11 +114,11 @@ class LitestarEnv:
             app_path: Module path to the application
             app_dir: Directory to look for the application in
             env_files: Files to load environment variables from, instead of the
-                ``.env`` file found by ``python-dotenv``. Later files take precedence
-                over earlier ones; variables that are already set in the environment
-                are not overridden
-            load_default_env_file: Whether to load the ``.env`` file found by
-                ``python-dotenv`` if no ``env_files`` are given
+                default ``.env`` file. Later files take precedence over earlier ones;
+                variables that are already set in the environment are not overridden
+            load_default_env_file: Whether to load the default ``.env`` file if no
+                ``env_files`` are given. It is taken from ``app_dir`` if it has one,
+                or else from the current working directory or one of its parents
         """
         cwd = Path().cwd() if app_dir is None else app_dir
         cwd_str_path = str(cwd)
@@ -140,7 +140,9 @@ class LitestarEnv:
             with contextlib.suppress(ImportError):
                 import dotenv
 
-                dotenv.load_dotenv()
+                app_dir_dotenv = cwd / ".env"
+                if dotenv_path := app_dir_dotenv if app_dir_dotenv.is_file() else dotenv.find_dotenv(usecwd=True):
+                    dotenv.load_dotenv(dotenv_path)
         app_path = app_path or getenv("LITESTAR_APP")
         app_name = getenv("LITESTAR_APP_NAME") or "Litestar"
         quiet_console = envflag("LITESTAR_QUIET_CONSOLE")
