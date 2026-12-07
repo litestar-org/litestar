@@ -63,8 +63,6 @@ _VERBATIM_KEYS = frozenset(
         "deprecated",
         "readOnly",
         "writeOnly",
-        "$dynamicRef",
-        "$dynamicAnchor",
     }
 )
 _SUPPORTED_KEYS = (
