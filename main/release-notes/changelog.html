@@ -1548,6 +1548,15 @@ synchronous generator dependencies use.</p>
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5332">https://github.com/litestar-org/litestar/pull/5332</a></span></p>
 </div>
 </dd>
+<dt>Honour <code class="docutils literal notranslate"><span class="pre">UVICORN_*</span></code> environment variables in <code class="docutils literal notranslate"><span class="pre">litestar</span> <span class="pre">run</span></code><a class="headerlink reference internal" href="#3.0.0-honour" id="3.0.0-honour">#</a></dt><dd><div class="changelog-change docutils container">
+<p>Fix a bug where <code class="docutils literal notranslate"><span class="pre">litestar</span> <span class="pre">run</span></code> ignored uvicorn’s <code class="docutils literal notranslate"><span class="pre">UVICORN_*</span></code> environment
+variables, such as <code class="docutils literal notranslate"><span class="pre">UVICORN_LOOP</span></code>, unless <code class="docutils literal notranslate"><span class="pre">--reload</span></code> or more than one
+worker was used. The application, host, port, reload and worker settings are
+always controlled by <code class="docutils literal notranslate"><span class="pre">litestar</span> <span class="pre">run</span></code>, and its other options take precedence
+over the corresponding variable when given.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/4415">https://github.com/litestar-org/litestar/issues/4415</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5325">https://github.com/litestar-org/litestar/pull/5325</a></span></p>
+</div>
+</dd>
 <dt>Escape cookie key in <code class="docutils literal notranslate"><span class="pre">ClientSideSessionBackend</span></code> regex<a class="headerlink reference internal" href="#3.0.0-escape cookie key in" id="3.0.0-escape cookie key in">#</a></dt><dd><div class="changelog-change docutils container">
 <p>Escape the configured session cookie <code class="docutils literal notranslate"><span class="pre">key</span></code> with <code class="docutils literal notranslate"><span class="pre">re.escape()</span></code> when
 compiling <code class="docutils literal notranslate"><span class="pre">ClientSideSessionBackend.cookie_re</span></code> so regex metacharacters
