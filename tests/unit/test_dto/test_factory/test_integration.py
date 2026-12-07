@@ -448,7 +448,7 @@ def test_dto_openapi_with_unique_handler_names() -> None:
         response = client.get("/schema/openapi.json")
         schemas = list(response.json()["components"]["schemas"].values())
         assert len(schemas) == 2
-        assert schemas[0]["title"] == "UniqueModelNameRequestBody_fb568797"
+        assert schemas[0]["title"] == "UniqueModelNameRequestBody"
         assert schemas[1]["title"] == "UniqueModelNameResponseBody"
 
 
@@ -477,7 +477,7 @@ def test_dto_openapi_without_unique_handler_names() -> None:
         response = client.get("/schema/openapi.json")
         schemas = list(response.json()["components"]["schemas"].values())
         assert len(schemas) == 2
-        assert schemas[0]["title"] == "SharedModelNameRequestBody_fb568797"
+        assert schemas[0]["title"] == "SharedModelNameRequestBody"
         assert schemas[1]["title"] == "SharedModelNameResponseBody"
 
 
@@ -686,7 +686,7 @@ def test_dto_response_wrapped_scalar_return_type() -> None:
         schema_response = client.get("/schema/openapi.json")
         schemas = list(schema_response.json()["components"]["schemas"].values())
         assert len(schemas) == 1
-        assert schemas[0]["title"] == "WrappedUserResponseBody_af598c51"
+        assert schemas[0]["title"] == "WrappedUserResponseBody"
 
 
 def test_dto_response_wrapped_collection_return_type() -> None:
@@ -701,7 +701,7 @@ def test_dto_response_wrapped_collection_return_type() -> None:
         schema_response = client.get("/schema/openapi.json")
         schemas = list(schema_response.json()["components"]["schemas"].values())
         assert len(schemas) == 1
-        assert schemas[0]["title"] == "WrappedUserResponseBody_af598c51"
+        assert schemas[0]["title"] == "WrappedUserResponseBody"
 
 
 def test_schema_required_fields_with_msgspec_dto() -> None:

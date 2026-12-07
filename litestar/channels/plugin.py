@@ -48,7 +48,7 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         ws_handler_send_history: int = 0,
         ws_handler_base_path: str = "/",
         ws_send_mode: WebSocketMode = "text",
-        subscriber_max_backlog: int | None = None,
+        subscriber_max_backlog: int | None = 1000,
         subscriber_backlog_strategy: BacklogStrategy = "backoff",
         subscriber_class: type[Subscriber] = Subscriber,
         type_encoders: TypeEncodersMap | None = None,
@@ -72,10 +72,11 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
             ws_send_mode: Send mode to use for sending data through a :class:`WebSocket <.connection.WebSocket>`.
                 This will be used when sending within generated route handlers or :meth:`Subscriber.run_in_background`
             subscriber_max_backlog: Maximum amount of unsent messages to be held in memory for a given subscriber. If
-                that limit is reached, new messages will be treated accordingly to ``backlog_strategy``
-            subscriber_backlog_strategy: Define the behaviour if ``max_backlog`` is reached for a subscriber. `
-                `backoff`` will result in new messages being dropped until older ones have been processed. ``dropleft``
-                will drop older messages in favour of new ones.
+                that limit is reached, new messages will be treated accordingly to ``subscriber_backlog_strategy``.
+                ``None`` or ``0`` removes the limit
+            subscriber_backlog_strategy: Define the behaviour if ``subscriber_max_backlog`` is reached for a
+                subscriber. ``backoff`` will result in new messages being dropped until older ones have been
+                processed. ``dropleft`` will drop older messages in favour of new ones.
             subscriber_class: A :class:`Subscriber` subclass to return from :meth:`subscribe`
             type_encoders: An additional mapping of type encoders used to encode data before sending
 
@@ -285,6 +286,9 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         if isinstance(channels, str):
             channels = [channels]
 
+        if self._max_backlog:
+            limit = min(limit, self._max_backlog) if limit else self._max_backlog
+
         for channel in channels:
             history = await self._backend.get_history(channel, limit)
             for entry in history:
@@ -293,8 +297,15 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
     async def _ws_handler_func(self, channel_name: FromPath[str], socket: WebSocket) -> None:
         await socket.accept()
 
-        # the ternary operator triggers a mypy bug: https://github.com/python/mypy/issues/10740
-        on_event: EventCallback = socket.send_text if self._socket_send_mode == "text" else socket.send_bytes  # type: ignore[assignment]
+        async def send_text(data: bytes) -> None:
+            try:
+                await socket.send_text(data)
+            except UnicodeDecodeError as exc:
+                if exc.object != data:
+                    raise
+                logger.warning("Skipping an event of channel %r: it cannot be sent as text", channel_name)
+
+        on_event: EventCallback = send_text if self._socket_send_mode == "text" else socket.send_bytes
 
         async with self.start_subscription(channel_name) as subscriber:
             if self._handler_should_send_history:
@@ -322,9 +333,16 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
                 self._pub_queue.task_done()
 
     async def _sub_worker(self) -> None:
+        yield_every = self._max_backlog
+        events_since_yield = 0
         async for channel, payload in self._backend.stream_events():
             for subscriber in self._channels.get(channel, []):
                 subscriber.put_nowait(payload)
+            if yield_every:
+                events_since_yield += 1
+                if events_since_yield >= yield_every:
+                    events_since_yield = 0
+                    await asyncio.sleep(0)
 
     async def _on_startup(self) -> None:
         await self._backend.on_startup()
