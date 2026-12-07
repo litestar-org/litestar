@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator, AsyncIterable, AsyncIterator, Callable, Iterable, Iterator
-from functools import partial
+import asyncio
+from collections.abc import AsyncGenerator, AsyncIterable, AsyncIterator, Callable, Coroutine, Iterable, Iterator
 from typing import TYPE_CHECKING, Any, Union
-
-from anyio import CancelScope, create_task_group
 
 from litestar.enums import MediaType
 from litestar.response.base import ASGIResponse, Response
@@ -73,24 +71,22 @@ class ASGIStreamingResponse(ASGIResponse):
             iterator if isinstance(iterator, (AsyncIterable, AsyncIterator)) else AsyncIteratorWrapper(iterator)
         )
 
-    async def _listen_for_disconnect(self, cancel_scope: CancelScope, receive: Receive) -> None:
-        """Listen for a cancellation message, and if received - call cancel on the cancel scope.
+    async def _wait_for_disconnect(self, receive: Receive) -> None:
+        """Return once an 'http.disconnect' message is received.
 
         Args:
-            cancel_scope: A task group cancel scope instance.
             receive: The ASGI receive function.
 
         Returns:
             None
         """
-        if not cancel_scope.cancel_called:
-            message = await receive()
-            if message["type"] == "http.disconnect":
-                # despite the IDE warning, this is not a coroutine because anyio 3+ changed this.
-                # therefore make sure not to await this.
-                cancel_scope.cancel()
-            else:
-                await self._listen_for_disconnect(cancel_scope=cancel_scope, receive=receive)
+        while (await receive())["type"] != "http.disconnect":
+            pass
+
+    async def _close_iterator(self) -> None:
+        """Close the iterator, if it can be closed, so that its cleanup runs before the response is finished."""
+        if aclose := getattr(self.iterator, "aclose", None):
+            await aclose()
 
     async def _stream(self, send: Send) -> None:
         """Send the chunks from the iterator as a stream of ASGI 'http.response.body' events.
@@ -101,15 +97,42 @@ class ASGIStreamingResponse(ASGIResponse):
         Returns:
             None
         """
-        async for chunk in self.iterator:
-            stream_event: HTTPResponseBodyEvent = {
-                "type": "http.response.body",
-                "body": chunk if isinstance(chunk, bytes) else chunk.encode(self.encoding),
-                "more_body": True,
-            }
-            await send(stream_event)
+        try:
+            async for chunk in self.iterator:
+                stream_event: HTTPResponseBodyEvent = {
+                    "type": "http.response.body",
+                    "body": chunk if isinstance(chunk, bytes) else chunk.encode(self.encoding),
+                    "more_body": True,
+                }
+                await send(stream_event)
+        finally:
+            await self._close_iterator()
         terminus_event: HTTPResponseBodyEvent = {"type": "http.response.body", "body": b"", "more_body": False}
         await send(terminus_event)
+
+    async def _run_until_disconnect(self, stream: Coroutine[Any, Any, None], receive: Receive) -> None:
+        """Run ``stream``, and cancel it if the client disconnects before it is done.
+
+        The task running ``stream`` is cancelled once, instead of within a cancel scope, so
+        that the iterator can still ``await`` during its cleanup.
+
+        Args:
+            stream: The coroutine sending the response body.
+            receive: The ASGI receive function.
+
+        Returns:
+            None
+        """
+        stream_task = asyncio.ensure_future(stream)
+        disconnect_task = asyncio.ensure_future(self._wait_for_disconnect(receive))
+        try:
+            await asyncio.wait({stream_task, disconnect_task}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            disconnect_task.cancel()
+            stream_task.cancel()
+            await asyncio.gather(stream_task, disconnect_task, return_exceptions=True)
+        if not stream_task.cancelled():
+            stream_task.result()
 
     async def send_body(self, send: Send, receive: Receive) -> None:
         """Emit a stream of events correlating with the response body.
@@ -121,10 +144,7 @@ class ASGIStreamingResponse(ASGIResponse):
         Returns:
             None
         """
-
-        async with create_task_group() as task_group:
-            task_group.start_soon(partial(self._stream, send))
-            await self._listen_for_disconnect(cancel_scope=task_group.cancel_scope, receive=receive)
+        await self._run_until_disconnect(self._stream(send), receive)
 
 
 class Stream(Response[StreamType[Union[str, bytes]]]):

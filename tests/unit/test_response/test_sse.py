@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Iterator
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import anyio
 import pytest
@@ -370,3 +370,34 @@ async def test_sse_send_body_delegates_to_parent_without_ping() -> None:
     assert "chunk1" in body
     assert "chunk2" in body
     assert ": ping" not in body
+
+
+@pytest.mark.parametrize("ping_interval", [None, 0.01])
+async def test_sse_generator_can_clean_up_on_http_disconnect(ping_interval: float | None) -> None:
+    started = anyio.Event()
+    cleaned_up = False
+
+    async def receive() -> Any:
+        await started.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: Any) -> None:
+        pass
+
+    async def gen() -> AsyncIterator[bytes]:
+        nonlocal cleaned_up
+        try:
+            yield b"data: foo\r\n\r\n"
+            started.set()
+            await anyio.sleep_forever()
+        finally:
+            await anyio.sleep(0)
+            cleaned_up = True
+
+    response = ASGIStreamingSSEResponse(iterator=gen(), ping_interval=ping_interval)
+
+    with anyio.move_on_after(1) as cancel_scope:
+        await response.send_body(send, receive)
+
+    assert not cancel_scope.cancel_called
+    assert cleaned_up

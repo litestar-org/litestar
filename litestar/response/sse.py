@@ -3,7 +3,6 @@ from __future__ import annotations
 import re
 from collections.abc import AsyncGenerator, AsyncIterable, AsyncIterator, Callable, Iterable, Iterator
 from dataclasses import dataclass
-from functools import partial
 from io import StringIO
 from typing import TYPE_CHECKING, Any
 
@@ -166,26 +165,32 @@ class ASGIStreamingSSEResponse(ASGIStreamingResponse):
             if not stop_event.is_set():
                 await self._send(send, b": ping\r\n\r\n")
 
+    async def _stream_with_pings(self, send: Send) -> None:
+        """Send the chunks from the iterator, with keepalive pings in between."""
+        stop_event = anyio.Event()
+
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(self._ping, send, stop_event)
+
+            try:
+                async for chunk in self.iterator:
+                    data = chunk if isinstance(chunk, bytes) else chunk.encode(self.encoding)
+                    await self._send(send, data)
+            finally:
+                await self._close_iterator()
+
+            stop_event.set()
+            tg.cancel_scope.cancel()
+
+        await send({"type": "http.response.body", "body": b"", "more_body": False})
+
     async def send_body(self, send: Send, receive: Receive) -> None:
         """Emit the response body, with optional keepalive pings."""
         if self._ping_interval is None:
             await super().send_body(send, receive)
             return
 
-        stop_event = anyio.Event()
-
-        async with anyio.create_task_group() as tg:
-            tg.start_soon(partial(self._listen_for_disconnect, tg.cancel_scope, receive))
-            tg.start_soon(self._ping, send, stop_event)
-
-            async for chunk in self.iterator:
-                data = chunk if isinstance(chunk, bytes) else chunk.encode(self.encoding)
-                await self._send(send, data)
-
-            stop_event.set()
-            tg.cancel_scope.cancel()
-
-        await send({"type": "http.response.body", "body": b"", "more_body": False})
+        await self._run_until_disconnect(self._stream_with_pings(send), receive)
 
 
 class ServerSentEvent(Stream):

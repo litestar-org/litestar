@@ -6,6 +6,21 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Let streaming responses clean up when the client disconnects
+        :type: bugfix
+        :issue: 3772
+
+        Fix a bug where an asynchronous generator passed to
+        :class:`~litestar.response.Stream` or
+        :class:`~litestar.response.ServerSentEvent` could not ``await`` in its
+        ``finally`` block, or when leaving an ``async with`` block, after the client
+        disconnected: every such ``await`` was cancelled again, so resources were not
+        released. The generator is now cancelled once and closed before the response
+        is finished.
+
+        An exception raised while streaming is no longer wrapped in an
+        :exc:`ExceptionGroup`.
+
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix
         :pr: 5307
