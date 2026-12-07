@@ -8,6 +8,7 @@
 
     .. change:: Apply parameter constraints declared behind a type alias, union or ``NewType``
         :type: bugfix
+        :pr: 5345
         :issue: 5127
 
         A constraint such as ``Interval(le=10)`` was documented in the OpenAPI schema but
