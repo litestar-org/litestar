@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, ForwardRef, Generic, List, Optional, Tuple, TypeVar, Union
 
 import annotated_types
@@ -222,6 +222,29 @@ def test_field_definition_with_conflicting_declarations_raises(annotation: Any) 
 )
 def test_field_definition_with_redundant_declarations(annotation: Any, expected: KwargDefinition) -> None:
     assert FieldDefinition.from_annotation(annotation, name="foo").kwarg_definition == expected
+
+
+@dataclass(frozen=True)
+class _CustomQueryParameter(QueryParameter):
+    tags: list[str] = field(default_factory=list)
+    scope: str = field(kw_only=True)
+
+
+def test_field_definition_with_redundant_declaration_of_custom_parameter() -> None:
+    annotation = Annotated[int, _CustomQueryParameter(scope="foo"), _CustomQueryParameter(scope="foo")]
+
+    assert FieldDefinition.from_annotation(annotation).kwarg_definition == _CustomQueryParameter(scope="foo")
+
+
+@pytest.mark.parametrize(
+    "other",
+    [_CustomQueryParameter(scope="bar"), _CustomQueryParameter(scope="foo", tags=["baz"])],
+)
+def test_field_definition_with_conflicting_declaration_of_custom_parameter(other: _CustomQueryParameter) -> None:
+    annotation = Annotated[int, _CustomQueryParameter(scope="foo"), other]
+
+    with pytest.raises(ImproperlyConfiguredException, match="Conflicting declarations for an annotation"):
+        FieldDefinition.from_annotation(annotation)
 
 
 def test_constraint_metadata_on_data_is_plain_kwarg_definition() -> None:
