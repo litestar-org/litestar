@@ -46,12 +46,13 @@ out:
     :language: python
     :caption: Exporting traces to the console
 
-Run the application and send a request to it; the spans created for that request are printed to the terminal the
-application is running in:
+The example uses the OpenTelemetry SDK, which the ``litestar[opentelemetry]`` extra includes; otherwise install it with
+``pip install opentelemetry-sdk``. Save the example as ``app.py``, run the application and send a request to it; the
+spans created for that request are printed to the terminal the application is running in:
 
 .. code-block:: bash
 
-    litestar --app docs.examples.plugins.opentelemetry.using_console_exporter:app run
+    litestar run
     curl http://127.0.0.1:8000/
 
 To send the spans to a collector instead, replace the ``ConsoleSpanExporter`` with the exporter of your backend, and
@@ -65,6 +66,7 @@ instead of once per span.
     import the application themselves, so a provider that is set up at module level, as in the example above, is
     created once per worker, each with its own span processor and exporter.
 
-    A server that forks its workers after loading the application shares the provider that was set up before the fork
-    with all of them. The SDK's ``BatchSpanProcessor`` restarts its export thread in a forked process; whether an
-    exporter can be used across a fork depends on the exporter.
+    With a server that forks its workers after loading the application, each worker inherits a copy of the provider
+    that was set up before the fork. The SDK's ``BatchSpanProcessor`` restarts its export thread in a forked process;
+    whether an exporter can be used across a fork depends on the exporter, see
+    `Working with fork process models <https://opentelemetry-python.readthedocs.io/en/latest/examples/fork-process-model/README.html>`_.
