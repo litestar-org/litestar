@@ -28,9 +28,43 @@ the Litestar constructor:
 
    app = Litestar(plugins=[OpenTelemetryPlugin(open_telemetry_config)])
 
-The above example will work out of the box if you configure a global ``tracer_provider`` and/or ``metric_provider`` and an
+The above example will work out of the box if you configure a global ``tracer_provider`` and/or ``meter_provider`` and an
 exporter to use these (see the
 `OpenTelemetry Exporter docs <https://opentelemetry.io/docs/instrumentation/python/exporters/>`_ for further details).
 
 You can also pass configuration to the ``OpenTelemetryConfig`` telling it which providers to use. Consult
 :class:`reference docs <litestar.plugins.opentelemetry.OpenTelemetryConfig>` regarding the configuration options you can use.
+
+Complete example
+----------------
+
+The following application sets up its own ``TracerProvider`` and passes it to the ``OpenTelemetryConfig``. It exports
+spans with the SDK's ``ConsoleSpanExporter``, which prints them to standard output, so no collector is needed to try it
+out:
+
+.. literalinclude:: /examples/plugins/opentelemetry/using_console_exporter.py
+    :language: python
+    :caption: Exporting traces to the console
+
+Run the application and send a request to it; the spans created for that request are printed to the terminal the
+application is running in:
+
+.. code-block:: bash
+
+    litestar --app docs.examples.plugins.opentelemetry.using_console_exporter:app run
+    curl http://127.0.0.1:8000/
+
+To send the spans to a collector instead, replace the ``ConsoleSpanExporter`` with the exporter of your backend, and
+the ``SimpleSpanProcessor`` with a ``BatchSpanProcessor``, which exports spans in batches from a background thread
+instead of once per span.
+
+.. admonition:: Running with multiple workers
+    :class: note
+
+    Every worker process exports the spans of the requests it handles. Workers started with ``litestar run --wc`` each
+    import the application themselves, so a provider that is set up at module level, as in the example above, is
+    created once per worker, each with its own span processor and exporter.
+
+    A server that forks its workers after loading the application shares the provider that was set up before the fork
+    with all of them. The SDK's ``BatchSpanProcessor`` restarts its export thread in a forked process; whether an
+    exporter can be used across a fork depends on the exporter.
