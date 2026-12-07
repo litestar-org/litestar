@@ -6,6 +6,23 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Honour ``q=0`` and the most specific media range in ``Accept`` negotiation
+        :type: bugfix
+        :pr: 5342
+        :issue: 5206, 5072
+
+        :meth:`Accept.best_match() <litestar.datastructures.Accept.best_match>` and
+        :meth:`Accept.accepts() <litestar.datastructures.Accept.accepts>` returned media
+        types the client had excluded with ``q=0``, and let a wildcard range override a
+        more specific one: ``text/*;q=1,text/html;q=0`` still matched ``text/html``. The
+        quality of an offered type is now the one of the most specific media range
+        matching it, a type with a quality of ``0`` is never returned, and among the
+        acceptable types the one with the highest quality wins.
+
+        Quality values are now compared with three decimals instead of two, and a
+        non-finite value such as ``q=inf`` is ignored like any other malformed value
+        instead of raising an :exc:`OverflowError`. A negative value is treated like ``0``.
+
     .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
         :type: bugfix
         :pr: 5332

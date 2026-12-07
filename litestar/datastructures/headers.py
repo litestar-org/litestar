@@ -395,13 +395,13 @@ class MediaTypeHeader:
 
     @property
     def priority(self) -> tuple[int, int]:
-        # Use fixed point values with two decimals to avoid problems
+        # Use fixed point values with three decimals to avoid problems
         # when comparing float values
-        quality = 100
+        quality = 1000
         qparam = self.params.get("q")
         if qparam is not None:
-            with suppress(ValueError):
-                quality = int(100 * float(qparam))
+            with suppress(ValueError, OverflowError):
+                quality = round(1000 * float(qparam))
 
         if self.maintype == "*":
             specificity = 0
@@ -457,24 +457,46 @@ class Accept:
             default: The media type that is returned if none of the provided types match.
 
         Returns:
-            The best matching media type. If the matching provided type contains wildcard characters,
+            The best matching media type. The quality of a provided type is that of the most specific
+            accepted media range matching it, and a type with a quality of ``0`` is not acceptable.
+            If the matching provided type contains wildcard characters,
             they are replaced with the corresponding part of the accepted type. Otherwise the
             provided type is returned as-is.
         """
-        types = [MediaTypeHeader(t) for t in provided_types]
+        best: tuple[int, MediaTypeHeader, MediaTypeHeader] | None = None
 
-        for accepted in self._accepted_types:
-            for provided in types:
-                if provided.match(accepted):
-                    # Return the accepted type with wildcards replaced
-                    # by concrete parts from the provided type
-                    result = copy(provided)
-                    if result.subtype == "*":
-                        result.subtype = accepted.subtype
-                    if result.maintype == "*":
-                        result.maintype = accepted.maintype
-                    return str(result)
-        return default
+        for provided in map(MediaTypeHeader, provided_types):
+            matching = [(i, accepted) for i, accepted in enumerate(self._accepted_types) if provided.match(accepted)]
+            if not matching:
+                continue
+            if "*" in (provided.maintype, provided.subtype):
+                index, accepted = matching[0]
+            else:
+                index, accepted = max(
+                    matching,
+                    key=lambda m: (
+                        m[1].priority[1] >= 2,
+                        all(k == "q" or k in provided.params for k in m[1].params),
+                        m[1].priority[1],
+                    ),
+                )
+            if accepted.priority[0] <= 0:
+                continue
+            if best is None or index < best[0]:
+                best = (index, provided, accepted)
+
+        if best is None:
+            return default
+
+        # Return the accepted type with wildcards replaced
+        # by concrete parts from the provided type
+        _, provided, accepted = best
+        result = copy(provided)
+        if result.subtype == "*":
+            result.subtype = accepted.subtype
+        if result.maintype == "*":
+            result.maintype = accepted.maintype
+        return str(result)
 
     def accepts(self, media_type: str) -> bool:
         """Check if the request accepts the specified media type.

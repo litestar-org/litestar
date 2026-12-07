@@ -376,11 +376,61 @@ def test_etag_to_header_weak() -> None:
         ("text/plain;q=0.8,text/html", ["text/plain", "text/html"], "text/html"),
         ("text/plain;q=ab,text/html", ["text/plain", "text/html"], "text/plain"),
         ("text/*,text/html", ["text/plain", "text/html"], "text/html"),
+        ("text/plain;q=0", ["text/plain"], None),
+        ("text/plain;q=0.0", ["text/plain"], None),
+        ("text/plain;q=0,text/html", ["text/plain", "text/html"], "text/html"),
+        ("text/*;q=0", ["text/plain"], None),
+        ("*/*;q=0", ["text/plain"], None),
+        ("text/plain;q=0", ["text/*"], None),
+        ("text/plain;q=0.001", ["text/plain"], "text/plain"),
+        ("text/plain;q=0.001,text/html;q=0.002", ["text/plain", "text/html"], "text/html"),
+        ("text/plain;q=0.123,text/html;q=0.129", ["text/plain", "text/html"], "text/html"),
+        ("text/*;q=1,text/html;q=0", ["text/html"], None),
+        ("text/html;q=0,text/*;q=1", ["text/html"], None),
+        ("text/*;q=1,text/html;q=0", ["text/html", "text/plain"], "text/plain"),
+        ("text/*;q=0,text/html", ["text/html"], "text/html"),
+        ("text/*;q=0,text/html", ["text/plain", "text/html"], "text/html"),
+        ("text/*;q=1,text/html;q=0", ["text/*"], "text/*"),
+        ("*/*;q=1,text/html;q=0", ["text/html"], None),
+        ("*/*;q=1,text/*;q=0", ["text/html"], None),
+        ("*/*;q=0,text/*;q=0.5", ["text/html", "application/json"], "text/html"),
+        ("*/*;q=0.1,text/*;q=0,text/html;q=0.5", ["text/plain", "text/html"], "text/html"),
+        ("text/html;q=0.5,text/*;q=0.9", ["text/html", "text/plain"], "text/plain"),
+        ("text/html;q=0.5,*/*;q=0.9", ["text/html", "application/json"], "application/json"),
+        ("text/plain;p=test;q=0,text/plain", ["text/plain"], "text/plain"),
+        ("text/plain;p=test;q=0,text/plain", ["text/plain;p=test"], None),
+        ("text/plain;p=test,text/plain;q=0", ["text/plain;p=test"], "text/plain;p=test"),
+        ("application/json;charset=utf-8,*/*;q=0.1", ["text/html", "application/json"], "application/json"),
+        ("text/html;level=1,text/*;q=0", ["text/html"], "text/html"),
+        ("text/html;level=1;q=0,*/*", ["text/html"], None),
+        ("text/plain;q=inf,text/html", ["text/plain", "text/html"], "text/plain"),
+        ("text/plain;q=-inf", ["text/plain"], "text/plain"),
+        ("text/plain;q=nan", ["text/plain"], "text/plain"),
+        ("text/plain;q=1e999", ["text/plain"], "text/plain"),
+        ("text/plain;q=abc", ["text/plain"], "text/plain"),
+        ("text/plain;q=", ["text/plain"], "text/plain"),
+        ("text/plain;q=-1", ["text/plain"], None),
     ),
 )
 def test_accept_best_match(accept_value: str, provided_types: list[str], best_match: Optional[str]) -> None:
     accept = Accept(accept_value)
     assert accept.best_match(provided_types) == best_match
+
+
+@pytest.mark.parametrize(
+    "accept_value,media_type,accepted",
+    (
+        ("text/plain;q=0", "text/plain", False),
+        ("text/plain;q=0.001", "text/plain", True),
+        ("text/*;q=1,text/html;q=0", "text/html", False),
+        ("text/*;q=1,text/html;q=0", "text/plain", True),
+        ("text/*;q=0,text/html", "text/html", True),
+        ("text/*;q=0,text/html", "text/plain", False),
+        ("text/plain;q=inf", "text/plain", True),
+    ),
+)
+def test_accept_accepts_quality(accept_value: str, media_type: str, accepted: bool) -> None:
+    assert Accept(accept_value).accepts(media_type) is accepted
 
 
 def test_accept_accepts() -> None:
