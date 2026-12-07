@@ -6,6 +6,29 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Let streaming responses clean up when the client disconnects
+        :type: bugfix
+        :pr: 5333
+        :issue: 3772
+
+        Fix a bug where an asynchronous generator passed to
+        :class:`~litestar.response.Stream` or
+        :class:`~litestar.response.ServerSentEvent` could not ``await`` in its
+        ``finally`` block, or when leaving an ``async with`` block, after the client
+        disconnected: every such ``await`` was cancelled again, so resources were not
+        released. The generator is now cancelled once, and closed with ``aclose()``
+        before the response is finished. Any asynchronous iterator that has an
+        ``aclose()`` method is closed this way, also after a complete response.
+
+        In addition:
+
+        - An exception raised while streaming is no longer wrapped in an
+          :exc:`ExceptionGroup`
+        - A streaming response is finished as soon as its content has been sent,
+          without waiting for the client to disconnect
+        - With ``ping_interval``, a :class:`~litestar.response.ServerSentEvent` stops
+          sending pings once the client has disconnected
+
     .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
         :type: bugfix
         :pr: 5332

@@ -694,6 +694,45 @@ receives a single positional arg, that must be an iterator delivering the stream
     a generator itself, a sync or async iterator class, or an instance of a sync or async iterator class.
 
 
+Cleaning up when the client disconnects
++++++++++++++++++++++++++++++++++++++++
+
+If the client disconnects before the response is complete, streaming stops. An asynchronous
+generator then receives an :exc:`asyncio.CancelledError` where it is currently awaiting, or
+a :exc:`GeneratorExit` where it yielded, so resources can be released in a ``finally`` block
+or by leaving an ``async with`` block. Such cleanup may ``await``:
+
+.. code-block:: python
+
+    from collections.abc import AsyncGenerator
+
+    from litestar import get
+    from litestar.response import Stream
+
+
+    async def events() -> AsyncGenerator[bytes, None]:
+        connection = await connect()
+        try:
+            while True:
+                yield await connection.receive()
+        finally:
+            await connection.close()
+
+
+    @get("/events")
+    async def handler() -> Stream:
+        return Stream(events())
+
+This applies to :class:`ServerSentEvent <.response.ServerSentEvent>` as well.
+
+.. note::
+
+    - An asynchronous iterator with an ``aclose()`` method is closed when the response is finished, whether it
+      was sent completely or not
+    - A generator that suppresses the :exc:`asyncio.CancelledError` and keeps awaiting delays the end of the
+      response until it returns
+    - A synchronous generator is not closed when the client disconnects
+
 Server Sent Event Responses
 ---------------------------
 

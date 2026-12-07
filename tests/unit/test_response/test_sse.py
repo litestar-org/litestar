@@ -1,16 +1,17 @@
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator, Iterator
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import anyio
 import pytest
 from httpx2 import ServerSentEvent as HTTPXServerSentEvent
 
-from litestar import get
+from litestar import Litestar, get
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.response import ServerSentEvent
-from litestar.response.sse import ASGIStreamingSSEResponse, ServerSentEventMessage
+from litestar.response.sse import ASGIStreamingSSEResponse, ServerSentEventMessage, _ServerSentEventIterator
 from litestar.testing import create_async_test_client, create_test_client
 from litestar.types import SSEData
 
@@ -370,3 +371,220 @@ async def test_sse_send_body_delegates_to_parent_without_ping() -> None:
     assert "chunk1" in body
     assert "chunk2" in body
     assert ": ping" not in body
+
+
+@pytest.mark.parametrize("ping_interval", [None, 0.01])
+async def test_sse_generator_can_clean_up_on_http_disconnect(ping_interval: float | None) -> None:
+    started = anyio.Event()
+    cleaned_up = False
+
+    async def receive() -> Any:
+        await started.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: Any) -> None:
+        pass
+
+    async def gen() -> AsyncIterator[bytes]:
+        nonlocal cleaned_up
+        try:
+            yield b"data: foo\r\n\r\n"
+            started.set()
+            await anyio.sleep_forever()
+        finally:
+            await anyio.sleep(0)
+            cleaned_up = True
+
+    response = ASGIStreamingSSEResponse(iterator=gen(), ping_interval=ping_interval)
+
+    with anyio.move_on_after(1) as cancel_scope:
+        await response.send_body(send, receive)
+
+    assert not cancel_scope.cancel_called
+    assert cleaned_up
+
+
+async def test_sse_closes_generator_suspended_at_yield_on_http_disconnect() -> None:
+    sending = anyio.Event()
+    cleaned_up = False
+
+    async def receive() -> Any:
+        await sending.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: Any) -> None:
+        if message["type"] == "http.response.body":
+            sending.set()
+            await anyio.sleep_forever()
+
+    async def gen() -> AsyncIterator[str]:
+        nonlocal cleaned_up
+        try:
+            yield "foo"
+        finally:
+            await anyio.sleep(0)
+            cleaned_up = True
+
+    @get("/")
+    async def handler() -> ServerSentEvent:
+        return ServerSentEvent(gen())
+
+    app = Litestar([handler])
+    scope = {"type": "http", "method": "GET", "path": "/", "raw_path": b"/", "query_string": b"", "headers": []}
+
+    async with app.lifespan():
+        with anyio.move_on_after(1) as cancel_scope:
+            await app(scope, receive, send)  # type: ignore[arg-type]
+
+    assert not cancel_scope.cancel_called
+    assert cleaned_up
+
+
+async def test_sse_with_ping_stops_pinging_before_generator_cleanup() -> None:
+    started = anyio.Event()
+    sent_during_cleanup: list[Any] = []
+    cleaning_up = False
+
+    async def receive() -> Any:
+        await started.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: Any) -> None:
+        if cleaning_up:
+            sent_during_cleanup.append(message)
+
+    async def gen() -> AsyncIterator[bytes]:
+        nonlocal cleaning_up
+        try:
+            yield b"data: foo\r\n\r\n"
+            started.set()
+            await anyio.sleep_forever()
+        finally:
+            cleaning_up = True
+            await anyio.sleep(0.05)
+
+    response = ASGIStreamingSSEResponse(iterator=gen(), ping_interval=0.01)
+    await response.send_body(send, receive)
+
+    assert sent_during_cleanup == []
+
+
+async def test_sse_with_ping_raises_error_of_generator() -> None:
+    async def receive() -> Any:
+        await anyio.sleep_forever()
+
+    async def send(message: Any) -> None:
+        pass
+
+    async def gen() -> AsyncIterator[bytes]:
+        yield b"data: foo\r\n\r\n"
+        raise ValueError("foo")
+
+    response = ASGIStreamingSSEResponse(iterator=gen(), ping_interval=1)
+
+    with pytest.raises(ValueError, match="foo"):
+        await response.send_body(send, receive)
+
+
+async def test_sse_with_ping_stops_if_generator_ignores_cancellation() -> None:
+    started = anyio.Event()
+    sent: list[bytes] = []
+
+    async def receive() -> Any:
+        await started.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: Any) -> None:
+        await anyio.sleep(0)
+        sent.append(message["body"])
+
+    async def gen() -> AsyncIterator[bytes]:
+        yield b"first"
+        started.set()
+        try:
+            await anyio.sleep_forever()
+        except asyncio.CancelledError:
+            pass
+        while True:
+            yield b"more"
+
+    response = ASGIStreamingSSEResponse(iterator=gen(), ping_interval=10)
+
+    with anyio.move_on_after(1) as cancel_scope:
+        await response.send_body(send, receive)
+
+    assert not cancel_scope.cancel_called
+    assert sent == [b"first"]
+
+
+async def test_sse_with_ping_closes_generator_suspended_at_yield_on_http_disconnect() -> None:
+    sending = anyio.Event()
+    cleaned_up = False
+
+    async def receive() -> Any:
+        await sending.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: Any) -> None:
+        sending.set()
+        await anyio.sleep_forever()
+
+    async def gen() -> AsyncIterator[bytes]:
+        nonlocal cleaned_up
+        try:
+            yield b"first"
+        finally:
+            await anyio.sleep(0)
+            cleaned_up = True
+
+    response = ASGIStreamingSSEResponse(iterator=gen(), ping_interval=10)
+
+    with anyio.move_on_after(1) as cancel_scope:
+        await response.send_body(send, receive)
+
+    assert not cancel_scope.cancel_called
+    assert cleaned_up
+
+
+async def test_sse_with_ping_stops_and_raises_if_ping_fails() -> None:
+    cleaned_up = False
+
+    async def receive() -> Any:
+        await anyio.sleep_forever()
+
+    async def send(message: Any) -> None:
+        if message["body"] == b": ping\r\n\r\n":
+            raise OSError("connection lost")
+
+    async def gen() -> AsyncIterator[bytes]:
+        nonlocal cleaned_up
+        try:
+            yield b"first"
+            await anyio.sleep_forever()
+        finally:
+            await anyio.sleep(0)
+            cleaned_up = True
+
+    response = ASGIStreamingSSEResponse(iterator=gen(), ping_interval=0.01)
+
+    with anyio.fail_after(1), pytest.raises(OSError, match="connection lost"):
+        await response.send_body(send, receive)
+
+    assert cleaned_up
+
+
+async def test_sse_iterator_aclose_closes_content() -> None:
+    cleaned_up = False
+
+    async def gen() -> AsyncIterator[str]:
+        nonlocal cleaned_up
+        try:
+            yield "foo"
+        finally:
+            cleaned_up = True
+
+    iterator = _ServerSentEventIterator(gen())
+    await iterator.__anext__()
+    await iterator.aclose()
+
+    assert cleaned_up
