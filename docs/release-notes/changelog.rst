@@ -8,6 +8,7 @@
 
     .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
         :type: bugfix
+        :pr: 5332
 
         Fix a bug where a synchronous dependency declared with ``sync_to_thread=True``
         always ran in the default executor of the event loop, ignoring the one set with
