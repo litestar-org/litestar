@@ -120,11 +120,10 @@ The above will define a top level exception handler that will apply the
 ``HTTPException``.
 
 .. warning::
-    Make sure to import :exc:`HTTPException <litestar.exceptions.HTTPException>` from
-    ``litestar.exceptions``. The standard library has a class of the same name,
-    :exc:`http.client.HTTPException`, which editors may suggest first. A handler
-    registered for that class is never called for Litestar's exceptions, and no error
-    is raised.
+    Make sure to use :exc:`litestar.exceptions.HTTPException`. The standard library
+    has a class of the same name, :exc:`http.client.HTTPException`, which editors may
+    suggest first. A handler registered for that class is never called for Litestar's
+    exceptions, and no error is raised.
 
 You could of course be more granular:
 
