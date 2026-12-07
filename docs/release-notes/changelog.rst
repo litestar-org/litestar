@@ -33,6 +33,17 @@
         This also fixes creating an :class:`~litestar.openapi.spec.open_api.OpenAPI`
         without ``servers``, which raised a :exc:`TypeError`.
 
+    .. change:: Honour ``UVICORN_*`` environment variables in ``litestar run``
+        :type: bugfix
+        :pr: 5325
+        :issue: 4415
+
+        Fix a bug where ``litestar run`` ignored uvicorn's ``UVICORN_*`` environment
+        variables, such as ``UVICORN_LOOP``, unless ``--reload`` or more than one
+        worker was used. The application, host, port, reload and worker settings are
+        always controlled by ``litestar run``, and its other options take precedence
+        over the corresponding variable when given.
+
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix
         :pr: 5307
