@@ -16,6 +16,7 @@
         :exc:`~litestar.exceptions.ImproperlyConfiguredException` if no listener is
         registered for the emitted event ID. Such an event is now ignored, so the code
         emitting an event does not need to know whether anything listens to it.
+        As a consequence, a misspelled event ID is no longer reported.
 
     .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
         :type: misc
