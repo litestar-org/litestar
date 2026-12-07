@@ -8,6 +8,7 @@
 
     .. change:: Fix the type of ``headers`` on ``ASGIStreamingResponse``
         :type: bugfix
+        :pr: 5314
         :issue: 4780
 
         Annotate the ``headers`` parameter of
