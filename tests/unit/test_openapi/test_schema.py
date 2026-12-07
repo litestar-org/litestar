@@ -536,6 +536,12 @@ def test_schema_tuple_with_union() -> None:
     ]
 
 
+def test_schema_dynamic_ref_and_anchor() -> None:
+    schema = Schema(dynamic_anchor="node", properties={"child": Schema(dynamic_ref="#node")})
+
+    assert schema.to_schema() == {"$dynamicAnchor": "node", "properties": {"child": {"$dynamicRef": "#node"}}}
+
+
 def test_schema_tuple() -> None:
     schema = get_schema_for_field_definition(FieldDefinition.from_annotation(tuple[int, str]))
     assert schema == Schema(

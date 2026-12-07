@@ -378,6 +378,18 @@ def test_converter_maps_refs_boolean_schemas_formats_and_discriminators() -> Non
         json_schema_to_spec({"type": "str"}, lookup_ref=Reference)
 
 
+def test_converter_keeps_dynamic_references() -> None:
+    value = {"$dynamicAnchor": "node", "type": "object", "properties": {"child": {"$dynamicRef": "#node"}}}
+    dropped: set[str] = set()
+
+    schema = json_schema_to_spec(value, lookup_ref=Reference, dropped=dropped)
+
+    assert isinstance(schema, Schema)
+    assert schema.dynamic_anchor == "node"
+    assert schema.to_schema() == value
+    assert not dropped
+
+
 @pytest.mark.parametrize(
     ("value", "key", "expected"),
     [
