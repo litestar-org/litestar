@@ -550,6 +550,16 @@ generic container type, and <code class="docutils literal notranslate"><span cla
 we use the index of the type parameter to indicate which type the exclusion should refer to. For example, <code class="docutils literal notranslate"><span class="pre">a.0.b</span></code>,
 excludes the <code class="docutils literal notranslate"><span class="pre">b</span></code> field from the first type parameter of <code class="docutils literal notranslate"><span class="pre">a</span></code>, <code class="docutils literal notranslate"><span class="pre">a.1.b</span></code> excludes the <code class="docutils literal notranslate"><span class="pre">b</span></code> field from the second type
 parameter of <code class="docutils literal notranslate"><span class="pre">a</span></code>, and so on.</p>
+<p>The index is the position of a type parameter, not of an item in the collection: for <code class="docutils literal notranslate"><span class="pre">children:</span> <span class="pre">list[Person]</span></code>,
+<code class="docutils literal notranslate"><span class="pre">&quot;children.0.email&quot;</span></code> excludes <code class="docutils literal notranslate"><span class="pre">email</span></code> from every item of <code class="docutils literal notranslate"><span class="pre">children</span></code>.</p>
+<p>A union is a generic type as well, so a collection of a union needs a second index, selecting the member of the
+union in the order they are declared. For <code class="docutils literal notranslate"><span class="pre">pets:</span> <span class="pre">list[Dog</span> <span class="pre">|</span> <span class="pre">Cat]</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;pets.0.0.name&quot;</span></code> refers to <code class="docutils literal notranslate"><span class="pre">Dog.name</span></code> and
+<code class="docutils literal notranslate"><span class="pre">&quot;pets.0.1.name&quot;</span></code> to <code class="docutils literal notranslate"><span class="pre">Cat.name</span></code>. The same paths are used by <code class="docutils literal notranslate"><span class="pre">include</span></code> and <code class="docutils literal notranslate"><span class="pre">rename_fields</span></code>.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>A path that does not match a field is ignored, without an error. If a field you excluded is still part of the
+output, check that every generic type and union along the path has its index.</p>
+</div>
 <p>To demonstrate, lets add a self-referencing <code class="docutils literal notranslate"><span class="pre">children</span></code> relationship to our <code class="docutils literal notranslate"><span class="pre">Person</span></code> model:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="linenos"> 1</span><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 </span><span data-line="2"><span class="linenos"> 2</span>
