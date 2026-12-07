@@ -438,6 +438,60 @@ def test_run_command_debug(
     assert os.getenv("LITESTAR_DEBUG") == "1"
 
 
+@pytest.mark.usefixtures("unset_env")
+def test_run_command_passes_uvicorn_env_options(
+    app_file: Path, runner: CliRunner, monkeypatch: MonkeyPatch, mock_uvicorn_run: MagicMock
+) -> None:
+    monkeypatch.setenv("UVICORN_LOOP", "asyncio")
+    monkeypatch.setenv("UVICORN_HEADERS", "x-foo:bar")
+    monkeypatch.setenv("UVICORN_SSL_KEYFILE", "key.pem")
+    monkeypatch.setenv("UVICORN_HOST", "0.0.0.0")
+    monkeypatch.setenv("UVICORN_PORT", "not-a-number")
+    monkeypatch.setenv("UVICORN_WORKERS", "4")
+    monkeypatch.setenv("UVICORN_RELOAD", "1")
+    monkeypatch.setenv("UVICORN_VERSION", "1")
+
+    result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run", "--uds", "/tmp/litestar.sock"])
+
+    assert result.exit_code == 0, result.output
+    mock_uvicorn_run.assert_called_once_with(
+        app=f"{app_file.stem}:app",
+        host="127.0.0.1",
+        port=8000,
+        fd=None,
+        uds="/tmp/litestar.sock",
+        factory=False,
+        ssl_certfile=None,
+        ssl_keyfile="key.pem",
+        loop="asyncio",
+        headers=[["x-foo", "bar"]],
+    )
+
+
+@pytest.mark.usefixtures("unset_env")
+def test_run_command_option_takes_precedence_over_uvicorn_env(
+    app_file: Path, runner: CliRunner, monkeypatch: MonkeyPatch, mock_uvicorn_run: MagicMock
+) -> None:
+    monkeypatch.setenv("UVICORN_UDS", "/tmp/uvicorn.sock")
+
+    result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run", "--uds", "/tmp/litestar.sock"])
+
+    assert result.exit_code == 0, result.output
+    assert mock_uvicorn_run.call_args.kwargs["uds"] == "/tmp/litestar.sock"
+
+
+@pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")
+def test_run_command_with_invalid_uvicorn_env_option(
+    app_file: Path, runner: CliRunner, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.setenv("UVICORN_LIMIT_CONCURRENCY", "not-a-number")
+
+    result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run"])
+
+    assert result.exit_code == 1
+    assert "UVICORN_LIMIT_CONCURRENCY" in result.output
+
+
 @pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")
 def test_run_command_quiet_console(
     app_file: Path,
