@@ -6,6 +6,93 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
+        :type: bugfix
+        :pr: 5332
+
+        Fix a bug where a synchronous dependency declared with ``sync_to_thread=True``
+        always ran in the default executor of the event loop, ignoring the one set with
+        :func:`~litestar.concurrency.set_asyncio_executor`, which route handlers and
+        synchronous generator dependencies use.
+
+        Also fix a ``TypeError`` raised when a synchronous route handler run with
+        ``sync_to_thread=True`` had a parameter named ``fn``.
+
+    .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
+        :type: misc
+        :pr: 5330
+        :issue: 3379
+
+        The ``repr`` of :class:`~litestar.params.KwargDefinition` and its subclasses, such
+        as :class:`~litestar.params.QueryParameter`, and of the classes in
+        :mod:`litestar.openapi.spec` no longer includes the fields that are set to their
+        default value: ``repr(QueryParameter(ge=3))`` is now ``QueryParameter(ge=3)``
+        instead of a listing of all of its fields. Fields declared with a
+        ``default_factory`` are always included.
+
+        This also fixes creating an :class:`~litestar.openapi.spec.open_api.OpenAPI`
+        without ``servers``, which raised a :exc:`TypeError`.
+
+    .. change:: Honour ``UVICORN_*`` environment variables in ``litestar run``
+        :type: bugfix
+        :pr: 5325
+        :issue: 4415
+
+        Fix a bug where ``litestar run`` ignored uvicorn's ``UVICORN_*`` environment
+        variables, such as ``UVICORN_LOOP``, unless ``--reload`` or more than one
+        worker was used. The application, host, port, reload and worker settings are
+        always controlled by ``litestar run``, and its other options take precedence
+        over the corresponding variable when given.
+
+    .. change:: CLI: Look for the ``.env`` file in the application and current working directory
+        :type: bugfix
+        :breaking:
+        :pr: 5324
+
+        Fix a bug where the ``litestar`` CLI looked for the ``.env`` file to load
+        starting from the directory Litestar is installed in, instead of the current
+        working directory. A ``.env`` file in the project directory was only found if
+        the virtual environment was located inside that directory.
+
+        The file is now taken from the directory given with ``--app-dir`` if it has
+        one, and otherwise from the current working directory or one of its parents.
+        A ``.env`` file that is only reachable from the directory Litestar is
+        installed in is no longer loaded.
+
+    .. change:: Remove the unused ``PrometheusConfig.exclude_unhandled_paths`` option
+        :type: misc
+        :breaking:
+        :pr: 5322
+        :issue: 3532
+
+        Remove ``exclude_unhandled_paths`` from
+        :class:`~litestar.plugins.prometheus.PrometheusConfig`. The option had no
+        effect: requests that do not match a route are never recorded.
+
+    .. change:: Fix ``RedisStore.get`` and ``ValkeyStore.get`` with a ``renew_for`` of a day or longer
+        :type: bugfix
+        :pr: 5320
+
+        Fix a bug where :meth:`RedisStore.get <litestar.stores.redis.RedisStore.get>` and
+        :meth:`ValkeyStore.get <litestar.stores.valkey.ValkeyStore.get>` converted a
+        :class:`~datetime.timedelta` passed as ``renew_for`` with ``timedelta.seconds``,
+        which drops whole days. ``timedelta(days=1)`` became ``0`` seconds and deleted
+        the key instead of renewing it.
+
+    .. change:: Add ``--env-file`` and ``--no-env-file`` options to the CLI
+        :type: feature
+        :pr: 5319
+        :issue: 4211, 3217
+
+        Add the ``--env-file`` option to the ``litestar`` command, to load environment
+        variables from one or more specific files instead of the default ``.env``
+        file, and the ``--no-env-file`` option, to not load the default ``.env`` file.
+        If several files are given, later ones take precedence. Variables already set
+        in the environment are never overridden.
+
+        .. seealso::
+            :ref:`usage/cli:Loading environment variables from a file`
+
     .. change:: Fix ``MemoryStore`` and ``FileStore`` treating ``expires_in=0`` as no expiry
         :type: bugfix
         :pr: 5313
@@ -140,6 +227,18 @@
         to a channel name that is longer than 63 bytes or contains a NUL character, at
         which psycopg also cut the name. A channel passed to ``channels`` with such a
         name raises on startup.
+
+    .. change:: Channels: Keep delivering events after a backend error
+        :type: bugfix
+        :pr: 5283
+
+        If streaming events from the backend raised, for example because the connection
+        to Redis was lost, the :class:`~litestar.channels.plugin.ChannelsPlugin` stopped
+        delivering events to its subscribers for good and raised the error again on
+        shutdown. The error is now logged and the stream is started again after one
+        second, so the Redis backends deliver events again once Redis is reachable. The
+        delay can be set with the new ``backend_retry_delay`` argument of the plugin.
+        The PostgreSQL backends do not reconnect their listener connection.
 
     .. change:: Run dependencies and ``before_request`` hooks before serving a cached response
         :type: bugfix
