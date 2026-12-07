@@ -6,6 +6,19 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Infer the ``text/plain`` media type for a ``Literal`` of strings return annotation
+        :type: bugfix
+        :pr: 5343
+        :issue: 4473
+
+        Fix a bug where a route handler annotated as returning a :obj:`~typing.Literal`
+        of strings, such as ``-> Literal["enabled", "disabled"]``, was inferred to have
+        the ``application/json`` media type, while the returned string was sent as is,
+        resulting in an invalid JSON response. Such a handler is now treated like one
+        annotated with ``-> str`` and its media type is inferred as ``text/plain``, in the
+        response and in the OpenAPI schema. An explicitly set ``media_type`` is not
+        affected.
+
     .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
         :type: bugfix
         :pr: 5332
