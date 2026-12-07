@@ -8,6 +8,7 @@
 
     .. change:: Allow status code ranges as keys of a route handler's ``responses``
         :type: feature
+        :breaking:
         :issue: 3499
 
         The ``responses`` mapping of a route handler now accepts the status code ranges

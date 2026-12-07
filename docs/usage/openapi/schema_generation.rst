@@ -141,7 +141,7 @@ code.
            "default": ResponseSpec(data_container=Error, description="Unexpected error"),
        },
    )
-   def retrieve_item(pk: int) -> Item: ...
+   def retrieve_item(pk: FromPath[int]) -> Item: ...
 
 You can also specify ``security`` and ``tags`` on higher level of the application, e.g. on a controller, router, or the
 app instance itself. For example:

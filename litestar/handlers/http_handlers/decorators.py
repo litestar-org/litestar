@@ -55,6 +55,7 @@ if TYPE_CHECKING:
         TypeEncodersMap,
     )
     from litestar.types.callable_types import AnyCallable, OperationIDCreator
+    from litestar.types.protocols import KeyCovariantMapping
 
 __all__ = ("delete", "get", "head", "patch", "post", "put", "route")
 
@@ -97,7 +98,7 @@ def route(
     operation_id: str | OperationIDCreator | None = None,
     raises: Sequence[type[HTTPException]] | None = None,
     response_description: str | None = None,
-    responses: Mapping[int, ResponseSpec] | Mapping[str, ResponseSpec] | Mapping[int | str, ResponseSpec] | None = None,
+    responses: KeyCovariantMapping[int | str, ResponseSpec] | None = None,
     security: Sequence[SecurityRequirement] | None = None,
     summary: str | None = None,
     tags: Sequence[str] | None = None,
@@ -269,7 +270,7 @@ def get(
     operation_id: str | OperationIDCreator | None = None,
     raises: Sequence[type[HTTPException]] | None = None,
     response_description: str | None = None,
-    responses: Mapping[int, ResponseSpec] | Mapping[str, ResponseSpec] | Mapping[int | str, ResponseSpec] | None = None,
+    responses: KeyCovariantMapping[int | str, ResponseSpec] | None = None,
     security: Sequence[SecurityRequirement] | None = None,
     summary: str | None = None,
     tags: Sequence[str] | None = None,
@@ -437,7 +438,7 @@ def head(
     operation_id: str | OperationIDCreator | None = None,
     raises: Sequence[type[HTTPException]] | None = None,
     response_description: str | None = None,
-    responses: Mapping[int, ResponseSpec] | Mapping[str, ResponseSpec] | Mapping[int | str, ResponseSpec] | None = None,
+    responses: KeyCovariantMapping[int | str, ResponseSpec] | None = None,
     return_dto: type[AbstractDTO] | None | EmptyType = Empty,
     security: Sequence[SecurityRequirement] | None = None,
     summary: str | None = None,
@@ -612,7 +613,7 @@ def patch(
     operation_id: str | OperationIDCreator | None = None,
     raises: Sequence[type[HTTPException]] | None = None,
     response_description: str | None = None,
-    responses: Mapping[int, ResponseSpec] | Mapping[str, ResponseSpec] | Mapping[int | str, ResponseSpec] | None = None,
+    responses: KeyCovariantMapping[int | str, ResponseSpec] | None = None,
     security: Sequence[SecurityRequirement] | None = None,
     summary: str | None = None,
     tags: Sequence[str] | None = None,
@@ -785,7 +786,7 @@ def post(
     operation_id: str | OperationIDCreator | None = None,
     raises: Sequence[type[HTTPException]] | None = None,
     response_description: str | None = None,
-    responses: Mapping[int, ResponseSpec] | Mapping[str, ResponseSpec] | Mapping[int | str, ResponseSpec] | None = None,
+    responses: KeyCovariantMapping[int | str, ResponseSpec] | None = None,
     security: Sequence[SecurityRequirement] | None = None,
     summary: str | None = None,
     tags: Sequence[str] | None = None,
@@ -958,7 +959,7 @@ def put(
     operation_id: str | OperationIDCreator | None = None,
     raises: Sequence[type[HTTPException]] | None = None,
     response_description: str | None = None,
-    responses: Mapping[int, ResponseSpec] | Mapping[str, ResponseSpec] | Mapping[int | str, ResponseSpec] | None = None,
+    responses: KeyCovariantMapping[int | str, ResponseSpec] | None = None,
     security: Sequence[SecurityRequirement] | None = None,
     summary: str | None = None,
     tags: Sequence[str] | None = None,
@@ -1129,7 +1130,7 @@ def delete(
     operation_id: str | OperationIDCreator | None = None,
     raises: Sequence[type[HTTPException]] | None = None,
     response_description: str | None = None,
-    responses: Mapping[int, ResponseSpec] | Mapping[str, ResponseSpec] | Mapping[int | str, ResponseSpec] | None = None,
+    responses: KeyCovariantMapping[int | str, ResponseSpec] | None = None,
     security: Sequence[SecurityRequirement] | None = None,
     summary: str | None = None,
     tags: Sequence[str] | None = None,

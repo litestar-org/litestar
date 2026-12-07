@@ -79,11 +79,12 @@ if TYPE_CHECKING:
         OperationIDCreator,
     )
     from litestar.types.composite_types import Parameters, TypeDecodersSequence
+    from litestar.types.protocols import KeyCovariantMapping
     from litestar.typing import FieldDefinition
 
 __all__ = ("HTTPRouteHandler",)
 
-RESPONSE_STATUS_CODE_RANGES = ("1XX", "2XX", "3XX", "4XX", "5XX", "default")
+_RESPONSE_STATUS_CODE_RANGES = ("1XX", "2XX", "3XX", "4XX", "5XX", "default")
 
 
 class ResponseHandlerMap(TypedDict):
@@ -169,10 +170,7 @@ class HTTPRouteHandler(BaseRouteHandler):
         operation_id: str | OperationIDCreator | None = None,
         raises: Sequence[type[HTTPException]] | None = None,
         response_description: str | None = None,
-        responses: Mapping[int, ResponseSpec]
-        | Mapping[str, ResponseSpec]
-        | Mapping[int | str, ResponseSpec]
-        | None = None,
+        responses: KeyCovariantMapping[int | str, ResponseSpec] | None = None,
         signature_namespace: Mapping[str, Any] | None = None,
         security: Sequence[SecurityRequirement] | None = None,
         summary: str | None = None,
@@ -341,10 +339,10 @@ class HTTPRouteHandler(BaseRouteHandler):
         self.security = tuple(security) if security else ()
         if responses:
             for key in responses:
-                if isinstance(key, str) and key not in RESPONSE_STATUS_CODE_RANGES:
+                if isinstance(key, str) and key not in _RESPONSE_STATUS_CODE_RANGES:
                     raise ImproperlyConfiguredException(
                         f"Invalid key {key!r} in 'responses': string keys must be one of "
-                        f"{', '.join(map(repr, RESPONSE_STATUS_CODE_RANGES))}; use an integer for a single status code"
+                        f"{', '.join(map(repr, _RESPONSE_STATUS_CODE_RANGES))}; use an integer for a single status code"
                     )
         self.responses = responses
         # memoized attributes, defaulted to Empty
