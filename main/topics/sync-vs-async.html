@@ -454,6 +454,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#when-to-use-an-asynchronous-function">When to use an asynchronous function</a></li>
 <li><a class="reference internal" href="#when-to-use-a-synchronous-function">When to use a synchronous function</a></li>
 <li><a class="reference internal" href="#when-to-use-a-thread-pool">When to use a thread pool</a><ul>
+<li><a class="reference internal" href="#configuring-the-thread-pool">Configuring the thread pool</a></li>
 <li><a class="reference internal" href="#limitations">Limitations</a></li>
 </ul>
 </li>
@@ -646,6 +647,32 @@ a thread pool.</p>
 <p>Running in a thread pool has a very high overhead, greatly reducing an application’s
 performance. Its use should therefore be restricted to cases where it’s absolutely
 necessary.</p>
+<section id="configuring-the-thread-pool">
+<h3>Configuring the thread pool<a class="headerlink" href="#configuring-the-thread-pool" title="Link to this heading">¶</a></h3>
+<p>Functions are run in the default executor of the event loop, a
+<a class="reference external" href="https://docs.python.org/3/library/concurrent.futures.html#concurrent.futures.ThreadPoolExecutor" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">ThreadPoolExecutor</span></code></a> created by <a class="reference external" href="https://docs.python.org/3/library/asyncio.html#module-asyncio" title="(in Python v3.15)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">asyncio</span></code></a> with at most
+<code class="docutils literal notranslate"><span class="pre">min(32,</span> <span class="pre">cpu_count</span> <span class="pre">+</span> <span class="pre">4)</span></code> threads. To use a different one, for example to limit the
+number of threads, set the default executor of the loop when the application starts:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+</span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">concurrent.futures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ThreadPoolExecutor</span>
+</span><span data-line="3">
+</span><span data-line="4"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span>
+</span><span data-line="5">
+</span><span data-line="6">
+</span><span data-line="7"><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">configure_thread_pool</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="8">    <span class="n">loop</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">get_running_loop</span><span class="p">()</span>
+</span><span data-line="9">    <span class="n">loop</span><span class="o">.</span><span class="n">set_default_executor</span><span class="p">(</span><span class="n">ThreadPoolExecutor</span><span class="p">(</span><span class="n">max_workers</span><span class="o">=</span><span class="mi">16</span><span class="p">))</span>
+</span><span data-line="10">
+</span><span data-line="11">
+</span><span data-line="12"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span><span class="n">route_handlers</span><span class="o">=</span><span class="p">[],</span> <span class="n">on_startup</span><span class="o">=</span><span class="p">[</span><span class="n">configure_thread_pool</span><span class="p">])</span>
+</span></pre></div>
+</div>
+<p><a class="reference internal" href="../reference/concurrency.html#litestar.concurrency.set_asyncio_executor" title="litestar.concurrency.set_asyncio_executor"><code class="xref py py-func docutils literal notranslate"><span class="pre">set_asyncio_executor()</span></code></a> sets an executor that is used for
+route handlers and dependencies instead of the default executor of the loop. It has to be
+called before the event loop is running; it raises a <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(in Python v3.15)"><code class="xref py py-exc docutils literal notranslate"><span class="pre">RuntimeError</span></code></a> otherwise.
+Servers such as uvicorn import the application from within the running loop, so it can
+not be called from the application’s module there.</p>
+</section>
 <section id="limitations">
 <h3>Limitations<a class="headerlink" href="#limitations" title="Link to this heading">¶</a></h3>
 <p>While running a CPU bound function in a thread pool does allow it to be run in a
