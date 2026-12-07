@@ -22,6 +22,7 @@ from litestar.datastructures import Cookie, ResponseHeader
 from litestar.dto import AbstractDTO
 from litestar.exceptions import (
     HTTPException,
+    ImproperlyConfiguredException,
     PermissionDeniedException,
     ValidationException,
 )
@@ -448,6 +449,50 @@ def test_create_additional_responses(create_factory: CreateFactoryFixture) -> No
 
     with pytest.raises(StopIteration):
         next(responses)
+
+
+def test_additional_responses_status_code_ranges() -> None:
+    @dataclass
+    class Error:
+        message: str
+
+    additional_responses: dict[int | str, ResponseSpec] = {
+        404: ResponseSpec(data_container=Error, description="Not found"),
+        "4XX": ResponseSpec(data_container=Error, description="Client error"),
+        "5XX": ResponseSpec(data_container=Error, description="Server error"),
+        "default": ResponseSpec(data_container=Error, description="Unexpected error"),
+    }
+
+    @get("/", responses=additional_responses)
+    def handler() -> None:
+        return None
+
+    responses = Litestar([handler]).openapi_schema.to_schema()["paths"]["/"]["get"]["responses"]
+
+    assert {key: response["description"] for key, response in responses.items() if key != "200"} == {
+        "404": "Not found",
+        "4XX": "Client error",
+        "5XX": "Server error",
+        "default": "Unexpected error",
+    }
+
+
+@pytest.mark.parametrize("key", ["1XX", "2XX", "3XX", "4XX", "5XX", "default"])
+def test_additional_responses_accepts_status_code_range(key: str) -> None:
+    @get("/", responses={key: ResponseSpec(data_container=None)})
+    def handler() -> None:
+        return None
+
+    assert key in Litestar([handler]).openapi_schema.to_schema()["paths"]["/"]["get"]["responses"]
+
+
+@pytest.mark.parametrize("key", ["banana", "200", "404", "4xx", "6XX", "0XX", "4X", "Default", ""])
+def test_additional_responses_rejects_invalid_string_key(key: str) -> None:
+    with pytest.raises(ImproperlyConfiguredException, match="Invalid key"):
+
+        @get("/", responses={key: ResponseSpec(data_container=None)})
+        def handler() -> None:
+            return None
 
 
 def test_additional_responses_overlap_with_other_responses(create_factory: CreateFactoryFixture) -> None:

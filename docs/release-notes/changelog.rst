@@ -6,6 +6,22 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Allow status code ranges as keys of a route handler's ``responses``
+        :type: feature
+        :issue: 3499
+
+        The ``responses`` mapping of a route handler now accepts the status code ranges
+        ``"1XX"``, ``"2XX"``, ``"3XX"``, ``"4XX"`` and ``"5XX"`` as well as ``"default"``
+        as keys, in addition to integer status codes, as the OpenAPI specification
+        permits.
+
+        Any other string key now raises an
+        :exc:`~litestar.exceptions.ImproperlyConfiguredException` when the route handler
+        is created. Previously such keys were not part of the declared type but were
+        written to the schema as they were, and a numeric string such as ``"200"``
+        silently replaced the response generated for that status code. Use an integer
+        for a single status code.
+
     .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
         :type: misc
         :pr: 5330
