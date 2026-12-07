@@ -6,6 +6,19 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Pydantic: Decode custom Pydantic types
+        :type: feature
+        :issue: 2159
+
+        Request parameters and fields of a request body annotated with a class that
+        defines ``__get_pydantic_core_schema__``, which includes Pydantic's own types
+        such as ``SecretStr``, ``AnyUrl`` or ``HttpUrl``, are now validated by Pydantic
+        instead of being rejected with a ``400 - Unsupported type`` response. A
+        ``type_decoders`` entry for such a type still takes precedence.
+
+        Types that Pydantic does not validate into an instance of themselves, such as
+        ``EmailStr``, are not supported.
+
     .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
         :type: misc
         :pr: 5330
