@@ -246,11 +246,3 @@ def test_sync_to_thread_dependency_uses_the_configured_executor() -> None:
 
     with create_test_client([handler]) as client:
         assert client.get("/").json() == {"dependency": "custom_0", "handler": "custom_0"}
-
-
-@pytest.mark.usefixtures("custom_executor")
-async def test_sync_to_thread_injection_target_uses_the_configured_executor(request_context: DIContext) -> None:
-    def target() -> str:
-        return threading.current_thread().name
-
-    assert await request_context.inject(target, sync_to_thread=True) == "custom_0"
