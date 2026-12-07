@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import re
 from collections.abc import AsyncGenerator, AsyncIterable, AsyncIterator, Callable, Iterable, Iterator
 from dataclasses import dataclass
@@ -165,31 +166,31 @@ class ASGIStreamingSSEResponse(ASGIStreamingResponse):
         """Send SSE comment keepalive pings at the configured interval."""
         if self._ping_interval is None:
             raise RuntimeError("_ping called without a ping interval configured")
-        while not stop_event.is_set():
+        while not (stop_event.is_set() or self._disconnected):
             with anyio.move_on_after(self._ping_interval):
                 await stop_event.wait()
-            if not stop_event.is_set():
+            if not (stop_event.is_set() or self._disconnected):
                 await self._send(send, b": ping\r\n\r\n")
 
     async def _stream_with_pings(self, send: Send) -> None:
         """Send the chunks from the iterator, with keepalive pings in between."""
         stop_event = anyio.Event()
+        ping_task = asyncio.create_task(self._ping(send, stop_event))
 
-        async with anyio.create_task_group() as tg:
-            tg.start_soon(self._ping, send, stop_event)
-
-            try:
-                async for chunk in self.iterator:
-                    if self._disconnected:
-                        break
-                    data = chunk if isinstance(chunk, bytes) else chunk.encode(self.encoding)
-                    await self._send(send, data)
-            finally:
-                await self._close_iterator()
-
+        try:
+            async for chunk in self.iterator:
+                if self._disconnected:
+                    break
+                data = chunk if isinstance(chunk, bytes) else chunk.encode(self.encoding)
+                await self._send(send, data)
+        finally:
             stop_event.set()
-            tg.cancel_scope.cancel()
+            ping_task.cancel()
+            await asyncio.gather(ping_task, return_exceptions=True)
+            await self._close_iterator()
 
+        if not ping_task.cancelled():
+            ping_task.result()
         if not self._disconnected:
             await send({"type": "http.response.body", "body": b"", "more_body": False})
 

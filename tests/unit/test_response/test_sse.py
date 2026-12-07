@@ -437,3 +437,49 @@ async def test_sse_closes_generator_suspended_at_yield_on_http_disconnect() -> N
 
     assert not cancel_scope.cancel_called
     assert cleaned_up
+
+
+async def test_sse_with_ping_stops_pinging_before_generator_cleanup() -> None:
+    started = anyio.Event()
+    sent_during_cleanup: list[Any] = []
+    cleaning_up = False
+
+    async def receive() -> Any:
+        await started.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: Any) -> None:
+        if cleaning_up:
+            sent_during_cleanup.append(message)
+
+    async def gen() -> AsyncIterator[bytes]:
+        nonlocal cleaning_up
+        try:
+            yield b"data: foo\r\n\r\n"
+            started.set()
+            await anyio.sleep_forever()
+        finally:
+            cleaning_up = True
+            await anyio.sleep(0.05)
+
+    response = ASGIStreamingSSEResponse(iterator=gen(), ping_interval=0.01)
+    await response.send_body(send, receive)
+
+    assert sent_during_cleanup == []
+
+
+async def test_sse_with_ping_raises_error_of_generator() -> None:
+    async def receive() -> Any:
+        await anyio.sleep_forever()
+
+    async def send(message: Any) -> None:
+        pass
+
+    async def gen() -> AsyncIterator[bytes]:
+        yield b"data: foo\r\n\r\n"
+        raise ValueError("foo")
+
+    response = ASGIStreamingSSEResponse(iterator=gen(), ping_interval=1)
+
+    with pytest.raises(ValueError, match="foo"):
+        await response.send_body(send, receive)
