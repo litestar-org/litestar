@@ -747,3 +747,16 @@ def test_remove_routes_with_patterns() -> None:
     assert len(paths) == 2
     for route in ["/", "/foo"]:
         assert route in paths
+
+
+@pytest.mark.xdist_group("cli_autodiscovery")
+def test_routes_command_format_json_with_invalid_exclude_pattern(
+    runner: CliRunner, create_app_file: CreateAppFileFixture
+) -> None:
+    create_app_file("app.py", content=APP_FILE_CONTENT_ROUTES_FORMAT)
+
+    result = runner.invoke(cli_command, ["routes", "--format", "json", "--exclude", "("])
+
+    assert result.exception is None
+    assert "Invalid regex pattern supplied" in result.stderr
+    assert len(json.loads(result.stdout)) == 6
