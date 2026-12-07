@@ -99,20 +99,50 @@ class LitestarEnv:
     is_app_factory: bool = False
 
     @classmethod
-    def from_env(cls, app_path: str | None, app_dir: Path | None = None) -> LitestarEnv:
+    def from_env(
+        cls,
+        app_path: str | None,
+        app_dir: Path | None = None,
+        env_files: Sequence[Path] = (),
+        load_default_env_file: bool = True,
+    ) -> LitestarEnv:
         """Load environment variables.
 
         If ``python-dotenv`` is installed, use it to populate environment first
+
+        Args:
+            app_path: Module path to the application
+            app_dir: Directory to look for the application in
+            env_files: Files to load environment variables from, instead of the
+                default ``.env`` file. Later files take precedence over earlier ones;
+                variables that are already set in the environment are not overridden
+            load_default_env_file: Whether to load the default ``.env`` file if no
+                ``env_files`` are given. It is taken from ``app_dir`` if it has one,
+                or else from the current working directory or one of its parents
         """
         cwd = Path().cwd() if app_dir is None else app_dir
         cwd_str_path = str(cwd)
         if cwd_str_path not in sys.path:
             sys.path.append(cwd_str_path)
 
-        with contextlib.suppress(ImportError):
-            import dotenv
+        if env_files:
+            try:
+                import dotenv
+            except ImportError as e:
+                raise ClickException("Loading an env file requires 'python-dotenv' to be installed") from e
+            variables: dict[str, str | None] = {}
+            for env_file in env_files:
+                variables.update(dotenv.dotenv_values(env_file))
+            for key, value in variables.items():
+                if value is not None:
+                    os.environ.setdefault(key, value)
+        elif load_default_env_file:
+            with contextlib.suppress(ImportError):
+                import dotenv
 
-            dotenv.load_dotenv()
+                app_dir_dotenv = cwd / ".env"
+                if dotenv_path := app_dir_dotenv if app_dir_dotenv.is_file() else dotenv.find_dotenv(usecwd=True):
+                    dotenv.load_dotenv(dotenv_path)
         app_path = app_path or getenv("LITESTAR_APP")
         app_name = getenv("LITESTAR_APP_NAME") or "Litestar"
         quiet_console = envflag("LITESTAR_QUIET_CONSOLE")
@@ -224,7 +254,12 @@ class LitestarExtensionGroup(LitestarGroup):
             try:
                 app_path = ctx.params.get("app_path")
                 app_dir = ctx.params.get("app_dir")
-                env = ctx.obj = LitestarEnv.from_env(app_path, app_dir)
+                env = ctx.obj = LitestarEnv.from_env(
+                    app_path,
+                    app_dir,
+                    env_files=ctx.params.get("env_files", ()),
+                    load_default_env_file=not ctx.params.get("no_env_file", False),
+                )
             except LitestarCLIException:
                 env = None
 

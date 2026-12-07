@@ -27,6 +27,7 @@ from typing import (
 import anyio
 
 from litestar.concurrency import get_asyncio_executor
+from litestar.concurrency import sync_to_thread as run_sync_in_thread
 from litestar.di._helpers import _bounded_repr, _describe_callable, _format_key
 from litestar.di._request import RequestParameter, _request_dependency, _reserved_request_value_key
 from litestar.di.exceptions import DIRegistrationError, DIResolutionError
@@ -754,7 +755,7 @@ class Provider:
         if self._form is _CallableForm.ASYNC:
             return await fn(**kwargs)
         if self.sync_to_thread:
-            return await asyncio.to_thread(fn, **kwargs)
+            return await run_sync_in_thread(fn, **kwargs)
         return fn(**kwargs)
 
 
@@ -856,7 +857,7 @@ class InjectionTarget:
         if self._form is _CallableForm.ASYNC:
             return await self._fn(*args, **kwargs)
         if offload:
-            return await asyncio.to_thread(self._fn, *args, **kwargs)
+            return await run_sync_in_thread(self._fn, *args, **kwargs)
         return self._fn(*args, **kwargs)
 
     @staticmethod
