@@ -6,6 +6,15 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Remove the unused ``PrometheusConfig.exclude_unhandled_paths`` option
+        :type: misc
+        :breaking:
+        :issue: 3532
+
+        Remove ``exclude_unhandled_paths`` from
+        :class:`~litestar.plugins.prometheus.PrometheusConfig`. The option had no
+        effect: requests that do not match a route are never recorded.
+
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix
         :pr: 5307
