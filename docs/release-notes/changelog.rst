@@ -6,6 +6,26 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: ``AppConfig.response_headers`` and ``AppConfig.response_cookies`` are always lists
+        :type: bugfix
+        :breaking:
+        :pr: 5340
+        :issue: 3305
+
+        :attr:`AppConfig.response_headers <litestar.config.app.AppConfig.response_headers>`
+        and :attr:`AppConfig.response_cookies <litestar.config.app.AppConfig.response_cookies>`
+        are now a ``list`` of :class:`~litestar.datastructures.ResponseHeader` and of
+        :class:`~litestar.datastructures.Cookie`, whichever of the accepted types was
+        passed to :class:`~litestar.app.Litestar`. Previously they held the value as it
+        was passed, so a plugin or ``on_app_init`` hook adding to them raised an
+        :exc:`AttributeError` or a :exc:`TypeError` if the application passed a tuple or
+        a mapping.
+
+        A plugin that expects a mapping in one of these attributes has to be changed to
+        handle a list, and type checkers now reject assigning a mapping or a tuple to
+        them. The sequence passed by the application is copied and no longer modified.
+        The types accepted by :class:`~litestar.app.Litestar` are unchanged.
+
     .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
         :type: bugfix
         :pr: 5332

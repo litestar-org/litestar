@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from litestar.config.cors import CORSConfig
     from litestar.config.csrf import CSRFConfig
     from litestar.connection import Request, WebSocket
-    from litestar.datastructures import CacheControlHeader, ETag
+    from litestar.datastructures import CacheControlHeader, Cookie, ETag, ResponseHeader
     from litestar.di import DependencyKey, Provide, Provider
     from litestar.dto import AbstractDTO
     from litestar.events.emitter import BaseEventEmitterBackend
@@ -44,8 +44,6 @@ if TYPE_CHECKING:
         Guard,
         Middleware,
         Parameters,
-        ResponseCookies,
-        ResponseHeaders,
         TypeEncodersMap,
     )
     from litestar.types.callable_types import LifespanHook
@@ -177,10 +175,10 @@ class AppConfig:
     error response is returned."""
     response_class: type[Response] | None = field(default=None)
     """A custom subclass of :class:`Response <.response.Response>` to be used as the app's default response."""
-    response_cookies: ResponseCookies = field(default_factory=list)
+    response_cookies: list[Cookie] = field(default_factory=list)
     """A list of :class:`Cookie <.datastructures.Cookie>`."""
-    response_headers: ResponseHeaders = field(default_factory=list)
-    """A string keyed dictionary mapping :class:`ResponseHeader <.datastructures.ResponseHeader>`."""
+    response_headers: list[ResponseHeader] = field(default_factory=list)
+    """A list of :class:`ResponseHeader <.datastructures.ResponseHeader>`."""
     response_cache_config: ResponseCacheConfig = field(default_factory=ResponseCacheConfig)
     """Configures caching behavior of the application."""
     return_dto: type[AbstractDTO] | None | EmptyType = field(default=Empty)
