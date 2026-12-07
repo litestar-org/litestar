@@ -8,6 +8,7 @@
 
     .. change:: Infer the ``text/plain`` media type for a ``Literal`` of strings return annotation
         :type: bugfix
+        :pr: 5343
         :issue: 4473
 
         Fix a bug where a route handler annotated as returning a :obj:`~typing.Literal`
