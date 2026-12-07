@@ -8,6 +8,7 @@
 
     .. change:: Fix ``MutableScopeHeaders.__setitem__`` with more than two duplicate headers
         :type: bugfix
+        :pr: 5312
         :issue: 5147
 
         Fix a bug where setting a header that was present more than twice raised an
