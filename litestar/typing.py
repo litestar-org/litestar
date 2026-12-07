@@ -468,8 +468,16 @@ class FieldDefinition:
             raise_for_kwarg_as_default(default)
 
         if not kwargs.get("kwarg_definition"):
-            if kwarg_definition := next((v for v in metadata if isinstance(v, KwargDefinition)), None):
-                kwargs["kwarg_definition"] = kwarg_definition
+            if kwarg_definitions := [v for v in metadata if isinstance(v, KwargDefinition)]:
+                if len(kwarg_definitions) > 1:
+                    declarations = ", ".join(type(v).__name__ for v in kwarg_definitions)
+                    raise ImproperlyConfiguredException(
+                        f"Multiple declarations for {kwargs.get('name') or 'annotation'!r}: {declarations}. "
+                        "A parameter or request body can only be declared once. Shorthands such as "
+                        "'FromQuery[T]' or 'MultipartBody[T]' are a declaration themselves and cannot be "
+                        "combined with another one"
+                    )
+                kwargs["kwarg_definition"] = kwarg_definitions[0]
 
                 metadata = tuple(v for v in metadata if not isinstance(v, KwargDefinition))
             elif (extra := kwargs.get("extra", {})) and "kwarg_definition" in extra:

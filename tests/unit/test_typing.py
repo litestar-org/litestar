@@ -25,7 +25,7 @@ try:
 except ImportError:
     TypeAliasType = TeTypeAliasType
 
-from litestar.params import KwargDefinition, ParameterKwarg
+from litestar.params import Body, FromQuery, KwargDefinition, MultipartBody, ParameterKwarg, QueryParameter
 from litestar.typing import FieldDefinition
 from tests.unit.test_utils.test_signature import T, _check_field_definition, field_definition_int, test_type_hints
 
@@ -177,6 +177,18 @@ def test_field_definition_with_annotated_kwarg_definition() -> None:
     kwarg_definition = KwargDefinition()
     fd = FieldDefinition.from_annotation(Annotated[str, kwarg_definition])
     assert fd.kwarg_definition is kwarg_definition
+
+
+@pytest.mark.parametrize(
+    "annotation, declarations",
+    [
+        (Annotated[MultipartBody[dict[str, Any]], Body(multipart_form_part_limit=1)], "BodyKwarg, BodyKwarg"),
+        (Annotated[FromQuery[int], QueryParameter(gt=1)], "QueryParameter, QueryParameter"),
+    ],
+)
+def test_field_definition_with_multiple_kwarg_definitions_raises(annotation: Any, declarations: str) -> None:
+    with pytest.raises(ImproperlyConfiguredException, match=f"Multiple declarations for 'foo': {declarations}"):
+        FieldDefinition.from_annotation(annotation, name="foo")
 
 
 def test_constraint_metadata_on_data_is_plain_kwarg_definition() -> None:
