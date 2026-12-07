@@ -246,3 +246,21 @@ def test_sync_to_thread_dependency_uses_the_configured_executor() -> None:
 
     with create_test_client([handler]) as client:
         assert client.get("/").json() == {"dependency": "custom_0", "handler": "custom_0"}
+
+
+def test_sync_to_thread_dependency_with_parameter_named_fn() -> None:
+    def dependency(fn: NamedDependency[int]) -> int:
+        return fn + 1
+
+    @get(
+        "/",
+        dependencies={
+            "fn": Provide(lambda: 1, sync_to_thread=False),
+            "dependency": Provide(dependency, sync_to_thread=True),
+        },
+    )
+    async def handler(dependency: NamedDependency[int]) -> int:
+        return dependency
+
+    with create_test_client([handler]) as client:
+        assert client.get("/").json() == 2

@@ -14,6 +14,9 @@
         :func:`~litestar.concurrency.set_asyncio_executor`, which route handlers and
         synchronous generator dependencies use.
 
+        Also fix a ``TypeError`` raised when a synchronous route handler run with
+        ``sync_to_thread=True`` had a parameter named ``fn``.
+
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix
         :pr: 5307
