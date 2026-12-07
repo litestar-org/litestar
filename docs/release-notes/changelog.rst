@@ -6,6 +6,14 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Allow weak references to ``Litestar`` instances
+        :type: feature
+        :issue: 4186
+
+        :class:`~litestar.app.Litestar` no longer defines ``__slots__``, so its instances
+        can be weakly referenced, for example as keys of a
+        :class:`weakref.WeakKeyDictionary`.
+
     .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
         :type: misc
         :pr: 5330

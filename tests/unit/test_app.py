@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import gc
 import inspect
 import warnings
+import weakref
 from collections.abc import AsyncGenerator, Callable
 from contextlib import AbstractContextManager, asynccontextmanager, nullcontext
 from dataclasses import fields
@@ -560,3 +562,13 @@ def test_di_check_graph_divergence_ignore_provider() -> None:
         di_check_graph_divergence_ignore=[session_provider],
         openapi_config=None,
     )
+
+
+def test_weak_reference() -> None:
+    app = Litestar([])
+    ref = weakref.ref(app)
+    assert ref() is app
+
+    del app
+    gc.collect()
+    assert ref() is None
