@@ -136,6 +136,22 @@ async def test_get_and_renew_valkey(valkey_store: ValkeyStore, renew_for: int | 
     assert stored_value is not None
 
 
+@pytest.mark.xdist_group("redis")
+async def test_get_and_renew_redis_timedelta_longer_than_a_day(redis_store: RedisStore) -> None:
+    await redis_store.set("foo", b"bar", expires_in=10)
+
+    assert await redis_store.get("foo", renew_for=timedelta(days=1)) == b"bar"
+    assert await redis_store.expires_in("foo") == pytest.approx(86400, abs=5)
+
+
+@pytest.mark.xdist_group("valkey")
+async def test_get_and_renew_valkey_timedelta_longer_than_a_day(valkey_store: ValkeyStore) -> None:
+    await valkey_store.set("foo", b"bar", expires_in=10)
+
+    assert await valkey_store.get("foo", renew_for=timedelta(days=1)) == b"bar"
+    assert await valkey_store.expires_in("foo") == pytest.approx(86400, abs=5)
+
+
 async def test_delete(store: Store) -> None:
     key = "key"
     await store.set(key, b"value", 60)
