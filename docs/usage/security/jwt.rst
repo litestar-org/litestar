@@ -14,7 +14,7 @@ packages, or simply install Litestar with the ``jwt``
 :class:`JWT Auth <.security.jwt.JWTAuth>` Backend
 -------------------------------------------------
 
-This is the base JWT Auth backend. You can read about its particular API in the :class:`~.security.jwt.JWTAuth`.
+This is the default JWT Auth backend. You can read about its particular API in the :class:`~.security.jwt.JWTAuth`.
 It sends the JWT token using a header - and it expects requests to send the JWT token using the same header key.
 
 .. dropdown:: Click to see the code
