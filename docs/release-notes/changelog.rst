@@ -6,6 +6,15 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Fix the type of ``headers`` on ``ASGIStreamingResponse``
+        :type: bugfix
+        :issue: 4780
+
+        Annotate the ``headers`` parameter of
+        :class:`~litestar.response.streaming.ASGIStreamingResponse` as accepting an
+        iterable of ``(name, value)`` tuples, as its base class
+        :class:`~litestar.response.base.ASGIResponse` already does.
+
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix
         :pr: 5307
