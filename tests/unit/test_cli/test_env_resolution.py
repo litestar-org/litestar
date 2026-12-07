@@ -1,14 +1,17 @@
 import os
+import sys
 from pathlib import Path
 
 import dotenv
 import pytest
 from _pytest.monkeypatch import MonkeyPatch
 from click import ClickException
+from click.testing import CliRunner
 from pytest_mock import MockerFixture
 
 from litestar import Litestar
-from litestar.cli._utils import LitestarEnv, _path_to_dotted_path
+from litestar.cli._utils import LitestarCLIException, LitestarEnv, _path_to_dotted_path
+from litestar.cli.main import litestar_group
 
 from .conftest import CreateAppFileFixture
 
@@ -150,3 +153,73 @@ def test_litestar_env_from_env_loads_dotenv_file_from_app_dir(
     monkeypatch.chdir(other_dir)
 
     assert LitestarEnv.from_env(f"{app_file.stem}:app", app_dir=tmp_project_dir).port == 7001
+
+
+def test_litestar_env_from_env_files(mocker: MockerFixture, app_file: Path, tmp_path: Path) -> None:
+    mocker.patch.dict(os.environ, {"LITESTAR_HOST": "from-environment"})
+    first = tmp_path / "first.env"
+    first.write_text("LITESTAR_HOST=from-first\nLITESTAR_PORT=7001\nSOME_OTHER_VAR=foo\n")
+    second = tmp_path / "second.env"
+    second.write_text("LITESTAR_PORT=7002\nVAR_WITHOUT_VALUE\n")
+
+    env = LitestarEnv.from_env(f"{app_file.stem}:app", env_files=[first, second])
+
+    assert env.host == "from-environment"
+    assert env.port == 7002
+    assert os.environ["SOME_OTHER_VAR"] == "foo"
+    assert "VAR_WITHOUT_VALUE" not in os.environ
+
+
+def test_litestar_env_from_env_files_replace_default_env_file(
+    mocker: MockerFixture, app_file: Path, tmp_path: Path
+) -> None:
+    mock_load_dotenv = mocker.patch("dotenv.load_dotenv")
+    env_file = tmp_path / "custom.env"
+    env_file.touch()
+
+    LitestarEnv.from_env(f"{app_file.stem}:app", env_files=[env_file])
+
+    mock_load_dotenv.assert_not_called()
+
+
+@pytest.mark.parametrize("load_default_env_file", [True, False])
+def test_litestar_env_from_env_default_env_file(
+    mocker: MockerFixture, app_file: Path, load_default_env_file: bool
+) -> None:
+    mock_load_dotenv = mocker.patch("dotenv.load_dotenv")
+    (app_file.parent / ".env").touch()
+
+    LitestarEnv.from_env(f"{app_file.stem}:app", load_default_env_file=load_default_env_file)
+
+    assert mock_load_dotenv.call_count == (1 if load_default_env_file else 0)
+
+
+def test_litestar_env_from_env_files_without_dotenv(mocker: MockerFixture, app_file: Path, tmp_path: Path) -> None:
+    mocker.patch.dict(sys.modules, {"dotenv": None})
+
+    with pytest.raises(ClickException, match="python-dotenv") as exc_info:
+        LitestarEnv.from_env(f"{app_file.stem}:app", env_files=[tmp_path / "custom.env"])
+
+    assert not isinstance(exc_info.value, LitestarCLIException)
+
+
+def test_cli_env_file_options(mocker: MockerFixture, app_file: Path, tmp_path: Path, runner: CliRunner) -> None:
+    mocker.patch.dict(os.environ)
+    mock_load_dotenv = mocker.patch("dotenv.load_dotenv")
+    default_env_file = app_file.parent / ".env"
+    default_env_file.touch()
+    env_file = tmp_path / "custom.env"
+    env_file.write_text("SOME_OTHER_VAR=foo\n")
+
+    result = runner.invoke(litestar_group, ["--app", f"{app_file.stem}:app", "--env-file", str(env_file), "info"])
+    assert result.exit_code == 0, result.output
+    assert os.environ["SOME_OTHER_VAR"] == "foo"
+    mock_load_dotenv.assert_not_called()
+
+    result = runner.invoke(litestar_group, ["--app", f"{app_file.stem}:app", "--no-env-file", "info"])
+    assert result.exit_code == 0, result.output
+    mock_load_dotenv.assert_not_called()
+
+    result = runner.invoke(litestar_group, ["--app", f"{app_file.stem}:app", "info"])
+    assert result.exit_code == 0, result.output
+    mock_load_dotenv.assert_called_once_with(default_env_file)

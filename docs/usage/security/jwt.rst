@@ -47,6 +47,15 @@ The :class:`~.security.jwt.auth.OAuth2PasswordBearerAuth` backend works similarl
        :language: python
        :caption: Using OAUTH2 Bearer Password
 
+.. note::
+
+    The login handler of this example receives its data as JSON. The "Authorize" dialog of Swagger UI, and other
+    OAuth 2.0 clients using the password flow, send a URL encoded form to the ``token_url`` instead, with the fields
+    ``grant_type``, ``username`` and ``password``, and optionally others such as ``scope``. The handler of this
+    example rejects such a request with a ``400 Bad Request``. To log in from these clients, declare the data of
+    the login handler with :data:`~litestar.params.URLEncodedBody` and a model that has ``username`` and
+    ``password`` fields and ignores unknown ones.
+
 
 Using a custom token class
 --------------------------
