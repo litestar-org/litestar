@@ -9,6 +9,7 @@
     .. change:: Events: Allow emitting an event that has no listeners
         :type: feature
         :breaking:
+        :pr: 5338
         :issue: 4263
 
         :meth:`SimpleEventEmitter.emit <litestar.events.SimpleEventEmitter.emit>`, and
