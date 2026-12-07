@@ -6,6 +6,16 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
+        :type: misc
+        :issue: 3379
+
+        The ``repr`` of :class:`~litestar.params.KwargDefinition` and its subclasses, such
+        as :class:`~litestar.params.QueryParameter`, and of the classes in
+        :mod:`litestar.openapi.spec` no longer includes the fields that are set to their
+        default value. ``QueryParameter(ge=3)`` is now shown as ``QueryParameter(ge=3)``
+        instead of listing all of its fields.
+
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix
         :pr: 5307

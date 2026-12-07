@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import pytest
 
@@ -8,6 +8,7 @@ from litestar.types import DataclassProtocol, Empty, EmptyType
 from litestar.utils.dataclass import (
     extract_dataclass_fields,
     extract_dataclass_items,
+    repr_without_defaults,
     simple_asdict,
 )
 from litestar.utils.predicates import (
@@ -188,3 +189,18 @@ def test_is_dataclass_class() -> None:
 
     assert is_dataclass_class(Foo)
     assert not is_dataclass_class(Foo())
+
+
+def test_repr_without_defaults() -> None:
+    @dataclass
+    class Foo:
+        required: int
+        optional: str | None = None
+        items: list[int] = field(default_factory=list)
+        hidden: int = field(default=0, repr=False)
+
+    assert repr_without_defaults(Foo(required=1)) == f"{Foo.__qualname__}(required=1)"
+    assert (
+        repr_without_defaults(Foo(required=1, optional="a", items=[2], hidden=3))
+        == f"{Foo.__qualname__}(required=1, optional='a', items=[2])"
+    )

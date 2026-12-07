@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import Field, fields
+from dataclasses import MISSING, Field, fields
 from typing import TYPE_CHECKING
 
 from litestar.types import Empty
@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 __all__ = (
     "extract_dataclass_fields",
     "extract_dataclass_items",
+    "repr_without_defaults",
     "simple_asdict",
 )
 
@@ -114,3 +115,23 @@ def simple_asdict(
         else:
             ret[field.name] = getattr(obj, field.name)
     return ret
+
+
+def repr_without_defaults(instance: Any) -> str:
+    """Return a ``repr`` of a dataclass instance that leaves out the fields set to their default.
+
+    Args:
+        instance: A dataclass instance.
+
+    Returns:
+        A string of the form ``ClassName(field=value, ...)``.
+    """
+    items = []
+    for field in fields(instance):
+        if not field.repr:
+            continue
+        value = getattr(instance, field.name)
+        default = field.default_factory() if field.default_factory is not MISSING else field.default
+        if default is MISSING or value != default:
+            items.append(f"{field.name}={value!r}")
+    return f"{type(instance).__qualname__}({', '.join(items)})"

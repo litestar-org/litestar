@@ -4,6 +4,8 @@ from dataclasses import asdict, dataclass, fields, is_dataclass
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
+from litestar.utils.dataclass import repr_without_defaults
+
 if TYPE_CHECKING:
     from collections.abc import Iterator
     from dataclasses import Field
@@ -41,6 +43,14 @@ def _normalize_value(value: Any) -> Any:
 @dataclass
 class BaseSchemaObject:
     """Base class for schema spec objects"""
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        if "__repr__" not in cls.__dict__:
+            setattr(cls, "__repr__", BaseSchemaObject.__repr__)
+
+    def __repr__(self) -> str:
+        return repr_without_defaults(self)
 
     @property
     def _exclude_fields(self) -> set[str]:

@@ -10,7 +10,7 @@ from msgspec import Meta
 from litestar.datastructures.multi_dicts import MultiDict
 from litestar.enums import ParamType, RequestEncodingType
 from litestar.types import Empty
-from litestar.utils.dataclass import simple_asdict
+from litestar.utils.dataclass import repr_without_defaults, simple_asdict
 
 __all__ = (
     "Body",
@@ -203,6 +203,14 @@ class KwargDefinition:
         # not safe for deepcopy or pickle, so remove it here
         self.__dict__.pop("_msgspec_meta", None)
         return super().__getstate__()
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        if "__repr__" not in cls.__dict__:
+            setattr(cls, "__repr__", KwargDefinition.__repr__)
+
+    def __repr__(self) -> str:
+        return repr_without_defaults(self)
 
 
 @dataclass(frozen=True)
