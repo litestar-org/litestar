@@ -248,7 +248,7 @@ class Controller:
 
         route_handlers: list[BaseRouteHandler] = []
         controller_names = set(dir(Controller))
-        names = dict.fromkeys(name for cls in reversed(type(self).__mro__) for name in vars(cls))
+        names = dict.fromkeys([*(name for cls in reversed(type(self).__mro__) for name in vars(cls)), *dir(self)])
         self_handlers: list[BaseRouteHandler] = [
             getattr(self, name)
             for name in names

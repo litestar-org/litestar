@@ -164,3 +164,21 @@ def test_controller_route_handlers_keep_definition_order() -> None:
         "/jobs/status",
         "/jobs/result",
     ]
+
+
+def test_controller_route_handler_set_on_instance_is_registered() -> None:
+    class MyController(Controller):
+        path = "/"
+
+        def __init__(self) -> None:
+            super().__init__()
+
+            @get("/instance")
+            async def instance(_: Any) -> None: ...
+
+            self.instance = instance
+
+        @get("/defined")
+        async def defined(self) -> None: ...
+
+    assert [handler.handler_name for handler in MyController().get_route_handlers()] == ["defined", "instance"]

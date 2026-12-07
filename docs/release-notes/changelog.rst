@@ -8,6 +8,7 @@
 
     .. change:: Keep the definition order of the route handlers of a ``Controller``
         :type: bugfix
+        :breaking:
         :issue: 3130
 
         :meth:`Controller.get_route_handlers() <litestar.controller.Controller.get_route_handlers>`
@@ -15,7 +16,9 @@
         handlers inherited from a base class first, instead of sorting them
         alphabetically by name. The paths of a controller are therefore listed in
         definition order in the OpenAPI schema, as they already are for route handlers
-        registered on a router or the application.
+        registered on a router or the application. An overridden handler keeps the
+        position of the handler it overrides. Generated schemas and the output of
+        ``litestar routes`` change order accordingly; routing is not affected.
 
     .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
         :type: misc
