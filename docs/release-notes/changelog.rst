@@ -14,8 +14,9 @@
         of strings, such as ``-> Literal["enabled", "disabled"]``, was inferred to have
         the ``application/json`` media type, while the returned string was sent as is,
         resulting in an invalid JSON response. Such a handler is now treated like one
-        annotated with ``-> str`` and its media type is inferred as ``text/plain``. An
-        explicitly set ``media_type`` is not affected.
+        annotated with ``-> str`` and its media type is inferred as ``text/plain``, in the
+        response and in the OpenAPI schema. An explicitly set ``media_type`` is not
+        affected.
 
     .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
         :type: misc
