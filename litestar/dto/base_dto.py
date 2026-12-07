@@ -57,6 +57,10 @@ class AbstractDTO(Generic[T]):
     """:func:`getattr` like callable to access attributes on the data source"""
 
     __schema_name__: ClassVar[None | str] = None
+    _is_anonymous: ClassVar[bool]
+    """Set on the class a subscription creates, ``DataclassDTO[Model]``, which has no name of its own. Read it from
+    the class's own ``__dict__``: a subclass declared with a class statement inherits the value but is named.
+    """
 
     def __init__(self, asgi_connection: ASGIConnection) -> None:
         """Create an AbstractDTOFactory type.
@@ -85,7 +89,12 @@ class AbstractDTO(Generic[T]):
                 return cls
             config = cls.config if hasattr(cls, "config") else DTOConfig()
 
-        cls_dict: dict[str, Any] = {"config": config, "_type_backend_map": {}, "_handler_backend_map": {}}
+        cls_dict: dict[str, Any] = {
+            "config": config,
+            "_type_backend_map": {},
+            "_handler_backend_map": {},
+            "_is_anonymous": True,
+        }
         if not field_definition.is_type_var:
             cls_dict.update(model_type=field_definition.annotation)
 
