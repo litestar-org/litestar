@@ -8,6 +8,7 @@
 
     .. change:: Add a ``--format`` option to the ``litestar routes`` command
         :type: feature
+        :pr: 5348
         :issue: 4417
 
         The ``litestar routes`` CLI command accepts a new ``--format`` option. With
