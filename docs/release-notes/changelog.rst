@@ -13,8 +13,9 @@
         The ``litestar routes`` CLI command accepts a new ``--format`` option. With
         ``--format json`` the routes are printed as a JSON array with one object per
         route path and handler, containing the keys ``path``, ``methods``, ``handler``
-        and ``type`` (``http``, ``websocket`` or ``asgi``), which can be consumed by
-        other tools. The default, ``--format tree``, is the existing output.
+        (the name of the handler function), ``name`` (the name given to the handler, or
+        ``null``) and ``type`` (``http``, ``websocket`` or ``asgi``), which can be
+        consumed by other tools. The default, ``--format tree``, is the existing output.
 
     .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
         :type: misc

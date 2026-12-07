@@ -40,7 +40,6 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from litestar import Litestar
-    from litestar.handlers import BaseRouteHandler
 
 
 @contextmanager
@@ -383,10 +382,6 @@ def routes_command(
         console.print(_RouteTree(sorted_routes))
 
 
-def _get_handler_name(handler: BaseRouteHandler) -> str:
-    return handler.name or handler.handler_name
-
-
 def _routes_to_json(routes: list[HTTPRoute | ASGIRoute | WebSocketRoute]) -> str:
     result: list[dict[str, Any]] = []
     for route in routes:
@@ -395,7 +390,8 @@ def _routes_to_json(routes: list[HTTPRoute | ASGIRoute | WebSocketRoute]) -> str
                 {
                     "path": route.path,
                     "methods": sorted(handler.http_methods),
-                    "handler": _get_handler_name(handler),
+                    "handler": handler.handler_name,
+                    "name": handler.name,
                     "type": "http",
                 }
                 for handler in dict.fromkeys(route.route_handlers)
@@ -405,7 +401,8 @@ def _routes_to_json(routes: list[HTTPRoute | ASGIRoute | WebSocketRoute]) -> str
                 {
                     "path": route.path,
                     "methods": [],
-                    "handler": _get_handler_name(route.route_handler),
+                    "handler": route.route_handler.handler_name,
+                    "name": route.route_handler.name,
                     "type": "websocket" if isinstance(route, WebSocketRoute) else "asgi",
                 }
             )
@@ -429,7 +426,7 @@ class _RouteTree(Tree):
 
     def _handle_asgi_like_route(self, route: ASGIRoute | WebSocketRoute, route_type: str) -> None:
         branch = self.add(f"[green]{route.path}[/green] ({route_type})")
-        branch.add(f"[blue]{_get_handler_name(route.route_handler)}[/blue]")
+        branch.add(f"[blue]{route.route_handler.name or route.route_handler.handler_name}[/blue]")
 
     def _handle_asgi_route(self, route: ASGIRoute) -> None:
         self._handle_asgi_like_route(route, route_type="ASGI")
@@ -441,7 +438,7 @@ class _RouteTree(Tree):
         branch = self.add(f"[green]{route.path}[/green] (HTTP)")
         for handler in route.route_handlers:
             handler_info = [
-                f"[blue]{_get_handler_name(handler)}[/blue]",
+                f"[blue]{handler.name or handler.handler_name}[/blue]",
             ]
 
             if inspect.iscoroutinefunction(unwrap_partial(handler.fn)):

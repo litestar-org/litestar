@@ -661,12 +661,12 @@ def test_routes_command_format_json(runner: CliRunner, create_app_file: CreateAp
 
     assert result.exception is None
     assert json.loads(result.output) == [
-        {"path": "/", "methods": ["GET"], "handler": "root", "type": "http"},
-        {"path": "/", "methods": ["OPTIONS"], "handler": "options_handler", "type": "http"},
-        {"path": "/asgi", "methods": [], "handler": "asgi_handler", "type": "asgi"},
-        {"path": "/multi", "methods": ["GET", "POST"], "handler": "multi", "type": "http"},
-        {"path": "/multi", "methods": ["OPTIONS"], "handler": "options_handler", "type": "http"},
-        {"path": "/ws", "methods": [], "handler": "ws_handler", "type": "websocket"},
+        {"path": "/", "methods": ["GET"], "handler": "hello_world", "name": "root", "type": "http"},
+        {"path": "/", "methods": ["OPTIONS"], "handler": "options_handler", "name": None, "type": "http"},
+        {"path": "/asgi", "methods": [], "handler": "asgi_handler", "name": None, "type": "asgi"},
+        {"path": "/multi", "methods": ["GET", "POST"], "handler": "multi", "name": None, "type": "http"},
+        {"path": "/multi", "methods": ["OPTIONS"], "handler": "options_handler", "name": None, "type": "http"},
+        {"path": "/ws", "methods": [], "handler": "ws_handler", "name": None, "type": "websocket"},
     ]
 
 
