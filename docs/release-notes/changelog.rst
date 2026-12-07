@@ -8,6 +8,7 @@
 
     .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
         :type: misc
+        :pr: 5330
         :issue: 3379
 
         The ``repr`` of :class:`~litestar.params.KwargDefinition` and its subclasses, such
