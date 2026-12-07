@@ -1,9 +1,23 @@
 Basic Use
 =========
 
-Here we demonstrate how to declare DTO types to your route handlers. For demonstration purposes, we assume that we
-are working with a data model ``User``, and already have two DTO types created in our application, ``UserDTO``, and
-``UserReturnDTO``.
+A DTO controls how the data of a request becomes the model that a route handler receives, and how the model that the
+handler returns becomes the response: which fields are accepted from and sent to the client, and under which names. A
+DTO type is attached to a route handler with the ``dto`` parameter, for the data it receives, and the ``return_dto``
+parameter, for the data it returns.
+
+This page shows where existing DTO types are declared. Creating and configuring them is covered in
+:doc:`/usage/dto/1-abstract-dto`, and the :doc:`/tutorials/dto-tutorial/index` introduces DTOs step by step.
+
+The examples on this page import from the following ``models.py`` module, which defines a ``User`` data model and two
+DTO types for it, ``UserDTO`` and ``UserReturnDTO``:
+
+.. literalinclude:: /examples/data_transfer_objects/models.py
+    :caption: ``models.py``
+    :language: python
+
+Both are created by narrowing :class:`DataclassDTO <litestar.dto.dataclass_dto.DataclassDTO>` with the ``User`` model.
+Neither is configured, as this page is only about where DTO types are declared.
 
 DTO layer parameters
 ~~~~~~~~~~~~~~~~~~~~
