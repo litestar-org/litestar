@@ -258,8 +258,14 @@ def test_generic_controller_ambiguous_or_unresolvable_type_var_is_not_inferred()
     class UnsubscriptedController(_GenericController[_Box]):
         path = "/unsubscripted"
 
-    assert T not in cast("dict[Any, Any]", LeafController().signature_namespace)
-    assert T not in cast("dict[Any, Any]", ForwardRefController().signature_namespace)
+    class NestedForwardRefController(_GenericController[list["_Item"]]):
+        path = "/nested-forward-ref"
+
+    class RedeclaredController(_GenericController[_Other], Generic[T]):
+        path = "/redeclared"
+
+    for controller in (LeafController, ForwardRefController, NestedForwardRefController, RedeclaredController):
+        assert T not in cast("dict[Any, Any]", controller().signature_namespace)
 
     with create_test_client([LeafController, ForwardRefController, UnsubscriptedController]) as client:
         assert client.post("/reused", json={"count": 1}).status_code == HTTP_201_CREATED

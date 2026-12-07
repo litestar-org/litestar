@@ -42,9 +42,13 @@ if TYPE_CHECKING:
     from litestar.types.empty import EmptyType
 
 
+def _has_forward_ref(arg: Any) -> bool:
+    return isinstance(arg, (str, ForwardRef)) or any(_has_forward_ref(inner) for inner in get_args(arg))
+
+
 def _get_type_var_map(controller: type) -> dict[Any, Any]:
     type_var_map: dict[Any, Any] = {}
-    ambiguous: set[Any] = set()
+    ambiguous: set[Any] = set(getattr(controller, "__parameters__", ()))
 
     def collect(cls: type, bindings: dict[Any, Any]) -> None:
         for base in cls.__dict__.get("__orig_bases__", cls.__bases__):
@@ -58,8 +62,11 @@ def _get_type_var_map(controller: type) -> dict[Any, Any]:
                         arg = bindings.get(arg, arg)
                     elif get_origin(arg) is not None and (arg_parameters := getattr(arg, "__parameters__", ())):
                         arg = arg[tuple(bindings.get(p, p) for p in arg_parameters)]
-                    if not isinstance(arg, (TypeVar, str, ForwardRef)) and not getattr(arg, "__parameters__", ()):
+                    if not (
+                        isinstance(arg, TypeVar) or _has_forward_ref(arg) or bool(getattr(arg, "__parameters__", ()))
+                    ):
                         base_bindings[parameter] = arg
+            ambiguous.update(parameter for parameter in parameters if parameter not in base_bindings)
             for type_var, arg in base_bindings.items():
                 if type_var_map.setdefault(type_var, arg) != arg:
                     ambiguous.add(type_var)
