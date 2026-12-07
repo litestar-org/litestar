@@ -1614,6 +1614,17 @@ name raises on startup.</p>
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5284">https://github.com/litestar-org/litestar/pull/5284</a></span></p>
 </div>
 </dd>
+<dt>Channels: Keep delivering events after a backend error<a class="headerlink reference internal" href="#3.0.0-channels: keep delivering events after a backend error" id="3.0.0-channels: keep delivering events after a backend error">#</a></dt><dd><div class="changelog-change docutils container">
+<p>If streaming events from the backend raised, for example because the connection
+to Redis was lost, the <a class="reference internal" href="../reference/channels/plugin.html#litestar.channels.plugin.ChannelsPlugin" title="litestar.channels.plugin.ChannelsPlugin"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelsPlugin</span></code></a> stopped
+delivering events to its subscribers for good and raised the error again on
+shutdown. The error is now logged and the stream is started again after one
+second, so the Redis backends deliver events again once Redis is reachable. The
+delay can be set with the new <code class="docutils literal notranslate"><span class="pre">backend_retry_delay</span></code> argument of the plugin.
+The PostgreSQL backends do not reconnect their listener connection.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5283">https://github.com/litestar-org/litestar/pull/5283</a></span></p>
+</div>
+</dd>
 <dt>Run dependencies and <code class="docutils literal notranslate"><span class="pre">before_request</span></code> hooks before serving a cached response<a class="headerlink reference internal" href="#3.0.0-run dependencies and" id="3.0.0-run dependencies and">#</a></dt><dd><div class="changelog-change docutils container">
 <p>Fix a bug where a cached response was served before <code class="docutils literal notranslate"><span class="pre">before_request</span></code> hooks,
 parameter parsing and dependencies ran, so access checks done there were
