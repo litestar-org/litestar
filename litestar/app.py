@@ -21,7 +21,7 @@ from uuid import UUID
 
 from litestar._asgi import ASGIRouter
 from litestar._asgi.utils import get_route_handlers, run_asgi_lifespan, wrap_in_exception_handler
-from litestar._layers.utils import narrow_dependencies
+from litestar._layers.utils import narrow_dependencies, narrow_response_cookies, narrow_response_headers
 from litestar._openapi.plugin import OpenAPIPlugin
 from litestar._openapi.schema_generation import openapi_schema_plugins
 from litestar.config.allowed_hosts import AllowedHostsConfig
@@ -389,8 +389,8 @@ class Litestar(Router):
             request_max_body_size=request_max_body_size,
             response_cache_config=response_cache_config or ResponseCacheConfig(),
             response_class=response_class,
-            response_cookies=response_cookies or [],
-            response_headers=response_headers or [],
+            response_cookies=list(narrow_response_cookies(response_cookies)),
+            response_headers=list(narrow_response_headers(response_headers)),
             return_dto=return_dto,
             route_handlers=list(route_handlers) if route_handlers is not None else [],
             security=list(security or []),

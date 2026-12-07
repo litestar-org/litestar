@@ -16,7 +16,7 @@ from pytest_mock import MockerFixture
 from litestar import Litestar, MediaType, Request, Response, get
 from litestar.config.app import AppConfig, ExperimentalFeatures
 from litestar.config.response_cache import ResponseCacheConfig
-from litestar.datastructures import MutableScopeHeaders, State
+from litestar.datastructures import Cookie, MutableScopeHeaders, ResponseHeader, State
 from litestar.di import NamedDependency, Provider
 from litestar.di.exceptions import DivergenceError, DivergenceWarning
 from litestar.events.emitter import SimpleEventEmitter
@@ -173,6 +173,45 @@ def test_set_state() -> None:
 
     app = Litestar(state=State({"a": "b", "c": "d"}), on_app_init=[modify_state_in_hook])
     assert app.state._state == {"a": "b", "c": "D", "e": "f"}
+
+
+@pytest.mark.parametrize(
+    "response_headers, response_cookies",
+    [
+        (None, None),
+        ([ResponseHeader(name="a", value="1")], [Cookie(key="a", value="1")]),
+        ((ResponseHeader(name="a", value="1"),), (Cookie(key="a", value="1"),)),
+        ({"a": "1"}, {"a": "1"}),
+    ],
+    ids=["none", "list", "tuple", "mapping"],
+)
+def test_on_app_init_mutates_response_headers_and_cookies(response_headers: Any, response_cookies: Any) -> None:
+    def add_header_and_cookie(app_config: AppConfig) -> AppConfig:
+        assert type(app_config.response_headers) is list
+        assert type(app_config.response_cookies) is list
+        app_config.response_headers.extend([ResponseHeader(name="b", value="2")])
+        app_config.response_cookies.append(Cookie(key="b", value="2"))
+        return app_config
+
+    @get("/")
+    def handler() -> None:
+        return None
+
+    with create_test_client(
+        [handler],
+        response_headers=response_headers,
+        response_cookies=response_cookies,
+        on_app_init=[add_header_and_cookie],
+    ) as client:
+        response = client.get("/")
+
+    assert response.headers["b"] == "2"
+    assert response.cookies["b"] == "2"
+    if response_headers is not None:
+        assert response.headers["a"] == "1"
+        assert response.cookies["a"] == "1"
+        assert len(response_headers) == 1
+        assert len(response_cookies) == 1
 
 
 async def test_dont_override_initial_state(create_scope: Callable[..., Scope]) -> None:
