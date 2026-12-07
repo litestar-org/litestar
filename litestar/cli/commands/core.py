@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import json
 import multiprocessing
 import os
 import subprocess
@@ -39,6 +40,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from litestar import Litestar
+    from litestar.handlers import BaseRouteHandler
 
 
 @contextmanager
@@ -355,7 +357,17 @@ def run_command(
 @click.command(name="routes")
 @click.option("--schema", help="Include schema routes", is_flag=True, default=False, type=click.BOOL)
 @click.option("--exclude", help="routes to exclude via regex", type=str, is_flag=False, multiple=True)
-def routes_command(app: Litestar, exclude: tuple[str, ...], schema: bool) -> None:  # pragma: no cover
+@click.option(
+    "--format",
+    "output_format",
+    help="Output format",
+    type=click.Choice(["tree", "json"]),
+    default="tree",
+    show_default=True,
+)
+def routes_command(
+    app: Litestar, exclude: tuple[str, ...], schema: bool, output_format: str
+) -> None:  # pragma: no cover
     """Display information about the application's routes."""
 
     sorted_routes = sorted(app.routes, key=lambda r: r.path)
@@ -365,7 +377,39 @@ def routes_command(app: Litestar, exclude: tuple[str, ...], schema: bool) -> Non
     if exclude is not None:
         sorted_routes = remove_routes_with_patterns(sorted_routes, exclude)
 
-    console.print(_RouteTree(sorted_routes))
+    if output_format == "json":
+        click.echo(_routes_to_json(sorted_routes))
+    else:
+        console.print(_RouteTree(sorted_routes))
+
+
+def _get_handler_name(handler: BaseRouteHandler) -> str:
+    return handler.name or handler.handler_name
+
+
+def _routes_to_json(routes: list[HTTPRoute | ASGIRoute | WebSocketRoute]) -> str:
+    result: list[dict[str, Any]] = []
+    for route in routes:
+        if isinstance(route, HTTPRoute):
+            result.extend(
+                {
+                    "path": route.path,
+                    "methods": sorted(handler.http_methods),
+                    "handler": _get_handler_name(handler),
+                    "type": "http",
+                }
+                for handler in dict.fromkeys(route.route_handlers)
+            )
+        else:
+            result.append(
+                {
+                    "path": route.path,
+                    "methods": [],
+                    "handler": _get_handler_name(route.route_handler),
+                    "type": "websocket" if isinstance(route, WebSocketRoute) else "asgi",
+                }
+            )
+    return json.dumps(result, indent=2)
 
 
 class _RouteTree(Tree):
@@ -385,7 +429,7 @@ class _RouteTree(Tree):
 
     def _handle_asgi_like_route(self, route: ASGIRoute | WebSocketRoute, route_type: str) -> None:
         branch = self.add(f"[green]{route.path}[/green] ({route_type})")
-        branch.add(f"[blue]{route.route_handler.name or route.route_handler.handler_name}[/blue]")
+        branch.add(f"[blue]{_get_handler_name(route.route_handler)}[/blue]")
 
     def _handle_asgi_route(self, route: ASGIRoute) -> None:
         self._handle_asgi_like_route(route, route_type="ASGI")
@@ -397,7 +441,7 @@ class _RouteTree(Tree):
         branch = self.add(f"[green]{route.path}[/green] (HTTP)")
         for handler in route.route_handlers:
             handler_info = [
-                f"[blue]{handler.name or handler.handler_name}[/blue]",
+                f"[blue]{_get_handler_name(handler)}[/blue]",
             ]
 
             if inspect.iscoroutinefunction(unwrap_partial(handler.fn)):

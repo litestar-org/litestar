@@ -1,6 +1,7 @@
 # pyright: reportUnnecessaryTypeIgnoreComment=false
 
 import io
+import json
 import os
 import re
 import sys
@@ -623,6 +624,83 @@ def test_routes_command_options(
         assert root_dir not in exclude_pattern_list
 
     assert expected_result_routes_count == len(result_routes)
+
+
+APP_FILE_CONTENT_ROUTES_FORMAT = """
+from litestar import Litestar, WebSocket, asgi, get, route, websocket
+from litestar.types import Receive, Scope, Send
+
+
+@get("/", name="root", sync_to_thread=False)
+def hello_world() -> str:
+    return ""
+
+
+@route("/multi", http_method=["POST", "GET"])
+async def multi() -> str:
+    return ""
+
+
+@websocket("/ws")
+async def ws_handler(socket: WebSocket) -> None: ...
+
+
+@asgi("/asgi")
+async def asgi_handler(scope: Scope, receive: Receive, send: Send) -> None: ...
+
+
+app = Litestar(route_handlers=[hello_world, multi, ws_handler, asgi_handler])
+"""
+
+
+@pytest.mark.xdist_group("cli_autodiscovery")
+def test_routes_command_format_json(runner: CliRunner, create_app_file: CreateAppFileFixture) -> None:
+    create_app_file("app.py", content=APP_FILE_CONTENT_ROUTES_FORMAT)
+
+    result = runner.invoke(cli_command, "routes --format json")
+
+    assert result.exception is None
+    assert json.loads(result.output) == [
+        {"path": "/", "methods": ["GET"], "handler": "root", "type": "http"},
+        {"path": "/", "methods": ["OPTIONS"], "handler": "options_handler", "type": "http"},
+        {"path": "/asgi", "methods": [], "handler": "asgi_handler", "type": "asgi"},
+        {"path": "/multi", "methods": ["GET", "POST"], "handler": "multi", "type": "http"},
+        {"path": "/multi", "methods": ["OPTIONS"], "handler": "options_handler", "type": "http"},
+        {"path": "/ws", "methods": [], "handler": "ws_handler", "type": "websocket"},
+    ]
+
+
+@pytest.mark.parametrize(
+    "options, expected_paths",
+    [
+        ("", {"/", "/foo", "/schema/all/foo/bar/schema"}),
+        ("--exclude=/foo --exclude=/schema/.*", {"/"}),
+        ("--schema --exclude=/api-docs/.+", {"/", "/foo", "/schema/all/foo/bar/schema", "/api-docs"}),
+    ],
+)
+@pytest.mark.xdist_group("cli_autodiscovery")
+def test_routes_command_format_json_options(
+    runner: CliRunner, create_app_file: CreateAppFileFixture, options: str, expected_paths: set[str]
+) -> None:
+    create_app_file("app.py", content=APP_FILE_CONTENT_ROUTES_EXAMPLE)
+
+    result = runner.invoke(cli_command, f"routes --format json {options}")
+
+    assert result.exception is None
+    assert {route["path"] for route in json.loads(result.output)} == expected_paths
+
+
+@pytest.mark.xdist_group("cli_autodiscovery")
+def test_routes_command_format_tree_is_default(runner: CliRunner, create_app_file: CreateAppFileFixture) -> None:
+    create_app_file("app.py", content=APP_FILE_CONTENT_ROUTES_FORMAT)
+
+    default_result = runner.invoke(cli_command, "routes")
+    tree_result = runner.invoke(cli_command, "routes --format tree")
+
+    assert tree_result.exception is None
+    assert "/ws (WS)" in tree_result.output
+    assert "root sync GET" in tree_result.output
+    assert tree_result.output == default_result.output
 
 
 def test_remove_default_schema_routes() -> None:
