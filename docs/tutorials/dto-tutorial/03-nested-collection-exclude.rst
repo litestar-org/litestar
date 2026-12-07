@@ -15,8 +15,8 @@ The index is the position of a type parameter, not of an item in the collection:
 ``"children.0.email"`` excludes ``email`` from every item of ``children``.
 
 A union is a generic type as well, so a collection of a union needs a second index, selecting the member of the
-union. For ``children: list[Person | None]``, ``email`` is excluded with ``"children.0.0.email"``, and for
-``pets: list[Dog | Cat]``, ``"pets.0.0.name"`` refers to ``Dog.name`` and ``"pets.0.1.name"`` to ``Cat.name``.
+union in the order they are declared. For ``pets: list[Dog | Cat]``, ``"pets.0.0.name"`` refers to ``Dog.name`` and
+``"pets.0.1.name"`` to ``Cat.name``. The same paths are used by ``include`` and ``rename_fields``.
 
 .. note::
 
