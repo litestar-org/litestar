@@ -6,9 +6,9 @@ import functools
 from functools import partial
 from typing import TYPE_CHECKING, Any, NoReturn, cast
 
-from litestar._layers.utils import narrow_dependencies
+from litestar._layers.utils import narrow_dependencies, narrow_parameters, warn_parameters_mapping
 from litestar.dto._applicability import read_dto_declaration, resolve_data_backend, resolve_return_backend
-from litestar.exceptions import LitestarException
+from litestar.exceptions import ImproperlyConfiguredException, LitestarException
 from litestar.middleware.constraints import check_middleware_constraints
 from litestar.serialization import default_deserializer, default_serializer
 from litestar.types import (
@@ -17,11 +17,10 @@ from litestar.types import (
     ExceptionHandlersMap,
     Guard,
     Middleware,
-    ParametersMap,
+    Parameters,
     TypeDecodersSequence,
     TypeEncodersMap,
 )
-from litestar.typing import FieldDefinition
 from litestar.utils import ensure_async_callable, get_name, join_paths, normalize_path
 from litestar.utils.deprecation import deprecated
 from litestar.utils.empty import value_or_default
@@ -44,6 +43,7 @@ if TYPE_CHECKING:
     from litestar.types import AsyncAnyCallable, Scope
     from litestar.types.callable_types import AnyCallable, AsyncGuard
     from litestar.types.empty import EmptyType
+    from litestar.typing import FieldDefinition
 
 __all__ = ("BaseRouteHandler",)
 
@@ -61,7 +61,6 @@ class BaseRouteHandler:
         "_inherited_dto",
         "_inherited_return_dto",
         "_injection_setup",
-        "_parameter_field_definitions",
         "_parsed_data_field",
         "_parsed_fn_signature",
         "_parsed_return_field",
@@ -111,7 +110,7 @@ class BaseRouteHandler:
         return_dto: type[AbstractDTO] | None | EmptyType = Empty,
         signature_namespace: Mapping[str, Any] | None = None,
         signature_types: Sequence[Any] | None = None,
-        parameters: ParametersMap | None = None,
+        parameters: Parameters | None = None,
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
         **kwargs: Any,
@@ -142,13 +141,13 @@ class BaseRouteHandler:
                 These types will be added to the signature namespace using their ``__name__`` attribute.
             type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec hook for deserialization.
             type_encoders: A mapping of types to callables that transform them into types supported for serialization.
-            parameters: A mapping of :func:`Parameter <.params.ParameterKwarg>` definitions
+            parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
+                A mapping of them is deprecated.
             **kwargs: Any additional kwarg - will be set in the opt dictionary.
         """
         self._parsed_fn_signature: ParsedSignature | EmptyType = Empty
         self._parsed_return_field: FieldDefinition | EmptyType = Empty
         self._parsed_data_field: FieldDefinition | None = None
-        self._parameter_field_definitions: dict[str, FieldDefinition] | EmptyType = Empty
         self._dto_data_backend = None
         self._dto_return_backend = None
 
@@ -172,7 +171,8 @@ class BaseRouteHandler:
             {normalize_path(p) for p in path} if path and isinstance(path, list) else {normalize_path(path or "/")}  # type: ignore[arg-type]
         )
         self.fn = fn
-        self.parameters = parameters or {}
+        warn_parameters_mapping(parameters)
+        self.parameters = narrow_parameters(parameters)
 
     def _get_merge_opts(self, others: tuple[Router, ...]) -> dict[str, Any]:
         """Get kwargs for .merge.
@@ -211,6 +211,7 @@ class BaseRouteHandler:
             "name": self.name,
             "path": [join_paths([path, p]) for p in self.paths],
         }
+        parameters = [self.parameters]
 
         inherited_dto = self._inherited_dto
         inherited_return_dto = self._inherited_return_dto
@@ -223,10 +224,9 @@ class BaseRouteHandler:
             merge_opts["middleware"] = (*other.middleware, *merge_opts.get("middleware", ()))
             merge_opts["opt"] = {**other.opt, **merge_opts.get("opt", {})}
             merge_opts["type_decoders"] = (*merge_opts.get("type_decoders", ()), *other.type_decoders)
-            merge_opts["type_encoders"] = {**merge_opts.get("type_encoders", {}), **other.type_encoders}
-            merge_opts["parameters"] = {**merge_opts.get("parameters", {}), **other.parameters}
+            merge_opts["type_encoders"] = {**other.type_encoders, **merge_opts.get("type_encoders", {})}
             merge_opts["signature_namespace"] = merge_signature_namespaces(
-                merge_opts.get("signature_namespace", {}), other.signature_namespace
+                dict(other.signature_namespace), merge_opts.get("signature_namespace", {})
             )
 
             # '.dto' on the router is the dto config value supplied by the users,
@@ -236,7 +236,15 @@ class BaseRouteHandler:
                 other = cast("Router", other)  # mypy cannot narrow with the 'is not self' check
                 inherited_dto = value_or_default(inherited_dto, other.dto)
                 inherited_return_dto = value_or_default(inherited_return_dto, other.return_dto)
+                try:
+                    parameters.append(narrow_parameters(other.parameters))
+                except ImproperlyConfiguredException as exc:
+                    raise ImproperlyConfiguredException(
+                        f"{exc.detail}, on the layer with the path {other.path!r}"
+                    ) from exc
 
+        # from the outermost layer inwards: a parameter stays replaced when a closer layer replaces its replacement
+        merge_opts["parameters"] = functools.reduce(lambda outer, layer: layer.over(outer), reversed(parameters))
         merge_opts["dto"] = self._dto
         merge_opts["return_dto"] = self._return_dto
         merge_opts["inherited_dto"] = inherited_dto
@@ -355,13 +363,15 @@ class BaseRouteHandler:
 
     @property
     def parameter_field_definitions(self) -> dict[str, FieldDefinition]:
-        """Return all parameters declared above the handler."""
-        if self._parameter_field_definitions is Empty:
-            self._parameter_field_definitions = {
-                key: FieldDefinition.from_kwarg(name=key, annotation=parameter.annotation, kwarg_definition=parameter)
-                for key, parameter in self.parameters.items()
-            }
-        return self._parameter_field_definitions
+        """Return all parameters declared above the handler.
+
+        One given in a mapping is keyed by its key in it, one given in a sequence by the
+        :attr:`~litestar.di.RequestParameter.key` of the request parameter it declares.
+        """
+        return {
+            key: parameter.field_definition
+            for key, parameter in (*self.parameters.keyed.items(), *self.parameters.named.items())
+        }
 
     @deprecated("3.0", removal_in="4.0", alternative=".guards attribute")
     def resolve_guards(self) -> tuple[Guard, ...]:
@@ -449,7 +459,7 @@ class BaseRouteHandler:
         and seeded with ``seeds``.
         """
         request_ctx = cast("DIContext", ScopeState.from_scope(connection.scope).dependency_context)
-        return self._injection_setup.handler_context.create(request_ctx, seeds)
+        return self._injection_setup.handler_context.create(request_ctx, seeds, allow_lazy_seeds=True)
 
     async def authorize_connection(self, connection: ASGIConnection) -> None:
         """Ensure the connection is authorized by running all the route guards in scope."""

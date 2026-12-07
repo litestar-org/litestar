@@ -1,4 +1,6 @@
+import pickle
 from collections.abc import Generator
+from copy import deepcopy
 from typing import Annotated, Any, Optional
 
 import pytest
@@ -325,3 +327,17 @@ def test_not_included_in_schema_param_with_default_value() -> None:
         response = client.get("/")
         assert response.status_code == HTTP_200_OK
         assert response.text == "b"
+
+
+def test_marker_deep_copied_and_pickled_after_use() -> None:
+    marker = QueryParameter(min_length=1)
+
+    @get(path="/")
+    def handler(param: Annotated[str, marker]) -> str:
+        return param
+
+    with create_test_client(handler) as client:
+        assert client.get("/?param=a").status_code == HTTP_200_OK
+
+    assert deepcopy(marker) == marker
+    assert pickle.loads(pickle.dumps(marker)) == marker

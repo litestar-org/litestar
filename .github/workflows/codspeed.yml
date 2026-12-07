@@ -61,7 +61,7 @@ jobs:
         run: uv sync --no-group docs --no-group linting
 
       - name: Run benchmarks
-        uses: CodSpeedHQ/action@v5.6.3
+        uses: CodSpeedHQ/action@v5.8.0
         with:
           mode: walltime
           run: uv run --no-sync pytest tests/benchmarks --codspeed -n 0
