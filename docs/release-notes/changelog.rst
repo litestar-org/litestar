@@ -8,6 +8,7 @@
 
     .. change:: Fix ``AppConfig.request_max_body_size`` having no default
         :type: bugfix
+        :pr: 5344
         :issue: 4296
 
         Fix a bug where an application created with
