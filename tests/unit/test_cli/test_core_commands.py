@@ -442,6 +442,7 @@ def test_run_command_debug_with_app_instance(
     app_file: Path, runner: CliRunner, monkeypatch: MonkeyPatch, mock_uvicorn_run: MagicMock
 ) -> None:
     monkeypatch.delenv("LITESTAR_DEBUG", raising=False)
+    monkeypatch.setattr(cli_command, "_prepare_done", False)
 
     result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run", "--debug"])
 
