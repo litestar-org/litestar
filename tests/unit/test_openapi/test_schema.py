@@ -1212,3 +1212,9 @@ def test_ipaddress_formats_match_served_values() -> None:
         "network_v6": {"type": "string", "format": "ipv6-cidr"},
     }
     assert document["paths"]["/param"]["get"]["parameters"][0]["schema"] == {"type": "string", "format": "ipv4-cidr"}
+
+
+def test_schema_dynamic_ref_and_anchor() -> None:
+    schema = Schema(dynamic_anchor="node", properties={"child": Schema(dynamic_ref="#node")})
+
+    assert schema.to_schema() == {"$dynamicAnchor": "node", "properties": {"child": {"$dynamicRef": "#node"}}}

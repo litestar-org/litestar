@@ -6,6 +6,15 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: OpenAPI: Add ``$dynamicRef`` and ``$dynamicAnchor`` to ``Schema``
+        :type: feature
+        :pr: 5331
+        :issue: 4789
+
+        Add the ``dynamic_ref`` and ``dynamic_anchor`` fields to
+        :class:`~litestar.openapi.spec.schema.Schema`, for the ``$dynamicRef`` and
+        ``$dynamicAnchor`` keywords of JSON Schema 2020-12.
+
     .. change:: OpenAPI: Generate model schemas with pydantic and msgspec
         :type: feature
         :breaking:
