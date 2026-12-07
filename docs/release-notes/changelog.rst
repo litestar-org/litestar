@@ -23,6 +23,9 @@
         silently replaced the response generated for that status code. Use an integer
         for a single status code.
 
+        The ``responses`` parameter and attribute are now typed as a read-only mapping
+        that only guarantees iteration and ``items()``.
+
     .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
         :type: misc
         :pr: 5330
