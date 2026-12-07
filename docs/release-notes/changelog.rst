@@ -6,6 +6,17 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Infer the types of generic controllers
+        :type: feature
+        :issue: 1311
+
+        A subclass of a generic :class:`~litestar.controller.Controller`, such as
+        ``class UserController(BaseController[User])``, now resolves the type variables
+        in the annotations of the inherited route handlers to the types the base class
+        is parametrised with. Previously they were treated as :data:`~typing.Any` unless
+        they were mapped by hand in the controller's ``signature_namespace``, which
+        still takes precedence.
+
     .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
         :type: misc
         :pr: 5330

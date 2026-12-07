@@ -183,6 +183,58 @@ defined for the route handlers declared on it. Thus, in the above example, ``cre
 
 .. note:: If you do not declare a ``path`` class variable on the controller, it will default to the root path of ``"/"``.
 
+Generic controllers
+^^^^^^^^^^^^^^^^^^^
+
+A controller can be generic, which allows to declare route handlers once on a base class and reuse them for
+different types. The type variables used in the annotations of the route handlers are replaced with the types the
+base class is parametrised with, for validation as well as for the OpenAPI schema:
+
+.. code-block:: python
+    :caption: A generic :class:`~.controller.Controller`
+
+    from dataclasses import dataclass
+    from typing import Generic, TypeVar
+
+    from litestar import Controller, Litestar, post
+    from litestar.params import JSONBody
+
+    T = TypeVar("T")
+
+
+    @dataclass
+    class User:
+        name: str
+
+
+    @dataclass
+    class Order:
+        item: str
+
+
+    class CreateController(Controller, Generic[T]):
+        @post()
+        async def create(self, data: JSONBody[T]) -> T:
+            return data
+
+
+    class UserController(CreateController[User]):
+        path = "/users"
+
+
+    class OrderController(CreateController[Order]):
+        path = "/orders"
+
+
+    app = Litestar([UserController, OrderController])
+
+A type variable that is not bound to a type by any class in the hierarchy is treated like its bound or constraints,
+or :data:`~typing.Any` if it has neither. To set or override the type for a type variable explicitly, map the type
+variable to the type in the controller's ``signature_namespace``, for example ``signature_namespace = {T: User}``.
+
+.. note:: Only the annotations of the route handlers are resolved this way. Values set on the controller, such as
+    ``dto`` and ``return_dto``, are not: ``return_dto = DataclassDTO[T]`` is not supported on a generic controller.
+
 Registering components multiple times
 --------------------------------------
 

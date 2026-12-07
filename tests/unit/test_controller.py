@@ -1,4 +1,5 @@
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Generic, TypeVar
 
 import msgspec
 import pytest
@@ -17,8 +18,8 @@ from litestar import (
 )
 from litestar.connection import WebSocket
 from litestar.exceptions import ImproperlyConfiguredException
-from litestar.params import FromPath
-from litestar.status_codes import HTTP_200_OK, HTTP_201_CREATED, HTTP_204_NO_CONTENT
+from litestar.params import FromPath, JSONBody
+from litestar.status_codes import HTTP_200_OK, HTTP_201_CREATED, HTTP_204_NO_CONTENT, HTTP_400_BAD_REQUEST
 from litestar.testing import create_test_client
 from litestar.types import HTTPHandlerDecorator
 from tests.models import DataclassPerson, DataclassPersonFactory
@@ -125,3 +126,131 @@ def test_controller_subclassing() -> None:
         response = client.get("/bar/123")
         assert response.status_code == 200
         assert response.text == "BarController 123"
+
+
+T = TypeVar("T")
+U = TypeVar("U")
+
+
+@dataclass
+class _Item:
+    name: str
+
+
+@dataclass
+class _Other:
+    count: int
+
+
+class _GenericController(Controller, Generic[T]):
+    @post()
+    async def create(self, data: JSONBody[T]) -> T:
+        return data
+
+
+class _MidController(_GenericController[T]):
+    pass
+
+
+class _ListController(_GenericController[list[U]], Generic[U]):
+    pass
+
+
+class _PairController(Controller, Generic[T, U]):
+    @post()
+    async def create(self, data: JSONBody[T]) -> U:
+        return data  # type: ignore[return-value]
+
+
+def _post_schemas(schema: dict[str, Any], path: str) -> tuple[Any, Any]:
+    operation = schema["paths"][path]["post"]
+    return (
+        operation["requestBody"]["content"]["application/json"]["schema"],
+        operation["responses"]["201"]["content"]["application/json"]["schema"],
+    )
+
+
+def test_generic_controller_infers_type_var_from_base() -> None:
+    class ItemController(_GenericController[_Item]):
+        path = "/item"
+
+    class OtherController(_MidController[_Other]):
+        path = "/other"
+
+    with create_test_client([ItemController, OtherController]) as client:
+        assert client.post("/item", json={"name": "a"}).json() == {"name": "a"}
+        assert client.post("/item", json={"count": 1}).status_code == HTTP_400_BAD_REQUEST
+        assert client.post("/other", json={"count": 1}).json() == {"count": 1}
+        assert client.post("/other", json={"name": "a"}).status_code == HTTP_400_BAD_REQUEST
+
+        schema = client.app.openapi_schema.to_schema()
+        item_ref = {"$ref": "#/components/schemas/_Item"}
+        other_ref = {"$ref": "#/components/schemas/_Other"}
+        assert _post_schemas(schema, "/item") == (item_ref, item_ref)
+        assert _post_schemas(schema, "/other") == (other_ref, other_ref)
+
+
+def test_generic_controller_shared_signature_namespace_does_not_leak() -> None:
+    class Base(_GenericController[T]):
+        signature_namespace = {"Foo": int}
+
+    class ItemController(Base[_Item]):
+        path = "/item"
+
+    class OtherController(Base[_Other]):
+        path = "/other"
+
+    with create_test_client([ItemController, OtherController]) as client:
+        assert client.post("/item", json={"name": "a"}).status_code == HTTP_201_CREATED
+        assert client.post("/other", json={"count": 1}).status_code == HTTP_201_CREATED
+        assert client.post("/other", json={"name": "a"}).status_code == HTTP_400_BAD_REQUEST
+
+    assert Base.signature_namespace == {"Foo": int}
+
+
+def test_generic_controller_multiple_and_partially_bound_type_vars() -> None:
+    class BoundController(_PairController[_Item, _Other]):
+        path = "/bound"
+
+    class PartialController(_PairController[_Item, U]):
+        path = "/partial"
+
+    bound_namespace: dict[Any, Any] = BoundController().signature_namespace
+    partial_namespace: dict[Any, Any] = PartialController().signature_namespace
+    assert bound_namespace == {T: _Item, U: _Other}
+    assert partial_namespace == {T: _Item}
+
+    with create_test_client([BoundController, PartialController]) as client:
+        assert client.post("/partial", json={"name": "a"}).status_code == HTTP_201_CREATED
+        assert client.post("/partial", json={"count": 1}).status_code == HTTP_400_BAD_REQUEST
+
+        schema = client.app.openapi_schema.to_schema()
+        item_ref = {"$ref": "#/components/schemas/_Item"}
+        assert _post_schemas(schema, "/bound") == (item_ref, {"$ref": "#/components/schemas/_Other"})
+        assert _post_schemas(schema, "/partial") == (item_ref, {"type": "object"})
+
+
+def test_generic_controller_nested_type_var() -> None:
+    class ItemsController(_ListController[_Item]):
+        path = "/items"
+
+    with create_test_client([ItemsController]) as client:
+        assert client.post("/items", json=[{"name": "a"}]).json() == [{"name": "a"}]
+        assert client.post("/items", json=[{"count": 1}]).status_code == HTTP_400_BAD_REQUEST
+
+
+def test_generic_controller_explicit_signature_namespace_takes_precedence() -> None:
+    class ItemController(_GenericController[_Item]):
+        path = "/item"
+        signature_namespace = {T: _Other}  # type: ignore[dict-item]
+
+    with create_test_client([ItemController]) as client:
+        assert client.post("/item", json={"count": 1}).status_code == HTTP_201_CREATED
+        assert client.post("/item", json={"name": "a"}).status_code == HTTP_400_BAD_REQUEST
+
+
+def test_non_generic_controller_signature_namespace_is_unchanged() -> None:
+    class MyController(Controller):
+        signature_types = [_Item]
+
+    assert MyController().signature_namespace == {"_Item": _Item}

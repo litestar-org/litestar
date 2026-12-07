@@ -3,7 +3,7 @@ from __future__ import annotations
 import types
 from collections import defaultdict
 from operator import attrgetter
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, TypeVar, cast, get_args, get_origin
 
 from litestar._layers.utils import narrow_response_cookies, narrow_response_headers
 from litestar.exceptions import ImproperlyConfiguredException
@@ -40,6 +40,20 @@ if TYPE_CHECKING:
     )
     from litestar.types.composite_types import ResponseHeaders, TypeDecodersSequence
     from litestar.types.empty import EmptyType
+
+
+def _get_type_var_map(controller: type) -> dict[Any, Any]:
+    type_var_map: dict[Any, Any] = {}
+    for cls in controller.__mro__:
+        for base in cls.__dict__.get("__orig_bases__", ()):
+            for type_var, arg in zip(getattr(get_origin(base), "__parameters__", ()), get_args(base), strict=False):
+                if isinstance(arg, TypeVar):
+                    arg = type_var_map.get(arg, arg)
+                elif parameters := getattr(arg, "__parameters__", ()):
+                    arg = arg[tuple(type_var_map.get(parameter, parameter) for parameter in parameters)]
+                if not isinstance(arg, TypeVar):
+                    type_var_map.setdefault(type_var, arg)
+    return type_var_map
 
 
 class Controller:
@@ -194,9 +208,12 @@ class Controller:
         if not hasattr(self, "request_max_body_size"):
             self.request_max_body_size = Empty
 
-        self.signature_namespace = add_types_to_signature_namespace(
-            getattr(self, "signature_types", []), getattr(self, "signature_namespace", {})
-        )
+        self.signature_namespace = {
+            **_get_type_var_map(type(self)),
+            **add_types_to_signature_namespace(
+                getattr(self, "signature_types", []), getattr(self, "signature_namespace", {})
+            ),
+        }
 
         for key in self.__slots__:
             if not hasattr(self, key):
