@@ -8,6 +8,7 @@
 
     .. change:: Honour ``UVICORN_*`` environment variables in ``litestar run``
         :type: bugfix
+        :pr: 5325
         :issue: 4415
 
         Fix a bug where ``litestar run`` ignored uvicorn's ``UVICORN_*`` environment
