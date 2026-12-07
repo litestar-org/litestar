@@ -1,11 +1,14 @@
+import sys
 from dataclasses import dataclass
-from typing import Annotated, Any
+from typing import Annotated, Any, NewType
 
 import pytest
+from annotated_types import Interval
+from typing_extensions import TypeAliasType
 
 from litestar import Litestar, Router, get, post
 from litestar.di import NamedDependency, Provide, Provider
-from litestar.params import FromHeader, FromPath, FromQuery, HeaderParameter, JSONBody, QueryParameter
+from litestar.params import FromCookie, FromHeader, FromPath, FromQuery, HeaderParameter, JSONBody, QueryParameter
 from litestar.testing import TestClient
 
 
@@ -330,3 +333,79 @@ def test_missing_and_invalid_body_reported() -> None:
     assert missing.json()["extra"] == [{"message": "Missing required request body", "key": "data", "source": "body"}]
     assert invalid.status_code == 400
     assert invalid.json()["extra"] == [{"message": "Expected `int`, got `str`", "key": "age", "source": "body"}]
+
+
+Bounded = Annotated[int, Interval(le=10)]
+BoundedAlias = TypeAliasType("BoundedAlias", Annotated[int, Interval(le=10)])
+BoundedNewType = NewType("BoundedNewType", Bounded)  # pyright: ignore[reportGeneralTypeIssues]
+
+
+@pytest.mark.parametrize(
+    "annotation",
+    [
+        BoundedAlias,
+        BoundedNewType,
+        Bounded | None,
+        Bounded | bool,
+        BoundedAlias | None,
+        BoundedNewType | None,
+        TypeAliasType("OptionalBounded", Bounded | None),  # pyright: ignore[reportGeneralTypeIssues]
+        TypeAliasType("NestedAlias", BoundedAlias),  # pyright: ignore[reportGeneralTypeIssues]
+        NewType("NestedNewType", BoundedNewType),  # pyright: ignore[reportGeneralTypeIssues]
+    ],
+)
+@pytest.mark.parametrize("marker", [FromQuery, FromPath, FromHeader, FromCookie])
+def test_constraint_behind_type_alias_union_or_new_type_applied(annotation: Any, marker: Any) -> None:
+    @get("/{value:int}" if marker is FromPath else "/")
+    async def handler(value: marker[annotation]) -> None: ...  # pyright: ignore[reportInvalidTypeForm]
+
+    def request(client: TestClient, value: str) -> int:
+        if marker is FromPath:
+            return client.get(f"/{value}").status_code
+        if marker is FromQuery:
+            return client.get("/", params={"value": value}).status_code
+        if marker is FromHeader:
+            return client.get("/", headers={"value": value}).status_code
+        client.cookies.set("value", value)
+        return client.get("/").status_code
+
+    with TestClient(Litestar([handler], openapi_config=None)) as client:
+        assert request(client, "10") == 200
+        assert request(client, "11") == 400
+
+
+def test_constraints_of_marker_and_type_alias_both_applied() -> None:
+    @get("/")
+    async def handler(value: Annotated[BoundedAlias, QueryParameter(ge=0)]) -> None: ...
+
+    with TestClient(Litestar([handler], openapi_config=None)) as client:
+        assert client.get("/?value=5").status_code == 200
+        assert client.get("/?value=11").status_code == 400
+        assert client.get("/?value=-1").status_code == 400
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="type keyword not available before 3.12")
+def test_constraint_behind_type_alias_type_keyword_applied() -> None:
+    ctx: dict[str, Any] = {"Annotated": Annotated, "Interval": Interval}
+    exec("type BoundedAlias = Annotated[int, Interval(le=10)]", ctx, None)
+    annotation = ctx["BoundedAlias"]
+
+    @get("/")
+    async def handler(value: FromQuery[annotation]) -> None: ...  # type: ignore[valid-type]
+
+    with TestClient(Litestar([handler], openapi_config=None)) as client:
+        assert client.get("/?value=10").status_code == 200
+        assert client.get("/?value=11").status_code == 400
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="type keyword not available before 3.12")
+@pytest.mark.parametrize("statement", ["type Alias = int | Missing", "type Alias = Alias | None"])
+def test_type_alias_that_cannot_be_resolved_does_not_fail_registration(statement: str) -> None:
+    ctx: dict[str, Any] = {}
+    exec(statement, ctx, None)
+    annotation = ctx["Alias"]
+
+    @get("/")
+    async def handler(value: FromQuery[annotation]) -> None: ...  # type: ignore[valid-type]
+
+    Litestar([handler], openapi_config=None)
