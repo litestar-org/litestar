@@ -163,6 +163,24 @@ def test_mutable_scope_headers_getall_not_found_default(
     assert mutable_headers.getall("bar", default) == default
 
 
+@pytest.mark.parametrize(
+    "raw_headers, expected",
+    [
+        ([(b"a", b"1"), (b"a", b"2"), (b"a", b"3")], [(b"a", b"x")]),
+        (
+            [(b"a", b"1"), (b"a", b"2"), (b"b", b"1"), (b"A", b"3"), (b"c", b"1")],
+            [(b"a", b"x"), (b"b", b"1"), (b"c", b"1")],
+        ),
+    ],
+)
+def test_mutable_scope_headers_setitem_replaces_all_duplicates(
+    raw_headers: "RawHeadersList", expected: "RawHeadersList"
+) -> None:
+    headers = MutableScopeHeaders({"headers": raw_headers})
+    headers["a"] = "x"
+    assert headers.headers == expected
+
+
 def test_mutable_scope_headers_extend_header_value(
     raw_headers: "RawHeadersList", mutable_headers: MutableScopeHeaders
 ) -> None:

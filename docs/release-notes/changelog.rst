@@ -6,6 +6,14 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Fix ``MutableScopeHeaders.__setitem__`` with more than two duplicate headers
+        :type: bugfix
+        :issue: 5147
+
+        Fix a bug where setting a header that was present more than twice raised an
+        :exc:`IndexError`, or removed an unrelated header and left a stale duplicate
+        in place.
+
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix
         :pr: 5307
