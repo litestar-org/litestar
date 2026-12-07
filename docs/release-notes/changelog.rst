@@ -8,6 +8,7 @@
 
     .. change:: Allow weak references to ``Litestar`` instances
         :type: feature
+        :pr: 5339
         :issue: 4186
 
         :class:`~litestar.app.Litestar` no longer defines ``__slots__``, so its instances
