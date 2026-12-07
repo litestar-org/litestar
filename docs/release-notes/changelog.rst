@@ -6,6 +6,44 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
+        :type: bugfix
+        :pr: 5332
+
+        Fix a bug where a synchronous dependency declared with ``sync_to_thread=True``
+        always ran in the default executor of the event loop, ignoring the one set with
+        :func:`~litestar.concurrency.set_asyncio_executor`, which route handlers and
+        synchronous generator dependencies use.
+
+        Also fix a ``TypeError`` raised when a synchronous route handler run with
+        ``sync_to_thread=True`` had a parameter named ``fn``.
+
+    .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
+        :type: misc
+        :pr: 5330
+        :issue: 3379
+
+        The ``repr`` of :class:`~litestar.params.KwargDefinition` and its subclasses, such
+        as :class:`~litestar.params.QueryParameter`, and of the classes in
+        :mod:`litestar.openapi.spec` no longer includes the fields that are set to their
+        default value: ``repr(QueryParameter(ge=3))`` is now ``QueryParameter(ge=3)``
+        instead of a listing of all of its fields. Fields declared with a
+        ``default_factory`` are always included.
+
+        This also fixes creating an :class:`~litestar.openapi.spec.open_api.OpenAPI`
+        without ``servers``, which raised a :exc:`TypeError`.
+
+    .. change:: Honour ``UVICORN_*`` environment variables in ``litestar run``
+        :type: bugfix
+        :pr: 5325
+        :issue: 4415
+
+        Fix a bug where ``litestar run`` ignored uvicorn's ``UVICORN_*`` environment
+        variables, such as ``UVICORN_LOOP``, unless ``--reload`` or more than one
+        worker was used. The application, host, port, reload and worker settings are
+        always controlled by ``litestar run``, and its other options take precedence
+        over the corresponding variable when given.
+
     .. change:: Add ``--env-file`` and ``--no-env-file`` options to the CLI
         :type: feature
         :pr: 5319
@@ -139,6 +177,18 @@
         to a channel name that is longer than 63 bytes or contains a NUL character, at
         which psycopg also cut the name. A channel passed to ``channels`` with such a
         name raises on startup.
+
+    .. change:: Channels: Keep delivering events after a backend error
+        :type: bugfix
+        :pr: 5283
+
+        If streaming events from the backend raised, for example because the connection
+        to Redis was lost, the :class:`~litestar.channels.plugin.ChannelsPlugin` stopped
+        delivering events to its subscribers for good and raised the error again on
+        shutdown. The error is now logged and the stream is started again after one
+        second, so the Redis backends deliver events again once Redis is reachable. The
+        delay can be set with the new ``backend_retry_delay`` argument of the plugin.
+        The PostgreSQL backends do not reconnect their listener connection.
 
     .. change:: Run dependencies and ``before_request`` hooks before serving a cached response
         :type: bugfix
