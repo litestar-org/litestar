@@ -6,6 +6,126 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
+        :type: bugfix
+        :pr: 5307
+
+        Escape the configured session cookie ``key`` with ``re.escape()`` when
+        compiling ``ClientSideSessionBackend.cookie_re`` so regex metacharacters
+        in cookie names match literally instead of acting as wildcards or raising
+        ``re.error``.
+
+    .. change:: Fix an error response for a request without an optional layer parameter
+        :type: bugfix
+        :pr: 5303
+
+        Fix a bug where a request returned a ``500`` (``4500`` for WebSocket handlers)
+        status code if a layer parameter was declared as ``required=False``, no route
+        handler or dependency declared that parameter, and the route handler declared
+        and requested a dependency.
+
+    .. change:: Always close file uploads when a guard raises an exception
+        :type: bugfix
+        :pr: 5302
+
+        Fix a bug where ``UploadFile`` instances were not closed, if a guard read
+        :meth:`~litestar.connection.Request.form`, and raised an exception
+        afterwards.
+
+    .. change:: DI: Lazy seeding
+        :type: feature
+        :pr: 5301
+
+        Allow passing seeds to a DI context after it has been created, if
+        ``allow_lazy_seeds=True``. :meth:`DIContext.seed <litestar.di.DIContext.seed>`,
+        can be used to supply seeds that have been left out during the context's
+        creation. Trying to resolve a missing seed, or to nest a context in one with a
+        missing seed, will raise :exc:`~litestar.di.exceptions.MissingSeedError`.
+
+    .. change:: Channels: Redis backends use ``key_prefix`` and the exact channel name
+        :type: bugfix
+        :breaking:
+        :pr: 5288
+
+        :class:`~litestar.channels.backends.redis.RedisChannelsStreamBackend` upper-cased
+        channel names to build its stream keys, so channels whose names differed only by
+        case shared one stream and one history. The stream key now contains the channel
+        name as given. The key of a channel whose name is not all upper case changes:
+        for such channels, instances running an earlier version do not exchange events
+        with upgraded ones, and the history stored before the upgrade is not returned.
+
+        :class:`~litestar.channels.backends.redis.RedisChannelsPubSubBackend` ignored
+        ``key_prefix`` and always used the channel name as the Redis channel, so
+        applications with different prefixes on the same Redis received each other's
+        events. ``key_prefix`` now defaults to ``None``, which keeps using the channel
+        name; if a prefix is given, the Redis channel is ``<key_prefix>_<channel>``.
+        Applications that already pass ``key_prefix`` to this backend therefore change
+        Redis channel: they no longer exchange events with instances running an earlier
+        version or with other clients using the channel name. Remove the argument to
+        keep the previous behaviour.
+
+    .. change:: Channels: Apply concurrent subscription changes together in the psycopg backend
+        :type: bugfix
+        :pr: 5287
+
+        :class:`~litestar.channels.backends.psycopg.PsycoPgChannelsBackend` stopped and
+        restarted its listener for every ``LISTEN`` and ``UNLISTEN``, one at a time,
+        each waiting up to 0.1 seconds. With many clients subscribing to and
+        unsubscribing from channels at the same time, a subscription could wait for
+        seconds. The listener now applies all pending changes together between two
+        polls, so a change waits for the current poll and the changes applied with it
+        instead of one poll for each change requested before it.
+
+    .. change:: Channels: Skip events that cannot be sent as text
+        :type: bugfix
+        :pr: 5286
+
+        With ``ws_send_mode="text"`` (the default), an event that was not valid UTF-8
+        stopped the WebSocket handlers created by
+        :class:`~litestar.channels.plugin.ChannelsPlugin` from sending any further event
+        to the clients subscribed to its channel, while their connections stayed open.
+        Such an event is now skipped and logged.
+
+    .. change:: Channels: Limit the subscriber backlog by default
+        :type: feature
+        :breaking:
+        :pr: 5285
+
+        The backlog of a channels :class:`~litestar.channels.subscriber.Subscriber` was
+        unlimited by default, so a recipient that did not consume its events, such as a
+        WebSocket client that stopped reading, made it grow without bound.
+
+        ``subscriber_max_backlog`` of :class:`~litestar.channels.plugin.ChannelsPlugin`
+        now defaults to ``1000`` events; with the default ``backoff`` strategy, new events
+        are dropped for a subscriber while its backlog is full. The ``dropleft`` strategy,
+        which had no effect without a limit, now drops the oldest event instead. Pass
+        ``subscriber_max_backlog=None`` to remove the limit.
+
+        Events are handed to the subscribers at most ``subscriber_max_backlog`` at a time,
+        so a subscriber that processes its backlog without waiting, such as one sending
+        to a WebSocket client that reads, still receives a burst of more events than the
+        limit. One that has to wait while processing an event receives about as many
+        events of such a burst as its backlog holds. Of a history of more entries than the
+        limit, the newest are kept.
+
+        .. seealso::
+            :doc:`/usage/channels`
+
+    .. change:: Channels: Reject channel names PostgreSQL would truncate
+        :type: bugfix
+        :pr: 5284
+
+        PostgreSQL truncates channel names to 63 bytes. With
+        :class:`~litestar.channels.backends.psycopg.PsycoPgChannelsBackend`, an event
+        published to a longer name was delivered to the subscribers of the truncated
+        name, and not to its own; with
+        :class:`~litestar.channels.backends.asyncpg.AsyncPgChannelsBackend`, the
+        subscribers of a longer name never received anything. Both backends now raise a
+        :exc:`~litestar.channels.plugin.ChannelsException` when subscribing or publishing
+        to a channel name that is longer than 63 bytes or contains a NUL character, at
+        which psycopg also cut the name. A channel passed to ``channels`` with such a
+        name raises on startup.
+
     .. change:: Channels: Keep delivering events after a backend error
         :type: bugfix
         :pr: 5283
@@ -202,6 +322,24 @@
         :class:`~litestar.connection.ASGIConnection`\ 's ``headers``, ``query_params``,
         ``cookies``, or ``scope`` attributes should be used instead.
 
+    .. change:: OpenAPI: Load Redoc 3 in the Redoc page
+        :type: bugfix
+        :breaking:
+        :pr: 5235
+
+        Fix the page of :class:`~litestar.openapi.plugins.RedocRenderPlugin`, which stayed blank since Redoc 3 was
+        released: the plugin loaded the ``latest`` Redoc bundle as a classic script and called ``Redoc.init``, while
+        the Redoc 3 bundle is an ES module. The page now imports ``init`` from the bundle as a module, and the
+        default ``version`` is ``"v3.1.0"`` instead of ``"latest"``. A ``version`` or ``js_url`` must now refer to a
+        Redoc 3 bundle.
+
+    .. change:: OpenAPI: Update the default versions of Swagger UI and Stoplight Elements
+        :type: misc
+        :pr: 5235
+
+        :class:`~litestar.openapi.plugins.SwaggerRenderPlugin` now loads Swagger UI 5.35.0 instead of 5.18.2, and
+        :class:`~litestar.openapi.plugins.StoplightRenderPlugin` loads Stoplight Elements 9.0.29 instead of 7.7.18.
+
     .. change:: Apply the constraints of a layer parameter to corresponding handler / DI parameters
         :type: bugfix
         :breaking:
@@ -383,6 +521,14 @@
         ``litestar.constants.DEFAULT_MULTIPART_FORM_ALLOWED_CHARSETS``, accepts UTF-8,
         ASCII and ISO-8859-1, and any alias Python knows for them. Other charsets, such
         as ``windows-1252`` or ``shift_jis``, must now be added explicitly.
+
+    .. change:: Only strip ``root_path`` from the start of the request path
+        :type: bugfix
+        :pr: 5209
+
+        Fix a bug that removed the ``root_path`` from anywhere in the request path when
+        routing, instead of only from its start. With a ``root_path`` of ``/api``, a
+        request to ``/public/api/admin`` was routed to ``/admin``.
 
     .. change:: Fix the paths of the ``OPTIONS`` handler added under an app with a ``path``
         :type: bugfix
@@ -838,6 +984,14 @@
         ``Token.decode`` and ``Token.decode_payload`` now take a ``leeway`` argument.
         Custom token classes overriding either method must accept it and forward to
         ``super()``, otherwise decoding raises ``TypeError``.
+
+    .. change:: Build the CORS ``Access-Control-Allow-Headers`` and ``Access-Control-Allow-Methods`` values once
+        :type: misc
+        :pr: 5035
+
+        The CORS middleware builds the values of the ``Access-Control-Allow-Headers`` and
+        ``Access-Control-Allow-Methods`` response headers once, when it is created,
+        instead of sorting and joining the configured lists for every response.
 
     .. change:: Fix ``TypeError`` when generating a schema for a union of enums
         :type: bugfix
