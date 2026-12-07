@@ -6,6 +6,17 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Keep the definition order of the route handlers of a ``Controller``
+        :type: bugfix
+        :issue: 3130
+
+        :meth:`Controller.get_route_handlers() <litestar.controller.Controller.get_route_handlers>`
+        now returns the route handlers in the order they are defined on the class,
+        handlers inherited from a base class first, instead of sorting them
+        alphabetically by name. The paths of a controller are therefore listed in
+        definition order in the OpenAPI schema, as they already are for route handlers
+        registered on a router or the application.
+
     .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
         :type: misc
         :pr: 5330

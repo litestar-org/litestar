@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import types
 from collections import defaultdict
-from operator import attrgetter
 from typing import TYPE_CHECKING, Any, cast
 
 from litestar._layers.utils import narrow_response_cookies, narrow_response_headers
@@ -249,12 +248,12 @@ class Controller:
 
         route_handlers: list[BaseRouteHandler] = []
         controller_names = set(dir(Controller))
+        names = dict.fromkeys(name for cls in reversed(type(self).__mro__) for name in vars(cls))
         self_handlers: list[BaseRouteHandler] = [
             getattr(self, name)
-            for name in dir(self)
+            for name in names
             if name not in controller_names and isinstance(getattr(self, name), BaseRouteHandler)
         ]
-        self_handlers.sort(key=attrgetter("handler_id"))
         for self_handler in self_handlers:
             # at the point we get a reference to the handler function, it's unbound, so
             # we replace it with a regular bound method here
