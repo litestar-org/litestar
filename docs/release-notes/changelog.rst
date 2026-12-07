@@ -3,6 +3,17 @@
 Litestar 2 Changelog
 ====================
 
+.. changelog:: 2.26.0
+
+    .. change:: Fix blank Redoc page
+        :type: bugfix
+        :issue: 5309
+
+        The Redoc page was blank because the default version ``latest`` now resolves
+        to Redoc 3, which cannot be loaded as a classic script. The default version
+        of :class:`~litestar.openapi.plugins.RedocRenderPlugin` and
+        ``OpenAPIController`` is now ``v2.x``.
+
 .. changelog:: 2.25.0
     :date: 2026-10-18
 
