@@ -6,6 +6,17 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Fix ``AppConfig.request_max_body_size`` having no default
+        :type: bugfix
+        :issue: 4296
+
+        Fix a bug where an application created with
+        :meth:`Litestar.from_config <litestar.app.Litestar.from_config>` raised an
+        :exc:`~litestar.exceptions.ImproperlyConfiguredException` if it had HTTP route
+        handlers and ``request_max_body_size`` was not set on any layer.
+        :attr:`AppConfig.request_max_body_size <litestar.config.app.AppConfig.request_max_body_size>`
+        now defaults to 10MB, the same default as :class:`~litestar.app.Litestar`.
+
     .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
         :type: misc
         :pr: 5330

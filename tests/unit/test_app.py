@@ -13,7 +13,7 @@ from click import Group
 from pytest import MonkeyPatch
 from pytest_mock import MockerFixture
 
-from litestar import Litestar, MediaType, Request, Response, get
+from litestar import Litestar, MediaType, Request, Response, get, post
 from litestar.config.app import AppConfig, ExperimentalFeatures
 from litestar.config.response_cache import ResponseCacheConfig
 from litestar.datastructures import MutableScopeHeaders, State
@@ -27,7 +27,7 @@ from litestar.exceptions import (
     NotFoundException,
 )
 from litestar.handlers import BaseRouteHandler
-from litestar.params import FromPath
+from litestar.params import FromPath, JSONBody
 from litestar.plugins import CLIPlugin
 from litestar.status_codes import HTTP_200_OK, HTTP_400_BAD_REQUEST, HTTP_500_INTERNAL_SERVER_ERROR
 from litestar.testing import TestClient, create_test_client
@@ -193,6 +193,18 @@ async def test_dont_override_initial_state(create_scope: Callable[..., Scope]) -
 
 def test_app_from_config(app_config_object: AppConfig) -> None:
     Litestar.from_config(app_config_object)
+
+
+def test_app_from_config_default_request_max_body_size() -> None:
+    @post("/")
+    async def handler(data: JSONBody[dict[str, int]]) -> dict[str, int]:
+        return data
+
+    config = AppConfig(route_handlers=[handler])
+    assert config.request_max_body_size == inspect.signature(Litestar).parameters["request_max_body_size"].default
+
+    with TestClient(Litestar.from_config(config)) as client:
+        assert client.post("/", json={"a": 1}).json() == {"a": 1}
 
 
 def test_before_send() -> None:
