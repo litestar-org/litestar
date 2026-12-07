@@ -15,6 +15,11 @@
         :class:`~litestar.stores.file.FileStore` never expired. Such a value now
         expires immediately.
 
+        This also applies to a
+        :class:`~litestar.config.response_cache.ResponseCacheConfig` with
+        ``default_expiration=0``, which cached responses indefinitely with these
+        stores. Use ``default_expiration=None`` for that.
+
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix
         :pr: 5307
