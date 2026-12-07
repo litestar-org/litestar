@@ -180,7 +180,9 @@ class DTOBackend:
 
             transfer_field_definition = TransferDTOFieldDefinition.from_dto_field_definition(
                 field_definition=field_definition,
-                serialization_name=rename_fields.get(field_definition.name),
+                serialization_name=rename_fields.get(
+                    field_definition.name, field_definition.dto_field.serialization_name
+                ),
                 transfer_type=transfer_type,
                 is_partial=self.dto_factory.config.partial,
                 is_excluded=_should_exclude_field(

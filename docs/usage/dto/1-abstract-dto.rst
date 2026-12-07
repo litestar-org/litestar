@@ -122,6 +122,28 @@ Fields that are directly renamed using `rename_fields` mapping will be excluded 
 
 The rename strategy either accepts one of the pre-defined strategies: "camel", "pascal", "upper", "lower", "kebab", or it can be provided a callback that accepts the field name as a string argument and should return a string.
 
+A field can also declare its own name on the model, by setting ``serialization_name`` on its
+:class:`DTOField <litestar.dto.field.DTOField>`. The name then applies to every DTO created for that model:
+
+.. code-block:: python
+
+    from dataclasses import dataclass
+    from typing import Annotated
+
+    from litestar.dto import DTOField
+
+
+    @dataclass
+    class User:
+        first_name: Annotated[str, DTOField(serialization_name="firstName")]
+
+The name of a field is resolved in this order:
+
+1. the entry for the field in ``rename_fields``
+2. the ``serialization_name`` of the field's ``DTOField``
+3. the ``rename_strategy``
+4. the name of the field on the model
+
 Type checking
 -------------
 

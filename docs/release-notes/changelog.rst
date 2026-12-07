@@ -6,6 +6,17 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Set the serialization name of a field with ``DTOField``
+        :type: feature
+        :issue: 2817
+
+        Add :attr:`DTOField.serialization_name <litestar.dto.field.DTOField.serialization_name>`
+        to set the name of a field in the transferred data and in the OpenAPI schema on
+        the model itself, for every DTO created for that model. An entry for the field in
+        :attr:`DTOConfig.rename_fields <litestar.dto.config.DTOConfig.rename_fields>`
+        takes precedence over it, and it takes precedence over
+        :attr:`DTOConfig.rename_strategy <litestar.dto.config.DTOConfig.rename_strategy>`.
+
     .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
         :type: misc
         :pr: 5330

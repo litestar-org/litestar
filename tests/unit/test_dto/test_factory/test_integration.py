@@ -20,7 +20,7 @@ from litestar.dto.types import RenameStrategy
 from litestar.enums import MediaType
 from litestar.params import JSONBody, MultipartBody, URLEncodedBody
 from litestar.serialization import encode_json
-from litestar.testing import create_test_client
+from litestar.testing import TestClient, create_test_client
 from tests.helpers import not_none
 
 if TYPE_CHECKING:
@@ -131,6 +131,120 @@ class Foo:
     with create_test_client(route_handlers=[handler]) as client:
         response = client.post("/", json={"foo_id": "1", "bar": {"bar_id": "2"}, "bars": [{"bars_id": "3"}]})
         assert response.json() == {"foo_id": "1", "bar": {"bar_id": "2"}, "bars": [{"bars_id": "3"}]}
+
+
+_SERIALIZATION_NAME_MODELS = {
+    DataclassDTO: """
+from dataclasses import dataclass, field
+from typing import Annotated
+
+from litestar.dto import DTOField
+from litestar.dto.field import DTO_FIELD_META_KEY
+
+@dataclass
+class Inner:
+    some_value: Annotated[int, DTOField(serialization_name="someValue")]
+
+@dataclass
+class Outer:
+    id: str
+    first_name: Annotated[str, DTOField(serialization_name="firstName")]
+    inner: Inner
+    last_name: str = field(metadata={DTO_FIELD_META_KEY: DTOField(serialization_name="surname")})
+""",
+    MsgspecDTO: """
+from typing import Annotated
+
+from msgspec import Struct
+
+from litestar.dto import DTOField
+
+class Inner(Struct):
+    some_value: Annotated[int, DTOField(serialization_name="someValue")]
+
+class Outer(Struct):
+    id: str
+    first_name: Annotated[str, DTOField(serialization_name="firstName")]
+    inner: Inner
+    last_name: Annotated[str, DTOField(serialization_name="surname")]
+""",
+}
+
+
+@pytest.mark.parametrize(
+    "config, expected",
+    [
+        (DTOConfig(), {"id": "1", "firstName": "a", "inner": {"someValue": 2}, "surname": "b"}),
+        (
+            DTOConfig(rename_fields={"last_name": "family_name"}, rename_strategy="upper"),
+            {"ID": "1", "firstName": "a", "INNER": {"someValue": 2}, "family_name": "b"},
+        ),
+    ],
+)
+@pytest.mark.parametrize("dto_type", [DataclassDTO, MsgspecDTO])
+def test_dto_field_serialization_name(
+    dto_type: Any, config: DTOConfig, expected: dict[str, Any], create_module: Callable[[str], ModuleType]
+) -> None:
+    # https://github.com/litestar-org/litestar/issues/2817
+    Outer = create_module(_SERIALIZATION_NAME_MODELS[dto_type]).Outer
+
+    @post(dto=dto_type[Annotated[Outer, config]], signature_types=[Outer])
+    def handler(data: JSONBody[Outer]) -> Outer:  # type: ignore[valid-type]
+        assert (data.id, data.first_name, data.inner.some_value, data.last_name) == ("1", "a", 2, "b")  # type: ignore[attr-defined]
+        return data
+
+    with create_test_client(route_handlers=[handler]) as client:
+        response = client.post("/", json=expected)
+        assert response.status_code == 201
+        assert response.json() == expected
+
+        schemas = not_none(not_none(client.app.openapi_schema.components).schemas)
+        for suffix in ("RequestBody", "ResponseBody"):
+            assert not_none(schemas[f"HandlerOuter{suffix}"].properties).keys() == expected.keys()
+            assert not_none(schemas[f"HandlerOuterInner{suffix}"].properties).keys() == {"someValue"}
+
+
+def test_dto_field_serialization_name_sqlalchemy(create_module: Callable[[str], ModuleType]) -> None:
+    module = create_module(
+        """
+from typing import Annotated
+
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from advanced_alchemy.extensions.litestar import SQLAlchemyDTO
+from litestar import Litestar, post
+from litestar.dto import DTOConfig, DTOField
+from litestar.dto.field import DTO_FIELD_META_KEY
+from litestar.params import JSONBody
+
+class Base(DeclarativeBase): ...
+
+class User(Base):
+    __tablename__ = "user"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    first_name: Mapped[str] = mapped_column(info={DTO_FIELD_META_KEY: DTOField(serialization_name="firstName")})
+    last_name: Mapped[str] = mapped_column(info={DTO_FIELD_META_KEY: DTOField(serialization_name="surname")})
+
+config = DTOConfig(rename_fields={"last_name": "family_name"}, rename_strategy="upper")
+
+@post("/", dto=SQLAlchemyDTO[Annotated[User, config]], sync_to_thread=False)
+def create_user(data: JSONBody[User]) -> User:
+    assert (data.id, data.first_name, data.last_name) == (1, "a", "b")
+    return data
+
+app = Litestar(route_handlers=[create_user])
+"""
+    )
+    expected = {"ID": 1, "firstName": "a", "family_name": "b"}
+
+    with TestClient(cast("Litestar", module.app)) as client:
+        response = client.post("/", json=expected)
+        assert response.status_code == 201
+        assert response.json() == expected
+
+        schemas = not_none(not_none(client.app.openapi_schema.components).schemas)
+        assert not_none(schemas["CreateUserUserRequestBody"].properties).keys() == expected.keys()
+        assert not_none(schemas["CreateUserUserResponseBody"].properties).keys() == expected.keys()
 
 
 @dataclass

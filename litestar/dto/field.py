@@ -42,6 +42,15 @@ class DTOField:
 
     mark: Mark | Literal["read-only", "write-only", "private"] | None = None
     """Mark the field as read-only, or private."""
+    serialization_name: str | None = None
+    """Name of the field in the transferred data.
+
+    An entry for the field in :attr:`DTOConfig.rename_fields <litestar.dto.config.DTOConfig.rename_fields>` takes
+    precedence. Fields with a serialization name are ignored by
+    :attr:`DTOConfig.rename_strategy <litestar.dto.config.DTOConfig.rename_strategy>`.
+
+    .. versionadded:: 3.0
+    """
 
 
 def dto_field(mark: Literal["read-only", "write-only", "private"] | Mark) -> dict[str, DTOField]:
