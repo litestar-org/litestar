@@ -443,7 +443,9 @@ def test_custom_pydantic_types_in_body() -> None:
 
         response = client.post("/", json={"custom_id": "toolong", "secret": "hunter2"})
         assert response.status_code == 400
-        assert response.json()["extra"] == [{"message": "Value error, id too long", "key": "data", "source": "body"}]
+        assert response.json()["extra"] == [
+            {"message": "Value error, id too long", "key": "custom_id", "source": "body"}
+        ]
 
 
 def test_custom_pydantic_type_user_type_decoder_takes_precedence() -> None:

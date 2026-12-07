@@ -34,11 +34,11 @@ def _type_adapter(target_type: Any) -> pydantic.TypeAdapter[Any]:
     return pydantic.TypeAdapter(target_type)
 
 
-def _dec_pydantic_custom_type(target_type: Any, value: Any, strict: bool) -> Any:
+def _dec_pydantic_custom_type(target_type: Any, value: Any) -> Any:
     try:
-        return _type_adapter(target_type).validate_python(value, strict=strict)
+        return _type_adapter(target_type).validate_python(value)
     except pydantic.ValidationError as e:
-        raise ExtendedMsgSpecValidationError(errors=cast("list[dict[str, Any]]", e.errors(include_input=False))) from e
+        raise ValueError("; ".join(error["msg"] for error in e.errors(include_input=False))) from e
 
 
 def _is_pydantic_custom_type(annotation: Any) -> bool:
@@ -181,7 +181,7 @@ class PydanticInitPlugin(InitPlugin):
         app_config.type_decoders = [
             *self.decoders(validate_strict=self.validate_strict),
             *(app_config.type_decoders or []),
-            (_is_pydantic_custom_type, partial(_dec_pydantic_custom_type, strict=self.validate_strict)),
+            (_is_pydantic_custom_type, _dec_pydantic_custom_type),
         ]
 
         return app_config

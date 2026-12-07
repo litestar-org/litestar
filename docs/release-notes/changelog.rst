@@ -17,7 +17,9 @@
         ``type_decoders`` entry for such a type still takes precedence.
 
         Types that Pydantic does not validate into an instance of themselves, such as
-        ``EmailStr``, are not supported.
+        ``EmailStr`` or ``PastDate``, and parametrised generic types are not supported.
+        These types are validated in lax mode, as a request parameter is always
+        received as a string.
 
     .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
         :type: misc
