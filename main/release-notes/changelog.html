@@ -1570,6 +1570,18 @@ over the corresponding variable when given.</p>
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/4415">https://github.com/litestar-org/litestar/issues/4415</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5325">https://github.com/litestar-org/litestar/pull/5325</a></span></p>
 </div>
 </dd>
+<dt>CLI: Look for the <code class="docutils literal notranslate"><span class="pre">.env</span></code> file in the application and current working directory<a class="headerlink reference internal" href="#3.0.0-cli: look for the" id="3.0.0-cli: look for the">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
+<p>Fix a bug where the <code class="docutils literal notranslate"><span class="pre">litestar</span></code> CLI looked for the <code class="docutils literal notranslate"><span class="pre">.env</span></code> file to load
+starting from the directory Litestar is installed in, instead of the current
+working directory. A <code class="docutils literal notranslate"><span class="pre">.env</span></code> file in the project directory was only found if
+the virtual environment was located inside that directory.</p>
+<p>The file is now taken from the directory given with <code class="docutils literal notranslate"><span class="pre">--app-dir</span></code> if it has
+one, and otherwise from the current working directory or one of its parents.
+A <code class="docutils literal notranslate"><span class="pre">.env</span></code> file that is only reachable from the directory Litestar is
+installed in is no longer loaded.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5324">https://github.com/litestar-org/litestar/pull/5324</a></span></p>
+</div>
+</dd>
 <dt>Escape cookie key in <code class="docutils literal notranslate"><span class="pre">ClientSideSessionBackend</span></code> regex<a class="headerlink reference internal" href="#3.0.0-escape cookie key in" id="3.0.0-escape cookie key in">#</a></dt><dd><div class="changelog-change docutils container">
 <p>Escape the configured session cookie <code class="docutils literal notranslate"><span class="pre">key</span></code> with <code class="docutils literal notranslate"><span class="pre">re.escape()</span></code> when
 compiling <code class="docutils literal notranslate"><span class="pre">ClientSideSessionBackend.cookie_re</span></code> so regex metacharacters
