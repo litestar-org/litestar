@@ -8,6 +8,7 @@
 
     .. change:: Pydantic: Decode custom Pydantic types
         :type: feature
+        :pr: 5350
         :issue: 2159
 
         Request parameters and fields of a request body annotated with a class that
