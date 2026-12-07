@@ -6,6 +6,18 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
+        :type: bugfix
+        :pr: 5332
+
+        Fix a bug where a synchronous dependency declared with ``sync_to_thread=True``
+        always ran in the default executor of the event loop, ignoring the one set with
+        :func:`~litestar.concurrency.set_asyncio_executor`, which route handlers and
+        synchronous generator dependencies use.
+
+        Also fix a ``TypeError`` raised when a synchronous route handler run with
+        ``sync_to_thread=True`` had a parameter named ``fn``.
+
     .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
         :type: misc
         :pr: 5330
