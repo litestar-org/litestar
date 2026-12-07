@@ -59,6 +59,16 @@
         A ``.env`` file that is only reachable from the directory Litestar is
         installed in is no longer loaded.
 
+    .. change:: Remove the unused ``PrometheusConfig.exclude_unhandled_paths`` option
+        :type: misc
+        :breaking:
+        :pr: 5322
+        :issue: 3532
+
+        Remove ``exclude_unhandled_paths`` from
+        :class:`~litestar.plugins.prometheus.PrometheusConfig`. The option had no
+        effect: requests that do not match a route are never recorded.
+
     .. change:: Add ``--env-file`` and ``--no-env-file`` options to the CLI
         :type: feature
         :pr: 5319
