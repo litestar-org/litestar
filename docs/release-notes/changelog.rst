@@ -16,7 +16,8 @@
         ``Annotated[MultipartBody[dict[str, Any]], Body(multipart_form_part_limit=1)]``,
         where ``MultipartBody`` already is a declaration. An
         :exc:`~litestar.exceptions.ImproperlyConfiguredException` is now raised at
-        startup if the ignored declaration sets options that differ from the one in
+        startup if the ignored declaration is of a different kind, or sets an option
+        to a value that is neither its default nor the value of the declaration in
         use. Declare the parameter or request body once instead, for example with a
         single ``Body(media_type=RequestEncodingType.MULTI_PART, multipart_form_part_limit=1)``.
 

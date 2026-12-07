@@ -113,11 +113,19 @@ def _annotated_types_extractor(meta: Any, is_sequence_container: bool) -> dict[s
 def _is_redundant_declaration(kept: KwargDefinition, other: KwargDefinition) -> bool:
     if not isinstance(kept, type(other)):
         return False
-    default = type(other)()
-    return all(
-        getattr(other, f.name) == getattr(default, f.name) or getattr(other, f.name) == getattr(kept, f.name)
-        for f in dataclasses.fields(other)
-    )
+    for field in dataclasses.fields(other):
+        value = getattr(other, field.name)
+        if value == getattr(kept, field.name):
+            continue
+        if field.default is not dataclasses.MISSING:
+            default = field.default
+        elif field.default_factory is not dataclasses.MISSING:
+            default = field.default_factory()
+        else:
+            return False
+        if value != default:
+            return False
+    return True
 
 
 @dataclass(frozen=True)
@@ -485,11 +493,11 @@ class FieldDefinition:
                     if v is not kwarg_definition and isinstance(v, KwargDefinition) and isinstance(v, ParameterMarker)
                 ):
                     name = kwargs.get("name")
+                    declaration = type(kwarg_definition).__name__.replace("BodyKwarg", "Body")
                     raise ImproperlyConfiguredException(
-                        f"Conflicting declarations for {f'parameter {name!r}' if name else 'an annotation'}. "
-                        "A shorthand such as 'MultipartBody[T]' or 'FromQuery[T]' cannot be combined with "
-                        "another declaration that sets different options. Declare it once, with all options, "
-                        "e.g. 'Annotated[T, Body(media_type=..., ...)]' or 'Annotated[T, QueryParameter(...)]'"
+                        f"Conflicting declarations for {f'parameter {name!r}' if name else 'an annotation'}: "
+                        "it is declared more than once, with a different kind or different options. "
+                        f"Declare it once with all options, e.g. 'Annotated[<type>, {declaration}(...)]'"
                     )
                 kwargs["kwarg_definition"] = kwarg_definition
 

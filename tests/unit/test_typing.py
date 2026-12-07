@@ -198,6 +198,7 @@ def test_field_definition_with_annotated_kwarg_definition() -> None:
         Annotated[FromQuery[int], QueryParameter(gt=1)],
         Annotated[FromHeader[str], HeaderParameter(name="x-foo")],
         FromHeader[Annotated[int, QueryParameter(gt=1)]],
+        MultipartBody[JSONBody[dict[str, Any]]],
     ],
 )
 def test_field_definition_with_conflicting_declarations_raises(annotation: Any) -> None:
@@ -216,10 +217,7 @@ def test_field_definition_with_conflicting_declarations_raises(annotation: Any) 
             Body(media_type=RequestEncodingType.MULTI_PART, title="foo"),
         ),
         (Annotated[FromQuery[int], annotated_types.Gt(1)], QueryParameter(gt=1)),
-        (
-            Annotated[int, KwargDefinition(title="foo"), KwargDefinition(description="bar")],
-            KwargDefinition(title="foo"),
-        ),
+        (Annotated[FromQuery[int], QueryParameter()], QueryParameter()),
     ],
 )
 def test_field_definition_with_redundant_declarations(annotation: Any, expected: KwargDefinition) -> None:
