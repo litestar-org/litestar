@@ -9,6 +9,7 @@
     .. change:: Keep the definition order of the route handlers of a ``Controller``
         :type: bugfix
         :breaking:
+        :pr: 5354
         :issue: 3130
 
         :meth:`Controller.get_route_handlers() <litestar.controller.Controller.get_route_handlers>`
