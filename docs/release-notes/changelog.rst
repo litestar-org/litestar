@@ -6,6 +6,21 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Validation error ``key`` keeps paths starting with an index and formats indices with brackets
+        :type: bugfix
+        :breaking:
+        :issue: 4215
+
+        The ``key`` of a validation error message lost the location of the invalid value
+        if its path started with an index or a dictionary key: an invalid item in a
+        ``list[int]`` body was reported as ``data``, and in a ``list[int]`` query parameter
+        as the name of the parameter. The index is now included, as ``[2]`` and
+        ``dataList[2]``.
+
+        Indices in paths reported by Pydantic models are now formatted the same way, in
+        brackets and without a leading dot: a ``key`` that was ``other_child.val.1`` is
+        now ``other_child.val[1]``.
+
     .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
         :type: misc
         :pr: 5330

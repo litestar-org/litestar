@@ -127,6 +127,44 @@ def test_validation_error_exception_key() -> None:
     assert response.json()["extra"][0]["key"] == "child"
 
 
+def test_validation_error_key_of_path_starting_with_index() -> None:
+    @dataclass
+    class Item:
+        values: list[int]
+
+    @post("/")
+    def handler(
+        data: JSONBody[list[int]],
+        data_list: Annotated[list[int], QueryParameter(name="dataList")],
+    ) -> None:
+        pass
+
+    @post("/nested")
+    def nested_handler(data: JSONBody[list[Item]]) -> None:
+        pass
+
+    @post("/mapping")
+    def mapping_handler(data: JSONBody[dict[str, int]]) -> None:
+        pass
+
+    with create_test_client([handler, nested_handler, mapping_handler]) as client:
+        response = client.post("/", json=[1, 2, "oops"], params={"dataList": ["1", "2", "oops"]})
+        nested_response = client.post("/nested", json=[{"values": [1]}, {"values": [1, "oops"]}])
+        mapping_response = client.post("/mapping", json={"a": "oops"})
+
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["extra"] == [
+        {"message": "Expected `int`, got `str`", "key": "[2]", "source": "body"},
+        {"message": "Expected `int`, got `str`", "key": "dataList[2]", "source": "query"},
+    ]
+    assert nested_response.json()["extra"] == [
+        {"message": "Expected `int`, got `str`", "key": "[1].values[1]", "source": "body"}
+    ]
+    assert mapping_response.json()["extra"] == [
+        {"message": "Expected `int`, got `str`", "key": "[...]", "source": "body"}
+    ]
+
+
 def test_invalid_input_attrs() -> None:
     @define
     class OtherChild:
