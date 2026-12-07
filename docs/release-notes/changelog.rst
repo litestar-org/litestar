@@ -13,8 +13,8 @@
         The ``repr`` of :class:`~litestar.params.KwargDefinition` and its subclasses, such
         as :class:`~litestar.params.QueryParameter`, and of the classes in
         :mod:`litestar.openapi.spec` no longer includes the fields that are set to their
-        default value. ``QueryParameter(ge=3)`` is now shown as ``QueryParameter(ge=3)``
-        instead of listing all of its fields.
+        default value. The ``repr`` of ``QueryParameter(ge=3)`` is now
+        ``QueryParameter(ge=3)``, instead of a listing of all of its fields.
 
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix

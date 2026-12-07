@@ -46,9 +46,11 @@ class BaseSchemaObject:
     """Base class for schema spec objects"""
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Store the inherited ``__repr__`` on the subclass itself, as ``@dataclass`` only
+        generates one for a class that does not define it.
+        """
         super().__init_subclass__(**kwargs)
-        if cls.__repr__ is BaseSchemaObject.__repr__:
-            setattr(cls, "__repr__", BaseSchemaObject.__repr__)
+        setattr(cls, "__repr__", cls.__repr__)
 
     @recursive_repr()
     def __repr__(self) -> str:

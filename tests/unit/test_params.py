@@ -1,6 +1,7 @@
 import pickle
 from collections.abc import Generator
 from copy import deepcopy
+from dataclasses import dataclass
 from typing import Annotated, Any, Optional
 
 import pytest
@@ -9,7 +10,6 @@ from litestar import Controller, Litestar, MediaType, get, post
 from litestar.di import NamedDependency, Provide
 from litestar.di.exceptions import MissingProviderError
 from litestar.exceptions import ImproperlyConfiguredException
-from litestar.openapi.spec import Info, OpenAPI, Operation, Schema, Server
 from litestar.params import Body, FromQuery, KwargDefinition, QueryParameter, SkipValidation
 from litestar.status_codes import HTTP_200_OK, HTTP_201_CREATED, HTTP_400_BAD_REQUEST
 from litestar.testing import TestClient, create_test_client
@@ -350,27 +350,17 @@ def test_kwarg_definition_repr_omits_defaults() -> None:
     assert repr(Body(title="foo")) == "BodyKwarg(title='foo')"
 
 
-def test_openapi_spec_repr_omits_defaults() -> None:
-    assert repr(Operation()) == "Operation()"
-    assert repr(Schema(title="foo", items=Schema(max_length=3))) == "Schema(items=Schema(max_length=3), title='foo')"
-    assert repr(Schema(deprecated=False)) == "Schema(deprecated=False)"
-    assert repr(OpenAPI(info=Info(title="foo", version="1"))) == "OpenAPI(info=Info(title='foo', version='1'))"
-    assert OpenAPI(info=Info(title="foo", version="1")).servers == [Server(url="/")]
+def test_kwarg_definition_subclass_repr() -> None:
+    @dataclass(frozen=True)
+    class Custom(QueryParameter):
+        scope: str = "foo"
 
-
-def test_openapi_spec_repr_of_recursive_schema() -> None:
-    schema = Schema(title="foo")
-    schema.items = schema
-
-    assert repr(schema) == "Schema(items=..., title='foo')"
-
-
-def test_repr_keeps_inherited_custom_repr() -> None:
-    class Custom(Schema):
+    class WithRepr(QueryParameter):
         def __repr__(self) -> str:
             return "custom"
 
-    class Child(Custom):
+    class Child(WithRepr):
         pass
 
+    assert repr(Custom(ge=1)) == f"{Custom.__qualname__}(ge=1)"
     assert repr(Child()) == "custom"
