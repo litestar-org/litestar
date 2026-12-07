@@ -6,6 +6,14 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Honour ``UVICORN_*`` environment variables in ``litestar run``
+        :type: bugfix
+        :issue: 4415
+
+        Fix a bug where ``litestar run`` ignored uvicorn's ``UVICORN_*`` environment
+        variables, such as ``UVICORN_LOOP``, unless ``--reload`` or more than one
+        worker was used. Options given to ``litestar run`` still take precedence.
+
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix
         :pr: 5307

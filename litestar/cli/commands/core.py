@@ -56,6 +56,28 @@ def _server_lifespan(app: Litestar) -> Iterator[None]:
         yield
 
 
+_UVICORN_OPTIONS_IGNORED_FROM_ENV = frozenset(
+    {"app", "reload", "reload_dirs", "reload_includes", "reload_excludes", "reload_delay", "workers"}
+)
+
+
+def _uvicorn_options_from_env() -> dict[str, Any]:
+    """Return the options uvicorn's own CLI reads from ``UVICORN_*`` environment variables."""
+    from click.core import ParameterSource
+    from uvicorn.main import main as uvicorn_command
+
+    ctx = uvicorn_command.make_context("uvicorn", ["app"])
+    options = {
+        name: value
+        for name, value in ctx.params.items()
+        if name not in _UVICORN_OPTIONS_IGNORED_FROM_ENV
+        and ctx.get_parameter_source(name) is ParameterSource.ENVIRONMENT
+    }
+    if "headers" in options:
+        options["headers"] = [header.split(":", 1) for header in options["headers"]]
+    return options
+
+
 def _convert_uvicorn_args(args: dict[str, Any]) -> list[str]:
     process_args = []
     for arg, value in args.items():
@@ -318,14 +340,17 @@ def run_command(
             # See "reportUnboundVariable in:
             # https://microsoft.github.io/pyright/#/configuration?id=type-check-diagnostics-settings
             uvicorn.run(
-                app=env.app_path,
-                host=host,
-                port=port,
-                fd=fd,
-                uds=uds,
-                factory=env.is_app_factory,
-                ssl_certfile=certfile_path,
-                ssl_keyfile=keyfile_path,
+                **{
+                    **_uvicorn_options_from_env(),
+                    "app": env.app_path,
+                    "host": host,
+                    "port": port,
+                    "fd": fd,
+                    "uds": uds,
+                    "factory": env.is_app_factory,
+                    "ssl_certfile": certfile_path,
+                    "ssl_keyfile": keyfile_path,
+                }
             )
         else:
             # invoke uvicorn in a subprocess to be able to use the --reload flag. see
