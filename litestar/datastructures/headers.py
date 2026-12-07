@@ -475,9 +475,9 @@ class Accept:
                 index, accepted = max(
                     matching,
                     key=lambda m: (
+                        m[1].priority[1] >= 2,
                         all(k == "q" or k in provided.params for k in m[1].params),
                         m[1].priority[1],
-                        -m[0],
                     ),
                 )
             if accepted.priority[0] <= 0:

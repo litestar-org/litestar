@@ -20,7 +20,7 @@
 
         Quality values are now compared with three decimals instead of two, and a
         non-finite value such as ``q=inf`` is ignored like any other malformed value
-        instead of raising an :exc:`OverflowError`.
+        instead of raising an :exc:`OverflowError`. A negative value is treated like ``0``.
 
     .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
         :type: misc
