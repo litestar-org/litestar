@@ -9,6 +9,7 @@
     .. change:: Channels: Redis streams backend can keep streams without a TTL
         :type: feature
         :breaking:
+        :pr: 5352
         :issue: 3609
 
         :class:`~litestar.channels.backends.redis.RedisChannelsStreamBackend` accepts
