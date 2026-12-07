@@ -388,10 +388,12 @@ def test_constraints_of_marker_and_type_alias_both_applied() -> None:
 @pytest.mark.parametrize("annotation", [BoundedAlias, BoundedNewType, Bounded | None])
 @pytest.mark.parametrize("constraint, rejected", [({"le": 5}, "6"), ({"lt": 5}, "5")])
 def test_constraint_of_marker_replaces_the_one_behind_type_alias(
-    annotation: Any, constraint: dict[str, int], rejected: str
+    annotation: Any, constraint: dict[str, Any], rejected: str
 ) -> None:
     @get("/")
-    async def handler(value: Annotated[annotation, QueryParameter(**constraint)]) -> None: ...
+    async def handler(
+        value: Annotated[annotation, QueryParameter(**constraint)],  # pyright: ignore[reportInvalidTypeForm]
+    ) -> None: ...
 
     with TestClient(Litestar([handler], openapi_config=None)) as client:
         assert client.get("/?value=4").status_code == 200
@@ -402,7 +404,7 @@ def test_msgspec_meta_behind_type_alias_applied() -> None:
     alias = TypeAliasType("alias", Annotated[int, Meta(le=10)])  # pyright: ignore[reportGeneralTypeIssues]
 
     @get("/")
-    async def handler(value: Annotated[alias, QueryParameter(ge=0)]) -> None: ...  # pyright: ignore[reportInvalidTypeForm]
+    async def handler(value: Annotated[alias, QueryParameter(ge=0)]) -> None: ...
 
     with TestClient(Litestar([handler], openapi_config=None)) as client:
         assert client.get("/?value=10").status_code == 200
