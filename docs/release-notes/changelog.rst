@@ -9,6 +9,7 @@
     .. change:: Validation error ``key`` keeps paths starting with an index and formats indices with brackets
         :type: bugfix
         :breaking:
+        :pr: 5353
         :issue: 4215
 
         The ``key`` of a validation error message lost the location of the invalid value
