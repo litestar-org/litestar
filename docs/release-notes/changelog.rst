@@ -8,6 +8,7 @@
 
     .. change:: Accept any sequence for the ``CORSConfig`` collections and treat a string as one value
         :type: bugfix
+        :pr: 5315
         :issue: 4143
 
         Annotate ``allow_origins``, ``allow_methods``, ``allow_headers`` and
