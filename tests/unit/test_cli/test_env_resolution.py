@@ -2,6 +2,7 @@ import os
 import sys
 from pathlib import Path
 
+import dotenv
 import pytest
 from _pytest.monkeypatch import MonkeyPatch
 from click import ClickException
@@ -130,6 +131,30 @@ def test_env_using_app_dir(
     assert env.app_path == f"{dotted_path}:{app_file_app_name}"
 
 
+def test_litestar_env_from_env_loads_dotenv_file_from_cwd_parent(
+    mocker: MockerFixture, app_file: Path, tmp_project_dir: Path
+) -> None:
+    mocker.patch.dict(os.environ)
+    find_dotenv = mocker.spy(dotenv, "find_dotenv")
+    (tmp_project_dir.parent / ".env").write_text("LITESTAR_PORT=7001\n")
+
+    assert LitestarEnv.from_env(f"{app_file.stem}:app").port == 7001
+    find_dotenv.assert_called_once_with(usecwd=True)
+
+
+def test_litestar_env_from_env_loads_dotenv_file_from_app_dir(
+    mocker: MockerFixture, monkeypatch: MonkeyPatch, app_file: Path, tmp_project_dir: Path, tmp_path: Path
+) -> None:
+    mocker.patch.dict(os.environ)
+    (tmp_project_dir / ".env").write_text("LITESTAR_PORT=7001\n")
+    other_dir = tmp_path / "other"
+    other_dir.mkdir()
+    (other_dir / ".env").write_text("LITESTAR_PORT=7002\n")
+    monkeypatch.chdir(other_dir)
+
+    assert LitestarEnv.from_env(f"{app_file.stem}:app", app_dir=tmp_project_dir).port == 7001
+
+
 def test_litestar_env_from_env_files(mocker: MockerFixture, app_file: Path, tmp_path: Path) -> None:
     mocker.patch.dict(os.environ, {"LITESTAR_HOST": "from-environment"})
     first = tmp_path / "first.env"
@@ -162,6 +187,7 @@ def test_litestar_env_from_env_default_env_file(
     mocker: MockerFixture, app_file: Path, load_default_env_file: bool
 ) -> None:
     mock_load_dotenv = mocker.patch("dotenv.load_dotenv")
+    (app_file.parent / ".env").touch()
 
     LitestarEnv.from_env(f"{app_file.stem}:app", load_default_env_file=load_default_env_file)
 
@@ -180,6 +206,8 @@ def test_litestar_env_from_env_files_without_dotenv(mocker: MockerFixture, app_f
 def test_cli_env_file_options(mocker: MockerFixture, app_file: Path, tmp_path: Path, runner: CliRunner) -> None:
     mocker.patch.dict(os.environ)
     mock_load_dotenv = mocker.patch("dotenv.load_dotenv")
+    default_env_file = app_file.parent / ".env"
+    default_env_file.touch()
     env_file = tmp_path / "custom.env"
     env_file.write_text("SOME_OTHER_VAR=foo\n")
 
@@ -194,4 +222,4 @@ def test_cli_env_file_options(mocker: MockerFixture, app_file: Path, tmp_path: P
 
     result = runner.invoke(litestar_group, ["--app", f"{app_file.stem}:app", "info"])
     assert result.exit_code == 0, result.output
-    mock_load_dotenv.assert_called_once_with()
+    mock_load_dotenv.assert_called_once_with(default_env_file)
