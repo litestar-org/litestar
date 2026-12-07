@@ -15,7 +15,8 @@
         as :class:`~litestar.params.QueryParameter`, and of the classes in
         :mod:`litestar.openapi.spec` no longer includes the fields that are set to their
         default value: ``repr(QueryParameter(ge=3))`` is now ``QueryParameter(ge=3)``
-        instead of a listing of all of its fields.
+        instead of a listing of all of its fields. Fields declared with a
+        ``default_factory`` are always included.
 
         This also fixes creating an :class:`~litestar.openapi.spec.open_api.OpenAPI`
         without ``servers``, which raised a :exc:`TypeError`.

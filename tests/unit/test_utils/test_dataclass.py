@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -199,7 +200,7 @@ def test_repr_without_defaults() -> None:
         items: list[int] = field(default_factory=list)
         hidden: int = field(default=0, repr=False)
 
-    assert repr_without_defaults(Foo(required=1)) == f"{Foo.__qualname__}(required=1)"
+    assert repr_without_defaults(Foo(required=1)) == f"{Foo.__qualname__}(required=1, items=[])"
     assert (
         repr_without_defaults(Foo(required=1, optional="a", items=[2], hidden=3))
         == f"{Foo.__qualname__}(required=1, optional='a', items=[2])"
@@ -212,3 +213,17 @@ def test_repr_without_defaults_shows_values_that_only_compare_equal() -> None:
         flag: bool | int | None = False
 
     assert repr_without_defaults(Foo(flag=0)) == f"{Foo.__qualname__}(flag=0)"
+
+
+def test_repr_without_defaults_does_not_call_default_factory() -> None:
+    factory = MagicMock(return_value=1)
+
+    @dataclass
+    class Foo:
+        value: int = field(default_factory=factory)
+
+    instance = Foo()
+    factory.reset_mock()
+
+    assert repr_without_defaults(instance) == f"{Foo.__qualname__}(value=1)"
+    factory.assert_not_called()

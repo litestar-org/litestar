@@ -1124,7 +1124,9 @@ def test_openapi_spec_repr_omits_defaults() -> None:
     assert repr(Operation()) == "Operation()"
     assert repr(Schema(title="foo", items=Schema(max_length=3))) == "Schema(items=Schema(max_length=3), title='foo')"
     assert repr(Schema(deprecated=False)) == "Schema(deprecated=False)"
-    assert repr(OpenAPI(info=Info(title="foo", version="1"))) == "OpenAPI(info=Info(title='foo', version='1'))"
+    assert repr(OpenAPI(info=Info(title="foo", version="1"))) == (
+        "OpenAPI(info=Info(title='foo', version='1'), servers=[Server(url='/')], components=Components(schemas={}))"
+    )
     assert OpenAPI(info=Info(title="foo", version="1")).servers == [Server(url="/")]
 
 

@@ -120,6 +120,8 @@ def simple_asdict(
 def repr_without_defaults(instance: Any) -> str:
     """Return a ``repr`` of a dataclass instance that leaves out the fields set to their default.
 
+    Fields with a ``default_factory`` are always included.
+
     Args:
         instance: A dataclass instance.
 
@@ -134,5 +136,6 @@ def repr_without_defaults(instance: Any) -> str:
 
 
 def _is_default(field: Field[Any], value: Any) -> bool:
-    default = field.default_factory() if field.default_factory is not MISSING else field.default
-    return type(value) is type(default) and value == default
+    if field.default_factory is not MISSING:
+        return False
+    return type(value) is type(field.default) and value == field.default
