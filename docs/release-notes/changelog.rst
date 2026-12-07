@@ -6,6 +6,22 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Pydantic: Decode custom Pydantic types
+        :type: feature
+        :pr: 5350
+        :issue: 2159
+
+        Request parameters and fields of a request body annotated with a class that
+        defines ``__get_pydantic_core_schema__``, which includes Pydantic's own types
+        such as ``SecretStr``, ``AnyUrl`` or ``HttpUrl``, are now validated by Pydantic
+        instead of being rejected with a ``400 - Unsupported type`` response. A
+        ``type_decoders`` entry for such a type still takes precedence.
+
+        Types that Pydantic does not validate into an instance of themselves, such as
+        ``EmailStr`` or ``PastDate``, and parametrised generic types are not supported.
+        These types are validated in lax mode, as a request parameter is always
+        received as a string.
+
     .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
         :type: bugfix
         :pr: 5332

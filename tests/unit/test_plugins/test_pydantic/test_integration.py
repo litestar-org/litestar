@@ -1,18 +1,20 @@
 # pyright: reportUnnecessaryTypeIgnoreComment=false
 
+import dataclasses
 from typing import Annotated, Any
 from unittest.mock import ANY
 
 import pydantic as pydantic_v2
 import pytest
+from pydantic_core import core_schema
 
-from litestar import get, post
+from litestar import Litestar, get, post
 from litestar.enums import RequestEncodingType
 from litestar.openapi.spec import Schema
 from litestar.params import Body, CookieParameter, FromPath, FromQuery, HeaderParameter, JSONBody, QueryParameter
 from litestar.plugins.pydantic import PydanticDTO, PydanticInitPlugin, PydanticPlugin
 from litestar.status_codes import HTTP_400_BAD_REQUEST
-from litestar.testing import create_test_client
+from litestar.testing import TestClient, create_test_client
 from tests.unit.test_plugins.test_pydantic.models import PydanticPerson
 
 from . import BaseModelType, PydanticVersion
@@ -354,3 +356,111 @@ def test_pydantic_v2_round_trip() -> None:
 
     with create_test_client([handler], plugins=[PydanticPlugin(round_trip=True)]) as client:
         assert client.get("/").json() == {"foo": resp}
+
+
+class _CustomId:
+    def __init__(self, value: str) -> None:
+        self.value = value
+
+    @classmethod
+    def __get_pydantic_core_schema__(cls, source_type: Any, handler: Any) -> Any:
+        def validate(value: Any) -> "_CustomId":
+            if isinstance(value, cls):
+                return value
+            if len(value) > 4:
+                raise ValueError("id too long")
+            return cls(value)
+
+        return core_schema.no_info_plain_validator_function(validate)
+
+
+@pytest.mark.parametrize("plugins", [[], [PydanticPlugin(validate_strict=True)]])
+def test_custom_pydantic_types_as_parameters(plugins: list[Any]) -> None:
+    @get("/{custom_id:str}")
+    async def handler(
+        custom_id: FromPath[_CustomId],
+        secret: FromQuery[pydantic_v2.SecretStr],
+        url: FromQuery[pydantic_v2.HttpUrl | None] = None,
+        any_urls: FromQuery[list[pydantic_v2.AnyUrl] | None] = None,
+    ) -> dict[str, Any]:
+        assert isinstance(custom_id, _CustomId)
+        assert isinstance(secret, pydantic_v2.SecretStr)
+        assert url is None or isinstance(url, pydantic_v2.HttpUrl)
+        assert all(isinstance(any_url, pydantic_v2.AnyUrl) for any_url in any_urls or [])
+        return {
+            "custom_id": custom_id.value,
+            "secret": secret.get_secret_value(),
+            "url": str(url),
+            "any_urls": [str(any_url) for any_url in any_urls or []],
+        }
+
+    with create_test_client([handler], plugins=plugins) as client:
+        response = client.get("/abcd?secret=hunter2&url=https://example.com&any_urls=ftp://a.b&any_urls=http://c.d")
+        assert response.status_code == 200
+        assert response.json() == {
+            "custom_id": "abcd",
+            "secret": "hunter2",
+            "url": "https://example.com/",
+            "any_urls": ["ftp://a.b/", "http://c.d/"],
+        }
+
+        assert client.get("/abcd?secret=hunter2").json()["url"] == "None"
+
+
+def test_custom_pydantic_types_as_parameters_validation_error() -> None:
+    @get("/{custom_id:str}")
+    async def handler(custom_id: FromPath[_CustomId], url: FromQuery[pydantic_v2.HttpUrl]) -> None:
+        return None
+
+    with create_test_client([handler]) as client:
+        response = client.get("/toolong?url=https://example.com")
+        assert response.status_code == 400
+        assert response.json()["extra"] == [
+            {"message": "Value error, id too long", "key": "custom_id", "source": "path"}
+        ]
+
+        response = client.get("/abcd?url=nope")
+        assert response.status_code == 400
+        assert response.json()["extra"] == [
+            {"message": "Input should be a valid URL, relative URL without a base", "key": "url", "source": "query"}
+        ]
+
+
+def test_custom_pydantic_types_in_body() -> None:
+    @dataclasses.dataclass
+    class Payload:
+        custom_id: _CustomId
+        secret: pydantic_v2.SecretStr
+
+    @post("/", signature_namespace={"Payload": Payload})
+    async def handler(data: JSONBody[Payload]) -> dict[str, str]:
+        return {"custom_id": data.custom_id.value, "secret": data.secret.get_secret_value()}
+
+    with create_test_client([handler]) as client:
+        response = client.post("/", json={"custom_id": "abcd", "secret": "hunter2"})
+        assert response.status_code == 201
+        assert response.json() == {"custom_id": "abcd", "secret": "hunter2"}
+
+        response = client.post("/", json={"custom_id": "toolong", "secret": "hunter2"})
+        assert response.status_code == 400
+        assert response.json()["extra"] == [
+            {"message": "Value error, id too long", "key": "custom_id", "source": "body"}
+        ]
+
+
+def test_custom_pydantic_type_user_type_decoder_takes_precedence() -> None:
+    type_decoders = [(lambda t: t is _CustomId, lambda t, v: _CustomId(f"user-{v}"))]
+
+    @get("/handler", type_decoders=type_decoders)
+    async def handler(custom_id: FromQuery[_CustomId]) -> str:
+        return custom_id.value
+
+    @get("/app")
+    async def app_handler(custom_id: FromQuery[_CustomId]) -> str:
+        return custom_id.value
+
+    with create_test_client([handler]) as client:
+        assert client.get("/handler?custom_id=toolong").text == "user-toolong"
+
+    with TestClient(Litestar([app_handler], type_decoders=type_decoders)) as client:
+        assert client.get("/app?custom_id=toolong").text == "user-toolong"

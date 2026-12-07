@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from contextlib import suppress
-from functools import partial
+from functools import cache, partial
 from typing import TYPE_CHECKING, Any, TypeGuard, TypeVar, cast
 
 import pydantic
@@ -27,6 +27,26 @@ def _dec_pydantic_v2(model_type: type[pydantic.BaseModel], value: Any, strict: b
         raise ExtendedMsgSpecValidationError(
             errors=cast("list[dict[str, Any]]", e.errors(include_input=not hide_input))
         ) from e
+
+
+@cache
+def _type_adapter(target_type: Any) -> pydantic.TypeAdapter[Any]:
+    return pydantic.TypeAdapter(target_type)
+
+
+def _dec_pydantic_custom_type(target_type: Any, value: Any) -> Any:
+    try:
+        return _type_adapter(target_type).validate_python(value)
+    except pydantic.ValidationError as e:
+        raise ValueError("; ".join(error["msg"] for error in e.errors(include_input=False))) from e
+
+
+def _is_pydantic_custom_type(annotation: Any) -> bool:
+    return (
+        isinstance(annotation, type)
+        and hasattr(annotation, "__get_pydantic_core_schema__")
+        and not issubclass(annotation, pydantic.BaseModel)
+    )
 
 
 _base_encoders: dict[Any, Callable[[Any], Any]] = {
@@ -161,6 +181,7 @@ class PydanticInitPlugin(InitPlugin):
         app_config.type_decoders = [
             *self.decoders(validate_strict=self.validate_strict),
             *(app_config.type_decoders or []),
+            (_is_pydantic_custom_type, _dec_pydantic_custom_type),
         ]
 
         return app_config
