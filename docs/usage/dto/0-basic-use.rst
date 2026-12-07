@@ -9,12 +9,13 @@ parameter, for the data it returns.
 This page shows where existing DTO types are declared. Creating and configuring them is covered in
 :doc:`/usage/dto/1-abstract-dto`, and the :doc:`/tutorials/dto-tutorial/index` introduces DTOs step by step.
 
-The examples on this page import from the following ``models.py`` module, which defines a ``User`` data model and two
-DTO types for it, ``UserDTO`` and ``UserReturnDTO``:
+The first two examples on this page import from the following ``models.py`` module, which defines a ``User`` data model
+and two DTO types for it, ``UserDTO`` and ``UserReturnDTO``:
 
 .. literalinclude:: /examples/data_transfer_objects/models.py
     :caption: ``models.py``
     :language: python
+    :lines: 3-
 
 Both are created by narrowing :class:`DataclassDTO <litestar.dto.dataclass_dto.DataclassDTO>` with the ``User`` model.
 Neither is configured, as this page is only about where DTO types are declared.
