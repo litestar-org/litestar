@@ -1,6 +1,7 @@
 # pyright: reportUnnecessaryTypeIgnoreComment=false
 
 from dataclasses import dataclass
+from enum import Enum
 from typing import Annotated, Generic, Optional, TypeVar
 
 import pytest
@@ -163,6 +164,20 @@ def test_validation_error_key_of_path_starting_with_index() -> None:
     assert mapping_response.json()["extra"] == [
         {"message": "Expected `int`, got `str`", "key": "[...]", "source": "body"}
     ]
+
+
+def test_validation_error_key_not_taken_from_invalid_value() -> None:
+    class Kind(Enum):
+        A = "a"
+
+    @post("/")
+    def handler(data: JSONBody[list[Kind]]) -> None:
+        pass
+
+    with create_test_client(handler) as client:
+        response = client.post("/", json=["a", "`$evil`"])
+
+    assert response.json()["extra"][0]["key"] == "[1]"
 
 
 def test_invalid_input_attrs() -> None:

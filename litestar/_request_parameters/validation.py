@@ -63,7 +63,7 @@ class ErrorMessage(TypedDict):
     source: NotRequired[Literal["body"] | ParamType]
 
 
-ERR_RE = re.compile(r"`\$(.+)`$")
+ERR_RE = re.compile(r".* - at (?:`key` in )?`\$(.*)`$", re.DOTALL)
 
 DEFAULT_TYPE_DECODERS = [
     (lambda x: is_class_and_subclass(x, (Path, PurePath, ImmutableState, UUID)), lambda t, v: t(v)),
@@ -241,7 +241,7 @@ class RequestParameterValidator:
                     _message(definition, _format_location(error["loc"]), error["msg"]) for error in exc.errors
                 )
             except ValidationError as exc:
-                match = ERR_RE.search(str(exc))
+                match = ERR_RE.match(str(exc))
                 messages.append(_message(definition, match.group(1) if match else "", str(exc)))
         raise RequestParameterValidationError(messages)
 
