@@ -8,6 +8,7 @@
 
     .. change:: Set the serialization name of a field with ``DTOField``
         :type: feature
+        :pr: 5335
         :issue: 2817
 
         Add :attr:`DTOField.serialization_name <litestar.dto.field.DTOField.serialization_name>`
