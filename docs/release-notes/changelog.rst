@@ -6,6 +6,14 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: CLI: Look for the ``.env`` file in the current working directory
+        :type: bugfix
+
+        Fix a bug where the ``litestar`` CLI looked for the ``.env`` file to load
+        starting from the directory Litestar is installed in, instead of the current
+        working directory. A ``.env`` file in the project directory was only found if
+        the virtual environment was located inside that directory.
+
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix
         :pr: 5307

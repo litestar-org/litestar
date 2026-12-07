@@ -102,7 +102,8 @@ class LitestarEnv:
     def from_env(cls, app_path: str | None, app_dir: Path | None = None) -> LitestarEnv:
         """Load environment variables.
 
-        If ``python-dotenv`` is installed, use it to populate environment first
+        If ``python-dotenv`` is installed, use it to populate environment first, from
+        a ``.env`` file in the current working directory or one of its parents
         """
         cwd = Path().cwd() if app_dir is None else app_dir
         cwd_str_path = str(cwd)
@@ -112,7 +113,8 @@ class LitestarEnv:
         with contextlib.suppress(ImportError):
             import dotenv
 
-            dotenv.load_dotenv()
+            if dotenv_path := dotenv.find_dotenv(usecwd=True):
+                dotenv.load_dotenv(dotenv_path)
         app_path = app_path or getenv("LITESTAR_APP")
         app_name = getenv("LITESTAR_APP_NAME") or "Litestar"
         quiet_console = envflag("LITESTAR_QUIET_CONSOLE")

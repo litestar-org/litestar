@@ -1,8 +1,10 @@
+import os
 from pathlib import Path
 
 import pytest
 from _pytest.monkeypatch import MonkeyPatch
 from click import ClickException
+from pytest_mock import MockerFixture
 
 from litestar import Litestar
 from litestar.cli._utils import LitestarEnv, _path_to_dotted_path
@@ -123,3 +125,18 @@ def test_env_using_app_dir(
     if not use_file_in_app_path:
         dotted_path = dotted_path.replace(".main", "")
     assert env.app_path == f"{dotted_path}:{app_file_app_name}"
+
+
+def test_litestar_env_from_env_loads_dotenv_file_from_cwd(
+    mocker: MockerFixture, monkeypatch: MonkeyPatch, app_file: Path, tmp_project_dir: Path
+) -> None:
+    mocker.patch.dict(os.environ)
+    (tmp_project_dir / ".env").write_text("LITESTAR_PORT=7001\n")
+    sub_dir = tmp_project_dir / "sub"
+    sub_dir.mkdir()
+
+    assert LitestarEnv.from_env(f"{app_file.stem}:app").port == 7001
+
+    del os.environ["LITESTAR_PORT"]
+    monkeypatch.chdir(sub_dir)
+    assert LitestarEnv.from_env(f"{app_file.stem}:app", app_dir=tmp_project_dir).port == 7001
