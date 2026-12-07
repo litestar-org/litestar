@@ -75,10 +75,16 @@ def _get_normalized_schema_key(field_definition: FieldDefinition) -> tuple[str, 
     if isinstance(annotation, _GenericAlias):
         from litestar.dto import _backend
 
+        # str(annotation) looks like "app.models.Wrapper[...]". Cut the leading "app.models." to keep only
+        # "Wrapper[...]": the module is returned separately, as the first parts of the key
         name = str(annotation)[len(module) + 1 :]
+        # A DTO transfer model lives in a made-up module, "litestar.dto._backend.<module of its DTO>", so it shows
+        # up as "Wrapper[litestar.dto._backend.app.dto.UserResponseBody]". Shorten that to "Wrapper[UserResponseBody]"
+        # and move the module into the key, where it still separates same-named transfer models from two modules
         for argument in _iter_type_arguments(annotation):
             if isinstance(argument, type) and argument.__module__.startswith(f"{_backend.__name__}."):
                 qualified_name = f"{argument.__module__}.{argument.__qualname__}"
+                # False when the same model appears twice, as in "Pair[Model, Model]": both were replaced already
                 if qualified_name in name:
                     name = name.replace(qualified_name, argument.__qualname__)
                     argument_modules.extend(argument.__module__.split("."))
