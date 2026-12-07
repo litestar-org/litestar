@@ -8,6 +8,7 @@
 
     .. change:: OpenAPI: Add ``$dynamicRef`` and ``$dynamicAnchor`` to ``Schema``
         :type: feature
+        :pr: 5331
         :issue: 4789
 
         Add the ``dynamic_ref`` and ``dynamic_anchor`` fields to
