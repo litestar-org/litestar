@@ -8,6 +8,7 @@
 
     .. change:: Honour ``q=0`` and the most specific media range in ``Accept`` negotiation
         :type: bugfix
+        :pr: 5342
         :issue: 5206, 5072
 
         :meth:`Accept.best_match() <litestar.datastructures.Accept.best_match>` and
