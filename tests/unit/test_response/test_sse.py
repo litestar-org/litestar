@@ -7,7 +7,7 @@ import anyio
 import pytest
 from httpx2 import ServerSentEvent as HTTPXServerSentEvent
 
-from litestar import get
+from litestar import Litestar, get
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.response import ServerSentEvent
 from litestar.response.sse import ASGIStreamingSSEResponse, ServerSentEventMessage
@@ -398,6 +398,42 @@ async def test_sse_generator_can_clean_up_on_http_disconnect(ping_interval: floa
 
     with anyio.move_on_after(1) as cancel_scope:
         await response.send_body(send, receive)
+
+    assert not cancel_scope.cancel_called
+    assert cleaned_up
+
+
+async def test_sse_closes_generator_suspended_at_yield_on_http_disconnect() -> None:
+    sending = anyio.Event()
+    cleaned_up = False
+
+    async def receive() -> Any:
+        await sending.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: Any) -> None:
+        if message["type"] == "http.response.body":
+            sending.set()
+            await anyio.sleep_forever()
+
+    async def gen() -> AsyncIterator[str]:
+        nonlocal cleaned_up
+        try:
+            yield "foo"
+        finally:
+            await anyio.sleep(0)
+            cleaned_up = True
+
+    @get("/")
+    async def handler() -> ServerSentEvent:
+        return ServerSentEvent(gen())
+
+    app = Litestar([handler])
+    scope = {"type": "http", "method": "GET", "path": "/", "raw_path": b"/", "query_string": b"", "headers": []}
+
+    async with app.lifespan():
+        with anyio.move_on_after(1) as cancel_scope:
+            await app(scope, receive, send)  # type: ignore[arg-type]
 
     assert not cancel_scope.cancel_called
     assert cleaned_up

@@ -99,6 +99,12 @@ class _ServerSentEventIterator(AsyncIteratorWrapper[bytes]):
                     yield self.ensure_bytes(value, DEFAULT_SEPARATOR)
                 break
 
+    async def aclose(self) -> None:
+        """Close the wrapped content, if it can be closed."""
+        await self.generator.aclose()
+        if aclose := getattr(self.content_async_iterator, "aclose", None):
+            await aclose()
+
 
 @dataclass
 class ServerSentEventMessage:
@@ -174,6 +180,8 @@ class ASGIStreamingSSEResponse(ASGIStreamingResponse):
 
             try:
                 async for chunk in self.iterator:
+                    if self._disconnected:
+                        break
                     data = chunk if isinstance(chunk, bytes) else chunk.encode(self.encoding)
                     await self._send(send, data)
             finally:
@@ -182,7 +190,8 @@ class ASGIStreamingSSEResponse(ASGIStreamingResponse):
             stop_event.set()
             tg.cancel_scope.cancel()
 
-        await send({"type": "http.response.body", "body": b"", "more_body": False})
+        if not self._disconnected:
+            await send({"type": "http.response.body", "body": b"", "more_body": False})
 
     async def send_body(self, send: Send, receive: Receive) -> None:
         """Emit the response body, with optional keepalive pings."""

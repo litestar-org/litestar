@@ -15,11 +15,16 @@
         :class:`~litestar.response.ServerSentEvent` could not ``await`` in its
         ``finally`` block, or when leaving an ``async with`` block, after the client
         disconnected: every such ``await`` was cancelled again, so resources were not
-        released. The generator is now cancelled once and closed before the response
-        is finished.
+        released. The generator is now cancelled once, and closed with ``aclose()``
+        before the response is finished. Any asynchronous iterator that has an
+        ``aclose()`` method is closed this way, also after a complete response.
 
-        An exception raised while streaming is no longer wrapped in an
-        :exc:`ExceptionGroup`.
+        In addition:
+
+        - An exception raised while streaming is no longer wrapped in an
+          :exc:`ExceptionGroup`
+        - A streaming response is finished as soon as its content has been sent,
+          without waiting for the client to disconnect
 
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix

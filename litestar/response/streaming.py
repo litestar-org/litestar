@@ -26,7 +26,7 @@ __all__ = (
 class ASGIStreamingResponse(ASGIResponse):
     """A streaming response."""
 
-    __slots__ = ("iterator",)
+    __slots__ = ("_disconnected", "iterator")
 
     _should_set_content_length = False
 
@@ -67,6 +67,7 @@ class ASGIStreamingResponse(ASGIResponse):
             media_type=media_type,
             status_code=status_code,
         )
+        self._disconnected = False
         self.iterator: AsyncIterable[str | bytes] | AsyncGenerator[str | bytes, None] = (
             iterator if isinstance(iterator, (AsyncIterable, AsyncIterator)) else AsyncIteratorWrapper(iterator)
         )
@@ -80,8 +81,10 @@ class ASGIStreamingResponse(ASGIResponse):
         Returns:
             None
         """
-        while (await receive())["type"] != "http.disconnect":
-            pass
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                break
 
     async def _close_iterator(self) -> None:
         """Close the iterator, if it can be closed, so that its cleanup runs before the response is finished."""
@@ -99,6 +102,8 @@ class ASGIStreamingResponse(ASGIResponse):
         """
         try:
             async for chunk in self.iterator:
+                if self._disconnected:
+                    break
                 stream_event: HTTPResponseBodyEvent = {
                     "type": "http.response.body",
                     "body": chunk if isinstance(chunk, bytes) else chunk.encode(self.encoding),
@@ -107,8 +112,9 @@ class ASGIStreamingResponse(ASGIResponse):
                 await send(stream_event)
         finally:
             await self._close_iterator()
-        terminus_event: HTTPResponseBodyEvent = {"type": "http.response.body", "body": b"", "more_body": False}
-        await send(terminus_event)
+        if not self._disconnected:
+            terminus_event: HTTPResponseBodyEvent = {"type": "http.response.body", "body": b"", "more_body": False}
+            await send(terminus_event)
 
     async def _run_until_disconnect(self, stream: Coroutine[Any, Any, None], receive: Receive) -> None:
         """Run ``stream``, and cancel it if the client disconnects before it is done.
@@ -123,16 +129,18 @@ class ASGIStreamingResponse(ASGIResponse):
         Returns:
             None
         """
-        stream_task = asyncio.ensure_future(stream)
-        disconnect_task = asyncio.ensure_future(self._wait_for_disconnect(receive))
+        stream_task = asyncio.create_task(stream)
+        disconnect_task = asyncio.create_task(self._wait_for_disconnect(receive))
         try:
             await asyncio.wait({stream_task, disconnect_task}, return_when=asyncio.FIRST_COMPLETED)
         finally:
+            self._disconnected = not stream_task.done()
             disconnect_task.cancel()
             stream_task.cancel()
             await asyncio.gather(stream_task, disconnect_task, return_exceptions=True)
-        if not stream_task.cancelled():
-            stream_task.result()
+        for task in (disconnect_task, stream_task):
+            if not task.cancelled():
+                task.result()
 
     async def send_body(self, send: Send, receive: Receive) -> None:
         """Emit a stream of events correlating with the response body.

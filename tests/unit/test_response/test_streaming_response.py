@@ -6,6 +6,7 @@ https://github.com/encode/starlette/blob/master/tests/test_responses.py And are 
 their API.
 """
 
+import asyncio
 from collections.abc import AsyncIterator, Iterator
 from itertools import cycle
 from typing import TYPE_CHECKING
@@ -73,7 +74,7 @@ async def test_streaming_response_stops_if_receiving_http_disconnect_with_async_
     assert not cancel_scope.cancel_called, "Content streaming should stop itself."
 
 
-async def test_streaming_response_async_generator_can_clean_up_on_http_disconnect(anyio_backend: str) -> None:
+async def test_streaming_response_async_generator_can_clean_up_on_http_disconnect() -> None:
     started = anyio.Event()
     cleaned_up = False
 
@@ -103,9 +104,7 @@ async def test_streaming_response_async_generator_can_clean_up_on_http_disconnec
     assert cleaned_up
 
 
-async def test_streaming_response_closes_async_generator_suspended_at_yield_on_http_disconnect(
-    anyio_backend: str,
-) -> None:
+async def test_streaming_response_closes_async_generator_suspended_at_yield_on_http_disconnect() -> None:
     sending = anyio.Event()
     cleaned_up = False
 
@@ -135,7 +134,7 @@ async def test_streaming_response_closes_async_generator_suspended_at_yield_on_h
     assert cleaned_up
 
 
-async def test_streaming_response_raises_error_of_iterator(anyio_backend: str) -> None:
+async def test_streaming_response_raises_error_of_iterator() -> None:
     async def receive() -> dict:
         await anyio.sleep_forever()
         return {}
@@ -151,6 +150,85 @@ async def test_streaming_response_raises_error_of_iterator(anyio_backend: str) -
 
     with pytest.raises(ValueError, match="foo"):
         await response({}, receive, send)  # type: ignore[arg-type]
+
+
+async def test_streaming_response_stops_if_async_generator_ignores_cancellation() -> None:
+    started = anyio.Event()
+    sent: list[bytes] = []
+
+    async def receive_disconnect() -> dict:
+        await started.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: "Message") -> None:
+        if message["type"] == "http.response.body":
+            sent.append(message["body"])
+
+    async def stream_ignoring_cancellation() -> AsyncIterator[bytes]:
+        yield b"first"
+        started.set()
+        try:
+            await anyio.sleep_forever()
+        except asyncio.CancelledError:
+            pass
+        while True:
+            yield b"more"
+
+    response = ASGIStreamingResponse(iterator=stream_ignoring_cancellation())
+
+    with anyio.move_on_after(1) as cancel_scope:
+        await response({}, receive_disconnect, send)  # type: ignore[arg-type]
+
+    assert not cancel_scope.cancel_called, "Content streaming should stop itself."
+    assert sent == [b"first"]
+
+
+async def test_streaming_response_raises_error_of_receive() -> None:
+    async def receive() -> dict:
+        raise ValueError("foo")
+
+    async def send(message: "Message") -> None:
+        pass
+
+    async def stream() -> AsyncIterator[bytes]:
+        yield b"chunk"
+        await anyio.sleep_forever()
+
+    response = ASGIStreamingResponse(iterator=stream())
+
+    with pytest.raises(ValueError, match="foo"):
+        await response({}, receive, send)  # type: ignore[arg-type]
+
+
+async def test_streaming_response_cancelled_from_outside_closes_async_generator() -> None:
+    started = anyio.Event()
+    cleaned_up = False
+
+    async def receive() -> dict:
+        await anyio.sleep_forever()
+        return {}
+
+    async def send(message: "Message") -> None:
+        pass
+
+    async def stream() -> AsyncIterator[bytes]:
+        nonlocal cleaned_up
+        try:
+            yield b"chunk"
+            started.set()
+            await anyio.sleep_forever()
+        finally:
+            cleaned_up = True
+
+    response = ASGIStreamingResponse(iterator=stream())
+    task = asyncio.create_task(response({}, receive, send))  # type: ignore[arg-type]
+    await started.wait()
+    task.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert cleaned_up
 
 
 async def test_streaming_response_stops_if_receiving_http_disconnect_with_sync_iterator(anyio_backend: str) -> None:
