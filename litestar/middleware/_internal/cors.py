@@ -2,7 +2,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from litestar.config.cors import _build_allowed_origins_regex, _build_preflight_headers, _build_simple_headers
+from litestar.config.cors import (
+    _as_list,
+    _build_allowed_origins_regex,
+    _build_preflight_headers,
+    _build_simple_headers,
+)
 from litestar.constants import DEFAULT_ALLOWED_CORS_HEADERS
 from litestar.datastructures import Headers, MutableScopeHeaders
 from litestar.enums import HttpMethod, MediaType, ScopeType
@@ -28,7 +33,7 @@ class CORSMiddleware(ASGIMiddleware):
         self,
         *,
         allow_origins: Sequence[str] | None = None,
-        allow_methods: Sequence[Literal["*"] | Method] | None = None,
+        allow_methods: Literal["*"] | Sequence[Literal["*"] | Method] | None = None,
         allow_headers: Sequence[str] | None = None,
         allow_credentials: bool = False,
         allow_origin_regex: str | None = None,
@@ -38,23 +43,25 @@ class CORSMiddleware(ASGIMiddleware):
         """Middleware that adds CORS validation to the application.
 
         Args:
-            allow_origins: List of origins that are allowed. Can use ``*`` in any component of the
-                path, e.g. ``domain.*``.
-            allow_methods: List of allowed HTTP methods.
-            allow_headers: List of allowed headers.
+            allow_origins: Origins that are allowed. A single string is treated as one origin.
+                Can use ``*`` in any component of the path, e.g. ``domain.*``.
+            allow_methods: Allowed HTTP methods, or ``"*"`` to allow all of them.
+            allow_headers: Allowed headers. A single string is treated as one header.
             allow_credentials: Boolean dictating whether to set the
                 ``Access-Control-Allow-Credentials`` header.
             allow_origin_regex: Regex to match origins against.
-            expose_headers: List of headers that are exposed via the
+            expose_headers: Headers that are exposed via the
                 ``Access-Control-Expose-Headers`` header.
             max_age: Response caching TTL in seconds, sets the ``Access-Control-Max-Age`` header.
         """
-        self.allow_origins = ["*"] if allow_origins is None else list(allow_origins)
-        self.allow_methods: list[Literal["*"] | Method] = ["*"] if allow_methods is None else list(allow_methods)
-        self.allow_headers = [v.lower() for v in (["*"] if allow_headers is None else allow_headers)]
+        self.allow_origins: list[str] = ["*"] if allow_origins is None else _as_list(allow_origins)
+        self.allow_methods: list[Literal["*"] | Method] = ["*"] if allow_methods is None else _as_list(allow_methods)
+        self.allow_headers: list[str] = [
+            v.lower() for v in (["*"] if allow_headers is None else _as_list(allow_headers))
+        ]
         self.allow_credentials = allow_credentials
         self.allow_origin_regex = allow_origin_regex
-        self.expose_headers = [] if expose_headers is None else list(expose_headers)
+        self.expose_headers: list[str] = [] if expose_headers is None else _as_list(expose_headers)
         self.max_age = max_age
 
         self.is_allow_all_origins = "*" in self.allow_origins

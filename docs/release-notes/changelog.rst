@@ -6,7 +6,7 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
-    .. change:: Annotate the ``CORSConfig`` collections as ``Sequence``
+    .. change:: Accept any sequence and a single string for the ``CORSConfig`` collections
         :type: bugfix
         :issue: 4143
 
@@ -15,6 +15,11 @@
         :class:`~collections.abc.Sequence` instead of :class:`list`. Since ``list`` is
         invariant, a ``list[Method]`` passed as ``allow_methods`` was rejected by type
         checkers.
+
+        A single string is now treated as one value, so ``allow_methods="*"`` is
+        equivalent to ``allow_methods=["*"]``. Previously, a string was iterated
+        character by character, and an ``allow_origins`` string containing a ``*``
+        allowed every origin.
 
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix

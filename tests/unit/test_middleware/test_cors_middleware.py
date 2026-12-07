@@ -77,8 +77,54 @@ def test_cors_config_accepts_sequences() -> None:
         assert response.headers["Access-Control-Expose-Headers"] == "x-bar"
 
 
+def test_cors_config_treats_a_string_as_a_single_value() -> None:
+    cors_config = CORSConfig(
+        allow_origins="https://*.example.com",
+        allow_methods="*",
+        allow_headers="X-Foo",
+        expose_headers="x-bar",
+    )
+
+    assert cors_config.allow_origins == ["https://*.example.com"]
+    assert cors_config.allow_methods == ["*"]
+    assert cors_config.allow_headers == ["x-foo"]
+    assert cors_config.expose_headers == ["x-bar"]
+    assert cors_config.is_allow_all_origins is False
+    assert cors_config.is_allow_all_methods is True
+
+
+def test_cors_middleware_treats_a_string_as_a_single_value() -> None:
+    middleware = CORSMiddleware(
+        allow_origins="https://*.example.com",
+        allow_methods="*",
+        allow_headers="X-Foo",
+        expose_headers="x-bar",
+    )
+
+    assert middleware.allow_origins == ["https://*.example.com"]
+    assert middleware.allow_methods == ["*"]
+    assert middleware.allow_headers == ["x-foo"]
+    assert middleware.expose_headers == ["x-bar"]
+    assert middleware.is_allow_all_origins is False
+
+
+def test_cors_string_origin_with_wildcard_does_not_allow_all_origins() -> None:
+    @get("/")
+    async def handler() -> None:
+        return None
+
+    cors_config = CORSConfig(allow_origins="https://*.example.com", allow_credentials=True)
+
+    with create_test_client([handler], cors_config=cors_config) as client:
+        allowed = client.get("/", headers={"Origin": "https://www.example.com"})
+        assert allowed.headers["Access-Control-Allow-Origin"] == "https://www.example.com"
+
+        denied = client.get("/", headers={"Origin": "https://evil.com"})
+        assert "Access-Control-Allow-Origin" not in denied.headers
+
+
 @pytest.mark.parametrize("origin", [None, "http://www.example.com", "https://moishe.zuchmir.com"])
-@pytest.mark.parametrize("allow_origins", ["*", "http://www.example.com", "https://moishe.zuchmir.com"])
+@pytest.mark.parametrize("allow_origins", [["*"], ["http://www.example.com"], ["https://moishe.zuchmir.com"]])
 @pytest.mark.parametrize("allow_credentials", [True, False])
 @pytest.mark.parametrize(
     "expose_headers", [["x-first-header", "x-second-header", "x-third-header"], ["*"], ["x-first-header"]]
