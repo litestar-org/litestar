@@ -6,6 +6,17 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Add ``--env-file`` and ``--no-env-file`` options to the CLI
+        :type: feature
+        :issue: 4211, 3217
+
+        Add the ``--env-file`` option to the ``litestar`` command, to load environment
+        variables from one or more specific files instead of the default ``.env``
+        file, and the ``--no-env-file`` option, to not load the default ``.env`` file.
+
+        .. seealso::
+            :ref:`usage/cli:Loading environment variables from a file`
+
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix
         :pr: 5307
