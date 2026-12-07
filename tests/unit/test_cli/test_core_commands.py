@@ -438,6 +438,18 @@ def test_run_command_debug(
 
 
 @pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")
+def test_run_command_debug_with_app_instance(
+    app_file: Path, runner: CliRunner, monkeypatch: MonkeyPatch, mock_uvicorn_run: MagicMock
+) -> None:
+    monkeypatch.delenv("LITESTAR_DEBUG", raising=False)
+
+    result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run", "--debug"])
+
+    assert result.exit_code == 0, result.output
+    mock_uvicorn_run.assert_called_once()
+
+
+@pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")
 def test_run_command_quiet_console(
     app_file: Path,
     mocker: MockerFixture,

@@ -6,6 +6,14 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Fix ``litestar run --debug`` raising an ``AttributeError``
+        :type: bugfix
+
+        Fix a bug where ``litestar run --debug``, or ``litestar run`` with
+        ``LITESTAR_DEBUG`` set, failed with
+        ``AttributeError: property 'debug' of 'Litestar' object has no setter``.
+        :attr:`Litestar.debug <litestar.app.Litestar.debug>` can be set again.
+
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix
         :pr: 5307

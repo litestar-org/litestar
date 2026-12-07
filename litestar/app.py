@@ -611,6 +611,10 @@ class Litestar(Router):
     def debug(self) -> bool:
         return self._debug
 
+    @debug.setter
+    def debug(self, value: bool) -> None:
+        self._debug = value
+
     async def __call__(
         self,
         scope: Scope | LifeSpanScope,

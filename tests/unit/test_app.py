@@ -227,6 +227,12 @@ def test_using_custom_http_exception_handler() -> None:
         assert response.status_code == HTTP_400_BAD_REQUEST
 
 
+def test_set_debug() -> None:
+    app = Litestar(debug=False)
+    app.debug = True
+    assert app.debug is True
+
+
 def test_debug_response_created() -> None:
     # this will test exception causes are recorded in output
     # since frames include code in context we should not raise
