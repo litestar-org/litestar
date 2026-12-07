@@ -8,6 +8,7 @@
 
     .. change:: Infer the types of generic controllers
         :type: feature
+        :pr: 5349
         :issue: 1311
 
         A subclass of a generic :class:`~litestar.controller.Controller`, such as
