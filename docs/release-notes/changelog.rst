@@ -6,6 +6,20 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Channels: Redis streams backend can keep streams without a TTL
+        :type: feature
+        :breaking:
+        :issue: 3609
+
+        :class:`~litestar.channels.backends.redis.RedisChannelsStreamBackend` accepts
+        ``stream_ttl=None`` to not set a TTL on its streams, which are then kept until
+        they are deleted. Their length stays limited by ``history``.
+
+        A ``stream_ttl`` of ``0`` or less now raises an
+        :exc:`~litestar.exceptions.ImproperlyConfiguredException` when the backend is
+        created. Such a value was passed to ``PEXPIRE`` as is, which made Redis delete
+        the stream on every publish.
+
     .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
         :type: misc
         :pr: 5330
