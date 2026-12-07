@@ -3,10 +3,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from litestar.config.cors import (
-    _as_list,
     _build_allowed_origins_regex,
     _build_preflight_headers,
     _build_simple_headers,
+    _wrap_string,
 )
 from litestar.constants import DEFAULT_ALLOWED_CORS_HEADERS
 from litestar.datastructures import Headers, MutableScopeHeaders
@@ -51,17 +51,19 @@ class CORSMiddleware(ASGIMiddleware):
                 ``Access-Control-Allow-Credentials`` header.
             allow_origin_regex: Regex to match origins against.
             expose_headers: Headers that are exposed via the
-                ``Access-Control-Expose-Headers`` header.
+                ``Access-Control-Expose-Headers`` header. A single string is treated as one header.
             max_age: Response caching TTL in seconds, sets the ``Access-Control-Max-Age`` header.
         """
-        self.allow_origins: list[str] = ["*"] if allow_origins is None else _as_list(allow_origins)
-        self.allow_methods: list[Literal["*"] | Method] = ["*"] if allow_methods is None else _as_list(allow_methods)
+        self.allow_origins: list[str] = ["*"] if allow_origins is None else list(_wrap_string(allow_origins))
+        self.allow_methods: list[Literal["*"] | Method] = (
+            ["*"] if allow_methods is None else list(_wrap_string(allow_methods))
+        )
         self.allow_headers: list[str] = [
-            v.lower() for v in (["*"] if allow_headers is None else _as_list(allow_headers))
+            v.lower() for v in (["*"] if allow_headers is None else _wrap_string(allow_headers))
         ]
         self.allow_credentials = allow_credentials
         self.allow_origin_regex = allow_origin_regex
-        self.expose_headers: list[str] = [] if expose_headers is None else _as_list(expose_headers)
+        self.expose_headers: list[str] = [] if expose_headers is None else list(_wrap_string(expose_headers))
         self.max_age = max_age
 
         self.is_allow_all_origins = "*" in self.allow_origins

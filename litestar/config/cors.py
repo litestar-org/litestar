@@ -23,8 +23,8 @@ if TYPE_CHECKING:
 _RE_ESCAPE_PLACEHOLDER: Final = uuid.uuid4().hex
 
 
-def _as_list(value: Any) -> list[Any]:
-    return [value] if isinstance(value, str) else list(value)
+def _wrap_string(value: Any) -> Any:
+    return [value] if isinstance(value, str) else value
 
 
 def _build_allowed_origins_regex(*, allow_origins: Sequence[str], allow_origin_regex: str | None) -> Pattern[str]:
@@ -117,10 +117,10 @@ class CORSConfig:
     """
 
     def __post_init__(self) -> None:
-        self.allow_origins = _as_list(self.allow_origins)
-        self.allow_methods = _as_list(self.allow_methods)
-        self.allow_headers = [v.lower() for v in _as_list(self.allow_headers)]
-        self.expose_headers = _as_list(self.expose_headers)
+        self.allow_origins = _wrap_string(self.allow_origins)
+        self.allow_methods = _wrap_string(self.allow_methods)
+        self.allow_headers = [v.lower() for v in _wrap_string(self.allow_headers)]
+        self.expose_headers = _wrap_string(self.expose_headers)
 
     @cached_property
     def allowed_origins_regex(self) -> Pattern[str]:

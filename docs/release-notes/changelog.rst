@@ -6,7 +6,7 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
-    .. change:: Accept any sequence and a single string for the ``CORSConfig`` collections
+    .. change:: Accept any sequence for the ``CORSConfig`` collections and treat a string as one value
         :type: bugfix
         :issue: 4143
 
