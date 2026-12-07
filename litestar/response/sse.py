@@ -173,9 +173,19 @@ class ASGIStreamingSSEResponse(ASGIStreamingResponse):
                 await self._send(send, b": ping\r\n\r\n")
 
     async def _stream_with_pings(self, send: Send) -> None:
-        """Send the chunks from the iterator, with keepalive pings in between."""
+        """Send the chunks from the iterator, with keepalive pings in between.
+
+        If sending a ping fails, the stream is cancelled and the error of the ping is raised.
+        """
         stop_event = anyio.Event()
+        stream_task = asyncio.current_task()
         ping_task = asyncio.create_task(self._ping(send, stop_event))
+
+        def cancel_stream_if_ping_failed(task: asyncio.Task[None]) -> None:
+            if stream_task and not task.cancelled() and task.exception():
+                stream_task.cancel()
+
+        ping_task.add_done_callback(cancel_stream_if_ping_failed)
 
         try:
             async for chunk in self.iterator:
@@ -183,14 +193,16 @@ class ASGIStreamingSSEResponse(ASGIStreamingResponse):
                     break
                 data = chunk if isinstance(chunk, bytes) else chunk.encode(self.encoding)
                 await self._send(send, data)
+        except asyncio.CancelledError:
+            if ping_task.done() and not ping_task.cancelled() and (ping_error := ping_task.exception()):
+                raise ping_error from None
+            raise
         finally:
             stop_event.set()
             ping_task.cancel()
             await asyncio.gather(ping_task, return_exceptions=True)
             await self._close_iterator()
 
-        if not ping_task.cancelled():
-            ping_task.result()
         if not self._disconnected:
             await send({"type": "http.response.body", "body": b"", "more_body": False})
 

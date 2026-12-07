@@ -129,6 +129,7 @@ class ASGIStreamingResponse(ASGIResponse):
         Returns:
             None
         """
+        self._disconnected = False
         stream_task = asyncio.create_task(stream)
         disconnect_task = asyncio.create_task(self._wait_for_disconnect(receive))
         try:

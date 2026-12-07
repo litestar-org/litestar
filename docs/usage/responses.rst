@@ -725,6 +725,14 @@ or by leaving an ``async with`` block. Such cleanup may ``await``:
 
 This applies to :class:`ServerSentEvent <.response.ServerSentEvent>` as well.
 
+.. note::
+
+    - An asynchronous iterator with an ``aclose()`` method is closed when the response is finished, whether it
+      was sent completely or not
+    - A generator that suppresses the :exc:`asyncio.CancelledError` and keeps awaiting delays the end of the
+      response until it returns
+    - A synchronous generator is not closed when the client disconnects
+
 Server Sent Event Responses
 ---------------------------
 

@@ -25,6 +25,8 @@
           :exc:`ExceptionGroup`
         - A streaming response is finished as soon as its content has been sent,
           without waiting for the client to disconnect
+        - With ``ping_interval``, a :class:`~litestar.response.ServerSentEvent` stops
+          sending pings once the client has disconnected
 
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix

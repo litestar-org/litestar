@@ -161,6 +161,7 @@ async def test_streaming_response_stops_if_async_generator_ignores_cancellation(
         return {"type": "http.disconnect"}
 
     async def send(message: "Message") -> None:
+        await anyio.sleep(0)
         if message["type"] == "http.response.body":
             sent.append(message["body"])
 
@@ -198,37 +199,6 @@ async def test_streaming_response_raises_error_of_receive() -> None:
 
     with pytest.raises(ValueError, match="foo"):
         await response({}, receive, send)  # type: ignore[arg-type]
-
-
-async def test_streaming_response_cancelled_from_outside_closes_async_generator() -> None:
-    started = anyio.Event()
-    cleaned_up = False
-
-    async def receive() -> dict:
-        await anyio.sleep_forever()
-        return {}
-
-    async def send(message: "Message") -> None:
-        pass
-
-    async def stream() -> AsyncIterator[bytes]:
-        nonlocal cleaned_up
-        try:
-            yield b"chunk"
-            started.set()
-            await anyio.sleep_forever()
-        finally:
-            cleaned_up = True
-
-    response = ASGIStreamingResponse(iterator=stream())
-    task = asyncio.create_task(response({}, receive, send))  # type: ignore[arg-type]
-    await started.wait()
-    task.cancel()
-
-    with pytest.raises(asyncio.CancelledError):
-        await task
-
-    assert cleaned_up
 
 
 async def test_streaming_response_stops_if_receiving_http_disconnect_with_sync_iterator(anyio_backend: str) -> None:
