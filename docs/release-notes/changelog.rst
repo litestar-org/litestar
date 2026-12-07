@@ -13,8 +13,11 @@
         The ``repr`` of :class:`~litestar.params.KwargDefinition` and its subclasses, such
         as :class:`~litestar.params.QueryParameter`, and of the classes in
         :mod:`litestar.openapi.spec` no longer includes the fields that are set to their
-        default value. The ``repr`` of ``QueryParameter(ge=3)`` is now
-        ``QueryParameter(ge=3)``, instead of a listing of all of its fields.
+        default value: ``repr(QueryParameter(ge=3))`` is now ``QueryParameter(ge=3)``
+        instead of a listing of all of its fields.
+
+        This also fixes creating an :class:`~litestar.openapi.spec.open_api.OpenAPI`
+        without ``servers``, which raised a :exc:`TypeError`.
 
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix

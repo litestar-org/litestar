@@ -134,8 +134,5 @@ def repr_without_defaults(instance: Any) -> str:
 
 
 def _is_default(field: Field[Any], value: Any) -> bool:
-    try:
-        default = field.default_factory() if field.default_factory is not MISSING else field.default
-        return value is default or (type(value) is type(default) and bool(value == default))
-    except Exception:  # noqa: BLE001
-        return False
+    default = field.default_factory() if field.default_factory is not MISSING else field.default
+    return type(value) is type(default) and value == default

@@ -206,8 +206,8 @@ class KwargDefinition:
         return super().__getstate__()
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
-        """Store the inherited ``__repr__`` on the subclass itself, as ``@dataclass`` only
-        generates one for a class that does not define it.
+        """Store the inherited ``__repr__`` on the subclass itself, so that ``@dataclass``
+        on the subclass keeps it instead of generating one.
         """
         super().__init_subclass__(**kwargs)
         setattr(cls, "__repr__", cls.__repr__)
