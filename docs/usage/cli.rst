@@ -73,6 +73,25 @@ the environment variable.
 
 
 
+Configuring uvicorn with environment variables
+----------------------------------------------
+
+``litestar run`` honours the ``UVICORN_*`` environment variables read by
+`uvicorn's own CLI <https://www.uvicorn.org/settings/>`_, for example ``UVICORN_LOOP``
+or ``UVICORN_LOG_LEVEL``.
+
+The application, the host and port, reloading and the number of workers are always
+controlled by the options of ``litestar run`` and their ``LITESTAR_*`` variables, so
+``UVICORN_APP_DIR``, ``UVICORN_HOST``, ``UVICORN_PORT``, ``UVICORN_RELOAD*`` and
+``UVICORN_WORKERS`` are ignored. Other options given to ``litestar run``, such as
+``--uds`` or ``--ssl-certfile``, take precedence over the corresponding variable.
+
+.. code-block:: bash
+    :caption: Using 'litestar run' with the asyncio event loop
+
+    UVICORN_LOOP=asyncio litestar run
+
+
 Extending the CLI
 -----------------
 
