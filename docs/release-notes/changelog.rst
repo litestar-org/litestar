@@ -6,6 +6,18 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Add a ``--format`` option to the ``litestar routes`` command
+        :type: feature
+        :pr: 5348
+        :issue: 4417
+
+        The ``litestar routes`` CLI command accepts a new ``--format`` option. With
+        ``--format json`` the routes are printed as a JSON array with one object per
+        route path and handler, containing the keys ``path``, ``methods``, ``handler``
+        (the name of the handler function), ``name`` (the name given to the handler, or
+        ``null``) and ``type`` (``http``, ``websocket`` or ``asgi``), which can be
+        consumed by other tools. The default, ``--format tree``, is the existing output.
+
     .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
         :type: bugfix
         :pr: 5332
