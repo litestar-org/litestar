@@ -587,6 +587,18 @@ a ‘Litestar’ instance.</p>
 <dd><p>Look for APP in the specified directory, by adding this to the PYTHONPATH. Defaults to the current working directory.</p>
 </dd></dl>
 
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-litestar-env-file">
+<span class="sig-name descname"><span class="pre">--env-file</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;env_files&gt;</span></span><a class="headerlink" href="#cmdoption-litestar-env-file" title="Link to this definition">¶</a></dt>
+<dd><p>Load environment variables from this file instead of the default ‘.env’ file. Can be given multiple times, later files take precedence. Variables already set in the environment are not overridden. Requires ‘python-dotenv’.</p>
+</dd></dl>
+
+<dl class="std option">
+<dt class="sig sig-object std" id="cmdoption-litestar-no-env-file">
+<span class="sig-name descname"><span class="pre">--no-env-file</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-litestar-no-env-file" title="Link to this definition">¶</a></dt>
+<dd><p>Do not load environment variables from the default ‘.env’ file.</p>
+</dd></dl>
+
 <section id="litestar-info">
 <h3>info<a class="headerlink" href="#litestar-info" title="Link to this heading">¶</a></h3>
 <p>Show information about the detected Litestar app.</p>
