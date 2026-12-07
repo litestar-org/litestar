@@ -76,7 +76,13 @@
         Fix a bug where ``litestar run --debug``, or ``litestar run`` with
         ``LITESTAR_DEBUG`` set, failed with
         ``AttributeError: property 'debug' of 'Litestar' object has no setter``.
-        :attr:`Litestar.debug <litestar.app.Litestar.debug>` can be set again.
+
+        ``--debug`` and ``--pdb`` are now applied before the application is loaded,
+        so that it is created in debug mode, instead of being set on the application
+        afterwards.
+        An application created with an explicit ``debug=False`` or
+        ``pdb_on_exception=False`` is no longer overridden by these options; a
+        warning is printed instead.
 
     .. change:: Fix ``RedisStore.get`` and ``ValkeyStore.get`` with a ``renew_for`` of a day or longer
         :type: bugfix

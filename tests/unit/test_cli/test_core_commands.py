@@ -492,16 +492,114 @@ def test_run_command_with_invalid_uvicorn_env_option(
 
 
 @pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")
+@pytest.mark.parametrize(
+    "run_args, expected_debug",
+    [
+        (["--debug"], True),
+        (["-d"], True),
+        (["-qd"], True),
+        (["--port", "8001", "--debug"], True),
+        ([], False),
+        (["--host", "--debug"], False),
+    ],
+)
 def test_run_command_debug_with_app_instance(
-    app_file: Path, runner: CliRunner, monkeypatch: MonkeyPatch, mock_uvicorn_run: MagicMock
+    app_file: Path,
+    runner: CliRunner,
+    monkeypatch: MonkeyPatch,
+    mock_uvicorn_run: MagicMock,
+    run_args: list[str],
+    expected_debug: bool,
 ) -> None:
     monkeypatch.delenv("LITESTAR_DEBUG", raising=False)
     monkeypatch.setattr(cli_command, "_prepare_done", False)
 
-    result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run", "--debug"])
+    result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run", *run_args])
 
     assert result.exit_code == 0, result.output
     mock_uvicorn_run.assert_called_once()
+    assert sys.modules[app_file.stem].app.debug is expected_debug
+
+
+@pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")
+@pytest.mark.parametrize("run_args", [["--http", "2", "--debug"], ["--unknown-flag", "-d"]])
+def test_run_command_debug_after_unknown_option(
+    app_file: Path, runner: CliRunner, monkeypatch: MonkeyPatch, run_args: list[str]
+) -> None:
+    monkeypatch.delenv("LITESTAR_DEBUG", raising=False)
+    monkeypatch.setattr(cli_command, "_prepare_done", False)
+
+    result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run", *run_args])
+
+    assert result.exit_code == 2
+    assert sys.modules[app_file.stem].app.debug is True
+
+
+@pytest.mark.usefixtures("unset_env")
+def test_debug_option_of_other_command_is_not_applied(
+    app_file: Path, runner: CliRunner, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.delenv("LITESTAR_DEBUG", raising=False)
+    monkeypatch.setattr(cli_command, "_prepare_done", False)
+
+    runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "info", "--debug"])
+
+    assert sys.modules[app_file.stem].app.debug is False
+    assert "LITESTAR_DEBUG" not in os.environ
+
+
+@pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")
+@pytest.mark.parametrize(
+    "app_kwarg, option",
+    [("debug=False", "--debug"), ("pdb_on_exception=False", "--pdb")],
+)
+def test_run_command_warns_if_option_has_no_effect(
+    runner: CliRunner,
+    monkeypatch: MonkeyPatch,
+    create_app_file: CreateAppFileFixture,
+    app_kwarg: str,
+    option: str,
+) -> None:
+    monkeypatch.delenv("LITESTAR_DEBUG", raising=False)
+    monkeypatch.delenv("LITESTAR_PDB", raising=False)
+    monkeypatch.setattr(cli_command, "_prepare_done", False)
+    path = create_app_file(
+        "_explicit_app.py", content=f"from litestar import Litestar\napp = Litestar([], {app_kwarg})\n"
+    )
+
+    result = runner.invoke(cli_command, ["--app", f"{path.stem}:app", "run", option])
+
+    assert result.exit_code == 0, result.output
+    assert f"'{option}' has no effect" in result.output.replace("\n", " ")
+
+
+@pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")
+def test_run_command_debug_from_env_with_app_instance(
+    app_file: Path, runner: CliRunner, monkeypatch: MonkeyPatch, mock_uvicorn_run: MagicMock
+) -> None:
+    monkeypatch.setenv("LITESTAR_DEBUG", "1")
+    monkeypatch.setattr(cli_command, "_prepare_done", False)
+
+    result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run"])
+
+    assert result.exit_code == 0, result.output
+    mock_uvicorn_run.assert_called_once()
+    assert sys.modules[app_file.stem].app.debug is True
+
+
+@pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")
+def test_run_command_pdb_with_app_instance(
+    app_file: Path, runner: CliRunner, monkeypatch: MonkeyPatch, mock_uvicorn_run: MagicMock
+) -> None:
+    monkeypatch.delenv("LITESTAR_PDB", raising=False)
+    monkeypatch.setattr(cli_command, "_prepare_done", False)
+
+    with pytest.warns(LitestarWarning, match="Python Debugger on exception enabled"):
+        result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run", "--pdb"])
+
+    assert result.exit_code == 0, result.output
+    mock_uvicorn_run.assert_called_once()
+    assert sys.modules[app_file.stem].app.pdb_on_exception is True
 
 
 @pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")

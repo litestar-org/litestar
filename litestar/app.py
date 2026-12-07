@@ -609,12 +609,7 @@ class Litestar(Router):
 
     @property
     def debug(self) -> bool:
-        """Whether the application runs in debug mode."""
         return self._debug
-
-    @debug.setter
-    def debug(self, value: bool) -> None:
-        self._debug = value
 
     async def __call__(
         self,
