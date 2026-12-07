@@ -26,7 +26,7 @@ It sends the JWT token using a header - and it expects requests to send the JWT 
 :class:`JWT Cookie Auth <.security.jwt.JWTCookieAuth>` Backend
 --------------------------------------------------------------
 
-This backend inherits from the :class:`~.security.jwt.JWTAuth` backend, with the difference being
+This backend works like the :class:`~.security.jwt.JWTAuth` backend, with the difference being
 that instead of using a header for the JWT Token, it uses a cookie.
 
 .. dropdown:: Click to see the code
@@ -38,9 +38,8 @@ that instead of using a header for the JWT Token, it uses a cookie.
 :class:`OAuth2 Bearer <.security.jwt.auth.OAuth2PasswordBearerAuth>` Password Flow
 ----------------------------------------------------------------------------------
 
-The :class:`~.security.jwt.auth.OAuth2PasswordBearerAuth` backend inherits from the :class:`~.security.jwt.JWTCookieAuth`
-backend. It works similarly to the :class:`~.security.jwt.JWTCookieAuth` backend, but is meant to be used for
-OAuth 2.0 Bearer password flows.
+The :class:`~.security.jwt.auth.OAuth2PasswordBearerAuth` backend works similarly to the
+:class:`~.security.jwt.JWTCookieAuth` backend, but is meant to be used for OAuth 2.0 Bearer password flows.
 
 .. dropdown:: Click to see the code
 
