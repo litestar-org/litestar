@@ -144,6 +144,9 @@ The name of a field is resolved in this order:
 3. the ``rename_strategy``
 4. the name of the field on the model
 
+The other options of :class:`DTOConfig <litestar.dto.config.DTOConfig>`, such as ``exclude`` and ``include``, keep
+referring to a field by its name on the model.
+
 Type checking
 -------------
 
