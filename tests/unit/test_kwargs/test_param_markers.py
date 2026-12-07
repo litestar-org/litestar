@@ -5,19 +5,21 @@ from typing import Annotated, Any
 import annotated_types
 import pytest
 
-from litestar import Litestar, get
+from litestar import Litestar, get, post
 from litestar.di import NamedDependency
 from litestar.di.exceptions import DIRegistrationError
 from litestar.enums import ParamType
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.openapi.spec import Parameter as OpenAPIParameter
 from litestar.params import (
+    Body,
     CookieParameter,
     FromCookie,
     FromHeader,
     FromPath,
     FromQuery,
     HeaderParameter,
+    MultipartBody,
     PathParameter,
     QueryParameter,
 )
@@ -298,3 +300,22 @@ def test_unmarked_raises() -> None:
 
     with pytest.raises(ImproperlyConfiguredException):
         Litestar([handler])
+
+
+def test_shorthand_combined_with_conflicting_declaration_raises() -> None:
+    @post("/")
+    async def handler(data: Annotated[MultipartBody[dict[str, Any]], Body(multipart_form_part_limit=1)]) -> None:
+        return None
+
+    with pytest.raises(ImproperlyConfiguredException, match=r"handler='handler'.*Conflicting declarations.*'data'"):
+        Litestar([handler])
+
+
+def test_shorthand_around_configured_declaration() -> None:
+    @get("/")
+    async def handler(foo: FromQuery[Annotated[int, QueryParameter(gt=1)]]) -> int:
+        return foo
+
+    with create_test_client([handler]) as client:
+        assert client.get("/", params={"foo": 2}).json() == 2
+        assert client.get("/", params={"foo": 1}).status_code == 400

@@ -25,7 +25,18 @@ try:
 except ImportError:
     TypeAliasType = TeTypeAliasType
 
-from litestar.params import Body, FromQuery, KwargDefinition, MultipartBody, ParameterKwarg, QueryParameter
+from litestar.enums import RequestEncodingType
+from litestar.params import (
+    Body,
+    FromHeader,
+    FromQuery,
+    HeaderParameter,
+    JSONBody,
+    KwargDefinition,
+    MultipartBody,
+    ParameterKwarg,
+    QueryParameter,
+)
 from litestar.typing import FieldDefinition
 from tests.unit.test_utils.test_signature import T, _check_field_definition, field_definition_int, test_type_hints
 
@@ -180,15 +191,39 @@ def test_field_definition_with_annotated_kwarg_definition() -> None:
 
 
 @pytest.mark.parametrize(
-    "annotation, declarations",
+    "annotation",
     [
-        (Annotated[MultipartBody[dict[str, Any]], Body(multipart_form_part_limit=1)], "BodyKwarg, BodyKwarg"),
-        (Annotated[FromQuery[int], QueryParameter(gt=1)], "QueryParameter, QueryParameter"),
+        Annotated[MultipartBody[dict[str, Any]], Body(multipart_form_part_limit=1)],
+        MultipartBody[Annotated[dict[str, Any], Body(title="foo")]],
+        Annotated[FromQuery[int], QueryParameter(gt=1)],
+        Annotated[FromHeader[str], HeaderParameter(name="x-foo")],
+        FromHeader[Annotated[int, QueryParameter(gt=1)]],
     ],
 )
-def test_field_definition_with_multiple_kwarg_definitions_raises(annotation: Any, declarations: str) -> None:
-    with pytest.raises(ImproperlyConfiguredException, match=f"Multiple declarations for 'foo': {declarations}"):
+def test_field_definition_with_conflicting_declarations_raises(annotation: Any) -> None:
+    with pytest.raises(ImproperlyConfiguredException, match="Conflicting declarations for parameter 'foo'"):
         FieldDefinition.from_annotation(annotation, name="foo")
+
+
+@pytest.mark.parametrize(
+    "annotation, expected",
+    [
+        (FromQuery[Annotated[int, QueryParameter(gt=1)]], QueryParameter(gt=1)),
+        (FromQuery[FromQuery[int]], QueryParameter()),
+        (JSONBody[Annotated[dict[str, Any], Body(title="foo")]], Body(title="foo")),
+        (
+            MultipartBody[Annotated[dict[str, Any], Body(media_type=RequestEncodingType.MULTI_PART, title="foo")]],
+            Body(media_type=RequestEncodingType.MULTI_PART, title="foo"),
+        ),
+        (Annotated[FromQuery[int], annotated_types.Gt(1)], QueryParameter(gt=1)),
+        (
+            Annotated[int, KwargDefinition(title="foo"), KwargDefinition(description="bar")],
+            KwargDefinition(title="foo"),
+        ),
+    ],
+)
+def test_field_definition_with_redundant_declarations(annotation: Any, expected: KwargDefinition) -> None:
+    assert FieldDefinition.from_annotation(annotation, name="foo").kwarg_definition == expected
 
 
 def test_constraint_metadata_on_data_is_plain_kwarg_definition() -> None:

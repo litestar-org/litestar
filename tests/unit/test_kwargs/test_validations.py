@@ -94,14 +94,14 @@ def json_dependency(data: JSONBody[dict[str, Any]]) -> dict[str, Any]:
 @pytest.mark.parametrize(
     "body_annotation, dependency",
     [
-        (JSONBody[dict[str, Any]], json_dependency),
+        (dict[str, Any], json_dependency),
         (MultipartBody[dict[str, Any]], multi_part_dependency),
         (URLEncodedBody[dict[str, Any]], url_encoded_dependency),
     ],
 )
 def test_dependency_data_kwarg_validation_success_scenarios(body_annotation: Any, dependency: Callable) -> None:
     @post("/", dependencies={"first": Provide(dependency, sync_to_thread=False)})
-    def handler(first: NamedDependency[dict[str, Any]], data: body_annotation) -> None:  # pyright: ignore
+    def handler(first: NamedDependency[dict[str, Any]], data: JSONBody[body_annotation]) -> None:  # pyright: ignore
         pass
 
     Litestar(route_handlers=[handler])
@@ -110,9 +110,9 @@ def test_dependency_data_kwarg_validation_success_scenarios(body_annotation: Any
 @pytest.mark.parametrize(
     "body_annotation, dependency",
     [
-        [JSONBody[Any], json_dependency],  # type: ignore[misc]
-        [JSONBody[Any], url_encoded_dependency],  # type: ignore[misc]
-        [JSONBody[Any], multi_part_dependency],  # type: ignore[misc]
+        [Any, json_dependency],
+        [Any, url_encoded_dependency],
+        [Any, multi_part_dependency],
         [URLEncodedBody[Any], json_dependency],  # type: ignore[misc]
         [URLEncodedBody[Any], multi_part_dependency],  # type: ignore[misc]
         [MultipartBody[Any], json_dependency],  # type: ignore[misc]
@@ -121,7 +121,7 @@ def test_dependency_data_kwarg_validation_success_scenarios(body_annotation: Any
 )
 def test_dependency_data_kwarg_validation_failure_scenarios(body_annotation: BodyKwarg, dependency: Callable) -> None:
     @post("/", dependencies={"first": Provide(dependency, sync_to_thread=False)})
-    def handler(first: NamedDependency[dict[str, Any]], data: body_annotation) -> None:  # type: ignore[valid-type]
+    def handler(first: NamedDependency[dict[str, Any]], data: JSONBody[body_annotation]) -> None:  # type: ignore[valid-type]
         assert first
         assert data
 

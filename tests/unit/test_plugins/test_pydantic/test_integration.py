@@ -26,10 +26,10 @@ def test_pydantic_v2_validation_error_raises_400(meta: Any) -> None:
     ModelDTO = PydanticDTO[Model]
 
     annotation: Any
-    annotation = Annotated[Model, meta] if meta is not None else JSONBody[Model]
+    annotation = Annotated[Model, meta] if meta is not None else Model
 
     @post(dto=ModelDTO, signature_namespace={"annotation": annotation})
-    def handler(data: annotation) -> Any:  # pyright: ignore[reportInvalidTypeForm]
+    def handler(data: JSONBody[annotation]) -> Any:  # pyright: ignore[reportInvalidTypeForm]
         return data
 
     model_json = {"foo": "too long"}

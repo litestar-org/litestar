@@ -110,6 +110,16 @@ def _annotated_types_extractor(meta: Any, is_sequence_container: bool) -> dict[s
     return kwargs
 
 
+def _is_redundant_declaration(kept: KwargDefinition, other: KwargDefinition) -> bool:
+    if not isinstance(kept, type(other)):
+        return False
+    default = type(other)()
+    return all(
+        getattr(other, f.name) == getattr(default, f.name) or getattr(other, f.name) == getattr(kept, f.name)
+        for f in dataclasses.fields(other)
+    )
+
+
 @dataclass(frozen=True)
 class FieldDefinition:
     """Represents a function parameter or type annotation."""
@@ -468,16 +478,20 @@ class FieldDefinition:
             raise_for_kwarg_as_default(default)
 
         if not kwargs.get("kwarg_definition"):
-            if kwarg_definitions := [v for v in metadata if isinstance(v, KwargDefinition)]:
-                if len(kwarg_definitions) > 1:
-                    declarations = ", ".join(type(v).__name__ for v in kwarg_definitions)
+            if kwarg_definition := next((v for v in metadata if isinstance(v, KwargDefinition)), None):
+                if isinstance(kwarg_definition, ParameterMarker) and not all(
+                    _is_redundant_declaration(kwarg_definition, v)
+                    for v in metadata
+                    if v is not kwarg_definition and isinstance(v, KwargDefinition) and isinstance(v, ParameterMarker)
+                ):
+                    name = kwargs.get("name")
                     raise ImproperlyConfiguredException(
-                        f"Multiple declarations for {kwargs.get('name') or 'annotation'!r}: {declarations}. "
-                        "A parameter or request body can only be declared once. Shorthands such as "
-                        "'FromQuery[T]' or 'MultipartBody[T]' are a declaration themselves and cannot be "
-                        "combined with another one"
+                        f"Conflicting declarations for {f'parameter {name!r}' if name else 'an annotation'}. "
+                        "A shorthand such as 'MultipartBody[T]' or 'FromQuery[T]' cannot be combined with "
+                        "another declaration that sets different options. Declare it once, with all options, "
+                        "e.g. 'Annotated[T, Body(media_type=..., ...)]' or 'Annotated[T, QueryParameter(...)]'"
                     )
-                kwargs["kwarg_definition"] = kwarg_definitions[0]
+                kwargs["kwarg_definition"] = kwarg_definition
 
                 metadata = tuple(v for v in metadata if not isinstance(v, KwargDefinition))
             elif (extra := kwargs.get("extra", {})) and "kwarg_definition" in extra:

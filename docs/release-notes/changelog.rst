@@ -6,15 +6,19 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
-    .. change:: Raise an exception if a parameter or request body is declared more than once
+    .. change:: Raise an exception for conflicting declarations of a parameter or request body
         :type: bugfix
+        :breaking:
         :issue: 5135
 
-        Fix a bug where a second declaration on the same annotation was silently
-        ignored, for example the ``Body(...)`` in
+        Fix a bug where a declaration was silently ignored if it was combined with
+        another one on the same annotation, for example the ``Body(...)`` in
         ``Annotated[MultipartBody[dict[str, Any]], Body(multipart_form_part_limit=1)]``,
-        where ``MultipartBody`` already is a declaration. Such an annotation now raises
-        an :exc:`~litestar.exceptions.ImproperlyConfiguredException`.
+        where ``MultipartBody`` already is a declaration. An
+        :exc:`~litestar.exceptions.ImproperlyConfiguredException` is now raised at
+        startup if the ignored declaration sets options that differ from the one in
+        use. Declare the parameter or request body once instead, for example with a
+        single ``Body(media_type=RequestEncodingType.MULTI_PART, multipart_form_part_limit=1)``.
 
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix
