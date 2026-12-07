@@ -144,9 +144,10 @@ number of threads, set the default executor of the loop when the application sta
     app = Litestar(route_handlers=[], on_startup=[configure_thread_pool])
 
 :func:`~litestar.concurrency.set_asyncio_executor` sets an executor that is used for
-route handlers but not for dependencies, and has to be called before the event loop is
-running; it raises a :exc:`RuntimeError` otherwise. Servers such as uvicorn import the application from
-within the running loop, so it can not be called from the application's module there.
+route handlers and dependencies instead of the default executor of the loop. It has to be
+called before the event loop is running; it raises a :exc:`RuntimeError` otherwise.
+Servers such as uvicorn import the application from within the running loop, so it can
+not be called from the application's module there.
 
 
 Limitations
