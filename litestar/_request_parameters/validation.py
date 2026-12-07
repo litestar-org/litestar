@@ -20,7 +20,6 @@ from litestar.exceptions import ClientException, SerializationException, Validat
 from litestar.params import ParameterKwarg, SkipValidationMarker
 from litestar.serialization import default_deserializer
 from litestar.utils import get_origin_or_inner_type, is_class_and_subclass
-from litestar.utils.dataclass import simple_asdict
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Coroutine, Iterable, Mapping
@@ -29,7 +28,6 @@ if TYPE_CHECKING:
     from litestar._request_parameters.declarations import RequestParameterDefinition
     from litestar.connection import ASGIConnection
     from litestar.dto import AbstractDTO
-    from litestar.params import KwargDefinition
     from litestar.types import TypeDecodersSequence
     from litestar.typing import FieldDefinition
 
@@ -115,25 +113,6 @@ def _create_validation_exception(connection: ASGIConnection, messages: list[Erro
     return ValidationException(detail=f"Validation failed for {method} {path}", extra=messages)
 
 
-def _create_meta(kwarg_definition: KwargDefinition) -> Meta:
-    """Create the msgspec ``Meta`` holding the constraints and documentation of ``kwarg_definition``."""
-    meta_kwargs: dict[str, Any] = {"extra": {}}
-
-    values = simple_asdict(kwarg_definition, exclude_empty=True)
-    if min_items := values.pop("min_items", None):
-        meta_kwargs["min_length"] = min_items
-    if max_items := values.pop("max_items", None):
-        meta_kwargs["max_length"] = max_items
-
-    for k, v in values.items():
-        if hasattr(Meta, k) and v is not None:
-            meta_kwargs[k] = v
-        else:
-            meta_kwargs["extra"][k] = v
-
-    return Meta(**meta_kwargs)
-
-
 def _create_annotation(field_definition: FieldDefinition, meta_data: Meta | None = None) -> Any:
     annotation = _normalize_annotation(field_definition=field_definition)
 
@@ -168,7 +147,7 @@ def _annotation_for(field_definition: FieldDefinition) -> Any:
     return _create_annotation(
         # the name of a declaring parameter must not decide how the value is validated
         field_definition=dataclasses.replace(field_definition, name=""),
-        meta_data=_create_meta(kwarg_definition) if kwarg_definition and not documentation_only else None,
+        meta_data=kwarg_definition._msgspec_meta if kwarg_definition and not documentation_only else None,
     )
 
 

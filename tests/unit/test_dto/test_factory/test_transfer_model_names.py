@@ -407,7 +407,7 @@ def schema_name_with_read_only_field_request_only() -> list[HTTPRouteHandler]:
     return [create]
 
 
-def anonymous_dtos_over_one_model_with_different_configs() -> list[HTTPRouteHandler]:
+def anonymous_dtos_over_one_model_with_the_same_config() -> list[HTTPRouteHandler]:
     @post("/u", dto=DataclassDTO[Annotated[User, DTOConfig(exclude={"id"})]], return_dto=None)
     async def create(data: JSONBody[User]) -> None:
         return None
@@ -416,15 +416,11 @@ def anonymous_dtos_over_one_model_with_different_configs() -> list[HTTPRouteHand
     async def replace(data: JSONBody[User]) -> None:
         return None
 
-    @patch("/u", dto=DataclassDTO[Annotated[User, DTOConfig(partial=True)]], return_dto=None)
-    async def update(data: JSONBody[DTOData[User]]) -> None:
-        return None
-
     @get("/u", return_dto=DataclassDTO[User])
     async def read() -> User:
         return User()
 
-    return [create, replace, update, read]
+    return [create, replace, read]
 
 
 def make_read_dto(model: Any, module: str) -> Any:
@@ -465,10 +461,7 @@ LAYOUTS_THAT_WORK_ON_MAIN = [
     (schema_name_with_read_only_field, ["AccountRequestBody", "AccountResponseBody"]),
     (schema_name_with_write_only_field, ["CredentialsRequestBody", "CredentialsResponseBody"]),
     (schema_name_with_read_only_field_request_only, ["AccountRequestBody"]),
-    (
-        anonymous_dtos_over_one_model_with_different_configs,
-        ["UserRequestBody_1d2fc036", "UserRequestBody_fb568797", "UserResponseBody"],
-    ),
+    (anonymous_dtos_over_one_model_with_the_same_config, ["UserRequestBody", "UserResponseBody"]),
     (
         same_named_dtos_in_two_modules,
         [
@@ -497,12 +490,35 @@ def test_names_do_not_depend_on_registration_order(
     assert component_names(make_handlers()[::-1]) == expected
 
 
-def test_anonymous_dto_config_fingerprint_is_stable() -> None:
-    @get("/u", return_dto=DataclassDTO[Annotated[User, DTOConfig(exclude={"secret", "id"}, rename_strategy="camel")]])
-    async def read() -> User:
-        return User()
+def test_anonymous_dtos_over_one_model_with_different_configs_fail_at_startup() -> None:
+    @post("/u", dto=DataclassDTO[Annotated[User, DTOConfig(exclude={"id"})]], return_dto=None)
+    async def create(data: JSONBody[User]) -> None:
+        return None
 
-    assert component_names([read]) == ["UserResponseBody_1e33fe93"]
+    @patch("/u", dto=DataclassDTO[Annotated[User, DTOConfig(partial=True)]], return_dto=None)
+    async def update(data: JSONBody[DTOData[User]]) -> None:
+        return None
+
+    with pytest.raises(
+        ImproperlyConfiguredException,
+        match=r"'UserRequestBody'.*two 'DataclassDTO\[.*\.User\]' DTOs with different configs.*DTO subclass",
+    ):
+        Litestar([create, update])
+
+
+def test_named_subclasses_of_anonymous_dtos_over_one_model_with_different_configs() -> None:
+    class CreateUser(DataclassDTO[Annotated[User, DTOConfig(exclude={"id"})]]):
+        pass
+
+    @post("/u", dto=CreateUser, return_dto=None)
+    async def create(data: JSONBody[User]) -> None:
+        return None
+
+    @patch("/u", dto=DataclassDTO[Annotated[User, DTOConfig(partial=True)]], return_dto=None)
+    async def update(data: JSONBody[DTOData[User]]) -> None:
+        return None
+
+    assert component_names([create, update]) == ["CreateUserRequestBody", "UserRequestBody"]
 
 
 def test_same_named_dtos_in_one_module_fail_at_startup() -> None:
@@ -667,3 +683,60 @@ def test_anonymous_dto_classes_do_not_reuse_each_others_transfer_model(
 
     backends = [app.route_handler_method_map[path]["GET"]._dto_return_backend for path in ("/a", "/b")]
     assert [backend.transfer_model_type.__name__ for backend in backends if backend] == expected
+
+
+def test_dto_class_with_a_bracket_in_its_name_is_named_after_itself() -> None:
+    dto = type("Read[User]", (DataclassDTO[User],), {})
+
+    @get("/", return_dto=dto, sync_to_thread=False)
+    def handler() -> User:
+        return User()
+
+    assert component_names([handler]) == ["Read_5bUser_5dResponseBody"]
+
+
+def test_subclass_of_a_subscripted_dto_is_named_after_itself() -> None:
+    class ReadUser(DataclassDTO[Annotated[User, DTOConfig(exclude={"secret"})]]):
+        pass
+
+    @get("/", return_dto=ReadUser, sync_to_thread=False)
+    def handler() -> User:
+        return User()
+
+    assert component_names([handler]) == ["ReadUserResponseBody"]
+
+
+def test_dto_subclass_whose_mixin_skips_init_subclass_is_named_after_itself() -> None:
+    class Mixin:
+        def __init_subclass__(cls, **kwargs: Any) -> None:
+            pass
+
+    class ReadUser(Mixin, DataclassDTO[User]):
+        pass
+
+    @get("/", return_dto=ReadUser, sync_to_thread=False)
+    def handler() -> User:
+        return User()
+
+    assert component_names([handler]) == ["ReadUserResponseBody"]
+
+
+U = TypeVar("U")
+
+
+@dataclass
+class Pair(Generic[T, U]):
+    first: T
+    second: U
+
+
+def test_generic_wrapper_schema_key_with_a_repeated_transfer_model() -> None:
+    from litestar._openapi.datastructures import _get_normalized_schema_key
+
+    transfer_model: Any = UserDTO.create_for_field_definition(
+        FieldDefinition.from_annotation(User), handler_id="h"
+    ).transfer_model_type
+    key = _get_normalized_schema_key(FieldDefinition.from_annotation(Pair[transfer_model, transfer_model]))
+
+    assert key[-1] == "Pair_UserDTOResponseBody_UserDTOResponseBody_"
+    assert key.count("_backend") == 1

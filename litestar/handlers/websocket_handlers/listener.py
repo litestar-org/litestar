@@ -47,7 +47,7 @@ if TYPE_CHECKING:
     from litestar.dto import AbstractDTO
     from litestar.routes import BaseRoute
     from litestar.types.asgi_types import WebSocketMode
-    from litestar.types.composite_types import ParametersMap, TypeDecodersSequence
+    from litestar.types.composite_types import Parameters, TypeDecodersSequence
 
 
 __all__ = ("WebsocketListener", "WebsocketListenerRouteHandler", "websocket_listener")
@@ -91,7 +91,7 @@ class WebsocketListenerRouteHandler(WebsocketRouteHandler):
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
         websocket_class: type[WebSocket] | None = None,
-        parameters: ParametersMap | None = None,
+        parameters: Parameters | None = None,
         **kwargs: Any,
     ) -> None: ...
 
@@ -118,7 +118,7 @@ class WebsocketListenerRouteHandler(WebsocketRouteHandler):
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
         websocket_class: type[WebSocket] | None = None,
-        parameters: ParametersMap | None = None,
+        parameters: Parameters | None = None,
         **kwargs: Any,
     ) -> None: ...
 
@@ -145,7 +145,7 @@ class WebsocketListenerRouteHandler(WebsocketRouteHandler):
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
         websocket_class: type[WebSocket] | None = None,
-        parameters: ParametersMap | None = None,
+        parameters: Parameters | None = None,
         **kwargs: Any,
     ) -> None:
         """Initialize ``WebsocketRouteHandler``
@@ -184,7 +184,8 @@ class WebsocketListenerRouteHandler(WebsocketRouteHandler):
             type_encoders: A mapping of types to callables that transform them into types supported for serialization.
             websocket_class: A custom subclass of :class:`WebSocket <.connection.WebSocket>` to be used as route handler's
                 default websocket class.
-            parameters: A mapping of :func:`Parameter <.params.ParameterKwarg>` definitions
+            parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
+                A mapping of them is deprecated.
             **kwargs: Any additional kwarg - will be set in the opt dictionary.
         """
         if connection_lifespan and any([on_accept, on_disconnect, connection_accept_handler is not WebSocket.accept]):
