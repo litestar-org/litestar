@@ -2116,6 +2116,13 @@ without <code class="docutils literal notranslate"><span class="pre">servers</sp
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/3379">https://github.com/litestar-org/litestar/issues/3379</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5330">https://github.com/litestar-org/litestar/pull/5330</a></span></p>
 </div>
 </dd>
+<dt>Remove the unused <code class="docutils literal notranslate"><span class="pre">PrometheusConfig.exclude_unhandled_paths</span></code> option<a class="headerlink reference internal" href="#3.0.0-remove the unused" id="3.0.0-remove the unused">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
+<p>Remove <code class="docutils literal notranslate"><span class="pre">exclude_unhandled_paths</span></code> from
+<a class="reference internal" href="../reference/plugins/prometheus.html#litestar.plugins.prometheus.PrometheusConfig" title="litestar.plugins.prometheus.PrometheusConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">PrometheusConfig</span></code></a>. The option had no
+effect: requests that do not match a route are never recorded.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/3532">https://github.com/litestar-org/litestar/issues/3532</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5322">https://github.com/litestar-org/litestar/pull/5322</a></span></p>
+</div>
+</dd>
 <dt>DTO: Store DTO backends on the route handler<a class="headerlink reference internal" href="#3.0.0-dto: store dto backends on the route handler" id="3.0.0-dto: store dto backends on the route handler">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
 <p>A route handler keeps the backends of its DTOs, instead of the DTO class keeping
 them for every handler. This changes two methods that custom DTOs may override
