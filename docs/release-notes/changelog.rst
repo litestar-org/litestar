@@ -8,6 +8,7 @@
 
     .. change:: Expire the session cookie when a server-side session is cleared
         :type: bugfix
+        :pr: 5341
         :issue: 5171
 
         The cookie set by
