@@ -117,7 +117,15 @@ exception handler with a handler that returns plain-text responses you could do 
 
 The above will define a top level exception handler that will apply the
 ``plain_text_exception_handler`` function to all exceptions that inherit from
-``HTTPException``. You could of course be more granular:
+``HTTPException``.
+
+.. warning::
+    Make sure to use :exc:`litestar.exceptions.HTTPException`. The standard library
+    has a class of the same name, :exc:`http.client.HTTPException`, which editors may
+    suggest first. A handler registered for that class is never called for Litestar's
+    exceptions, and no error is raised.
+
+You could of course be more granular:
 
 .. literalinclude:: /examples/exceptions/per_exception_handlers.py
     :language: python
