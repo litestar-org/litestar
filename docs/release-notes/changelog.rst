@@ -6,13 +6,14 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
-    .. change:: Fix ``ValkeyStore.get`` with a ``renew_for`` of a day or longer
+    .. change:: Fix ``RedisStore.get`` and ``ValkeyStore.get`` with a ``renew_for`` of a day or longer
         :type: bugfix
 
-        Fix a bug where :meth:`ValkeyStore.get <litestar.stores.valkey.ValkeyStore.get>`
-        converted a :class:`~datetime.timedelta` passed as ``renew_for`` with
-        ``timedelta.seconds``, which drops whole days. ``timedelta(days=1)`` became
-        ``0`` seconds and deleted the key instead of renewing it.
+        Fix a bug where :meth:`RedisStore.get <litestar.stores.redis.RedisStore.get>` and
+        :meth:`ValkeyStore.get <litestar.stores.valkey.ValkeyStore.get>` converted a
+        :class:`~datetime.timedelta` passed as ``renew_for`` with ``timedelta.seconds``,
+        which drops whole days. ``timedelta(days=1)`` became ``0`` seconds and deleted
+        the key instead of renewing it.
 
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix
