@@ -9,6 +9,7 @@
     .. change:: Raise an exception for conflicting declarations of a parameter or request body
         :type: bugfix
         :breaking:
+        :pr: 5316
         :issue: 5135
 
         Fix a bug where a declaration was silently ignored if it was combined with
