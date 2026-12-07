@@ -6,6 +6,15 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Fix ``MemoryStore`` and ``FileStore`` treating ``expires_in=0`` as no expiry
+        :type: bugfix
+        :issue: 5308
+
+        Fix a bug where a value set with ``expires_in=0`` or ``expires_in=timedelta(0)``
+        on a :class:`~litestar.stores.memory.MemoryStore` or
+        :class:`~litestar.stores.file.FileStore` never expired. Such a value now
+        expires immediately.
+
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix
         :pr: 5307

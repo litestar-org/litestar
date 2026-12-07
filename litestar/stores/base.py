@@ -121,7 +121,7 @@ class StorageObject(Struct):
             expires_in = timedelta(seconds=expires_in)
         return cls(
             data=data,
-            expires_at=(datetime.now(tz=UTC) + expires_in) if expires_in else None,
+            expires_at=(datetime.now(tz=UTC) + expires_in) if expires_in is not None else None,
         )
 
     @property
