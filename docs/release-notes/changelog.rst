@@ -8,6 +8,7 @@
 
     .. change:: Fix ``litestar run --debug`` raising an ``AttributeError``
         :type: bugfix
+        :pr: 5321
 
         Fix a bug where ``litestar run --debug``, or ``litestar run`` with
         ``LITESTAR_DEBUG`` set, failed with
