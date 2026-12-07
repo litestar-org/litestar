@@ -4,6 +4,7 @@ from typing import Annotated, Any, NewType
 
 import pytest
 from annotated_types import Interval
+from msgspec import Meta
 from typing_extensions import TypeAliasType
 
 from litestar import Litestar, Router, get, post
@@ -395,6 +396,26 @@ def test_constraint_of_marker_replaces_the_one_behind_type_alias(
     with TestClient(Litestar([handler], openapi_config=None)) as client:
         assert client.get("/?value=4").status_code == 200
         assert client.get(f"/?value={rejected}").status_code == 400
+
+
+def test_msgspec_meta_behind_type_alias_applied() -> None:
+    alias = TypeAliasType("alias", Annotated[int, Meta(le=10)])  # pyright: ignore[reportGeneralTypeIssues]
+
+    @get("/")
+    async def handler(value: Annotated[alias, QueryParameter(ge=0)]) -> None: ...  # pyright: ignore[reportInvalidTypeForm]
+
+    with TestClient(Litestar([handler], openapi_config=None)) as client:
+        assert client.get("/?value=10").status_code == 200
+        assert client.get("/?value=11").status_code == 400
+        assert client.get("/?value=-1").status_code == 400
+
+
+def test_msgspec_meta_of_union_not_applied_to_its_members() -> None:
+    @get("/")
+    async def handler(value: FromQuery[Annotated[int | str, Meta(min_length=3)]]) -> None: ...
+
+    with TestClient(Litestar([handler], openapi_config=None)) as client:
+        assert client.get("/?value=1").status_code == 200
 
 
 @pytest.mark.skipif(sys.version_info < (3, 12), reason="type keyword not available before 3.12")
