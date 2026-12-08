@@ -52,6 +52,7 @@ class ClientSideSessionBackend(BaseSessionBackend["CookieBackendConfig"]):
     """Cookie backend for SessionMiddleware."""
 
     __slots__ = (
+        "_chunk_sizes",
         "_clear_cookie_params",
         "_set_cookie_params",
         "aesgcm",
@@ -73,6 +74,7 @@ class ClientSideSessionBackend(BaseSessionBackend["CookieBackendConfig"]):
         self._clear_cookie_params: Final[Mapping[str, Any]] = dict(
             extract_dataclass_items(config, exclude_none=True, include=CLEAR_COOKIE_INCLUDE)
         )
+        self._chunk_sizes: Final[dict[str, int]] = {}
 
     def _chunk_size(self, name: str) -> int:
         """Return the number of bytes available for the value of a cookie named ``name``.
@@ -87,8 +89,10 @@ class ClientSideSessionBackend(BaseSessionBackend["CookieBackendConfig"]):
         Returns:
             The maximum length of that cookie's value.
         """
-        overhead = len(Cookie(value="", key=name, **self._set_cookie_params).to_header(header=""))
-        return MAX_COOKIE_SIZE - overhead
+        if (size := self._chunk_sizes.get(name)) is None:
+            overhead = len(Cookie(value="", key=name, **self._set_cookie_params).to_header(header=""))
+            size = self._chunk_sizes[name] = MAX_COOKIE_SIZE - overhead
+        return size
 
     def dump_data(self, data: Any, scope: Scope | None = None) -> list[bytes]:
         """Given serializable data, including pydantic models and numpy types, dump it into a bytes string, encrypt,
@@ -150,20 +154,22 @@ class ClientSideSessionBackend(BaseSessionBackend["CookieBackendConfig"]):
             return self.deserialize_data(decrypted)
         return {}
 
-    def _chunk_index(self, key: str) -> int:
-        """Return the numeric index of a session chunk cookie.
+    def _chunk_index(self, key: str) -> tuple[int, str]:
+        """Return a sort key ordering session chunk cookies by their numeric index.
 
         The configured key may itself contain hyphens, so the index is read from the suffix left after
-        the key rather than by splitting the name on ``-``.
+        the key rather than by splitting the name on ``-``. Indices are compared by length, then by
+        digits, which orders them numerically without converting them to an integer: a client can send
+        an index with more digits than :class:`int` accepts.
 
         Args:
             key: A cookie key matching the session-cookie pattern.
 
         Returns:
-            The index of the chunk, or ``-1`` for the unchunked cookie.
+            A sort key placing the unchunked cookie first, followed by the chunks in index order.
         """
         suffix = key[len(self.config.key) :]
-        return int(suffix[1:]) if suffix else -1
+        return len(suffix), suffix
 
     def get_cookie_keys(self, connection: ASGIConnection) -> list[str]:
         """Return a list of cookie-keys from the connection if they match the session-cookie pattern.

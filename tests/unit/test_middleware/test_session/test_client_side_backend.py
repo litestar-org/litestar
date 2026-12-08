@@ -1,5 +1,6 @@
 import os
 import secrets
+import sys
 import time
 from base64 import b64decode, b64encode
 from typing import Any
@@ -9,6 +10,7 @@ import pytest
 from cryptography.exceptions import InvalidTag
 
 from litestar import Request, get, post
+from litestar.datastructures.cookie import Cookie
 from litestar.datastructures.headers import MutableScopeHeaders
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.middleware.session import SessionMiddleware
@@ -235,6 +237,24 @@ def test_get_cookie_keys_are_ordered_by_chunk_index(cookie_session_backend: Clie
     connection = RequestFactory().get("/", headers={"Cookie": "; ".join(f"{key}=x" for key in expected)})
 
     assert cookie_session_backend.get_cookie_keys(connection) == expected
+
+
+def test_get_cookie_keys_accepts_chunk_index_longer_than_int_limit(
+    cookie_session_backend: ClientSideSessionBackend,
+) -> None:
+    long_key = f"session-{'9' * (sys.get_int_max_str_digits() + 1)}"
+    connection = RequestFactory().get("/", headers={"Cookie": f"{long_key}=x; session-0=x; session=x"})
+
+    assert cookie_session_backend.get_cookie_keys(connection) == ["session", "session-0", long_key]
+
+
+def test_chunk_size_is_measured_once_per_cookie_name(cookie_session_backend: ClientSideSessionBackend) -> None:
+    size = cookie_session_backend._chunk_size("session")
+
+    with mock.patch.object(Cookie, "to_header") as to_header:
+        assert cookie_session_backend._chunk_size("session") == size
+
+    to_header.assert_not_called()
 
 
 @pytest.mark.parametrize("key", ["session", "my-session"])
