@@ -15,6 +15,7 @@ from hypothesis import given, settings
 from hypothesis.strategies import dictionaries, integers, none, one_of, sampled_from, text, timedeltas
 
 from litestar import Litestar, Request, Response, get
+from litestar.openapi.spec import Components
 from litestar.params import FromPath
 from litestar.security.jwt import JWTAuth, JWTCookieAuth, OAuth2PasswordBearerAuth, Token
 from litestar.status_codes import HTTP_200_OK, HTTP_201_CREATED, HTTP_401_UNAUTHORIZED
@@ -158,6 +159,21 @@ async def test_jwt_auth(
 
         response = client.get("/my-endpoint", headers={auth_header: jwt_auth.format_auth_header(fake_token)})
         assert response.status_code == HTTP_401_UNAUTHORIZED
+
+
+def test_format_auth_header_without_security_scheme() -> None:
+    async def retrieve_user_handler(token: Token, _: "ASGIConnection") -> Any:
+        return object()
+
+    @dataclasses.dataclass
+    class UndocumentedJWTAuth(JWTAuth[Any, Token]):
+        @property
+        def openapi_components(self) -> Components:
+            return Components()
+
+    jwt_auth = UndocumentedJWTAuth(retrieve_user_handler=retrieve_user_handler, token_secret=secrets.token_hex())
+
+    assert jwt_auth.format_auth_header("token") == "token"
 
 
 @pytest.mark.parametrize("auth_cls", [JWTAuth, JWTCookieAuth, OAuth2PasswordBearerAuth])

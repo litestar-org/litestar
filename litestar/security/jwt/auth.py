@@ -283,7 +283,7 @@ class BaseJWTAuth(Generic[UserType, TokenT], AbstractSecurityConfig[UserType, To
         Returns:
             The encoded token formatted for the HTTP headers
         """
-        security = self.openapi_components.security_schemes.get(self.openapi_security_scheme_name, None)  # type: ignore[union-attr]
+        security = (self.openapi_components.security_schemes or {}).get(self.openapi_security_scheme_name)
         if not isinstance(security, SecurityScheme):
             return encoded_token
         return f"{security.scheme or 'Bearer'} {encoded_token}"
