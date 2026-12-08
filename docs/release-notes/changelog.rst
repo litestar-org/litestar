@@ -416,6 +416,12 @@
         transfer model while decoding, so nested data with missing required fields or
         wrong types still results in a ``400`` response before the handler is called.
 
+        :meth:`~litestar.dto.data_structures.DTOData.update_instance` remains a shallow
+        update and does not merge nested models or relationships in place. Code that
+        relied on nested fields such as ``list[Child]`` or ``Optional[Child]`` being
+        model instances when passed to ``update_instance()`` should build them
+        explicitly, or use :meth:`~litestar.dto.data_structures.DTOData.create_instance`.
+
     .. change:: DTO: Store DTO backends on the route handler
         :type: misc
         :breaking:

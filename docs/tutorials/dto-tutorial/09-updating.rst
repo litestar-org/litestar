@@ -23,6 +23,14 @@ In the handler, we create an instance of ``Person``, simulating a database looku
 :meth:`DTOData.update_instance() <litestar.dto.data_structures.DTOData.update_instance>` method, which returns the same instance
 after modifying it with the submitted data.
 
+.. note::
+
+    :meth:`DTOData.update_instance() <litestar.dto.data_structures.DTOData.update_instance>` performs a *shallow*
+    update: each top-level field of the submitted data is assigned to the instance with :func:`setattr`. Nested
+    models and relationships are not merged in place, and nested values are assigned as builtins (for example
+    ``dict`` or ``list[dict]``) rather than as model instances. If you need nested values rebuilt into model
+    instances, use :meth:`DTOData.create_instance() <litestar.dto.data_structures.DTOData.create_instance>` instead.
+
 .. image:: images/put_handlers.png
     :align: center
 
