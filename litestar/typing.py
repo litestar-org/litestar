@@ -110,6 +110,30 @@ def _annotated_types_extractor(meta: Any, is_sequence_container: bool) -> dict[s
     return kwargs
 
 
+def _split_kwarg_definition(
+    metadata: tuple[Any, ...], name: str | None
+) -> tuple[KwargDefinition | None, tuple[Any, ...]]:
+    kwarg_definition: KwargDefinition | None = None
+    is_declared = False
+    remaining_metadata = []
+    for value in metadata:
+        if not isinstance(value, KwargDefinition):
+            remaining_metadata.append(value)
+            continue
+        if kwarg_definition is None:
+            kwarg_definition = value
+        if isinstance(value, ParameterMarker):
+            if is_declared:
+                declaration = type(kwarg_definition).__name__.replace("BodyKwarg", "Body")
+                raise ImproperlyConfiguredException(
+                    f"Multiple declarations for {f'parameter {name!r}' if name else 'an annotation'}: "
+                    "a parameter or request body can only be declared once per annotation. "
+                    f"Declare it once with all options, e.g. 'Annotated[<type>, {declaration}(...)]'"
+                )
+            is_declared = True
+    return kwarg_definition, tuple(remaining_metadata)
+
+
 @dataclass(frozen=True)
 class FieldDefinition:
     """Represents a function parameter or type annotation."""
@@ -468,18 +492,10 @@ class FieldDefinition:
             raise_for_kwarg_as_default(default)
 
         if not kwargs.get("kwarg_definition"):
-            if kwarg_definition := next((v for v in metadata if isinstance(v, KwargDefinition)), None):
-                if sum(isinstance(v, KwargDefinition) and isinstance(v, ParameterMarker) for v in metadata) > 1:
-                    name = kwargs.get("name")
-                    declaration = type(kwarg_definition).__name__.replace("BodyKwarg", "Body")
-                    raise ImproperlyConfiguredException(
-                        f"Multiple declarations for {f'parameter {name!r}' if name else 'an annotation'}: "
-                        "a parameter or request body can only be declared once per annotation. "
-                        f"Declare it once with all options, e.g. 'Annotated[<type>, {declaration}(...)]'"
-                    )
+            kwarg_definition, remaining_metadata = _split_kwarg_definition(metadata, name=kwargs.get("name"))
+            if kwarg_definition:
                 kwargs["kwarg_definition"] = kwarg_definition
-
-                metadata = tuple(v for v in metadata if not isinstance(v, KwargDefinition))
+                metadata = remaining_metadata
             elif (extra := kwargs.get("extra", {})) and "kwarg_definition" in extra:
                 kwargs["kwarg_definition"] = extra.pop("kwarg_definition")
 
