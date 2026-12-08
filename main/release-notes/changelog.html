@@ -1591,6 +1591,18 @@ the key instead of renewing it.</p>
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5320">https://github.com/litestar-org/litestar/pull/5320</a></span></p>
 </div>
 </dd>
+<dt>Fix <code class="docutils literal notranslate"><span class="pre">MemoryStore</span></code> and <code class="docutils literal notranslate"><span class="pre">FileStore</span></code> treating <code class="docutils literal notranslate"><span class="pre">expires_in=0</span></code> as no expiry<a class="headerlink reference internal" href="#3.0.0-fix" id="3.0.0-fix">#</a></dt><dd><div class="changelog-change docutils container">
+<p>Fix a bug where a value set with <code class="docutils literal notranslate"><span class="pre">expires_in=0</span></code> or <code class="docutils literal notranslate"><span class="pre">expires_in=timedelta(0)</span></code>
+on a <a class="reference internal" href="../reference/stores/memory.html#litestar.stores.memory.MemoryStore" title="litestar.stores.memory.MemoryStore"><code class="xref py py-class docutils literal notranslate"><span class="pre">MemoryStore</span></code></a> or
+<a class="reference internal" href="../reference/stores/file.html#litestar.stores.file.FileStore" title="litestar.stores.file.FileStore"><code class="xref py py-class docutils literal notranslate"><span class="pre">FileStore</span></code></a> never expired. Such a value now
+expires immediately.</p>
+<p>This also applies to a
+<a class="reference internal" href="../reference/config.html#litestar.config.response_cache.ResponseCacheConfig" title="litestar.config.response_cache.ResponseCacheConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">ResponseCacheConfig</span></code></a> with
+<code class="docutils literal notranslate"><span class="pre">default_expiration=0</span></code>, which cached responses indefinitely with these
+stores. Use <code class="docutils literal notranslate"><span class="pre">default_expiration=None</span></code> for that.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/5308">https://github.com/litestar-org/litestar/issues/5308</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5313">https://github.com/litestar-org/litestar/pull/5313</a></span></p>
+</div>
+</dd>
 <dt>Escape cookie key in <code class="docutils literal notranslate"><span class="pre">ClientSideSessionBackend</span></code> regex<a class="headerlink reference internal" href="#3.0.0-escape cookie key in" id="3.0.0-escape cookie key in">#</a></dt><dd><div class="changelog-change docutils container">
 <p>Escape the configured session cookie <code class="docutils literal notranslate"><span class="pre">key</span></code> with <code class="docutils literal notranslate"><span class="pre">re.escape()</span></code> when
 compiling <code class="docutils literal notranslate"><span class="pre">ClientSideSessionBackend.cookie_re</span></code> so regex metacharacters
