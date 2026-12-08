@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, ForwardRef, Generic, List, Optional, Tuple, TypeVar, Union
 
 import annotated_types
@@ -25,7 +25,6 @@ try:
 except ImportError:
     TypeAliasType = TeTypeAliasType
 
-from litestar.enums import RequestEncodingType
 from litestar.params import (
     Body,
     FromHeader,
@@ -195,56 +194,32 @@ def test_field_definition_with_annotated_kwarg_definition() -> None:
     [
         Annotated[MultipartBody[dict[str, Any]], Body(multipart_form_part_limit=1)],
         MultipartBody[Annotated[dict[str, Any], Body(title="foo")]],
+        MultipartBody[JSONBody[dict[str, Any]]],
+        JSONBody[MultipartBody[dict[str, Any]]],
+        JSONBody[Annotated[dict[str, Any], Body(title="foo")]],
         Annotated[FromQuery[int], QueryParameter(gt=1)],
+        Annotated[FromQuery[int], QueryParameter()],
         Annotated[FromHeader[str], HeaderParameter(name="x-foo")],
         FromHeader[Annotated[int, QueryParameter(gt=1)]],
-        MultipartBody[JSONBody[dict[str, Any]]],
+        FromQuery[Annotated[int, QueryParameter(gt=1)]],
+        FromQuery[FromQuery[int]],
+        Annotated[int, QueryParameter(gt=1), QueryParameter(gt=1)],
     ],
 )
-def test_field_definition_with_conflicting_declarations_raises(annotation: Any) -> None:
-    with pytest.raises(ImproperlyConfiguredException, match="Conflicting declarations for parameter 'foo'"):
+def test_field_definition_with_multiple_declarations_raises(annotation: Any) -> None:
+    with pytest.raises(ImproperlyConfiguredException, match="Multiple declarations for parameter 'foo'"):
         FieldDefinition.from_annotation(annotation, name="foo")
 
 
-@pytest.mark.parametrize(
-    "annotation, expected",
-    [
-        (FromQuery[Annotated[int, QueryParameter(gt=1)]], QueryParameter(gt=1)),
-        (FromQuery[FromQuery[int]], QueryParameter()),
-        (JSONBody[Annotated[dict[str, Any], Body(title="foo")]], Body(title="foo")),
-        (
-            MultipartBody[Annotated[dict[str, Any], Body(media_type=RequestEncodingType.MULTI_PART, title="foo")]],
-            Body(media_type=RequestEncodingType.MULTI_PART, title="foo"),
-        ),
-        (Annotated[FromQuery[int], annotated_types.Gt(1)], QueryParameter(gt=1)),
-        (Annotated[FromQuery[int], QueryParameter()], QueryParameter()),
-    ],
-)
-def test_field_definition_with_redundant_declarations(annotation: Any, expected: KwargDefinition) -> None:
-    assert FieldDefinition.from_annotation(annotation, name="foo").kwarg_definition == expected
+def test_field_definition_with_multiple_declarations_raises_without_name() -> None:
+    with pytest.raises(ImproperlyConfiguredException, match="Multiple declarations for an annotation"):
+        FieldDefinition.from_annotation(Annotated[FromQuery[int], QueryParameter(gt=1)])
 
 
-@dataclass(frozen=True)
-class _CustomQueryParameter(QueryParameter):
-    tags: list[str] = field(default_factory=list)
-    scope: str = field(kw_only=True)
+def test_field_definition_with_declaration_and_constraint() -> None:
+    annotation = Annotated[FromQuery[int], annotated_types.Gt(1)]
 
-
-def test_field_definition_with_redundant_declaration_of_custom_parameter() -> None:
-    annotation = Annotated[int, _CustomQueryParameter(scope="foo"), _CustomQueryParameter(scope="foo")]
-
-    assert FieldDefinition.from_annotation(annotation).kwarg_definition == _CustomQueryParameter(scope="foo")
-
-
-@pytest.mark.parametrize(
-    "other",
-    [_CustomQueryParameter(scope="bar"), _CustomQueryParameter(scope="foo", tags=["baz"])],
-)
-def test_field_definition_with_conflicting_declaration_of_custom_parameter(other: _CustomQueryParameter) -> None:
-    annotation = Annotated[int, _CustomQueryParameter(scope="foo"), other]
-
-    with pytest.raises(ImproperlyConfiguredException, match="Conflicting declarations for an annotation"):
-        FieldDefinition.from_annotation(annotation)
+    assert FieldDefinition.from_annotation(annotation, name="foo").kwarg_definition == QueryParameter(gt=1)
 
 
 def test_constraint_metadata_on_data_is_plain_kwarg_definition() -> None:

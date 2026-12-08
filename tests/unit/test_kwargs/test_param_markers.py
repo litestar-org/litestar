@@ -302,20 +302,10 @@ def test_unmarked_raises() -> None:
         Litestar([handler])
 
 
-def test_shorthand_combined_with_conflicting_declaration_raises() -> None:
+def test_shorthand_combined_with_declaration_raises() -> None:
     @post("/")
     async def handler(data: Annotated[MultipartBody[dict[str, Any]], Body(multipart_form_part_limit=1)]) -> None:
         return None
 
-    with pytest.raises(ImproperlyConfiguredException, match=r"handler='handler'.*Conflicting declarations.*'data'"):
+    with pytest.raises(ImproperlyConfiguredException, match=r"handler='handler'.*Multiple declarations.*'data'"):
         Litestar([handler])
-
-
-def test_shorthand_around_configured_declaration() -> None:
-    @get("/")
-    async def handler(foo: FromQuery[Annotated[int, QueryParameter(gt=1)]]) -> int:
-        return foo
-
-    with create_test_client([handler]) as client:
-        assert client.get("/", params={"foo": 2}).json() == 2
-        assert client.get("/", params={"foo": 1}).status_code == 400

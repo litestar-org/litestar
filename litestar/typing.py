@@ -110,24 +110,6 @@ def _annotated_types_extractor(meta: Any, is_sequence_container: bool) -> dict[s
     return kwargs
 
 
-def _is_redundant_declaration(kept: KwargDefinition, other: KwargDefinition) -> bool:
-    if not isinstance(kept, type(other)):
-        return False
-    for field in dataclasses.fields(other):
-        value = getattr(other, field.name)
-        if value == getattr(kept, field.name):
-            continue
-        if field.default is not dataclasses.MISSING:
-            default = field.default
-        elif field.default_factory is not dataclasses.MISSING:
-            default = field.default_factory()
-        else:
-            return False
-        if value != default:
-            return False
-    return True
-
-
 @dataclass(frozen=True)
 class FieldDefinition:
     """Represents a function parameter or type annotation."""
@@ -487,16 +469,12 @@ class FieldDefinition:
 
         if not kwargs.get("kwarg_definition"):
             if kwarg_definition := next((v for v in metadata if isinstance(v, KwargDefinition)), None):
-                if isinstance(kwarg_definition, ParameterMarker) and not all(
-                    _is_redundant_declaration(kwarg_definition, v)
-                    for v in metadata
-                    if v is not kwarg_definition and isinstance(v, KwargDefinition) and isinstance(v, ParameterMarker)
-                ):
+                if sum(isinstance(v, KwargDefinition) and isinstance(v, ParameterMarker) for v in metadata) > 1:
                     name = kwargs.get("name")
                     declaration = type(kwarg_definition).__name__.replace("BodyKwarg", "Body")
                     raise ImproperlyConfiguredException(
-                        f"Conflicting declarations for {f'parameter {name!r}' if name else 'an annotation'}: "
-                        "it is declared more than once, with a different kind or different options. "
+                        f"Multiple declarations for {f'parameter {name!r}' if name else 'an annotation'}: "
+                        "a parameter or request body can only be declared once per annotation. "
                         f"Declare it once with all options, e.g. 'Annotated[<type>, {declaration}(...)]'"
                     )
                 kwargs["kwarg_definition"] = kwarg_definition
