@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Literal, cast
 
 from litestar._asgi.routing_trie.types import (
     ASGIHandlerTuple,
@@ -9,6 +9,7 @@ from litestar._asgi.routing_trie.types import (
     create_node,
 )
 from litestar._asgi.utils import wrap_in_exception_handler
+from litestar.exceptions import ImproperlyConfiguredException
 from litestar.types.internal_types import PathParameterDefinition
 
 __all__ = ("add_mount_route", "add_route_to_trie", "build_route_middleware_stack", "configure_node")
@@ -18,7 +19,7 @@ if TYPE_CHECKING:
     from litestar._asgi.routing_trie.types import RouteTrieNode
     from litestar.app import Litestar
     from litestar.routes import ASGIRoute, HTTPRoute, WebSocketRoute
-    from litestar.types import ASGIApp, RouteHandlerType
+    from litestar.types import ASGIApp, Method, RouteHandlerType
 
 
 def add_mount_route(
@@ -122,6 +123,37 @@ def add_route_to_trie(
     return current_node
 
 
+def _ensure_not_registered(
+    node: RouteTrieNode,
+    route: HTTPRoute | WebSocketRoute | ASGIRoute,
+    key: Method | Literal["websocket", "asgi"],
+    handler: RouteHandlerType,
+) -> None:
+    if (registered := node.asgi_handlers.get(key)) is None:
+        return
+
+    parameters = iter(node.path_parameters.get(key, ()))
+    registered_path = "/" + "/".join(
+        component
+        if isinstance(component, str)
+        else f"{{{(parameter.full if (parameter := next(parameters, None)) else component.full)}}}"
+        for component in route.path_components
+    )
+    if key == "websocket":
+        message = f"WebSocket handler already registered for path {registered_path!r}"
+    elif key == "asgi":
+        message = f"ASGI handler already registered for path {registered_path!r}"
+    else:
+        message = f"Handler already registered for path {registered_path!r} and http method {key}"
+    message += f": {registered.handler}"
+    if registered_path != route.path:
+        message += (
+            f". The path {route.path!r} of {handler} is the same route, as the name and the type of a path "
+            "parameter are not used to select a route"
+        )
+    raise ImproperlyConfiguredException(message)
+
+
 def configure_node(
     app: Litestar,
     route: HTTPRoute | WebSocketRoute | ASGIRoute,
@@ -145,6 +177,8 @@ def configure_node(
 
     if isinstance(route, HTTPRoute):
         for method, handler in route.route_handler_map.items():
+            if method != "OPTIONS":
+                _ensure_not_registered(node=node, route=route, key=method, handler=handler)
             node.asgi_handlers[method] = ASGIHandlerTuple(
                 asgi_app=build_route_middleware_stack(app=app, route=route, route_handler=handler),
                 handler=handler,
@@ -152,6 +186,7 @@ def configure_node(
             node.path_parameters[method] = tuple(route.path_parameters.values())
 
     elif isinstance(route, WebSocketRoute):
+        _ensure_not_registered(node=node, route=route, key="websocket", handler=route.route_handler)
         node.asgi_handlers["websocket"] = ASGIHandlerTuple(
             asgi_app=build_route_middleware_stack(app=app, route=route, route_handler=route.route_handler),
             handler=route.route_handler,
@@ -159,6 +194,7 @@ def configure_node(
         node.path_parameters["websocket"] = tuple(route.path_parameters.values())
 
     else:
+        _ensure_not_registered(node=node, route=route, key="asgi", handler=route.route_handler)
         node.asgi_handlers["asgi"] = ASGIHandlerTuple(
             asgi_app=build_route_middleware_stack(app=app, route=route, route_handler=route.route_handler),
             handler=route.route_handler,
