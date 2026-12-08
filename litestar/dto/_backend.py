@@ -284,7 +284,11 @@ class DTOBackend:
         if self.dto_factory.__schema_name__:
             return self.dto_factory.__schema_name__
         if _is_anonymous(self.dto_factory):
-            return f"{_escape(self.model_type.__name__)}{self._direction_suffix}"
+            from litestar.dto.base_dto import AbstractDTO
+
+            subscripted = self.dto_factory.__bases__[0]
+            prefix = "" if AbstractDTO in subscripted.__bases__ else _escape(subscripted.__name__)
+            return f"{prefix}{_escape(self.model_type.__name__)}{self._direction_suffix}"
         name = _escape(self.dto_factory.__name__)
         if self.model_type != getattr(self.dto_factory, "model_type", self.model_type):
             name += _escape(self.model_type.__name__)
