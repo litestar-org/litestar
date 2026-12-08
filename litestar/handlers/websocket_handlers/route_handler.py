@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
     from litestar import Litestar, Router
     from litestar.routes import BaseRoute
-    from litestar.types import AsyncAnyCallable, Dependencies, ExceptionHandler, Guard, Middleware, ParametersMap
+    from litestar.types import AsyncAnyCallable, Dependencies, ExceptionHandler, Guard, Middleware, Parameters
 
 
 class WebsocketRouteHandler(BaseRouteHandler):
@@ -34,7 +34,7 @@ class WebsocketRouteHandler(BaseRouteHandler):
         opt: dict[str, Any] | None = None,
         signature_namespace: Mapping[str, Any] | None = None,
         websocket_class: type[WebSocket] | None = None,
-        parameters: ParametersMap | None = None,
+        parameters: Parameters | None = None,
         **kwargs: Any,
     ) -> None:
         """Route handler for WebSocket routes.
@@ -57,7 +57,8 @@ class WebsocketRouteHandler(BaseRouteHandler):
             type_encoders: A mapping of types to callables that transform them into types supported for serialization.
             websocket_class: A custom subclass of :class:`WebSocket <.connection.WebSocket>` to be used as route handler's
                 default websocket class.
-            parameters: A mapping of :func:`Parameter <.params.ParameterKwarg>` definitions
+            parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
+                A mapping of them is deprecated.
             **kwargs: Any additional kwarg - will be set in the opt dictionary.
         """
         self._websocket_class = websocket_class
