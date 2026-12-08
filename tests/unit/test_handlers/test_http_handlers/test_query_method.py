@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
 import pytest
 
@@ -9,7 +9,7 @@ from litestar.config.cors import CORSConfig
 from litestar.config.csrf import CSRFConfig
 from litestar.config.response_cache import ResponseCacheConfig
 from litestar.exceptions import ImproperlyConfiguredException, NotAuthorizedException
-from litestar.params import JSONBody, MsgPackBody, RawBody, URLEncodedBody
+from litestar.params import Body, JSONBody, MsgPackBody, RawBody, URLEncodedBody
 from litestar.status_codes import (
     HTTP_200_OK,
     HTTP_204_NO_CONTENT,
@@ -170,6 +170,26 @@ def test_cached_query_responses_are_keyed_by_media_type() -> None:
     assert calls == ["application/json", "application/vnd.api+json"]
 
 
+def test_cached_query_responses_ignore_the_case_of_the_content_coding() -> None:
+    calls = 0
+
+    @query("/", cache=True)
+    async def handler() -> int:
+        nonlocal calls
+        calls += 1
+        return calls
+
+    with create_test_client(handler) as client:
+        responses = [
+            client.request(
+                "QUERY", "/", content=b"abc", headers={"content-type": "text/plain", "content-encoding": coding}
+            ).json()
+            for coding in ("gzip", "GZIP", "br")
+        ]
+
+    assert responses == [1, 1, 2]
+
+
 @pytest.mark.parametrize("on_app", [False, True], ids=["handler-key-builder", "app-key-builder"])
 def test_cached_query_response_with_custom_key_builder_is_keyed_by_request_body(on_app: bool) -> None:
     calls: list[dict[str, int]] = []
@@ -241,6 +261,18 @@ async def query_raw(body: RawBody) -> int:
     return len(body)
 
 
+@query("/custom-case")
+async def query_custom_case(data: Annotated[dict[str, int], Body(media_type="Application/JSON")]) -> dict[str, int]:
+    return data
+
+
+@query("/custom-parameters")
+async def query_custom_parameters(
+    data: Annotated[dict[str, int], Body(media_type="application/json; charset=utf-8")],
+) -> dict[str, int]:
+    return data
+
+
 @pytest.mark.parametrize(
     "path, content, content_type, status_code, accept_query",
     [
@@ -261,13 +293,16 @@ async def query_raw(body: RawBody) -> int:
         ),
         ("/raw", b"abc", None, HTTP_400_BAD_REQUEST, None),
         ("/raw", b"abc", "text/csv", HTTP_200_OK, None),
+        ("/custom-case", b'{"a": 1}', "application/json", HTTP_200_OK, None),
+        ("/custom-parameters", b'{"a": 1}', "application/json", HTTP_200_OK, None),
     ],
 )
 def test_query_request_content_type_must_match_the_declared_body(
     path: str, content: bytes, content_type: str | None, status_code: int, accept_query: str | None
 ) -> None:
     headers = {"content-type": content_type} if content_type else {}
-    with create_test_client([query_json, query_msgpack, query_form, query_raw]) as client:
+    handlers = [query_json, query_msgpack, query_form, query_raw, query_custom_case, query_custom_parameters]
+    with create_test_client(handlers) as client:
         response = client.request("QUERY", path, content=content, headers=headers)
 
     assert response.status_code == status_code

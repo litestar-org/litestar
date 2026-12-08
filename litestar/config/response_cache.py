@@ -67,7 +67,7 @@ async def _build_cache_key(request: Request[Any, Any, Any], key_builder: CacheKe
     if request.method == HttpMethod.QUERY:
         media_type, options = request.content_type
         metadata = [media_type, *(f"{name}={value}" for name, value in sorted(options.items()))]
-        metadata.append(request.headers.get("content-encoding", ""))
+        metadata.append(request.headers.get("content-encoding", "").strip().lower())
         digest = sha256("\n".join(metadata).encode() + b"\n" + await request.body()).hexdigest()
         key = f"{key}::{digest}"
     return key
