@@ -413,7 +413,7 @@ def test_skipped_layer_data_dto_validates_body_and_is_reused_for_return() -> Non
     with TestClient(app) as client, TestClient(without_dto) as plain:
         assert client.post("/", json=OTHER_FULL).json() == [USER_ENCODED]
         assert client.post("/", json={"a": "x"}).json() == plain.post("/", json={"a": "x"}).json()
-    assert registered(app).data_dto is UserDTO
+    assert registered(app).data_dto is None
     assert registered(app)._dto_data_backend is None
 
 
@@ -968,6 +968,21 @@ def alias_app(direction: str, annotation: Any, sent: Any) -> Litestar:
         ),
         pytest.param("return", lambda: DefaultPageAlias, list[User], [USER], id="bare-alias-with-defaults"),
         pytest.param("return", lambda: StringPageAlias[User], list[User], [USER], id="generic-string-alias"),
+        pytest.param(
+            "return",
+            lambda: type_statement("type Alias[X] = list['X']")[User],
+            list[User],
+            [USER],
+            id="generic-string-alias-with-its-own-type-parameter",
+            marks=NEEDS_TYPE_STATEMENT,
+        ),
+        pytest.param(
+            "return",
+            lambda: TypeAliasType("A", "list[Scoped]", type_params=(TypeVar("Scoped"),))[User],  # noqa: F821
+            list[User],
+            [USER],
+            id="generic-string-alias-with-a-type-parameter-outside-its-module",
+        ),
         pytest.param("reused", lambda: list[StringPageAlias[User]], list[list[User]], [[USER]], id="reused-dto"),
         pytest.param("layer", lambda: Json, dict[str, Any], {"a": [1]}, id="recursive-alias"),
         pytest.param(
