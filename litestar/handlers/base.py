@@ -7,8 +7,14 @@ from functools import partial
 from typing import TYPE_CHECKING, Any, NoReturn, cast
 
 from litestar._layers.utils import narrow_dependencies, narrow_parameters, warn_parameters_mapping
+from litestar._request_parameters.validation import create_request_param_validaton_fn
 from litestar.dto import DTOData
-from litestar.exceptions import ImproperlyConfiguredException, LitestarException
+from litestar.exceptions import (
+    ImproperlyConfiguredException,
+    LitestarException,
+    NotAuthorizedException,
+    ValidationException,
+)
 from litestar.middleware.constraints import check_middleware_constraints
 from litestar.serialization import default_deserializer, default_serializer
 from litestar.types import (
@@ -29,17 +35,19 @@ from litestar.utils.scope.state import ScopeState
 from litestar.utils.signature import ParsedSignature, add_types_to_signature_namespace, merge_signature_namespaces
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Coroutine, Mapping, Sequence
+    from collections.abc import Callable, Collection, Coroutine, Mapping, Sequence
     from typing import Self
 
+    from litestar._request_parameters.declarations import RequestParameterDefinition
     from litestar.app import Litestar
     from litestar.connection import ASGIConnection
-    from litestar.di import DependencyKey, DIContext, Provide, Provider
-    from litestar.di._route_handler import HandlerInjectionSetup
+    from litestar.di import DependencyKey, DIContext, InjectionTarget, Provide, Provider
+    from litestar.di._route_handler import HandlerInjectionSetup, HandlerInjectionTargets
     from litestar.dto import AbstractDTO
     from litestar.dto._backend import DTOBackend
     from litestar.router import Router
     from litestar.routes import BaseRoute
+    from litestar.security.guards import ComposableGuard
     from litestar.types import AsyncAnyCallable, Scope
     from litestar.types.callable_types import AnyCallable, AsyncGuard
     from litestar.types.empty import EmptyType
@@ -58,11 +66,14 @@ class BaseRouteHandler:
         "_dto",
         "_dto_data_backend",
         "_dto_return_backend",
+        "_guard_injection_targets",
         "_injection_setup",
+        "_instrumented_guards",
         "_parsed_data_field",
         "_parsed_fn_signature",
         "_parsed_return_field",
         "_return_dto",
+        "_validate_guard_request_parameters",
         "_validate_request_parameters",
         "dependencies",
         "exception_handlers",
@@ -79,7 +90,24 @@ class BaseRouteHandler:
     )
 
     _injection_setup: HandlerInjectionSetup
-    """What injecting the handler's function takes. Set on registration"""
+    """What injecting the handler's callables takes. Set on registration"""
+
+    _guard_injection_targets: dict[ComposableGuard, InjectionTarget]
+    """The callable of each :class:`~litestar.security.guards.ComposableGuard` among the handler's guards as an
+    injection target. Set on registration
+    """
+
+    _instrumented_guards: tuple[AsyncGuard, ...]
+    """The handler's guards as they are called with the connection and the handler, in their order: of a
+    :class:`~litestar.security.guards.ComposableGuard` its
+    :meth:`~litestar.security.guards.ComposableGuard.authorize_connection`. Set on registration
+    """
+
+    _validate_guard_request_parameters: Callable[[ASGIConnection], Coroutine[Any, Any, dict[str, Any]]] | None
+    """The validation pass over the request parameters the handler's guards and the dependencies of the
+    guards declare, see :func:`~litestar._request_parameters.validation.create_request_param_validaton_fn`.
+    ``None`` if there are none. Set on registration
+    """
 
     _validate_request_parameters: Callable[[ASGIConnection], Coroutine[Any, Any, dict[str, Any]]] | None
     """The validation pass over the request parameters of the handler's function, dependencies and layers,
@@ -481,16 +509,71 @@ class BaseRouteHandler:
         ScopeState.from_scope(scope).dependency_context = request_ctx
         return request_ctx
 
+    def _instrument_callables(self, injection_targets: HandlerInjectionTargets) -> None:
+        """Instrument the handler's callables that take dependencies as ``injection_targets`` and keep the
+        injection target of each: here the guards that are a :class:`~litestar.security.guards.ComposableGuard`.
+        A subclass instruments its own callables in an override that calls this method.
+        """
+        from litestar.security.guards import ComposableGuard
+
+        self._guard_injection_targets = {
+            guard: injection_targets.instrument_guard(guard)
+            for guard in self.guards
+            if isinstance(guard, ComposableGuard)
+        }
+        self._instrumented_guards = tuple(
+            guard.authorize_connection if isinstance(guard, ComposableGuard) else guard for guard in self.guards
+        )
+
+    def _create_request_parameter_validation(
+        self, definitions: Collection[RequestParameterDefinition], data_dto: type[AbstractDTO] | None = None
+    ) -> Callable[[ASGIConnection], Coroutine[Any, Any, dict[str, Any]]] | None:
+        """Return the validation pass over ``definitions``, see
+        :func:`~litestar._request_parameters.validation.create_request_param_validaton_fn`. ``None`` without
+        definitions.
+
+        Args:
+            definitions: The request parameters to validate
+            data_dto: The DTO decoding the body, if there is one
+        """
+        if not definitions:
+            return None
+        return create_request_param_validaton_fn(definitions, data_dto=data_dto, type_decoders=self.type_decoders)
+
+    def _create_guard_request_parameter_validation(
+        self, definitions: Collection[RequestParameterDefinition]
+    ) -> Callable[[ASGIConnection], Coroutine[Any, Any, dict[str, Any]]] | None:
+        """Return the validation pass over ``definitions``, the request parameters the guards and the
+        dependencies of the guards declare. It raises a :exc:`~litestar.exceptions.NotAuthorizedException` for a
+        missing or invalid parameter. ``None`` without definitions.
+        """
+        validate = self._create_request_parameter_validation(definitions)
+        if validate is None:
+            return None
+
+        async def validate_unauthorized_if_invalid(connection: ASGIConnection) -> dict[str, Any]:
+            try:
+                return await validate(connection)
+            except ValidationException as exc:
+                # a request that is not authorized does not get to know what the guards expect
+                raise NotAuthorizedException from exc
+
+        return validate_unauthorized_if_invalid
+
     def _create_di_handler_context(self, connection: ASGIConnection, seeds: dict[Any, Any]) -> DIContext:
         """Return the handler's dependency context for ``connection``, not yet entered: nested in the request's
-        and seeded with ``seeds``.
+        and seeded with ``seeds``, the seeds that have a value so far. It is stored in the scope state.
         """
-        request_ctx = cast("DIContext", ScopeState.from_scope(connection.scope).dependency_context)
-        return self._injection_setup.handler_context.create(request_ctx, seeds, allow_lazy_seeds=True)
+        scope_state = ScopeState.from_scope(connection.scope)
+        request_ctx = cast("DIContext", scope_state.dependency_context)
+        scope_state.handler_dependency_context = handler_ctx = self._injection_setup.handler_context.create(
+            request_ctx, seeds, allow_lazy_seeds=True
+        )
+        return handler_ctx
 
     async def authorize_connection(self, connection: ASGIConnection) -> None:
         """Ensure the connection is authorized by running all the route guards in scope."""
-        for guard in self.guards:
+        for guard in self._instrumented_guards:
             await guard(connection, self)
 
     def on_registration(self, route: BaseRoute, app: Litestar) -> None:

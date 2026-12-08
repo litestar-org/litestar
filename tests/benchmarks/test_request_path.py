@@ -15,11 +15,14 @@ from pytest_codspeed import BenchmarkFixture
 
 from litestar import Litestar, MediaType, get, post
 from litestar.config.cors import CORSConfig
+from litestar.connection import ASGIConnection
 from litestar.di import NamedDependency, Provide
 from litestar.exceptions import NotFoundException
+from litestar.handlers import BaseRouteHandler
 from litestar.middleware import ASGIMiddleware
 from litestar.params import CookieParameter, FromPath, FromQuery, HeaderParameter, JSONBody
 from litestar.response import Stream
+from litestar.security.guards import guard
 from litestar.types import ASGIApp, Receive, Scope, Send
 from tests.benchmarks.helpers import ASGIRunner, make_scope, response_body, response_status
 
@@ -148,6 +151,44 @@ async def di_generator(value: NamedDependency[int]) -> dict[str, int]:
     return {"value": value}
 
 
+async def query_dep(limit: FromQuery[int]) -> int:
+    return limit
+
+
+@get("/di/query", dependencies={"limit": query_dep})
+async def di_query(limit: NamedDependency[int]) -> dict[str, int]:
+    return {"limit": limit}
+
+
+async def plain_guard(connection: ASGIConnection, handler: BaseRouteHandler) -> None:
+    return None
+
+
+@guard()
+async def header_guard(connection: ASGIConnection, token: Annotated[str, HeaderParameter(name="x-token")]) -> None:
+    return None
+
+
+@guard()
+async def dependency_guard(connection: ASGIConnection, a: NamedDependency[int]) -> None:
+    return None
+
+
+@get("/guard", guards=[plain_guard])
+async def guarded() -> dict[str, int]:
+    return {"a": 1}
+
+
+@get("/guard/header", guards=[header_guard])
+async def guarded_by_header() -> dict[str, int]:
+    return {"a": 1}
+
+
+@get("/guard/dependency", guards=[dependency_guard], dependencies={"a": async_dep_a})
+async def guarded_by_dependency(a: NamedDependency[int]) -> dict[str, int]:
+    return {"a": a}
+
+
 @get("/raise")
 async def raise_not_found() -> None:
     raise NotFoundException("missing")
@@ -185,6 +226,10 @@ def app(runner: ASGIRunner) -> Iterator[Litestar]:
             di_independent,
             di_sync,
             di_generator,
+            di_query,
+            guarded,
+            guarded_by_header,
+            guarded_by_dependency,
             raise_not_found,
             stream_chunks,
         ],
@@ -291,6 +336,34 @@ def test_di_generator_cleanup(app: Litestar, runner: ASGIRunner, benchmark: Benc
     messages = benchmark(runner.request_many, app, scope)
     assert response_status(messages) == 200
     assert response_body(messages) == b'{"value":1}'
+
+
+def test_di_dependency_with_query_param(app: Litestar, runner: ASGIRunner, benchmark: BenchmarkFixture) -> None:
+    scope = make_scope("/di/query", query_string=b"limit=5")
+    messages = benchmark(runner.request_many, app, scope)
+    assert response_status(messages) == 200
+    assert response_body(messages) == b'{"limit":5}'
+
+
+def test_guard(app: Litestar, runner: ASGIRunner, benchmark: BenchmarkFixture) -> None:
+    scope = make_scope("/guard")
+    messages = benchmark(runner.request_many, app, scope)
+    assert response_status(messages) == 200
+    assert response_body(messages) == b'{"a":1}'
+
+
+def test_guard_with_header_param(app: Litestar, runner: ASGIRunner, benchmark: BenchmarkFixture) -> None:
+    scope = make_scope("/guard/header", headers=[(b"x-token", b"secret")])
+    messages = benchmark(runner.request_many, app, scope)
+    assert response_status(messages) == 200
+    assert response_body(messages) == b'{"a":1}'
+
+
+def test_guard_with_dependency(app: Litestar, runner: ASGIRunner, benchmark: BenchmarkFixture) -> None:
+    scope = make_scope("/guard/dependency")
+    messages = benchmark(runner.request_many, app, scope)
+    assert response_status(messages) == 200
+    assert response_body(messages) == b'{"a":1}'
 
 
 def test_stream_response(app: Litestar, runner: ASGIRunner, benchmark: BenchmarkFixture) -> None:
