@@ -78,11 +78,15 @@ class Token:
         self.iat = _normalize_datetime(self.iat)
 
     def validate_issued_claims(self) -> None:
-        """Verify token is fit to be issued."""
+        """Verify token is fit to be issued.
+
+        Only called by :meth:`encode`. When a token is decoded, the ``exp``, ``iat`` and
+        ``nbf`` claims are validated by PyJWT in :meth:`decode`.
+        """
         now = _normalize_datetime(datetime.now(UTC)).timestamp()
-        if isinstance(self.exp, datetime) and self.exp.timestamp() < now:
+        if self.exp.timestamp() < now:
             raise ImproperlyConfiguredException("exp value must be a datetime in the future")
-        if isinstance(self.iat, datetime) and self.iat.timestamp() > now:
+        if self.iat.timestamp() > now:
             raise ImproperlyConfiguredException("iat must be a current or past time")
 
     @classmethod
