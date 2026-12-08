@@ -3,7 +3,7 @@ from __future__ import annotations
 import types
 from collections import defaultdict
 from operator import attrgetter
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Annotated, Any, ForwardRef, Literal, TypeVar, cast, get_args, get_origin
 
 from litestar._layers.utils import narrow_response_cookies, narrow_response_headers
 from litestar.exceptions import ImproperlyConfiguredException
@@ -40,6 +40,47 @@ if TYPE_CHECKING:
     )
     from litestar.types.composite_types import ResponseHeaders, TypeDecodersSequence
     from litestar.types.empty import EmptyType
+
+
+def _has_forward_ref(arg: Any) -> bool:
+    if isinstance(arg, (str, ForwardRef)):
+        return True
+    origin = get_origin(arg)
+    if origin is Literal:
+        return False
+    if origin is Annotated:
+        return _has_forward_ref(get_args(arg)[0])
+    return any(_has_forward_ref(inner) for inner in get_args(arg))
+
+
+def _get_type_var_map(controller: type) -> dict[Any, Any]:
+    type_var_map: dict[Any, Any] = {}
+    ambiguous: set[Any] = set(getattr(controller, "__parameters__", ()))
+
+    def collect(cls: type, bindings: dict[Any, Any]) -> None:
+        for base in cls.__dict__.get("__orig_bases__", cls.__bases__):
+            origin = get_origin(base) or base
+            parameters = getattr(origin, "__parameters__", ())
+            args = get_args(base)
+            base_bindings: dict[Any, Any] = {}
+            if len(parameters) == len(args) and all(isinstance(parameter, TypeVar) for parameter in parameters):
+                for parameter, arg in zip(parameters, args, strict=True):
+                    if isinstance(arg, TypeVar):
+                        arg = bindings.get(arg, arg)
+                    elif get_origin(arg) is not None and (arg_parameters := getattr(arg, "__parameters__", ())):
+                        arg = arg[tuple(bindings.get(p, p) for p in arg_parameters)]
+                    if not (
+                        isinstance(arg, TypeVar) or _has_forward_ref(arg) or bool(getattr(arg, "__parameters__", ()))
+                    ):
+                        base_bindings[parameter] = arg
+            ambiguous.update(parameter for parameter in parameters if parameter not in base_bindings)
+            for type_var, arg in base_bindings.items():
+                if type_var_map.setdefault(type_var, arg) != arg:
+                    ambiguous.add(type_var)
+            collect(origin, base_bindings)
+
+    collect(controller, {})
+    return {type_var: arg for type_var, arg in type_var_map.items() if type_var not in ambiguous}
 
 
 class Controller:
@@ -194,9 +235,12 @@ class Controller:
         if not hasattr(self, "request_max_body_size"):
             self.request_max_body_size = Empty
 
-        self.signature_namespace = add_types_to_signature_namespace(
-            getattr(self, "signature_types", []), getattr(self, "signature_namespace", {})
-        )
+        self.signature_namespace = {
+            **_get_type_var_map(type(self)),
+            **add_types_to_signature_namespace(
+                getattr(self, "signature_types", []), getattr(self, "signature_namespace", {})
+            ),
+        }
 
         for key in self.__slots__:
             if not hasattr(self, key):
