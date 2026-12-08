@@ -8,6 +8,7 @@
 
     .. change:: Reject a nested ``EmptyType`` and an ``UNSET`` default in request parameters
         :type: bugfix
+        :pr: 5358
         :issue: 4247
 
         Two declarations of a request parameter or request body still passed
