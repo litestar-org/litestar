@@ -9,6 +9,7 @@
     .. change:: Fix ASGI apps mounted at ``/`` shadowing route handlers with path parameters
         :type: bugfix
         :breaking:
+        :pr: 5359
         :issue: 3535
 
         Fix a request for a route handler with path parameters, such as
