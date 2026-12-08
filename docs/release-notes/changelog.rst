@@ -6,6 +6,19 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Reject ``EmptyType`` and ``UnsetType`` in the type of a request parameter
+        :type: bugfix
+        :issue: 4247
+
+        A request parameter or request body whose type is, or is a union containing,
+        ``EmptyType`` or :class:`~msgspec.UnsetType`, such as
+        ``FromQuery[int | EmptyType] = Empty``, passed application startup and then
+        failed requests to the handler with a 500 response. With ``UnsetType``, the
+        OpenAPI schema could not be generated either. Such a declaration now raises an
+        :class:`~litestar.exceptions.ImproperlyConfiguredException` at startup, unless
+        it is wrapped in ``SkipValidation``. Use ``None`` for a value that is not
+        required.
+
     .. change:: Keep the definition order of the route handlers of a ``Controller``
         :type: bugfix
         :breaking:

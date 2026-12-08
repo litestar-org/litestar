@@ -3,11 +3,13 @@ from __future__ import annotations
 import dataclasses
 from typing import TYPE_CHECKING, Any, Final
 
+from msgspec import UnsetType
+
 from litestar.di._request import _request_parameter_for
 from litestar.enums import ParamType
 from litestar.exceptions import ImproperlyConfiguredException
-from litestar.params import ParameterKwarg
-from litestar.types import Empty
+from litestar.params import ParameterKwarg, SkipValidationMarker
+from litestar.types import Empty, EmptyType
 from litestar.typing import FieldDefinition
 
 if TYPE_CHECKING:
@@ -217,6 +219,15 @@ def _kept_layer_parameters(
     return [*keyed.values(), *named.values()]
 
 
+def _unsupported_sentinel(field_definition: FieldDefinition) -> str | None:
+    if field_definition.has_metadata(SkipValidationMarker):
+        return None
+    for sentinel_type, sentinel_name in ((EmptyType, "EmptyType"), (UnsetType, "UnsetType")):
+        if field_definition.annotation == sentinel_type or sentinel_type in field_definition.args:
+            return sentinel_name
+    return None
+
+
 def merge_request_parameters(
     request_parameters: Mapping[str, Collection[RequestParameter]],
     *,
@@ -235,6 +246,7 @@ def merge_request_parameters(
     Raises:
         ImproperlyConfiguredException: If the declarations of a parameter differ, a parameter
             declares a request parameter that is neither required nor has a default, a
+            validated type includes ``EmptyType`` or ``UnsetType``, a
             required path parameter is missing from one of ``paths``, or only layer parameters
             without ``annotation`` declare a request parameter.
     """
@@ -256,6 +268,11 @@ def merge_request_parameters(
             raise ImproperlyConfiguredException(
                 f"{declarers} {source} without 'annotation', and no parameter of the handler or its "
                 "dependencies declares it"
+            )
+        if sentinel_name := _unsupported_sentinel(field_definition):
+            raise ImproperlyConfiguredException(
+                f"{declarers} {source} with {sentinel_name!r} in its type, which is not supported; "
+                "use 'None' for a value that is not required"
             )
         # a layer parameter cannot declare a default; a parameter receiving the value must
         if (

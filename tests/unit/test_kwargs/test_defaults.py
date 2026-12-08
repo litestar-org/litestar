@@ -1,14 +1,16 @@
 import re
-from typing import Annotated, Any, Optional
+from typing import Annotated, Any, Optional, Union
 
 import pytest
+from msgspec import UNSET, UnsetType
 
 from litestar import Litestar, get
 from litestar.di import NamedDependency, Provide
 from litestar.exceptions import ImproperlyConfiguredException
-from litestar.params import QueryParameter
+from litestar.params import FromQuery, QueryParameter, SkipValidation
 from litestar.status_codes import HTTP_200_OK, HTTP_400_BAD_REQUEST
 from litestar.testing import create_test_client
+from litestar.types import Empty, EmptyType
 
 
 def test_params_default() -> None:
@@ -99,3 +101,37 @@ def test_dependency_parameter_not_required_without_default_raises() -> None:
         ),
     ):
         Litestar([handler])
+
+
+@pytest.mark.parametrize(
+    "annotation, default, sentinel",
+    [
+        (Union[int, EmptyType], Empty, "EmptyType"),
+        (Union[int, UnsetType], UNSET, "UnsetType"),
+        (EmptyType, Empty, "EmptyType"),
+        (UnsetType, UNSET, "UnsetType"),
+    ],
+)
+def test_parameter_sentinel_type_raises(annotation: Any, default: Any, sentinel: str) -> None:
+    @get("/", sync_to_thread=False)
+    def handler(value: FromQuery[annotation] = default) -> None:  # pyright: ignore[reportInvalidTypeForm]
+        return None
+
+    with pytest.raises(
+        ImproperlyConfiguredException,
+        match=re.escape(
+            "[paths='/', handler='handler'] parameter 'value' of handler 'handler' declares the query parameter "
+            f"'value' with '{sentinel}' in its type, which is not supported"
+        ),
+    ):
+        Litestar([handler])
+
+
+def test_parameter_sentinel_type_with_skip_validation() -> None:
+    @get("/", sync_to_thread=False)
+    def handler(value: FromQuery[SkipValidation[Union[int, UnsetType, None]]] = None) -> str:
+        return repr(value)
+
+    with create_test_client(handler) as client:
+        assert client.get("/").text == "None"
+        assert client.get("/?value=1").text == "'1'"
