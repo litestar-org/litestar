@@ -482,7 +482,7 @@ class BaseRouteHandler:
         with HandlerErrorPrefix.for_handler(self).wrap_dto_exception():
             data_dto = self._resolve_data_dto(app=app)
             self._return_dto = self._resolve_return_dto(app=app, data_dto=data_dto)
-            self._dto = data_dto
+            self._dto = data_dto if self._dto_data_backend is not None else None
 
         self._validate_handler_function()
 
