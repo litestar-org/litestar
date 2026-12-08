@@ -1563,6 +1563,16 @@ position of the handler it overrides. Generated schemas and the output of
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/3130">https://github.com/litestar-org/litestar/issues/3130</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5354">https://github.com/litestar-org/litestar/pull/5354</a></span></p>
 </div>
 </dd>
+<dt>Expire the session cookie when a server-side session is cleared<a class="headerlink reference internal" href="#3.0.0-expire the session cookie when a server-side session is cleared" id="3.0.0-expire the session cookie when a server-side session is cleared">#</a></dt><dd><div class="changelog-change docutils container">
+<p>The cookie set by
+<a class="reference internal" href="../reference/middleware/session/server_side.html#litestar.middleware.session.server_side.ServerSideSessionBackend" title="litestar.middleware.session.server_side.ServerSideSessionBackend"><code class="xref py py-class docutils literal notranslate"><span class="pre">ServerSideSessionBackend</span></code></a> after
+the session was cleared, for example with <code class="docutils literal notranslate"><span class="pre">request.clear_session()</span></code>, still
+carried the configured <code class="docutils literal notranslate"><span class="pre">Max-Age</span></code>. As <code class="docutils literal notranslate"><span class="pre">Max-Age</span></code> takes precedence over
+<code class="docutils literal notranslate"><span class="pre">Expires</span></code>, browsers kept the <code class="docutils literal notranslate"><span class="pre">null</span></code> cookie and sent it with every request.
+The cookie is now set with <code class="docutils literal notranslate"><span class="pre">Max-Age=0</span></code>, so it is removed.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/5171">https://github.com/litestar-org/litestar/issues/5171</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5341">https://github.com/litestar-org/litestar/pull/5341</a></span></p>
+</div>
+</dd>
 <dt>Run <code class="docutils literal notranslate"><span class="pre">sync_to_thread</span></code> dependencies in the executor set with <code class="docutils literal notranslate"><span class="pre">set_asyncio_executor</span></code><a class="headerlink reference internal" href="#3.0.0-run" id="3.0.0-run">#</a></dt><dd><div class="changelog-change docutils container">
 <p>Fix a bug where a synchronous dependency declared with <code class="docutils literal notranslate"><span class="pre">sync_to_thread=True</span></code>
 always ran in the default executor of the event loop, ignoring the one set with
