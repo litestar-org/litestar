@@ -150,6 +150,14 @@ For those previously using the ``root_schema_site`` attribute, the migration inv
 be served at the ``/schema`` endpoint is the first plugin listed in the :attr:`OpenAPIConfig.render_plugins`.
 
 
+Removal of the ``DTO_CODEGEN`` experimental feature flag
+--------------------------------------------------------
+
+The ``ExperimentalFeatures.DTO_CODEGEN`` flag has been removed. The DTO codegen backend
+has been enabled by default since ``2.8.0``, so the flag had no effect and only emitted a
+warning. Remove it from ``Litestar(experimental_features=...)``.
+
+
 Removal of the RapiDoc OpenAPI UI plugin
 ----------------------------------------
 
@@ -751,3 +759,28 @@ parameter and forward it, because :func:`~.handlers.asgi` always passes it.
 .. seealso::
 
     :ref:`usage/routing/handlers:ASGI route handler considerations`
+
+
+Channels subscriber backlog is limited by default
+--------------------------------------------------
+
+``subscriber_max_backlog`` of :class:`~litestar.channels.plugin.ChannelsPlugin` defaults
+to ``1000`` events. In 2.x the backlog of a subscriber was unlimited, so a recipient that
+did not consume its events, such as a WebSocket client that stopped reading, made it grow
+without bound.
+
+With the default ``backoff`` strategy, new events are dropped for a subscriber while its
+backlog is full. A subscriber that processes its events without waiting still receives a
+burst of more events than the limit; one that has to wait while processing an event
+receives about as many events of such a burst as its backlog holds. Of a history of more
+entries than the limit, the newest are kept.
+
+To get the previous behaviour, remove the limit:
+
+.. code-block:: python
+
+    channels = ChannelsPlugin(backend=..., channels=[...], subscriber_max_backlog=None)
+
+.. seealso::
+
+    :doc:`/usage/channels`
