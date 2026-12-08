@@ -6,6 +6,19 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Fix data handling bugs in the generic mock repositories
+        :type: bugfix
+        :pr: 5105
+
+        Fix several bugs in ``GenericAsyncMockRepository`` and ``GenericSyncMockRepository``:
+
+        - ``update_many()`` did not apply the values of the passed instances, unless they
+          were the same objects already held by the repository
+        - ``add_many()`` stored nothing when ``allow_ids_on_add=True`` was set, and returned
+          an empty list when it was passed an iterator
+        - ``delete()`` raised a :exc:`KeyError` instead of ``NotFoundError`` for an unknown id
+        - ``created_at`` was only set on models that also have an ``updated_at`` attribute
+
     .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
         :type: bugfix
         :pr: 5332
