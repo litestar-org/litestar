@@ -6,6 +6,20 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Reject a nested ``EmptyType`` and an ``UNSET`` default in request parameters
+        :type: bugfix
+        :issue: 4247
+
+        Two declarations of a request parameter or request body still passed
+        application startup and then failed requests to the handler with a 500
+        response: a type with ``EmptyType`` nested in a container, such as
+        ``FromQuery[list[int | EmptyType]]``, and a default of :data:`msgspec.UNSET`,
+        such as ``FromQuery[int | None] = UNSET``. Both now raise an
+        :class:`~litestar.exceptions.ImproperlyConfiguredException` at startup.
+
+        A layer parameter with ``documentation_only=True`` may again include
+        :class:`~msgspec.UnsetType` in its ``annotation``, as it is never validated.
+
     .. change:: Reject ``EmptyType`` and ``UnsetType`` in the type of a request parameter
         :type: bugfix
         :pr: 5357

@@ -3,7 +3,7 @@ from __future__ import annotations
 import dataclasses
 from typing import TYPE_CHECKING, Any, Final
 
-from msgspec import UnsetType
+from msgspec import UNSET, UnsetType
 
 from litestar.di._request import _request_parameter_for
 from litestar.enums import ParamType
@@ -219,13 +219,19 @@ def _kept_layer_parameters(
     return [*keyed.values(), *named.values()]
 
 
+def _contains_empty_type(field_definition: FieldDefinition) -> bool:
+    return field_definition.annotation == EmptyType or any(map(_contains_empty_type, field_definition.inner_types))
+
+
 def _unsupported_sentinel(field_definition: FieldDefinition) -> str | None:
-    if field_definition.has_metadata(SkipValidationMarker):
-        return None
-    for sentinel_type, sentinel_name in ((EmptyType, "EmptyType"), (UnsetType, "UnsetType")):
-        if field_definition.annotation == sentinel_type or sentinel_type in field_definition.args:
-            return sentinel_name
-    return None
+    if not field_definition.has_metadata(SkipValidationMarker):
+        if _contains_empty_type(field_definition):
+            return "'EmptyType' in its type"
+        kwarg_definition = field_definition.kwarg_definition
+        documentation_only = isinstance(kwarg_definition, ParameterKwarg) and kwarg_definition.documentation_only
+        if not documentation_only and (field_definition.annotation is UnsetType or UnsetType in field_definition.args):
+            return "'UnsetType' in its type"
+    return "the default 'UNSET'" if field_definition.default is UNSET else None
 
 
 def merge_request_parameters(
@@ -246,7 +252,7 @@ def merge_request_parameters(
     Raises:
         ImproperlyConfiguredException: If the declarations of a parameter differ, a parameter
             declares a request parameter that is neither required nor has a default, a
-            validated type includes ``EmptyType`` or ``UnsetType``, a
+            validated type includes ``EmptyType`` or ``UnsetType``, a default is ``UNSET``, a
             required path parameter is missing from one of ``paths``, or only layer parameters
             without ``annotation`` declare a request parameter.
     """
@@ -269,9 +275,9 @@ def merge_request_parameters(
                 f"{declarers} {source} without 'annotation', and no parameter of the handler or its "
                 "dependencies declares it"
             )
-        if sentinel_name := _unsupported_sentinel(field_definition):
+        if sentinel := _unsupported_sentinel(field_definition):
             raise ImproperlyConfiguredException(
-                f"{declarers} {source} with {sentinel_name!r} in its type, which is not supported; "
+                f"{declarers} {source} with {sentinel}, which is not supported; "
                 "use 'None' for a value that is not required"
             )
         # a layer parameter cannot declare a default; a parameter receiving the value must
