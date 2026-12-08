@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import functools
-from typing import TYPE_CHECKING, Any, cast, ParamSpec, TypeVar, Generic
+from typing import TYPE_CHECKING, Any, Generic, ParamSpec, cast
 
 from litestar.di.provider import InjectionTarget
 from litestar.exceptions import ImproperlyConfiguredException
@@ -25,7 +25,7 @@ P = ParamSpec("P")
 class ComposableGuard(Generic[P]):
     """A guard whose callable takes dependencies"""
 
-    __slots__ = ("_call", "_fn", "_injection_target", "__dict__")
+    __slots__ = ("__dict__", "_call", "_fn", "_injection_target")
 
     def __init__(self, fn: Callable[P, Awaitable[None] | None], sync_to_thread: bool | None = None) -> None:
         """Create a guard from ``fn``.
