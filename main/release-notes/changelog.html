@@ -1603,6 +1603,14 @@ the key instead of renewing it.</p>
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5320">https://github.com/litestar-org/litestar/pull/5320</a></span></p>
 </div>
 </dd>
+<dt>Fix the type of <code class="docutils literal notranslate"><span class="pre">headers</span></code> on <code class="docutils literal notranslate"><span class="pre">ASGIStreamingResponse</span></code><a class="headerlink reference internal" href="#3.0.0-fix the type of" id="3.0.0-fix the type of">#</a></dt><dd><div class="changelog-change docutils container">
+<p>Annotate the <code class="docutils literal notranslate"><span class="pre">headers</span></code> parameter of
+<a class="reference internal" href="../reference/response/streaming.html#litestar.response.streaming.ASGIStreamingResponse" title="litestar.response.streaming.ASGIStreamingResponse"><code class="xref py py-class docutils literal notranslate"><span class="pre">ASGIStreamingResponse</span></code></a> as accepting an
+iterable of <code class="docutils literal notranslate"><span class="pre">(name,</span> <span class="pre">value)</span></code> tuples, as its base class
+<a class="reference internal" href="../reference/response/base.html#litestar.response.base.ASGIResponse" title="litestar.response.base.ASGIResponse"><code class="xref py py-class docutils literal notranslate"><span class="pre">ASGIResponse</span></code></a> already does.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/4780">https://github.com/litestar-org/litestar/issues/4780</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5314">https://github.com/litestar-org/litestar/pull/5314</a></span></p>
+</div>
+</dd>
 <dt>Fix <code class="docutils literal notranslate"><span class="pre">MemoryStore</span></code> and <code class="docutils literal notranslate"><span class="pre">FileStore</span></code> treating <code class="docutils literal notranslate"><span class="pre">expires_in=0</span></code> as no expiry<a class="headerlink reference internal" href="#3.0.0-fix" id="3.0.0-fix">#</a></dt><dd><div class="changelog-change docutils container">
 <p>Fix a bug where a value set with <code class="docutils literal notranslate"><span class="pre">expires_in=0</span></code> or <code class="docutils literal notranslate"><span class="pre">expires_in=timedelta(0)</span></code>
 on a <a class="reference internal" href="../reference/stores/memory.html#litestar.stores.memory.MemoryStore" title="litestar.stores.memory.MemoryStore"><code class="xref py py-class docutils literal notranslate"><span class="pre">MemoryStore</span></code></a> or

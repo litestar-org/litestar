@@ -108,6 +108,16 @@
         .. seealso::
             :ref:`usage/cli:Loading environment variables from a file`
 
+    .. change:: Fix the type of ``headers`` on ``ASGIStreamingResponse``
+        :type: bugfix
+        :pr: 5314
+        :issue: 4780
+
+        Annotate the ``headers`` parameter of
+        :class:`~litestar.response.streaming.ASGIStreamingResponse` as accepting an
+        iterable of ``(name, value)`` tuples, as its base class
+        :class:`~litestar.response.base.ASGIResponse` already does.
+
     .. change:: Fix ``MemoryStore`` and ``FileStore`` treating ``expires_in=0`` as no expiry
         :type: bugfix
         :pr: 5313
