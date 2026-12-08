@@ -232,13 +232,16 @@ class DTOBackend:
     def _decodes_with_annotation(self) -> bool:
         from litestar.dto.base_dto import AbstractDTO
 
+        dto_factory = self.dto_factory
         return (
-            self.dto_factory.decode_bytes is AbstractDTO.decode_bytes
-            and self.dto_factory.decode_builtins is AbstractDTO.decode_builtins
-            and all(
-                getattr(type(self), name) is getattr(DTOBackend, name)
-                for name in ("parse_raw", "parse_builtins", "populate_data_from_raw", "populate_data_from_builtins")
+            dto_factory._decodes_with_backend
+            or (
+                dto_factory.decode_bytes is AbstractDTO.decode_bytes
+                and dto_factory.decode_builtins is AbstractDTO.decode_builtins
             )
+        ) and all(
+            getattr(type(self), name) is getattr(DTOBackend, name)
+            for name in ("parse_raw", "parse_builtins", "populate_data_from_raw", "populate_data_from_builtins")
         )
 
     def _parse_root_model(self, name: str) -> tuple[TransferDTOFieldDefinition, ...]:
