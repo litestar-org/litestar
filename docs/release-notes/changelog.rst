@@ -21,6 +21,18 @@
         position of the handler it overrides. Generated schemas and the output of
         ``litestar routes`` change order accordingly; routing is not affected.
 
+    .. change:: Expire the session cookie when a server-side session is cleared
+        :type: bugfix
+        :pr: 5341
+        :issue: 5171
+
+        The cookie set by
+        :class:`~litestar.middleware.session.server_side.ServerSideSessionBackend` after
+        the session was cleared, for example with ``request.clear_session()``, still
+        carried the configured ``Max-Age``. As ``Max-Age`` takes precedence over
+        ``Expires``, browsers kept the ``null`` cookie and sent it with every request.
+        The cookie is now set with ``Max-Age=0``, so it is removed.
+
     .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
         :type: bugfix
         :pr: 5332
