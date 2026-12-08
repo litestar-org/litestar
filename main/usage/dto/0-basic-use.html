@@ -556,9 +556,36 @@ data-aria-dark="Switch to auto color mode">
 </div><article class="yue" role="main">
           <section id="basic-use">
 <h1>Basic Use<a class="headerlink" href="#basic-use" title="Link to this heading">¶</a></h1>
-<p>Here we demonstrate how to declare DTO types to your route handlers. For demonstration purposes, we assume that we
-are working with a data model <code class="docutils literal notranslate"><span class="pre">User</span></code>, and already have two DTO types created in our application, <code class="docutils literal notranslate"><span class="pre">UserDTO</span></code>, and
-<code class="docutils literal notranslate"><span class="pre">UserReturnDTO</span></code>.</p>
+<p>A DTO controls how the data of a request becomes the model that a route handler receives, and how the model that the
+handler returns becomes the response: which fields are accepted from and sent to the client, and under which names. A
+DTO type is attached to a route handler with the <code class="docutils literal notranslate"><span class="pre">dto</span></code> parameter, for the data it receives, and the <code class="docutils literal notranslate"><span class="pre">return_dto</span></code>
+parameter, for the data it returns.</p>
+<p>This page shows how existing DTO types are attached to route handlers and layers. Creating and configuring them is
+covered in
+<a class="reference internal" href="1-abstract-dto.html"><span class="doc">AbstractDTO</span></a>, and the <a class="reference internal" href="../../tutorials/dto-tutorial/index.html"><span class="doc">Data Transfer Object Tutorial</span></a> introduces DTOs step by step.</p>
+<p>The first two examples on this page import from the following <code class="docutils literal notranslate"><span class="pre">models.py</span></code> module, which defines a <code class="docutils literal notranslate"><span class="pre">User</span></code> data model
+and two DTO types for it, <code class="docutils literal notranslate"><span class="pre">UserDTO</span></code> and <code class="docutils literal notranslate"><span class="pre">UserReturnDTO</span></code>:</p>
+<div class="literal-block-wrapper docutils container" id="id1">
+<div class="code-block-caption"><span class="caption-text"><code class="docutils literal notranslate"><span class="pre">models.py</span></code></span><a class="headerlink" href="#id1" title="Link to this code">¶</a></div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+</span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">uuid</span><span class="w"> </span><span class="kn">import</span> <span class="n">UUID</span>
+</span><span data-line="3">
+</span><span data-line="4"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.dto</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataclassDTO</span>
+</span><span data-line="5">
+</span><span data-line="6">
+</span><span data-line="7"><span class="nd">@dataclass</span>
+</span><span data-line="8"><span class="k">class</span><span class="w"> </span><span class="nc">User</span><span class="p">:</span>
+</span><span data-line="9">    <span class="nb">id</span><span class="p">:</span> <span class="n">UUID</span>
+</span><span data-line="10">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="11">
+</span><span data-line="12">
+</span><span data-line="13"><span class="n">UserDTO</span> <span class="o">=</span> <span class="n">DataclassDTO</span><span class="p">[</span><span class="n">User</span><span class="p">]</span>
+</span><span data-line="14"><span class="n">UserReturnDTO</span> <span class="o">=</span> <span class="n">DataclassDTO</span><span class="p">[</span><span class="n">User</span><span class="p">]</span>
+</span></pre></div>
+</div>
+</div>
+<p>Both are created by narrowing <a class="reference internal" href="../../reference/dto/dataclass_dto.html#litestar.dto.dataclass_dto.DataclassDTO" title="litestar.dto.dataclass_dto.DataclassDTO"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataclassDTO</span></code></a> with the <code class="docutils literal notranslate"><span class="pre">User</span></code> model.
+Neither is configured, so they transfer the data the same way as a handler without a DTO does.</p>
 <section id="dto-layer-parameters">
 <h2>DTO layer parameters<a class="headerlink" href="#dto-layer-parameters" title="Link to this heading">¶</a></h2>
 <p>On every <a class="reference internal" href="../applications.html#layered-architecture"><span class="std std-ref">Layer</span></a> of the Litestar application there are two parameters that control the DTOs
@@ -577,8 +604,8 @@ provided, the DTO described by the <code class="docutils literal notranslate"><s
 <h2>Defining DTOs on handlers<a class="headerlink" href="#defining-dtos-on-handlers" title="Link to this heading">¶</a></h2>
 <section id="the-dto-parameter">
 <h3>The <code class="docutils literal notranslate"><span class="pre">dto</span></code> parameter<a class="headerlink" href="#the-dto-parameter" title="Link to this heading">¶</a></h3>
-<div class="literal-block-wrapper docutils container" id="id1">
-<div class="code-block-caption"><span class="caption-text">Using the <code class="docutils literal notranslate"><span class="pre">dto</span></code> Parameter</span><a class="headerlink" href="#id1" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id2">
+<div class="code-block-caption"><span class="caption-text">Using the <code class="docutils literal notranslate"><span class="pre">dto</span></code> Parameter</span><a class="headerlink" href="#id2" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">post</span>
 </span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.params</span><span class="w"> </span><span class="kn">import</span> <span class="n">JSONBody</span>
 </span><span data-line="3">
@@ -596,8 +623,8 @@ provided, the DTO described by the <code class="docutils literal notranslate"><s
 </section>
 <section id="the-return-dto-parameter">
 <h3>The <code class="docutils literal notranslate"><span class="pre">return_dto</span></code> parameter<a class="headerlink" href="#the-return-dto-parameter" title="Link to this heading">¶</a></h3>
-<div class="literal-block-wrapper docutils container" id="id2">
-<div class="code-block-caption"><span class="caption-text">Using the <code class="docutils literal notranslate"><span class="pre">return_dto</span></code> Parameter</span><a class="headerlink" href="#id2" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id3">
+<div class="code-block-caption"><span class="caption-text">Using the <code class="docutils literal notranslate"><span class="pre">return_dto</span></code> Parameter</span><a class="headerlink" href="#id3" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">post</span>
 </span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.params</span><span class="w"> </span><span class="kn">import</span> <span class="n">JSONBody</span>
 </span><span data-line="3">
@@ -618,8 +645,8 @@ responsible for converting the <code class="docutils literal notranslate"><span 
 <p>If a <code class="docutils literal notranslate"><span class="pre">return_dto</span></code> type is not declared for a handler, the type declared for the <code class="docutils literal notranslate"><span class="pre">dto</span></code> parameter is used for both
 decoding and encoding request and response data. If this behavior is undesirable, it can be disabled by explicitly
 setting the <code class="docutils literal notranslate"><span class="pre">return_dto</span></code> to <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
-<div class="literal-block-wrapper docutils container" id="id3">
-<div class="code-block-caption"><span class="caption-text">Disable implicit <code class="docutils literal notranslate"><span class="pre">return_dto</span></code> behavior</span><a class="headerlink" href="#id3" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id4">
+<div class="code-block-caption"><span class="caption-text">Disable implicit <code class="docutils literal notranslate"><span class="pre">return_dto</span></code> behavior</span><a class="headerlink" href="#id4" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
 </span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">uuid</span><span class="w"> </span><span class="kn">import</span> <span class="n">UUID</span><span class="p">,</span> <span class="n">uuid4</span>
 </span><span data-line="3">
@@ -656,8 +683,8 @@ encoding the response data ourselves, and so we explicitly declare the <code cla
 <h2>Defining DTOs on layers<a class="headerlink" href="#defining-dtos-on-layers" title="Link to this heading">¶</a></h2>
 <p>DTOs can be defined on any <a class="reference internal" href="../applications.html#layered-architecture"><span class="std std-ref">Layer</span></a> of the application. The DTO type applied is the one
 defined in the ownership chain, closest to the handler in question.</p>
-<div class="literal-block-wrapper docutils container" id="id4">
-<div class="code-block-caption"><span class="caption-text">Controller defined DTOs</span><a class="headerlink" href="#id4" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id5">
+<div class="code-block-caption"><span class="caption-text">Controller defined DTOs</span><a class="headerlink" href="#id5" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 </span><span data-line="2">
 </span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
