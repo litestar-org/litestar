@@ -1551,6 +1551,18 @@ to indicate whether to bypass the middleware for the current request.</p>
 <section id="3.0.0-bugfix">
 <h3>Bugfixes<a class="headerlink" href="#3.0.0-bugfix" title="Link to this heading">¶</a></h3>
 <dl>
+<dt>Keep the definition order of the route handlers of a <code class="docutils literal notranslate"><span class="pre">Controller</span></code><a class="headerlink reference internal" href="#3.0.0-keep the definition order of the route handlers of a" id="3.0.0-keep the definition order of the route handlers of a">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
+<p><a class="reference internal" href="../reference/controller.html#litestar.controller.Controller.get_route_handlers" title="litestar.controller.Controller.get_route_handlers"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Controller.get_route_handlers()</span></code></a>
+now returns the route handlers in the order they are defined on the class,
+handlers inherited from a base class first, instead of sorting them
+alphabetically by name. The paths of a controller are therefore listed in
+definition order in the OpenAPI schema, as they already are for route handlers
+registered on a router or the application. An overridden handler keeps the
+position of the handler it overrides. Generated schemas and the output of
+<code class="docutils literal notranslate"><span class="pre">litestar</span> <span class="pre">routes</span></code> change order accordingly; routing is not affected.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/3130">https://github.com/litestar-org/litestar/issues/3130</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5354">https://github.com/litestar-org/litestar/pull/5354</a></span></p>
+</div>
+</dd>
 <dt>Run <code class="docutils literal notranslate"><span class="pre">sync_to_thread</span></code> dependencies in the executor set with <code class="docutils literal notranslate"><span class="pre">set_asyncio_executor</span></code><a class="headerlink reference internal" href="#3.0.0-run" id="3.0.0-run">#</a></dt><dd><div class="changelog-change docutils container">
 <p>Fix a bug where a synchronous dependency declared with <code class="docutils literal notranslate"><span class="pre">sync_to_thread=True</span></code>
 always ran in the default executor of the event loop, ignoring the one set with
