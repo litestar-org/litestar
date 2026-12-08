@@ -23,7 +23,7 @@ class OpenTelemetryPlugin(InitPlugin):
     def middleware(self) -> OpenTelemetryInstrumentationMiddleware:
         if self._middleware:
             return self._middleware
-        return OpenTelemetryInstrumentationMiddleware(config=self.config)
+        return self.config.middleware
 
     def on_app_init(self, app_config: "AppConfig") -> "AppConfig":
         app_config.middleware, _middleware = self._pop_otel_middleware(app_config.middleware)
