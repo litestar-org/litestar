@@ -2,14 +2,17 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from litestar import Controller, Litestar, Router, WebSocket, asgi, get, post, websocket
+from litestar import Controller, Litestar, Router, WebSocket, asgi, get, post, route, websocket
 from litestar.exceptions import ImproperlyConfiguredException, LitestarWarning
 from litestar.params import FromPath
-from litestar.status_codes import HTTP_200_OK
-from litestar.testing import create_test_client
+from litestar.static_files import create_static_files_router
+from litestar.status_codes import HTTP_200_OK, HTTP_405_METHOD_NOT_ALLOWED
+from litestar.testing import TestClient, create_test_client
 
 if TYPE_CHECKING:
-    from litestar.types import Receive, Scope, Send
+    from pathlib import Path
+
+    from litestar.types import Method, Receive, Scope, Send
 
 
 def test_register_validation_duplicate_handlers_for_same_route_and_method() -> None:
@@ -34,14 +37,18 @@ def test_register_validation_duplicate_handlers_for_same_route_and_method() -> N
         ("/{id:int}", "/{id:uuid}"),
         ("/items/{id:int}/detail", "/items/{slug:str}/detail"),
         ("/{id:int}", "/{file_path:path}"),
+        ("/{a:int}/x/{b:str}", "/{c:str}/x/{d:uuid}"),
     ],
 )
-def test_register_validation_paths_differing_in_path_parameters_only(first_path: str, second_path: str) -> None:
-    @get(path=first_path)
+@pytest.mark.parametrize("http_method", ["GET", "POST", "HEAD", "OPTIONS"])
+def test_register_validation_paths_differing_in_path_parameters_only(
+    first_path: str, second_path: str, http_method: "Method"
+) -> None:
+    @route(path=first_path, http_method=[http_method])
     def first_route_handler() -> None:
         pass
 
-    @get(path=second_path)
+    @route(path=second_path, http_method=[http_method])
     def second_route_handler() -> None:
         pass
 
@@ -49,7 +56,7 @@ def test_register_validation_paths_differing_in_path_parameters_only(first_path:
         Litestar(route_handlers=[first_route_handler, second_route_handler])
 
     message = str(exc_info.value)
-    assert f"Handler already registered for path {first_path!r} and http method GET" in message
+    assert f"Handler already registered for path {first_path!r} and http method {http_method}" in message
     assert f"The path {second_path!r}" in message
     assert "first_route_handler" in message
     assert "second_route_handler" in message
@@ -110,6 +117,29 @@ def test_paths_differing_in_path_parameters_only_with_different_methods() -> Non
             assert ws.receive_json() == {"socket_id": 1}
 
 
+def test_generated_options_handler_does_not_replace_options_handler() -> None:
+    @route(path="/{id:int}", http_method=["OPTIONS"])
+    def options_handler() -> str:
+        return "options"
+
+    @get(path="/{name:str}")
+    def get_handler() -> None:
+        pass
+
+    for route_handlers in ([options_handler, get_handler], [get_handler, options_handler]):
+        with create_test_client(route_handlers) as client:
+            assert client.options("/1").text == "options"
+
+
+def test_register_validation_static_files_router_next_to_path_parameter(tmp_path: "Path") -> None:
+    @get(path="/{slug:str}")
+    def route_handler() -> None:
+        pass
+
+    with pytest.raises(ImproperlyConfiguredException, match="is the same route"):
+        Litestar(route_handlers=[route_handler, create_static_files_router(path="/", directories=[tmp_path])])
+
+
 def test_static_path_next_to_path_parameter() -> None:
     @get(path="/users/me")
     def static_handler() -> str:
@@ -138,8 +168,10 @@ def test_register_validation_duplicate_websocket_handlers(first_path: str, secon
 
     with pytest.raises(
         ImproperlyConfiguredException, match=f"WebSocket handler already registered for path {first_path!r}"
-    ):
+    ) as exc_info:
         Litestar(route_handlers=[first_route_handler, second_route_handler])
+
+    assert ("is the same route" in str(exc_info.value)) is (first_path != second_path)
 
 
 def test_register_validation_duplicate_asgi_handlers() -> None:
@@ -151,8 +183,12 @@ def test_register_validation_duplicate_asgi_handlers() -> None:
     async def second_route_handler(scope: "Scope", receive: "Receive", send: "Send") -> None:
         pass
 
-    with pytest.raises(ImproperlyConfiguredException, match="ASGI handler already registered for path '/first'"):
+    with pytest.raises(
+        ImproperlyConfiguredException, match="ASGI handler already registered for path '/first'"
+    ) as exc_info:
         Litestar(route_handlers=[first_route_handler, second_route_handler])
+
+    assert "is the same route" not in str(exc_info.value)
 
 
 def test_register_validation_duplicate_handler_registered_on_app_instance() -> None:
@@ -168,13 +204,30 @@ def test_register_validation_duplicate_handler_registered_on_app_instance() -> N
     def third_route_handler() -> None:
         pass
 
+    @route(path="/{name:str}", http_method=["POST", "GET"])
+    def fourth_route_handler() -> None:
+        pass
+
     app = Litestar(route_handlers=[first_route_handler])
 
-    with pytest.warns(LitestarWarning), pytest.raises(ImproperlyConfiguredException, match="is the same route"):
-        app.register(second_route_handler)
+    for route_handler in (second_route_handler, fourth_route_handler):
+        with pytest.warns(LitestarWarning), pytest.raises(ImproperlyConfiguredException, match="is the same route"):
+            app.register(route_handler)
+
+    with TestClient(app) as client:
+        assert client.post("/1").status_code == HTTP_405_METHOD_NOT_ALLOWED
 
     with pytest.warns(LitestarWarning):
         app.register(third_route_handler)
+
+
+def test_construct_routing_trie_twice() -> None:
+    @get(path="/{id:int}")
+    def route_handler() -> None:
+        pass
+
+    app = Litestar(route_handlers=[route_handler])
+    app.asgi_router.construct_routing_trie()
 
 
 def test_supports_websocket_and_http_handlers() -> None:

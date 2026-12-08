@@ -11,22 +11,19 @@
         :breaking:
         :issue: 3622
 
-        Two route handlers for the same HTTP method whose paths differ only in the name
-        or the type of a path parameter, such as ``/{id:int}`` and ``/{id:str}``, are the
-        same route, as path parameters are not used to select a route handler. Previously,
-        the handler registered last silently replaced the other one, which could no longer
-        be reached, together with its guards and other options. Registering such handlers
-        now raises an :exc:`~litestar.exceptions.ImproperlyConfiguredException` when the
-        application is created, as registering two handlers for an identical path and
-        HTTP method already does.
+        Route handlers for the same HTTP method whose paths differ only in the name or
+        the type of a path parameter, such as ``/{id:int}`` and ``/{id:str}``, are the
+        same route. Previously, the handler registered last silently replaced the other
+        one, including its guards. This now raises an
+        :exc:`~litestar.exceptions.ImproperlyConfiguredException` when the application is
+        created, as identical paths already do. The same applies to two WebSocket
+        handlers, or two ASGI handlers that are not mounts, registered for one path, and
+        to :meth:`Litestar.register() <litestar.app.Litestar.register>`.
 
-        The same applies to two WebSocket or two ASGI route handlers registered for the
-        same path, and to handlers added with :meth:`Litestar.register() <litestar.app.Litestar.register>`.
-
-        Handlers for different HTTP methods can still use a different name and type for
-        a path parameter in the same position. To accept several types in one position,
-        declare a single handler with the widest type, for example ``str``, and convert
-        the value in the handler.
+        This includes a handler such as ``@get("/{slug:str}")`` next to
+        ``create_static_files_router(path="/")``, or next to the OpenAPI routes if they
+        are served from the same path. To accept several types in one position, declare
+        a single handler with the widest type and convert the value in the handler.
 
     .. change:: Keep the definition order of the route handlers of a ``Controller``
         :type: bugfix
