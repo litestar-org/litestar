@@ -5,6 +5,8 @@ By submitting this pull request, you agree to:
 - follow the [PSFs's Code of Conduct](https://www.python.org/psf/conduct/)
 - follow [Litestar's AI Policy](https://github.com/litestar-org/.github/blob/main/AI_POLICY.md)
 
+Outside contributors: discuss your change with maintainers on Discord (https://discord.gg/litestar), in an issue, or in Discussions first so a maintainer can add a temporary vouch, then comment `!open-pr <branch> <conventional title>` on the issue to open a draft PR from your fork.
+
 If the pull request is not yet ready for review (e.g. tests or other checks are still failing),
 please submit it as a draft PR, to avoid noise for reviewers.
 -->

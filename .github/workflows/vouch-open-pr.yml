@@ -1,0 +1,398 @@
+# Opens a draft pull request from a vouched contributor's fork when they comment
+# `!open-pr <branch> <conventional title>` on an issue while external PR creation
+# remains disabled (`collaborators_only`).
+# Temporary workflow intended for removal once GitHub adds built-in PR access
+# for vetted external contributors without granting write access.
+name: "Vouch - Open PR"
+
+on:
+  issue_comment:
+    types:
+      - created
+
+concurrency:
+  group: vouch-open-pr-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  open_pr:
+    name: Open draft PR from fork
+    if: >-
+      !github.event.issue.pull_request &&
+      vars.VOUCH_ENABLED != 'false' &&
+      startsWith(github.event.comment.body, '!open-pr')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out vouch helper from default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/workflows/vouch
+            .github/VOUCHED.td
+          sparse-checkout-cone-mode: false
+
+      - name: Parse command and check permissions
+        id: prepare
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          VOUCH_REPO_SECRET: ${{ secrets.VOUCH_REPO }}
+          VOUCH_REPO_OWNER_SECRET: ${{ secrets.VOUCH_REPO_OWNER }}
+          VOUCH_REPO_VAR: ${{ vars.VOUCH_REPO }}
+          VOUCH_FILE: ${{ vars.VOUCH_FILE }}
+        with:
+          script: |
+            const td = require("./.github/workflows/vouch/trustdown.js");
+            const comment = context.payload.comment;
+            const commenter = comment.user.login;
+            const issueNumber = context.payload.issue.number;
+
+            if (comment.user.type === "Bot" || commenter.endsWith("[bot]")) {
+              core.setOutput("proceed", "false");
+              return;
+            }
+
+            const parsed = td.parseOpenPrCommand(comment.body);
+            if (!parsed) {
+              core.setOutput("proceed", "false");
+              return;
+            }
+
+            if (!parsed.valid) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issueNumber,
+                body: parsed.error,
+              });
+              core.setOutput("proceed", "false");
+              return;
+            }
+
+            let isMaintainer = false;
+            try {
+              const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                username: commenter,
+              });
+              const role = String(data.role_name || "").toLowerCase();
+              isMaintainer =
+                role === "admin" ||
+                role === "maintain" ||
+                role === "write" ||
+                data.permission === "admin" ||
+                data.permission === "write";
+            } catch (err) {
+              if (err.status !== 404) {
+                throw err;
+              }
+            }
+
+            let isOrgMember = false;
+            if (!isMaintainer) {
+              try {
+                const res = await github.rest.orgs.checkPublicMembershipForUser({
+                  org: context.repo.owner,
+                  username: commenter,
+                });
+                isOrgMember = res.status === 204;
+              } catch (err) {
+                if (err.status !== 404) {
+                  core.info(`Public org membership check skipped: HTTP ${err.status}`);
+                }
+              }
+            }
+
+            let forkOwner = commenter;
+            if (parsed.owner) {
+              if (!isMaintainer && parsed.owner.toLowerCase() !== commenter.toLowerCase()) {
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issueNumber,
+                  body: "Only repository maintainers can open a pull request from another account's fork.",
+                });
+                core.setOutput("proceed", "false");
+                return;
+              }
+              forkOwner = parsed.owner;
+            }
+
+            const rawRepo = (process.env.VOUCH_REPO_SECRET || process.env.VOUCH_REPO_VAR || "").trim();
+            const rawOwner = (process.env.VOUCH_REPO_OWNER_SECRET || "").trim();
+            const { owner, repo, sameRepo } = td.resolveVouchTarget(
+              rawRepo,
+              context.repo.owner,
+              context.repo.repo,
+              rawOwner,
+            );
+            if (!sameRepo) {
+              core.setSecret(repo);
+              core.setSecret(`${owner}/${repo}`);
+            }
+            const defaultFile = sameRepo ? ".github/VOUCHED.td" : "VOUCHED.td";
+            const filePath = (process.env.VOUCH_FILE || "").trim() || defaultFile;
+
+            const needsList = !isMaintainer && !isOrgMember;
+            core.setOutput("proceed", "true");
+            core.setOutput("needs_list", needsList ? "true" : "false");
+            core.setOutput("fork_owner", forkOwner);
+            core.setOutput("branch", parsed.branch);
+            core.setOutput("pr_title", parsed.title);
+            core.setOutput("same_repo", sameRepo ? "true" : "false");
+            core.setOutput("vouch_owner", owner);
+            core.setOutput("vouch_repo", repo);
+            core.setOutput("vouch_file", filePath);
+
+      - name: Check read credentials
+        id: creds
+        if: steps.prepare.outputs.proceed == 'true' && steps.prepare.outputs.needs_list == 'true' && steps.prepare.outputs.same_repo == 'false'
+        env:
+          HAS_READ_APP: ${{ secrets.VOUCH_READ_APP_ID != '' && secrets.VOUCH_READ_APP_PRIVATE_KEY != '' }}
+          HAS_WRITE_APP: ${{ secrets.VOUCH_APP_ID != '' && secrets.VOUCH_APP_PRIVATE_KEY != '' }}
+          IS_PRIVATE: ${{ vars.VOUCH_PRIVATE_REPO == 'true' }}
+        run: |
+          echo "use_read_app=$HAS_READ_APP" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_READ_APP" != "true" ] && [ "$IS_PRIVATE" = "true" ] && [ "$HAS_WRITE_APP" = "true" ]; then
+            echo "use_fallback_app=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "use_fallback_app=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mint read-only token (dedicated reader app)
+        id: read_token
+        if: steps.creds.outputs.use_read_app == 'true'
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.VOUCH_READ_APP_ID }}
+          private-key: ${{ secrets.VOUCH_READ_APP_PRIVATE_KEY }}
+          owner: ${{ steps.prepare.outputs.vouch_owner }}
+          repositories: ${{ steps.prepare.outputs.vouch_repo }}
+          permission-contents: read
+
+      - name: Mint read-only token (fallback app, read scope only)
+        id: fallback_token
+        if: steps.creds.outputs.use_fallback_app == 'true'
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.VOUCH_APP_ID }}
+          private-key: ${{ secrets.VOUCH_APP_PRIVATE_KEY }}
+          owner: ${{ steps.prepare.outputs.vouch_owner }}
+          repositories: ${{ steps.prepare.outputs.vouch_repo }}
+          permission-contents: read
+
+      - name: Check vouch status in memory
+        id: check_vouch
+        if: steps.prepare.outputs.proceed == 'true' && steps.prepare.outputs.needs_list == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          SAME_REPO: ${{ steps.prepare.outputs.same_repo }}
+          VOUCH_OWNER: ${{ steps.prepare.outputs.vouch_owner }}
+          VOUCH_REPO: ${{ steps.prepare.outputs.vouch_repo }}
+          VOUCH_FILE: ${{ steps.prepare.outputs.vouch_file }}
+        with:
+          github-token: ${{ steps.read_token.outputs.token || steps.fallback_token.outputs.token || secrets.GITHUB_TOKEN }}
+          script: |
+            const fs = require("node:fs");
+            const td = require("./.github/workflows/vouch/trustdown.js");
+
+            if (process.env.SAME_REPO !== "true") {
+              core.setSecret(process.env.VOUCH_REPO);
+              core.setSecret(`${process.env.VOUCH_OWNER}/${process.env.VOUCH_REPO}`);
+            }
+
+            let content = "";
+            if (process.env.SAME_REPO === "true") {
+              if (!fs.existsSync(process.env.VOUCH_FILE)) {
+                core.setFailed("Configured vouch list file not found.");
+                return;
+              }
+              content = fs.readFileSync(process.env.VOUCH_FILE, "utf8");
+            } else {
+              const { data } = await github.rest.repos.getContent({
+                owner: process.env.VOUCH_OWNER,
+                repo: process.env.VOUCH_REPO,
+                path: process.env.VOUCH_FILE,
+              });
+              if (Array.isArray(data) || typeof data.content !== "string") {
+                core.setFailed("Configured vouch list path does not point to a file.");
+                return;
+              }
+              content = Buffer.from(data.content.replace(/\n/g, ""), "base64").toString("utf8");
+            }
+
+            const records = td.parseTrustdown(content);
+            const result = td.checkEntry(records, context.payload.comment.user.login, {
+              now: new Date(),
+              repoName: context.repo.repo,
+              referencedIssues: [context.payload.issue.number],
+            });
+
+            core.info(`Vouch check status: ${result.status}.`);
+            core.setOutput("status", result.status);
+            core.setOutput(
+              "required_issue",
+              result.details && result.details.issue != null ? String(result.details.issue) : "",
+            );
+
+      - name: Open draft pull request
+        if: steps.prepare.outputs.proceed == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          NEEDS_LIST: ${{ steps.prepare.outputs.needs_list }}
+          VOUCH_STATUS: ${{ steps.check_vouch.outputs.status }}
+          REQUIRED_ISSUE: ${{ steps.check_vouch.outputs.required_issue }}
+          FORK_OWNER: ${{ steps.prepare.outputs.fork_owner }}
+          BRANCH: ${{ steps.prepare.outputs.branch }}
+          PR_TITLE: ${{ steps.prepare.outputs.pr_title }}
+        with:
+          script: |
+            const td = require("./.github/workflows/vouch/trustdown.js");
+            const issueNumber = context.payload.issue.number;
+            const commentId = context.payload.comment.id;
+
+            if (process.env.NEEDS_LIST === "true" && process.env.VOUCH_STATUS !== "vouched") {
+              const status = process.env.VOUCH_STATUS || "unknown";
+              if (status === "denounced") {
+                return;
+              }
+              const requiredIssue = process.env.REQUIRED_ISSUE;
+              const messages = {
+                expired: "Your temporary vouch has expired. Ask a maintainer to extend it before running `!open-pr`.",
+                wrong_repo: "Your current vouch is scoped to a different repository.",
+                wrong_issue: `Your current vouch is scoped to issue #${requiredIssue}. Run \`!open-pr\` on #${requiredIssue} instead.`,
+                unknown: "Opening a pull request with `!open-pr` requires a maintainer vouch first. See `CONTRIBUTING.rst`.",
+              };
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issueNumber,
+                body: messages[status] || messages.unknown,
+              });
+              return;
+            }
+
+            const forkOwner = process.env.FORK_OWNER;
+            const branch = process.env.BRANCH;
+            const title = process.env.PR_TITLE;
+            const head = `${forkOwner}:${branch}`;
+
+            const { data: existingPrs } = await github.rest.pulls.list({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "open",
+              head,
+              per_page: 5,
+            });
+            if (existingPrs.length > 0) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issueNumber,
+                body: `An open pull request already exists for \`${head}\`: #${existingPrs[0].number}`,
+              });
+              return;
+            }
+
+            const parsed = td.parseOpenPrCommand(context.payload.comment.body);
+            const userBody = parsed && parsed.valid ? parsed.body : "";
+            const bodyParts = [];
+            if (userBody) {
+              bodyParts.push(userBody);
+            }
+            if (!td.extractReferencedIssues(userBody).includes(issueNumber)) {
+              bodyParts.push(`Closes #${issueNumber}`);
+            }
+            bodyParts.push(`<!-- vouched-author: ${forkOwner.toLowerCase()} -->`);
+            const initialBody = bodyParts.join("\n\n");
+
+            const { data: repoInfo } = await github.rest.repos.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+            });
+            const base = repoInfo.default_branch;
+
+            let pr;
+            try {
+              const created = await github.rest.pulls.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                head,
+                base,
+                body: initialBody,
+                draft: true,
+                maintainer_can_modify: false,
+              });
+              pr = created.data;
+            } catch (err) {
+              if (err.status === 422) {
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issueNumber,
+                  body: `Could not open a pull request from \`${head}\`. Check that your fork is public, the branch exists, and it has commits ahead of \`${base}\`.`,
+                });
+                return;
+              }
+              throw err;
+            }
+
+            let authorName = "";
+            let authorEmail = "";
+            try {
+              const { data: commits } = await github.rest.pulls.listCommits({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: pr.number,
+                per_page: 100,
+              });
+              const matching = commits.find(
+                (c) => c.author && c.author.login && c.author.login.toLowerCase() === forkOwner.toLowerCase(),
+              ) || commits[0];
+              if (matching && matching.commit && matching.commit.author) {
+                authorName = matching.commit.author.name || "";
+                authorEmail = matching.commit.author.email || "";
+              }
+            } catch (err) {
+              core.info(`Could not inspect PR commits for co-author line: ${err.message}`);
+            }
+
+            if (!authorName || !authorEmail) {
+              try {
+                const { data: user } = await github.rest.users.getByUsername({ username: forkOwner });
+                authorName = authorName || user.name || user.login;
+                authorEmail = authorEmail || user.email || `${user.id}+${user.login}@users.noreply.github.com`;
+              } catch (err) {
+                core.info(`Could not look up user profile for co-author line: ${err.message}`);
+              }
+            }
+
+            const coAuthorLine = td.formatCoAuthorLine(authorName, authorEmail);
+            if (coAuthorLine && !initialBody.includes(coAuthorLine)) {
+              await github.rest.pulls.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: pr.number,
+                body: `${initialBody}\n\n${coAuthorLine}`,
+              });
+            }
+
+            await github.rest.reactions.createForIssueComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              comment_id: commentId,
+              content: "+1",
+            });
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issueNumber,
+              body: `Opened draft pull request #${pr.number} from \`${head}\`.`,
+            });

@@ -1,0 +1,301 @@
+# Removes one-time (`once`) vouch entries after a contributor's PR is merged.
+# Runs on pull_request_target because fork PRs on pull_request cannot access secrets.
+# Temporary workflow intended for removal once GitHub adds built-in PR access
+# for vetted external contributors without granting write access.
+name: "Vouch - Cleanup on Merge"
+
+on:
+  pull_request_target:
+    types:
+      - closed
+
+concurrency:
+  group: vouch-manage
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    name: Remove one-time vouch entry
+    if: github.event.pull_request.merged == true && vars.VOUCH_ENABLED != 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out vouch helper from default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/workflows/vouch
+            .github/VOUCHED.td
+          sparse-checkout-cone-mode: false
+
+      - name: Resolve config, vouched author, and linked issues
+        id: config
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          VOUCH_REPO_SECRET: ${{ secrets.VOUCH_REPO }}
+          VOUCH_REPO_OWNER_SECRET: ${{ secrets.VOUCH_REPO_OWNER }}
+          VOUCH_REPO_VAR: ${{ vars.VOUCH_REPO }}
+          VOUCH_FILE: ${{ vars.VOUCH_FILE }}
+          VOUCH_USE_PR: ${{ vars.VOUCH_USE_PR }}
+        with:
+          script: |
+            const td = require("./.github/workflows/vouch/trustdown.js");
+            const pr = context.payload.pull_request;
+            const vouchedAuthor = td.extractVouchedAuthor(pr.body);
+            const author = vouchedAuthor || pr.user.login;
+
+            if (!vouchedAuthor && (pr.user.type === "Bot" || author.endsWith("[bot]"))) {
+              core.setOutput("skip", "true");
+              return;
+            }
+
+            const referenced = new Set(td.extractReferencedIssues(`${pr.title || ""}\n${pr.body || ""}`));
+            try {
+              const query = `query($owner: String!, $repo: String!, $number: Int!) {
+                repository(owner: $owner, name: $repo) {
+                  pullRequest(number: $number) {
+                    closingIssuesReferences(first: 20) {
+                      nodes { number }
+                    }
+                  }
+                }
+              }`;
+              const res = await github.graphql(query, {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                number: pr.number,
+              });
+              for (const node of res.repository.pullRequest.closingIssuesReferences.nodes || []) {
+                if (node && typeof node.number === "number") {
+                  referenced.add(node.number);
+                }
+              }
+            } catch (err) {
+              core.info(`Could not query closingIssuesReferences: ${err.message}`);
+            }
+
+            const rawRepo = (process.env.VOUCH_REPO_SECRET || process.env.VOUCH_REPO_VAR || "").trim();
+            const rawOwner = (process.env.VOUCH_REPO_OWNER_SECRET || "").trim();
+            const { owner, repo, sameRepo } = td.resolveVouchTarget(
+              rawRepo,
+              context.repo.owner,
+              context.repo.repo,
+              rawOwner,
+            );
+            if (!sameRepo) {
+              core.setSecret(repo);
+              core.setSecret(`${owner}/${repo}`);
+            }
+            const defaultFile = sameRepo ? ".github/VOUCHED.td" : "VOUCHED.td";
+            const filePath = (process.env.VOUCH_FILE || "").trim() || defaultFile;
+
+            core.setOutput("skip", "false");
+            core.setOutput("target_author", author);
+            core.setOutput("same_repo", sameRepo ? "true" : "false");
+            core.setOutput("vouch_owner", owner);
+            core.setOutput("vouch_repo", repo);
+            core.setOutput("vouch_file", filePath);
+            core.setOutput("use_pr", process.env.VOUCH_USE_PR === "true" ? "true" : "false");
+            core.setOutput("referenced_issues", JSON.stringify(Array.from(referenced)));
+
+      - name: Check read credentials
+        id: creds
+        if: steps.config.outputs.skip == 'false' && steps.config.outputs.same_repo == 'false'
+        env:
+          HAS_READ_APP: ${{ secrets.VOUCH_READ_APP_ID != '' && secrets.VOUCH_READ_APP_PRIVATE_KEY != '' }}
+          HAS_WRITE_APP: ${{ secrets.VOUCH_APP_ID != '' && secrets.VOUCH_APP_PRIVATE_KEY != '' }}
+          IS_PRIVATE: ${{ vars.VOUCH_PRIVATE_REPO == 'true' }}
+        run: |
+          echo "use_read_app=$HAS_READ_APP" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_READ_APP" != "true" ] && [ "$IS_PRIVATE" = "true" ] && [ "$HAS_WRITE_APP" = "true" ]; then
+            echo "use_fallback_app=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "use_fallback_app=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mint read-only token (dedicated reader app)
+        id: read_token
+        if: steps.creds.outputs.use_read_app == 'true'
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.VOUCH_READ_APP_ID }}
+          private-key: ${{ secrets.VOUCH_READ_APP_PRIVATE_KEY }}
+          owner: ${{ steps.config.outputs.vouch_owner }}
+          repositories: ${{ steps.config.outputs.vouch_repo }}
+          permission-contents: read
+
+      - name: Mint read-only token (fallback app, read scope only)
+        id: fallback_token
+        if: steps.creds.outputs.use_fallback_app == 'true'
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.VOUCH_APP_ID }}
+          private-key: ${{ secrets.VOUCH_APP_PRIVATE_KEY }}
+          owner: ${{ steps.config.outputs.vouch_owner }}
+          repositories: ${{ steps.config.outputs.vouch_repo }}
+          permission-contents: read
+
+      - name: Check if merged author has a one-time entry
+        id: inspect
+        if: steps.config.outputs.skip == 'false'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          TARGET_AUTHOR: ${{ steps.config.outputs.target_author }}
+          SAME_REPO: ${{ steps.config.outputs.same_repo }}
+          VOUCH_OWNER: ${{ steps.config.outputs.vouch_owner }}
+          VOUCH_REPO: ${{ steps.config.outputs.vouch_repo }}
+          VOUCH_FILE: ${{ steps.config.outputs.vouch_file }}
+          REFERENCED_ISSUES: ${{ steps.config.outputs.referenced_issues }}
+        with:
+          github-token: ${{ steps.read_token.outputs.token || steps.fallback_token.outputs.token || secrets.GITHUB_TOKEN }}
+          script: |
+            const fs = require("node:fs");
+            const td = require("./.github/workflows/vouch/trustdown.js");
+
+            if (process.env.SAME_REPO !== "true") {
+              core.setSecret(process.env.VOUCH_REPO);
+              core.setSecret(`${process.env.VOUCH_OWNER}/${process.env.VOUCH_REPO}`);
+            }
+
+            let text = "";
+            if (process.env.SAME_REPO === "true") {
+              if (!fs.existsSync(process.env.VOUCH_FILE)) {
+                core.setOutput("should_remove", "false");
+                return;
+              }
+              text = fs.readFileSync(process.env.VOUCH_FILE, "utf8");
+            } else {
+              try {
+                const { data } = await github.rest.repos.getContent({
+                  owner: process.env.VOUCH_OWNER,
+                  repo: process.env.VOUCH_REPO,
+                  path: process.env.VOUCH_FILE,
+                });
+                if (Array.isArray(data) || typeof data.content !== "string") {
+                  core.setOutput("should_remove", "false");
+                  return;
+                }
+                text = Buffer.from(data.content.replace(/\n/g, ""), "base64").toString("utf8");
+              } catch (err) {
+                if (err.status === 404) {
+                  core.setOutput("should_remove", "false");
+                  return;
+                }
+                throw err;
+              }
+            }
+
+            const author = process.env.TARGET_AUTHOR;
+            const referenced = JSON.parse(process.env.REFERENCED_ISSUES || "[]");
+            const records = td.parseTrustdown(text);
+            const remove = td.shouldRemoveOnMerge(records, author, {
+              repoName: context.repo.repo,
+              referencedIssues: referenced,
+            });
+            core.info(`One-time entry cleanup needed: ${remove}.`);
+            core.setOutput("should_remove", remove ? "true" : "false");
+
+      - name: Mint write token (direct commit)
+        id: write_token_direct
+        if: steps.inspect.outputs.should_remove == 'true' && steps.config.outputs.use_pr != 'true'
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.VOUCH_APP_ID }}
+          private-key: ${{ secrets.VOUCH_APP_PRIVATE_KEY }}
+          owner: ${{ steps.config.outputs.vouch_owner }}
+          repositories: ${{ steps.config.outputs.vouch_repo }}
+          permission-contents: write
+
+      - name: Mint write token (PR mode)
+        id: write_token_pr
+        if: steps.inspect.outputs.should_remove == 'true' && steps.config.outputs.use_pr == 'true'
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.VOUCH_APP_ID }}
+          private-key: ${{ secrets.VOUCH_APP_PRIVATE_KEY }}
+          owner: ${{ steps.config.outputs.vouch_owner }}
+          repositories: ${{ steps.config.outputs.vouch_repo }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Remove one-time vouch entry
+        if: steps.inspect.outputs.should_remove == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          TARGET_AUTHOR: ${{ steps.config.outputs.target_author }}
+          SAME_REPO: ${{ steps.config.outputs.same_repo }}
+          VOUCH_OWNER: ${{ steps.config.outputs.vouch_owner }}
+          VOUCH_REPO: ${{ steps.config.outputs.vouch_repo }}
+          VOUCH_FILE: ${{ steps.config.outputs.vouch_file }}
+          USE_PR: ${{ steps.config.outputs.use_pr }}
+          REFERENCED_ISSUES: ${{ steps.config.outputs.referenced_issues }}
+        with:
+          github-token: ${{ steps.write_token_direct.outputs.token || steps.write_token_pr.outputs.token }}
+          script: |
+            const td = require("./.github/workflows/vouch/trustdown.js");
+            const owner = process.env.VOUCH_OWNER;
+            const repo = process.env.VOUCH_REPO;
+            if (process.env.SAME_REPO !== "true") {
+              core.setSecret(repo);
+              core.setSecret(`${owner}/${repo}`);
+            }
+
+            const filePath = process.env.VOUCH_FILE;
+            const pr = context.payload.pull_request;
+            const author = process.env.TARGET_AUTHOR;
+            const referenced = JSON.parse(process.env.REFERENCED_ISSUES || "[]");
+            const title = `chore(vouch): remove one-time vouch for @${author.toLowerCase()} after #${pr.number}`;
+            const message = `${title}\n\nMerged PR: ${pr.html_url}`;
+
+            for (let attempt = 1; attempt <= 3; attempt += 1) {
+              const { data } = await github.rest.repos.getContent({ owner, repo, path: filePath });
+              const current = Buffer.from(data.content.replace(/\n/g, ""), "base64").toString("utf8");
+              const records = td.parseTrustdown(current);
+              if (!td.shouldRemoveOnMerge(records, author, { repoName: context.repo.repo, referencedIssues: referenced })) {
+                core.info("Entry already updated or removed; nothing to do.");
+                return;
+              }
+              const { records: next } = td.removeUser(records, author);
+              const updated = td.formatTrustdown(next);
+
+              if (process.env.USE_PR === "true") {
+                const { data: repoInfo } = await github.rest.repos.get({ owner, repo });
+                const base = repoInfo.default_branch;
+                const { data: refData } = await github.rest.git.getRef({ owner, repo, ref: `heads/${base}` });
+                const branch = `vouch/cleanup-${author.toLowerCase()}-${Date.now()}`;
+                await github.rest.git.createRef({ owner, repo, ref: `refs/heads/${branch}`, sha: refData.object.sha });
+                await github.rest.repos.createOrUpdateFileContents({
+                  owner,
+                  repo,
+                  path: filePath,
+                  message,
+                  content: Buffer.from(updated, "utf8").toString("base64"),
+                  sha: data.sha,
+                  branch,
+                });
+                await github.rest.pulls.create({ owner, repo, title, head: branch, base, body: `Merged PR: ${pr.html_url}` });
+                return;
+              }
+
+              try {
+                await github.rest.repos.createOrUpdateFileContents({
+                  owner,
+                  repo,
+                  path: filePath,
+                  message,
+                  content: Buffer.from(updated, "utf8").toString("base64"),
+                  sha: data.sha,
+                });
+                core.info("Removed one-time vouch entry.");
+                return;
+              } catch (err) {
+                if ((err.status === 409 || err.status === 422) && attempt < 3) {
+                  core.info(`File changed while saving (attempt ${attempt}); retrying.`);
+                  continue;
+                }
+                throw err;
+              }
+            }
