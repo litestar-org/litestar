@@ -497,8 +497,7 @@ class TransferFunctionFactory:
             for f in field_definitions
         }
         required = [value_names[name] for name, default in defaults.items() if default is None]
-        if required:
-            self._add_stmt(f"{' = '.join(required)} = {missing_name}")
+        self._add_stmt(f"{' = '.join(required)} = {missing_name}")
         self._create_transfer_instance_data_inner(
             local_dict_name="",
             field_definitions=field_definitions,
@@ -508,9 +507,6 @@ class TransferFunctionFactory:
             missing_defaults=defaults,
         )
         kwargs = ", ".join(f"{name}={value_name}" for name, value_name in value_names.items())
-        if not required:
-            self._add_stmt(f"{tmp_return_type_name} = {destination_type_name}({kwargs})")
-            return
         all_present = " and ".join(f"{value_name} is not {missing_name}" for value_name in required)
         with self._start_block(f"if {all_present}:"):
             self._add_stmt(f"{tmp_return_type_name} = {destination_type_name}({kwargs})")

@@ -184,7 +184,9 @@ class AbstractDTO(Generic[T]):
             type_decoders: Type decoders used by the backend when it parses data.
 
         Returns:
-            The DTO backend.
+            The DTO backend. It only works in the direction of ``annotation``: decoding with a backend created to
+            encode, or encoding with one created to decode, raises a
+            :exc:`~litestar.exceptions.DTOFactoryException`.
         """
         return cls.create_for_field_definition(FieldDefinition.from_annotation(annotation), type_decoders=type_decoders)
 

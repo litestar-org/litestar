@@ -225,7 +225,9 @@
         request bodies and encode responses faster. An object that lacks an attribute whose default
         is a factory or a mutable value is encoded more slowly than before. A DTO with
         ``__schema_name__`` whose request model has a constraint msgspec cannot enforce now fails at
-        startup regardless of which handler is registered first.
+        startup regardless of which handler is registered first. A DTO backend only builds what its
+        direction needs: encoding with a backend created for request data, or decoding with one created
+        for return data, raises a ``DTOFactoryException``.
 
     .. change:: DTO: A DTO declared on a route handler must apply
         :type: feature
