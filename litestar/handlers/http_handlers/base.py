@@ -79,9 +79,12 @@ if TYPE_CHECKING:
         OperationIDCreator,
     )
     from litestar.types.composite_types import Parameters, TypeDecodersSequence
+    from litestar.types.protocols import KeyCovariantMapping
     from litestar.typing import FieldDefinition
 
 __all__ = ("HTTPRouteHandler",)
+
+_RESPONSE_STATUS_CODE_RANGES = ("1XX", "2XX", "3XX", "4XX", "5XX", "default")
 
 
 class ResponseHandlerMap(TypedDict):
@@ -167,7 +170,7 @@ class HTTPRouteHandler(BaseRouteHandler):
         operation_id: str | OperationIDCreator | None = None,
         raises: Sequence[type[HTTPException]] | None = None,
         response_description: str | None = None,
-        responses: Mapping[int, ResponseSpec] | None = None,
+        responses: KeyCovariantMapping[int | str, ResponseSpec] | None = None,
         signature_namespace: Mapping[str, Any] | None = None,
         security: Sequence[SecurityRequirement] | None = None,
         summary: str | None = None,
@@ -226,7 +229,8 @@ class HTTPRouteHandler(BaseRouteHandler):
             response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
                 instances.
             responses: A mapping of additional status codes and a description of their expected content.
-                This information will be included in the OpenAPI schema
+                This information will be included in the OpenAPI schema. Besides integer status codes, the keys may
+                be the status code ranges ``"1XX"`` to ``"5XX"`` or ``"default"``.
             return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
                 outbound response data.
             signature_namespace: A mapping of names to types for use in forward reference resolution during signature modelling.
@@ -333,7 +337,16 @@ class HTTPRouteHandler(BaseRouteHandler):
         self.summary = summary
         self.tags = frozenset(tags) if tags else frozenset()
         self.security = tuple(security) if security else ()
-        self.responses = responses
+        if responses:
+            for key in responses:
+                if isinstance(key, str) and key not in _RESPONSE_STATUS_CODE_RANGES:
+                    raise ImproperlyConfiguredException(
+                        f"Invalid key {key!r} in 'responses': string keys must be one of "
+                        f"{', '.join(map(repr, _RESPONSE_STATUS_CODE_RANGES))}; use an integer for a single status code"
+                    )
+        self.responses: dict[int | str, ResponseSpec] | None = (
+            dict(responses.items()) if responses is not None else None
+        )
         # memoized attributes, defaulted to Empty
         self._default_response_handler: Callable[[Any], Awaitable[ASGIApp]] | EmptyType = Empty
         self._response_type_handler: Callable[[Any], Awaitable[ASGIApp]] | EmptyType = Empty

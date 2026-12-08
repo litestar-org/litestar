@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, ItemsView, Iterable, Iterator
 from typing import Any, ClassVar, Protocol, TypeVar, runtime_checkable
 
 __all__ = (
     "DataclassProtocol",
     "InstantiableCollection",
+    "KeyCovariantMapping",
     "Logger",
 )
 
@@ -112,3 +113,17 @@ class InstantiableCollection(Collection[T_co], Protocol[T_co]):
     """A protocol for instantiable collection types."""
 
     def __init__(self, iterable: Iterable[T_co], /) -> None: ...
+
+
+K_co = TypeVar("K_co", covariant=True)
+V_co = TypeVar("V_co", covariant=True)
+
+
+class KeyCovariantMapping(Protocol[K_co, V_co]):
+    """A read-only mapping that is covariant in the type of its keys, unlike :class:`~collections.abc.Mapping`."""
+
+    def __len__(self) -> int: ...
+
+    def __iter__(self) -> Iterator[K_co]: ...
+
+    def items(self) -> ItemsView[K_co, V_co]: ...

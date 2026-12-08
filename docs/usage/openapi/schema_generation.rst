@@ -123,6 +123,26 @@ You can also modify the generated schema for the route handler using the followi
    )
    def retrieve_item(pk: int) -> Item: ...
 
+Besides integer status codes, the keys of ``responses`` can be the status code ranges ``"1XX"``, ``"2XX"``, ``"3XX"``,
+``"4XX"`` and ``"5XX"``, or ``"default"`` for all status codes that are not declared otherwise. The ranges are spelled
+with an uppercase ``X``, as the OpenAPI specification requires. Any other string key, including a numeric string such
+as ``"404"``, raises an :exc:`~litestar.exceptions.ImproperlyConfiguredException`; use an integer for a single status
+code.
+
+.. code-block:: python
+
+   @get(
+       path="/items/{pk:int}",
+       responses={
+           404: ResponseSpec(
+               data_container=ItemNotFound, description="Item was removed or not found"
+           ),
+           "5XX": ResponseSpec(data_container=ServerError, description="Server error"),
+           "default": ResponseSpec(data_container=Error, description="Unexpected error"),
+       },
+   )
+   def retrieve_item(pk: FromPath[int]) -> Item: ...
+
 You can also specify ``security`` and ``tags`` on higher level of the application, e.g. on a controller, router, or the
 app instance itself. For example:
 

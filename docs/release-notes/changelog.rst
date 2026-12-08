@@ -21,6 +21,26 @@
         position of the handler it overrides. Generated schemas and the output of
         ``litestar routes`` change order accordingly; routing is not affected.
 
+    .. change:: Allow status code ranges as keys of a route handler's ``responses``
+        :type: feature
+        :breaking:
+        :pr: 5351
+        :issue: 3499
+
+        The ``responses`` mapping of a route handler now accepts the status code ranges
+        ``"1XX"``, ``"2XX"``, ``"3XX"``, ``"4XX"`` and ``"5XX"`` as well as ``"default"``
+        as keys, in addition to integer status codes, as the OpenAPI specification
+        permits.
+
+        Any other string key now raises an
+        :exc:`~litestar.exceptions.ImproperlyConfiguredException` when the route handler
+        is created. Previously such keys were not part of the declared type but were
+        written to the schema as they were, and a numeric string such as ``"200"``
+        silently replaced the response generated for that status code. Use an integer
+        for a single status code.
+
+        The ``responses`` parameter and attribute are now typed as a read-only mapping
+        that only guarantees iteration and ``items()``.
     .. change:: Show option names in full in the CLI ``--help`` output
         :type: bugfix
         :pr: 5346

@@ -239,6 +239,7 @@ nitpick_ignore_regex = [
     (PY_CLASS, "litestar.security.jwt.token.JWTDecodeOptions"),
     # (Kumzy) Drop the 4 next rows once this done. https://github.com/sphinx-doc/sphinx/issues/14089
     (PY_RE, r"^Mapping\[(str|int)$"),
+    (PY_RE, r"^KeyCovariantMapping\[int \| str$"),
     (PY_RE, r"^dict\[str$"),
     (PY_RE, r"^Literal\[.*$"),
     (PY_RE, r"^set\[~?typing\.Literal\[.*$"),
