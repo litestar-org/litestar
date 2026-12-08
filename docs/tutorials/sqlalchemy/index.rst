@@ -13,7 +13,7 @@ Improving the TODO app with SQLAlchemy
 Install SQLAlchemy via Advanced Alchemy
 ========================================
 
-To follow this tutorial, you will need Advanced Alchemy installed. You can install it with ``pip install advanced-alchemy[aiosqlite]'``, or let
+To follow this tutorial, you will need Advanced Alchemy installed. You can install it with ``pip install 'advanced-alchemy[aiosqlite]'``, or let
 Litestar install it for you by installing the ``sqlalchemy`` extra (e.g., ``pip install 'litestar[standard,sqlalchemy]' aiosqlite``).
 
 .. note::
