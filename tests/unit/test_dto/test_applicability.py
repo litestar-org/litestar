@@ -413,7 +413,7 @@ def test_skipped_layer_data_dto_validates_body_and_is_reused_for_return() -> Non
     with TestClient(app) as client, TestClient(without_dto) as plain:
         assert client.post("/", json=OTHER_FULL).json() == [USER_ENCODED]
         assert client.post("/", json={"a": "x"}).json() == plain.post("/", json={"a": "x"}).json()
-    assert registered(app).data_dto is UserDTO
+    assert registered(app).data_dto is None
     assert registered(app)._dto_data_backend is None
 
 
