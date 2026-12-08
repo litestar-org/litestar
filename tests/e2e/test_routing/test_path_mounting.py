@@ -12,7 +12,7 @@ from litestar.exceptions import ImproperlyConfiguredException, WebSocketDisconne
 from litestar.params import FromPath
 from litestar.response.base import ASGIResponse
 from litestar.status_codes import HTTP_200_OK, HTTP_404_NOT_FOUND, HTTP_405_METHOD_NOT_ALLOWED
-from litestar.testing import create_test_client
+from litestar.testing import TestClient, create_test_client
 
 if TYPE_CHECKING:
     from litestar.handlers import ASGIRouteHandler
@@ -205,6 +205,32 @@ def test_mount_handles_requests_not_matching_a_handler_below_it() -> None:
         assert client.get("/admin/x").text == "/admin /x/"
         assert client.get("/admin/users").text == "/admin /users/"
         assert client.get("/admin/users/1/x").text == "/admin /users/1/x/"
+
+
+def test_mount_is_not_shadowed_by_parametrized_asgi_handler_outside_of_it() -> None:
+    @asgi("/{rest:path}")
+    async def asgi_handler(scope: "Scope", receive: "Receive", send: "Send") -> None:
+        response = ASGIResponse(body=b"asgi handler", media_type=MediaType.TEXT)
+        await response(scope, receive, send)
+
+    with TestClient(Litestar(route_handlers=[asgi_handler, _mount("/static")], openapi_config=None)) as client:
+        assert client.get("/static/a").text == "/static /a/"
+        assert client.get("/static/a/b").text == "/static /a/b/"
+        assert client.get("/other/a").text == "asgi handler"
+
+
+def test_mount_is_not_shadowed_by_parametrized_websocket_handler_outside_of_it() -> None:
+    @websocket("/{room:str}/socket")
+    async def websocket_handler(socket: WebSocket, room: FromPath[str]) -> None:
+        await socket.accept()
+        await socket.send_text(room)
+        await socket.close()
+
+    with TestClient(Litestar(route_handlers=[websocket_handler, _mount("/static")], openapi_config=None)) as client:
+        assert client.get("/static/socket").text == "/static /socket/"
+
+        with client.websocket_connect("/other/socket") as ws:
+            assert ws.receive_text() == "other"
 
 
 def test_root_mount_does_not_shadow_parametrized_websocket_handler() -> None:

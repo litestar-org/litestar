@@ -21,9 +21,14 @@
 
         - The app mounted at ``/`` receives ``scope["path"]`` with its leading slash,
           ``/users/`` instead of ``users/``
-        - A request for the path of a route handler that has no handler for the method
-          of the request receives a ``405 - Method Not Allowed`` response; with a mount
-          at ``/`` it was passed to the mounted application
+        - A request for the path of a route handler registered below a mount at ``/``
+          is no longer passed to the mounted application if it cannot be handled: it
+          receives a ``404 - Not Found`` response if the value of a path parameter is
+          not of the declared type, and a ``405 - Method Not Allowed`` response if
+          there is no handler for its method. A WebSocket connection to the path of
+          an HTTP route handler is rejected. This also applies to route handlers with
+          a path parameter directly below any other mount path, which could not be
+          reached before
         - A request for a path that only starts like the path of a route handler, such
           as ``/admin/users/1/unknown`` if ``/admin/users/{user_id:int}`` is registered
           below a mount at ``/admin``, is passed to the mounted application instead of

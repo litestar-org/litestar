@@ -146,22 +146,26 @@ def parse_path_to_route(
             asgi_app, handler = parse_node_handlers(node=node, method=method)
             return asgi_app, handler, path, {}, path, node.is_asgi
 
+        mount_path = path[: match.end()] if mount_paths_regex and (match := mount_paths_regex.match(path)) else None
         trie_node: RouteTrieNode | None
         path_parameters: list[str] = []
         try:
             trie_node, path_parameters, path = traverse_route_map(root_node=root_node, path=path)
         except NotFoundException:
-            if mount_paths_regex is None:
+            if mount_path is None:
                 raise
             trie_node = None
 
-        if trie_node is None or trie_node.is_mount:
-            if not (mount_paths_regex and (match := mount_paths_regex.match(path))):
+        if (
+            trie_node is None
+            or trie_node.is_mount
+            or (mount_path not in {None, "/"} and not trie_node.path_template.startswith(f"{mount_path}/"))
+        ):
+            if mount_path is None:
                 raise NotFoundException()
-            mount_path = path[: match.end()]
             mount_node = mount_routes[mount_path]
             asgi_app, handler = parse_node_handlers(node=mount_node, method=method)
-            remaining_path = path if mount_path == "/" else path[match.end() :]
+            remaining_path = path if mount_path == "/" else path[len(mount_path) :]
             remaining_path = remaining_path or "/"
             remaining_path = remaining_path if remaining_path.endswith("/") else f"{remaining_path}/"
             return asgi_app, handler, remaining_path, {}, root_node.path_template, mount_node.is_asgi
