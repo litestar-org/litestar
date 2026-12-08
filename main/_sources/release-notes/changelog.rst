@@ -21,6 +21,16 @@
         position of the handler it overrides. Generated schemas and the output of
         ``litestar routes`` change order accordingly; routing is not affected.
 
+    .. change:: Show option names in full in the CLI ``--help`` output
+        :type: bugfix
+        :pr: 5346
+        :issue: 3822
+
+        With ``rich-click`` installed, the ``--help`` output of the CLI commands cut off
+        long option names such as ``--create-self-signed-cert`` on a terminal 80 columns
+        wide. The separate column for the type of an option is removed to make room for
+        the names; the type is still shown after the description of the option.
+
     .. change:: Expire the session cookie when a server-side session is cleared
         :type: bugfix
         :pr: 5341

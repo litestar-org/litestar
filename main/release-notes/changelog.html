@@ -1563,6 +1563,14 @@ position of the handler it overrides. Generated schemas and the output of
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/3130">https://github.com/litestar-org/litestar/issues/3130</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5354">https://github.com/litestar-org/litestar/pull/5354</a></span></p>
 </div>
 </dd>
+<dt>Show option names in full in the CLI <code class="docutils literal notranslate"><span class="pre">--help</span></code> output<a class="headerlink reference internal" href="#3.0.0-show option names in full in the cli" id="3.0.0-show option names in full in the cli">#</a></dt><dd><div class="changelog-change docutils container">
+<p>With <code class="docutils literal notranslate"><span class="pre">rich-click</span></code> installed, the <code class="docutils literal notranslate"><span class="pre">--help</span></code> output of the CLI commands cut off
+long option names such as <code class="docutils literal notranslate"><span class="pre">--create-self-signed-cert</span></code> on a terminal 80 columns
+wide. The separate column for the type of an option is removed to make room for
+the names; the type is still shown after the description of the option.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/3822">https://github.com/litestar-org/litestar/issues/3822</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5346">https://github.com/litestar-org/litestar/pull/5346</a></span></p>
+</div>
+</dd>
 <dt>Expire the session cookie when a server-side session is cleared<a class="headerlink reference internal" href="#3.0.0-expire the session cookie when a server-side session is cleared" id="3.0.0-expire the session cookie when a server-side session is cleared">#</a></dt><dd><div class="changelog-change docutils container">
 <p>The cookie set by
 <a class="reference internal" href="../reference/middleware/session/server_side.html#litestar.middleware.session.server_side.ServerSideSessionBackend" title="litestar.middleware.session.server_side.ServerSideSessionBackend"><code class="xref py py-class docutils literal notranslate"><span class="pre">ServerSideSessionBackend</span></code></a> after
