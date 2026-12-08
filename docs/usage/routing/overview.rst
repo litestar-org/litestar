@@ -267,6 +267,10 @@ merely starts with the same characters, e.g. ``/some/sub-path-other``, is not mo
     the value of ``scope["path"]`` will equal ``"/"``. If we send a request to ``/some/sub-path/abc``, it will also be
     invoked,and ``scope["path"]`` will equal ``"/abc/"``.
 
+Route handlers can be registered below the path of a mounted application, including the root path ``/``. A request
+that matches such a route handler is handled by it. All other requests below the mount path, for example one with a
+path parameter value that does not match the type declared in the path, are passed to the mounted application.
+
 The mounted application receives a copy of the ASGI ``scope``, so it cannot add, replace or remove top-level scope keys
 seen by the outer application - the path rewriting described above is performed by the router and is unaffected. The copy
 is shallow, so nested values such as ``scope["state"]`` are still shared. Pass ``copy_scope=False`` if the mounted

@@ -6,6 +6,23 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Fix ASGI apps mounted at ``/`` shadowing route handlers with path parameters
+        :type: bugfix
+        :issue: 3535
+
+        Fix a bug where a request for a route handler with path parameters, such as
+        ``/users/{user_id:int}``, was passed to an ASGI app mounted at the root path
+        ``/`` instead of the route handler.
+
+        The app mounted at ``/`` also received a ``scope["path"]`` without its leading
+        slash, for example ``users/`` instead of ``/users/``, which made mounted
+        applications such as Starlette respond with a ``404`` to every path but ``/``.
+
+        A request below a mount path that does not match a route handler registered
+        there, for example because the value of a path parameter is not of the declared
+        type, is now passed to the mounted application instead of receiving a ``404``
+        response.
+
     .. change:: Keep the definition order of the route handlers of a ``Controller``
         :type: bugfix
         :breaking:

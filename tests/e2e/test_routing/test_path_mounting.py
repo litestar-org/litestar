@@ -11,7 +11,7 @@ from litestar.connection import WebSocket
 from litestar.exceptions import ImproperlyConfiguredException, WebSocketDisconnect
 from litestar.params import FromPath
 from litestar.response.base import ASGIResponse
-from litestar.status_codes import HTTP_200_OK, HTTP_404_NOT_FOUND
+from litestar.status_codes import HTTP_200_OK, HTTP_404_NOT_FOUND, HTTP_405_METHOD_NOT_ALLOWED
 from litestar.testing import create_test_client
 
 if TYPE_CHECKING:
@@ -126,8 +126,98 @@ def test_root_mount_does_not_shadow_other_mounts() -> None:
     with create_test_client(route_handlers=[_mount("/"), _mount("/admin")]) as client:
         assert client.get("/admin").text == "/admin /"
         assert client.get("/admin/x").text == "/admin /x/"
-        # the root mount's scope path lacks a leading slash - pre-existing, unrelated to the boundary
-        assert client.get("/other").text.startswith("/ ")
+        assert client.get("/other").text == "/ /other/"
+        assert client.get("/other/x").text == "/ /other/x/"
+        assert client.get("/").text == "/ /"
+
+
+# https://github.com/litestar-org/litestar/issues/3535
+def test_root_mount_does_not_shadow_parametrized_handler() -> None:
+    @get("/")
+    async def home() -> str:
+        return "home"
+
+    @get("/static")
+    async def static_handler() -> str:
+        return "static"
+
+    @get("/dynamic/{value:int}")
+    async def dynamic_handler(value: FromPath[int]) -> int:
+        return value
+
+    @get("/a/b/{value:int}/c")
+    async def nested_handler(value: FromPath[int]) -> int:
+        return value
+
+    with create_test_client(
+        route_handlers=[home, static_handler, dynamic_handler, nested_handler, _mount("/")]
+    ) as client:
+        assert client.get("/").text == "home"
+        assert client.get("/static").text == "static"
+        assert client.get("/dynamic/1").json() == 1
+        assert client.get("/a/b/2/c").json() == 2
+        assert client.post("/dynamic/1").status_code == HTTP_405_METHOD_NOT_ALLOWED
+
+
+def test_root_mount_handles_requests_not_matching_a_handler() -> None:
+    @get("/static")
+    async def static_handler() -> str:
+        return "static"
+
+    @get("/dynamic/{value:int}")
+    async def dynamic_handler(value: FromPath[int]) -> int:
+        return value
+
+    with create_test_client(route_handlers=[static_handler, dynamic_handler, _mount("/")]) as client:
+        assert client.get("/other/x").text == "/ /other/x/"
+        assert client.get("/static/x").text == "/ /static/x/"
+        assert client.get("/dynamic").text == "/ /dynamic/"
+        assert client.get("/dynamic/x").text == "/ /dynamic/x/"
+        assert client.get("/dynamic/1/x").text == "/ /dynamic/1/x/"
+
+
+def test_root_mount_does_not_shadow_parametrized_websocket_handler() -> None:
+    @websocket("/socket/{value:int}")
+    async def websocket_handler(socket: WebSocket, value: FromPath[int]) -> None:
+        await socket.accept()
+        await socket.send_json(value)
+        await socket.close()
+
+    with create_test_client(route_handlers=[websocket_handler, _mount("/")]) as client:
+        with client.websocket_connect("/socket/1") as ws:
+            assert ws.receive_json() == 1
+
+        assert client.get("/socket").text == "/ /socket/"
+
+
+def test_root_mount_next_to_other_mount_and_parametrized_handler() -> None:
+    @get("/dynamic/{value:int}")
+    async def dynamic_handler(value: FromPath[int]) -> int:
+        return value
+
+    @get("/admin/users/{value:int}")
+    async def admin_handler(value: FromPath[int]) -> int:
+        return value
+
+    with create_test_client(route_handlers=[dynamic_handler, admin_handler, _mount("/"), _mount("/admin")]) as client:
+        assert client.get("/dynamic/1").json() == 1
+        assert client.get("/admin/users/2").json() == 2
+        assert client.get("/admin/users/x").text == "/admin /users/x/"
+        assert client.get("/admin/x").text == "/admin /x/"
+        assert client.get("/x").text == "/ /x/"
+
+
+def test_mount_handles_requests_not_matching_a_handler_below_it() -> None:
+    @get("/admin/users/{value:int}")
+    async def regular_handler(value: FromPath[int]) -> int:
+        return value
+
+    with create_test_client(route_handlers=[regular_handler, _mount("/admin")]) as client:
+        assert client.get("/admin/users/1").json() == 1
+        assert client.post("/admin/users/1").status_code == HTTP_405_METHOD_NOT_ALLOWED
+        assert client.get("/admin/users").text == "/admin /users/"
+        assert client.get("/admin/users/x").text == "/admin /users/x/"
+        assert client.get("/admin/users/1/x").text == "/admin /users/1/x/"
 
 
 def test_parametrized_handler_sharing_a_prefix_with_a_mount() -> None:
