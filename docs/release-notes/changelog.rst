@@ -8,6 +8,7 @@
 
     .. change:: Remove ``AbstractMiddleware`` and ``MiddlewareProtocol``
         :type: feature
+        :pr: 5245
         :issue: 4009
         :breaking:
 

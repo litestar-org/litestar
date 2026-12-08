@@ -149,9 +149,9 @@ Now suppose that ``MyCustomMiddleware`` has the constraint ``first=True`` then t
 Skipping the middleware
 +++++++++++++++++++++++
 
-The class variables ``scopes``, ``exclude_path_pattern`` and ``exclude_opt_key`` of
-:class:`~litestar.middleware.ASGIMiddleware` can be used to fine-tune for which routes
-and connection types the middleware is called:
+The class variables ``scopes``, ``exclude_path_pattern``, ``exclude_opt_key`` and
+``should_bypass_for_scope`` of :class:`~litestar.middleware.ASGIMiddleware` can be used
+to fine-tune for which routes and connection types the middleware is called:
 
 - ``scopes`` is a tuple of the :class:`~litestar.enums.ScopeType` values the middleware
   applies to. It defaults to ``ScopeType.HTTP``, ``ScopeType.WEBSOCKET`` and
@@ -162,6 +162,10 @@ and connection types the middleware is called:
 - ``exclude_opt_key`` is the key to use in a route handler's
   :class:`Router.opt <litestar.router.Router>` dict for a boolean, whether to omit the
   middleware.
+- ``should_bypass_for_scope`` is a callable that receives the
+  :class:`~litestar.types.Scope` of each connection and returns whether to skip the
+  middleware for it. It is called on every request, so it can match the request path,
+  for example ``lambda scope: scope["path"].endswith(".jpg")``.
 
 Thus, in the following example, the middleware will only run against the handler called
 ``not_excluded_handler`` for the ``/greet`` route:
