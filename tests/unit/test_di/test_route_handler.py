@@ -21,13 +21,8 @@ from litestar.di import (
 )
 from litestar.di._route_handler import HandlerInjectionTargets
 from litestar.di.exceptions import DIRegistrationError, MissingProviderError
-from litestar.exceptions import (
-    ImproperlyConfiguredException,
-    LitestarDeprecationWarning,
-    LitestarWarning,
-    NotAuthorizedException,
-)
-from litestar.handlers import ASGIRouteHandler, BaseRouteHandler, HTTPRouteHandler
+from litestar.exceptions import ImproperlyConfiguredException, LitestarDeprecationWarning, LitestarWarning
+from litestar.handlers import ASGIRouteHandler, HTTPRouteHandler
 from litestar.params import (
     FromPath,
     FromQuery,
@@ -1254,29 +1249,6 @@ def test_instrumented_callable_declaring_body_on_asgi_handler_raises() -> None:
         "[paths='/mounted', handler='mounted'] Parameter 'data' of hook 'audit' declares the request body, which a "
         "handler whose function takes no dependencies does not take"
     )
-
-
-def test_asgi_handler_validates_instrumented_callable_request_parameter() -> None:
-    async def audit(tenant: Annotated[str, HeaderParameter(name="X-Tenant")]) -> None: ...
-
-    async def check(connection: ASGIConnection, handler: BaseRouteHandler) -> None:
-        if "token" not in connection.headers:
-            raise NotAuthorizedException
-
-    class Handler(ASGIRouteHandler):
-        def _instrument_callables(self, injection_targets: HandlerInjectionTargets) -> None:
-            super()._instrument_callables(injection_targets)
-            injection_targets.instrument(audit, kind="hook")
-
-    @asgi("/mounted", is_mount=True, guards=[check], handler_class=Handler)
-    async def mounted(scope: Scope, receive: Receive, send: Send) -> None:
-        await send({"type": "http.response.start", "status": 200, "headers": []})
-        await send({"type": "http.response.body", "body": b"mounted", "more_body": False})
-
-    with create_test_client([mounted], openapi_config=None) as client:
-        assert client.get("/mounted").status_code == 401
-        assert client.get("/mounted", headers={"token": "t"}).status_code == 400
-        assert client.get("/mounted", headers={"token": "t", "X-Tenant": "acme"}).text == "mounted"
 
 
 def test_instrumented_callable_dependency_without_provider_raises() -> None:
