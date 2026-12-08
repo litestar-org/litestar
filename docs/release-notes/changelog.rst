@@ -9,6 +9,7 @@
     .. change:: Raise an exception for route handlers whose paths differ only in their path parameters
         :type: bugfix
         :breaking:
+        :pr: 5356
         :issue: 3622
 
         Route handlers for the same HTTP method whose paths differ only in the name or
