@@ -3,7 +3,7 @@ from __future__ import annotations
 import types
 from collections import defaultdict
 from operator import attrgetter
-from typing import TYPE_CHECKING, Any, ForwardRef, TypeVar, cast, get_args, get_origin
+from typing import TYPE_CHECKING, Annotated, Any, ForwardRef, Literal, TypeVar, cast, get_args, get_origin
 
 from litestar._layers.utils import narrow_response_cookies, narrow_response_headers
 from litestar.exceptions import ImproperlyConfiguredException
@@ -43,7 +43,14 @@ if TYPE_CHECKING:
 
 
 def _has_forward_ref(arg: Any) -> bool:
-    return isinstance(arg, (str, ForwardRef)) or any(_has_forward_ref(inner) for inner in get_args(arg))
+    if isinstance(arg, (str, ForwardRef)):
+        return True
+    origin = get_origin(arg)
+    if origin is Literal:
+        return False
+    if origin is Annotated:
+        return _has_forward_ref(get_args(arg)[0])
+    return any(_has_forward_ref(inner) for inner in get_args(arg))
 
 
 def _get_type_var_map(controller: type) -> dict[Any, Any]:
@@ -70,8 +77,7 @@ def _get_type_var_map(controller: type) -> dict[Any, Any]:
             for type_var, arg in base_bindings.items():
                 if type_var_map.setdefault(type_var, arg) != arg:
                     ambiguous.add(type_var)
-            if isinstance(origin, type):
-                collect(origin, base_bindings)
+            collect(origin, base_bindings)
 
     collect(controller, {})
     return {type_var: arg for type_var, arg in type_var_map.items() if type_var not in ambiguous}

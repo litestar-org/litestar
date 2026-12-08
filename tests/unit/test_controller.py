@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Any, Generic, TypeVar, cast
+from typing import Annotated, Any, Generic, Literal, TypeVar, cast
 
 import msgspec
 import pytest
@@ -243,6 +243,28 @@ def test_generic_controller_nested_type_var() -> None:
         assert client.post("/items", json=[{"name": "a"}]).json() == [{"name": "a"}]
         assert client.post("/items", json=[{"count": 1}]).status_code == HTTP_400_BAD_REQUEST
         assert _post_schemas(client.app.openapi_schema.to_schema(), "/items")[1]["type"] == "array"
+
+
+def test_generic_controller_string_literal_and_metadata_are_not_forward_refs() -> None:
+    class LiteralController(_GenericController[Literal["a", "b"]]):
+        path = "/literal"
+
+    class AnnotatedController(_GenericController[Annotated[_Item, "meta"]]):
+        path = "/annotated"
+
+    class NestedController(_GenericController[list[Literal["a"]]]):
+        path = "/nested"
+
+    for controller in (LiteralController, AnnotatedController, NestedController):
+        assert T in cast("dict[Any, Any]", controller().signature_namespace)
+
+    with create_test_client([LiteralController, AnnotatedController, NestedController]) as client:
+        assert client.post("/literal", json="a").status_code == HTTP_201_CREATED
+        assert client.post("/literal", json="c").status_code == HTTP_400_BAD_REQUEST
+        assert client.post("/annotated", json={"name": "a"}).json() == {"name": "a"}
+        assert client.post("/annotated", json={"count": 1}).status_code == HTTP_400_BAD_REQUEST
+        assert client.post("/nested", json=["a"]).json() == ["a"]
+        assert client.post("/nested", json=["c"]).status_code == HTTP_400_BAD_REQUEST
 
 
 def test_generic_controller_ambiguous_or_unresolvable_type_var_is_not_inferred() -> None:
