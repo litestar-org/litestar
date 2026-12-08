@@ -8,6 +8,7 @@
 
     .. change:: Migrate ``OpenTelemetryInstrumentationMiddleware`` to ``ASGIMiddleware``
         :type: feature
+        :pr: 5244
         :issue: 4009
         :breaking:
 
@@ -32,6 +33,10 @@
         ``OpenTelemetryConfig.middleware`` and ``OpenTelemetryPlugin.middleware`` return a
         middleware instance instead of a ``DefineMiddleware``, and wrapping the middleware
         in ``DefineMiddleware`` raises a ``TypeError`` at startup.
+        ``OpenTelemetryPlugin.middleware`` now uses
+        :attr:`~litestar.plugins.opentelemetry.OpenTelemetryConfig.middleware_class`,
+        which was ignored when the middleware was registered through
+        ``plugins=[OpenTelemetryPlugin(config)]``.
 
         Subclasses set via
         :attr:`~litestar.plugins.opentelemetry.OpenTelemetryConfig.middleware_class` must

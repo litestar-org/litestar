@@ -584,7 +584,8 @@ def test_exclude_opt_key_skips_tracing_at_route_level(
         assert exporter.get_finished_spans()
 
 
-def test_middleware_class_is_used(config: OpenTelemetryConfig) -> None:
+@pytest.mark.parametrize("use_plugin", [False, True])
+def test_middleware_class_is_used(config: OpenTelemetryConfig, use_plugin: bool) -> None:
     handled: list[str] = []
 
     class CustomMiddleware(OpenTelemetryInstrumentationMiddleware):
@@ -598,7 +599,10 @@ def test_middleware_class_is_used(config: OpenTelemetryConfig) -> None:
     def handler() -> None:
         return None
 
-    with create_test_client(handler, middleware=[config.middleware]) as client:
+    kwargs: dict[str, Any] = (
+        {"plugins": [OpenTelemetryPlugin(config)]} if use_plugin else {"middleware": [config.middleware]}
+    )
+    with create_test_client(handler, **kwargs) as client:
         client.get("/missing")
 
     assert handled == ["/missing"]
