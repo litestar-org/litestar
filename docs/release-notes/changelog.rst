@@ -8,20 +8,29 @@
 
     .. change:: Fix ASGI apps mounted at ``/`` shadowing route handlers with path parameters
         :type: bugfix
+        :breaking:
         :issue: 3535
 
-        Fix a bug where a request for a route handler with path parameters, such as
-        ``/users/{user_id:int}``, was passed to an ASGI app mounted at the root path
-        ``/`` instead of the route handler.
+        Fix a request for a route handler with path parameters, such as
+        ``/users/{user_id:int}``, being passed to an ASGI app mounted at ``/`` instead
+        of the route handler. Route handlers registered below a mount path now always
+        take precedence over the mounted application, which receives the requests for
+        paths that are not registered for a route handler.
 
-        The app mounted at ``/`` also received a ``scope["path"]`` without its leading
-        slash, for example ``users/`` instead of ``/users/``, which made mounted
-        applications such as Starlette respond with a ``404`` to every path but ``/``.
+        This changes the handling of some requests below a mount path:
 
-        A request below a mount path that does not match a route handler registered
-        there, for example because the value of a path parameter is not of the declared
-        type, is now passed to the mounted application instead of receiving a ``404``
-        response.
+        - The app mounted at ``/`` receives ``scope["path"]`` with its leading slash,
+          ``/users/`` instead of ``users/``
+        - A request for the path of a route handler that has no handler for the method
+          of the request receives a ``405 - Method Not Allowed`` response; with a mount
+          at ``/`` it was passed to the mounted application
+        - A request for a path that only starts like the path of a route handler, such
+          as ``/admin/users/1/unknown`` if ``/admin/users/{user_id:int}`` is registered
+          below a mount at ``/admin``, is passed to the mounted application instead of
+          receiving a ``404 - Not Found`` response
+
+        Also fix an ASGI route handler with path parameters, such as
+        ``@asgi("/files/{name:str}")``, responding with a ``500`` to HTTP requests.
 
     .. change:: Keep the definition order of the route handlers of a ``Controller``
         :type: bugfix

@@ -265,11 +265,15 @@ merely starts with the same characters, e.g. ``/some/sub-path-other``, is not mo
 
     If we are sending a request to the above with the url ``/some/sub-path``, the handler will be invoked and
     the value of ``scope["path"]`` will equal ``"/"``. If we send a request to ``/some/sub-path/abc``, it will also be
-    invoked,and ``scope["path"]`` will equal ``"/abc/"``.
+    invoked,and ``scope["path"]`` will equal ``"/abc/"``. For an application mounted at ``/``, ``scope["path"]`` is the
+    path of the request with a trailing slash.
 
-Route handlers can be registered below the path of a mounted application, including the root path ``/``. A request
-that matches such a route handler is handled by it. All other requests below the mount path, for example one with a
-path parameter value that does not match the type declared in the path, are passed to the mounted application.
+Route handlers can be registered below the path of a mounted application, including the root path ``/``, and take
+precedence over it: a request for a path that is registered for a route handler is handled by Litestar, which
+includes responding with a ``404 - Not Found`` if the value of a path parameter is not of the declared type, and with
+a ``405 - Method Not Allowed`` if there is no route handler for the method of the request. All other requests below
+the mount path are passed to the mounted application. A path parameter cannot be the first component of a path below
+a mounted application.
 
 The mounted application receives a copy of the ASGI ``scope``, so it cannot add, replace or remove top-level scope keys
 seen by the outer application - the path rewriting described above is performed by the router and is unaffected. The copy
