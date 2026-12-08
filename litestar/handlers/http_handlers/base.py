@@ -344,7 +344,9 @@ class HTTPRouteHandler(BaseRouteHandler):
                         f"Invalid key {key!r} in 'responses': string keys must be one of "
                         f"{', '.join(map(repr, _RESPONSE_STATUS_CODE_RANGES))}; use an integer for a single status code"
                     )
-        self.responses = responses
+        self.responses: dict[int | str, ResponseSpec] | None = (
+            dict(responses.items()) if responses is not None else None
+        )
         # memoized attributes, defaulted to Empty
         self._default_response_handler: Callable[[Any], Awaitable[ASGIApp]] | EmptyType = Empty
         self._response_type_handler: Callable[[Any], Awaitable[ASGIApp]] | EmptyType = Empty

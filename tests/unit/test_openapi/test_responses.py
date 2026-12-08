@@ -656,3 +656,15 @@ def test_file_response_media_type(content_media_type: Any, expected: Any, create
 
     response = create_factory(handler).create_success_response()
     assert next(iter(response.content.values())).schema.content_media_type == expected  # type: ignore[union-attr]
+
+
+def test_handler_responses_are_copied() -> None:
+    responses: dict[int | str, ResponseSpec] = {404: ResponseSpec(None)}
+
+    @get("/", responses=responses)
+    def handler() -> None:
+        return None
+
+    responses["5XX"] = ResponseSpec(None)
+
+    assert handler.responses == {404: ResponseSpec(None)}
