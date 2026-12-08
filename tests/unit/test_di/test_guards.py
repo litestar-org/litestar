@@ -17,7 +17,7 @@ from litestar.exceptions import (
     ValidationException,
     WebSocketDisconnect,
 )
-from litestar.handlers import BaseRouteHandler, HTTPRouteHandler, WebsocketRouteHandler
+from litestar.handlers import BaseRouteHandler
 from litestar.params import (
     FromHeader,
     FromQuery,
@@ -35,21 +35,32 @@ from litestar.types import Scope as ScopeType
 from litestar.utils.scope.state import ScopeState
 
 
-def test_guard_takes_request_parameter() -> None:
+def test_guard_request_parameter_is_passed_and_documented() -> None:
     received: list[str] = []
 
     @guard()
-    async def check(key: FromHeader[str]) -> None:
+    async def check(key: Annotated[str, HeaderParameter(name="X-API-Key", description="The key")]) -> None:
         received.append(key)
 
     @get("/", guards=[check])
     async def handler() -> str:
         return "ok"
 
-    with TestClient(Litestar([handler], openapi_config=None)) as client:
-        assert client.get("/", headers={"key": "secret"}).text == "ok"
+    app = Litestar([handler])
+    with TestClient(app) as client:
+        assert client.get("/", headers={"X-API-Key": "secret"}).text == "ok"
 
     assert received == ["secret"]
+    assert app.openapi_schema.to_schema()["paths"]["/"]["get"]["parameters"] == [
+        {
+            "name": "X-API-Key",
+            "in": "header",
+            "schema": {"type": "string", "description": "The key"},
+            "description": "The key",
+            "required": True,
+            "deprecated": False,
+        }
+    ]
 
 
 def test_guard_takes_connection_by_type() -> None:
@@ -104,9 +115,22 @@ async def test_decorated_guard_takes_dependencies_as_arguments() -> None:
     assert received == ["alice"]
 
 
-@pytest.mark.parametrize("url", [pytest.param("/?limit=notanint", id="invalid"), pytest.param("/", id="missing")])
-def test_guard_request_parameter_is_validated_before_guards_run(url: str) -> None:
+@pytest.mark.parametrize(
+    ("url", "reported_url", "message"),
+    [
+        pytest.param("/?limit=notanint", "/?limit=notanint", "Expected `int`, got `str`", id="invalid"),
+        pytest.param("/", "/", "Missing required query parameter", id="missing"),
+        pytest.param(
+            "/mounted/sub?limit=notanint", "/sub/?limit=notanint", "Expected `int`, got `str`", id="invalid in mount"
+        ),
+    ],
+)
+def test_guard_request_parameter_is_validated_before_guards_run(url: str, reported_url: str, message: str) -> None:
     calls: list[str] = []
+    causes: list[BaseException | None] = []
+
+    async def record_cause(exc: Exception, scope: Scope) -> None:
+        causes.append(exc.__cause__)
 
     async def first(connection: ASGIConnection, handler: BaseRouteHandler) -> None:
         calls.append("first")
@@ -119,35 +143,19 @@ def test_guard_request_parameter_is_validated_before_guards_run(url: str) -> Non
     async def handler() -> str:
         return "ok"
 
-    with TestClient(Litestar([handler], openapi_config=None)) as client:
+    @asgi("/mounted", is_mount=True, guards=[first, second])
+    async def mounted(scope: Scope, receive: Receive, send: Send) -> None: ...
+
+    with TestClient(Litestar([handler, mounted], after_exception=[record_cause], openapi_config=None)) as client:
         response = client.get(url)
 
     assert response.status_code == 401
     assert response.json() == {"status_code": 401, "detail": "Unauthorized"}
     assert calls == []
-
-
-def test_guard_request_parameter_error_is_caused_by_validation_error() -> None:
-    causes: list[BaseException | None] = []
-
-    async def record_cause(exc: Exception, scope: Scope) -> None:
-        causes.append(exc.__cause__)
-
-    @guard()
-    async def check(limit: FromQuery[int]) -> None:
-        return None
-
-    @get("/", guards=[check])
-    async def handler() -> str:
-        return "ok"
-
-    with TestClient(Litestar([handler], after_exception=[record_cause], openapi_config=None)) as client:
-        assert client.get("/?limit=notanint").status_code == 401
-
     [cause] = causes
     assert isinstance(cause, ValidationException)
-    assert cause.detail == "Validation failed for GET /?limit=notanint"
-    assert cause.extra == [{"message": "Expected `int`, got `str`", "key": "limit", "source": "query"}]
+    assert cause.detail == f"Validation failed for GET {reported_url}"
+    assert cause.extra == [{"message": message, "key": "limit", "source": "query"}]
 
 
 def test_invalid_request_parameter_of_guard_dependency_is_unauthorized() -> None:
@@ -155,19 +163,23 @@ def test_invalid_request_parameter_of_guard_dependency_is_unauthorized() -> None
         return token
 
     @guard()
-    async def check(user: NamedDependency[int]) -> None:
+    async def check(key: FromHeader[str], user: NamedDependency[int]) -> None:
         return None
 
     @get("/", guards=[check], dependencies={"user": provide_user})
-    async def handler(user: NamedDependency[int], token: FromHeader[int]) -> int:
+    async def handler(user: NamedDependency[int], token: FromHeader[int], offset: FromQuery[int]) -> int:
         return user
 
-    with TestClient(Litestar([handler], openapi_config=None)) as client:
-        assert client.get("/", headers={"token": "1"}).text == "1"
-        response = client.get("/", headers={"token": "one"})
+    app = Litestar([handler], openapi_config=None)
+    with TestClient(app) as client:
+        assert client.get("/?offset=0", headers={"key": "secret", "token": "1"}).text == "1"
+        response = client.get("/?offset=0", headers={"key": "secret", "token": "one"})
 
     assert response.status_code == 401
     assert response.json() == {"status_code": 401, "detail": "Unauthorized"}
+    setup = app.route_handler_method_map["/"]["GET"]._injection_setup
+    assert {definition.key for definition in setup.guard_request_parameters} == {"header:key", "header:token"}
+    assert {definition.key for definition in setup.handler_request_parameters} == {"query:offset"}
 
 
 def test_guard_raises_before_request_parameters_of_handler_are_validated() -> None:
@@ -471,65 +483,31 @@ def test_guards_named_alike_declaring_different_request_parameters() -> None:
     assert received == ["1", "2"]
 
 
-def test_guard_request_parameter_is_documented() -> None:
+@pytest.mark.parametrize(
+    ("marker", "parameters"),
+    [
+        pytest.param(
+            HeaderParameter(name="X-API-Key"),
+            [HeaderParameter(name="X-API-Key", annotation=str, min_length=8)],
+            id="sequence",
+        ),
+        pytest.param(
+            HeaderParameter(), {"key": HeaderParameter(name="X-API-Key", annotation=str, min_length=8)}, id="mapping"
+        ),
+    ],
+)
+def test_guard_parameter_binds_layer_parameter(marker: Any, parameters: Any) -> None:
     @guard()
-    async def check(key: Annotated[str, HeaderParameter(name="X-API-Key", description="The key")]) -> None:
+    async def check(key: Annotated[str, marker]) -> None:
         return None
 
     @get("/", guards=[check])
     async def handler() -> str:
         return "ok"
 
-    app = Litestar([handler])
-
-    assert app.openapi_schema.to_schema()["paths"]["/"]["get"]["parameters"] == [
-        {
-            "name": "X-API-Key",
-            "in": "header",
-            "schema": {"type": "string", "description": "The key"},
-            "description": "The key",
-            "required": True,
-            "deprecated": False,
-        }
-    ]
-
-
-def test_guard_parameter_binds_layer_parameter() -> None:
-    @guard()
-    async def check(key: Annotated[str, HeaderParameter(name="X-API-Key")]) -> None:
-        return None
-
-    @get("/", guards=[check])
-    async def handler() -> str:
-        return "ok"
-
-    app = Litestar(
-        [handler], parameters=[HeaderParameter(name="X-API-Key", annotation=str, min_length=8)], openapi_config=None
-    )
-    with TestClient(app) as client:
+    with TestClient(Litestar([handler], parameters=parameters, openapi_config=None)) as client:
         assert client.get("/", headers={"X-API-Key": "long-enough"}).text == "ok"
         assert client.get("/", headers={"X-API-Key": "short"}).status_code == 401
-
-
-def test_guard_parameter_binds_layer_parameter_given_in_mapping() -> None:
-    received: list[str] = []
-
-    @guard()
-    async def check(key: FromHeader[str]) -> None:
-        received.append(key)
-
-    @get("/", guards=[check])
-    async def handler() -> str:
-        return "ok"
-
-    app = Litestar(
-        [handler], parameters={"key": HeaderParameter(name="X-API-Key", annotation=str)}, openapi_config=None
-    )
-    with TestClient(app) as client:
-        assert client.get("/", headers={"X-API-Key": "secret"}).text == "ok"
-        assert client.get("/", headers={"key": "secret"}).status_code == 401
-
-    assert received == ["secret"]
 
 
 def test_guard_parameter_with_marker_of_its_own_replaces_layer_parameter() -> None:
@@ -653,24 +631,6 @@ def test_guard_deprecated_request_value_warns() -> None:
         Litestar([handler], openapi_config=None)
 
 
-def test_guard_request_parameter_keys_are_those_of_guards_and_their_providers() -> None:
-    async def provide_user(token: FromHeader[str]) -> str:
-        return token
-
-    @guard()
-    async def check(key: FromHeader[str], user: NamedDependency[str]) -> None:
-        return None
-
-    @get("/", guards=[check], dependencies={"user": provide_user})
-    async def handler(user: NamedDependency[str], offset: FromQuery[int]) -> str:
-        return user
-
-    setup = Litestar([handler], openapi_config=None).route_handler_method_map["/"]["GET"]._injection_setup
-
-    assert {definition.key for definition in setup.guard_request_parameters} == {"header:key", "header:token"}
-    assert {definition.key for definition in setup.handler_request_parameters} == {"query:offset"}
-
-
 def test_handlers_clear_handler_context_of_scope_state() -> None:
     # tests a performance optimisation: a handler context kept in the scope state is a reference cycle with
     # its connection
@@ -777,7 +737,8 @@ def test_websocket_invalid_guard_request_parameter_is_unauthorized() -> None:
         ws.receive_text()
 
 
-def test_asgi_handler_guard_takes_dependencies() -> None:
+@pytest.mark.parametrize("layer", ["app", "handler"])
+def test_asgi_handler_guard_takes_dependencies(layer: str) -> None:
     events: list[str] = []
 
     async def provide_user(token: FromHeader[str]) -> AsyncGenerator[str, None]:
@@ -793,13 +754,16 @@ def test_asgi_handler_guard_takes_dependencies() -> None:
         if user != "alice":
             raise NotAuthorizedException
 
-    @asgi("/mounted", is_mount=True, guards=[check])
+    dependencies = {"user": provide_user}
+
+    @asgi("/mounted", is_mount=True, guards=[check], dependencies=dependencies if layer == "handler" else None)
     async def mounted(scope: Scope, receive: Receive, send: Send) -> None:
         events.append("app")
         await send({"type": "http.response.start", "status": 200, "headers": []})
         await send({"type": "http.response.body", "body": b"mounted", "more_body": False})
 
-    with TestClient(Litestar([mounted], dependencies={"user": provide_user}, openapi_config=None)) as client:
+    app = Litestar([mounted], dependencies=dependencies if layer == "app" else None, openapi_config=None)
+    with TestClient(app) as client:
         assert client.get("/mounted/sub", headers={"token": "alice"}).text == "mounted"
         assert events == ["user", "guard alice ASGIRouteHandler", "cleanup", "app"]
 
@@ -813,48 +777,6 @@ def test_asgi_handler_guard_takes_dependencies() -> None:
     assert response.status_code == 401
     assert response.json() == {"status_code": 401, "detail": "Unauthorized"}
     assert events == []
-
-
-def test_asgi_handler_guard_takes_provider_value_of_handler() -> None:
-    received: list[str] = []
-
-    async def provide_user() -> str:
-        return "alice"
-
-    @guard()
-    async def check(user: NamedDependency[str]) -> None:
-        received.append(user)
-
-    @asgi("/mounted", is_mount=True, guards=[check], dependencies={"user": provide_user})
-    async def mounted(scope: Scope, receive: Receive, send: Send) -> None:
-        await send({"type": "http.response.start", "status": 200, "headers": []})
-        await send({"type": "http.response.body", "body": b"mounted", "more_body": False})
-
-    with TestClient(Litestar([mounted], openapi_config=None)) as client:
-        assert client.get("/mounted").text == "mounted"
-
-    assert received == ["alice"]
-
-
-def test_asgi_handler_guard_validation_error_names_path_inside_mount() -> None:
-    causes: list[BaseException | None] = []
-
-    async def record_cause(exc: Exception, scope: Scope) -> None:
-        causes.append(exc.__cause__)
-
-    @guard()
-    async def check(limit: FromQuery[int]) -> None:
-        return None
-
-    @asgi("/mounted", is_mount=True, guards=[check])
-    async def mounted(scope: Scope, receive: Receive, send: Send) -> None: ...
-
-    with TestClient(Litestar([mounted], after_exception=[record_cause], openapi_config=None)) as client:
-        assert client.get("/mounted/sub?limit=notanint").status_code == 401
-
-    [cause] = causes
-    assert isinstance(cause, ValidationException)
-    assert cause.detail == "Validation failed for GET /sub/?limit=notanint"
 
 
 def test_asgi_handler_registry_holds_no_provider_guards_do_not_reach() -> None:
@@ -871,9 +793,7 @@ def test_asgi_handler_registry_holds_no_provider_guards_do_not_reach() -> None:
         return engine
 
     @asgi("/mounted", is_mount=True)
-    async def mounted(scope: Scope, receive: Receive, send: Send) -> None:
-        await send({"type": "http.response.start", "status": 200, "headers": []})
-        await send({"type": "http.response.body", "body": b"mounted", "more_body": False})
+    async def mounted(scope: Scope, receive: Receive, send: Send) -> None: ...
 
     @get("/one")
     async def one(session: NamedDependency[str]) -> str:
