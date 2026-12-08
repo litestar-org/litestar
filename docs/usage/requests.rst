@@ -86,7 +86,9 @@ annotation with :data:`~litestar.params.URLEncodedBody`:
     ``URLEncodedBody[<type>]`` is a shorthand for
     ``Annotated[<type>, Body(media_type=RequestEncodingType.URL_ENCODED)]``. If you want
     to pass additional OpenAPI metadata or constraints, use the
-    :class:`~typing.Annotated` form
+    :class:`~typing.Annotated` form instead of the shorthand.
+    Combining both, as in ``Annotated[URLEncodedBody[<type>], Body(...)]``, raises an
+    :exc:`~litestar.exceptions.ImproperlyConfiguredException`.
 
 
 MultiPart Form Data
@@ -114,7 +116,9 @@ Content-Type header by specifying the data with :data:`~litestar.params.Multipar
     ``MultipartBody[<type>]`` is a shorthand for
     ``Annotated[<type>, Body(media_type=RequestEncodingType.MULTI_PART)]``. If you want
     to pass additional OpenAPI metadata or constraints, use the
-    :class:`~typing.Annotated` form
+    :class:`~typing.Annotated` form instead of the shorthand.
+    Combining both, as in ``Annotated[MultipartBody[<type>], Body(...)]``, raises an
+    :exc:`~litestar.exceptions.ImproperlyConfiguredException`.
 
 Text fields without a ``charset`` are decoded as UTF-8. A text field declaring a ``charset``
 is decoded with it if it is listed in the ``multipart_form_allowed_charsets`` parameter of
@@ -262,7 +266,9 @@ To receive `MessagePack <https://msgpack.org/>`_ data, annotate ``data`` with
     ``MsgPackBody[<type>]`` is a shorthand for
     ``Annotated[<type>, Body(media_type=RequestEncodingType.MESSAGEPACK)]``. If you want
     to pass additional OpenAPI metadata or constraints, use the
-    :class:`~typing.Annotated` form
+    :class:`~typing.Annotated` form instead of the shorthand.
+    Combining both, as in ``Annotated[MsgPackBody[<type>], Body(...)]``, raises an
+    :exc:`~litestar.exceptions.ImproperlyConfiguredException`.
 
 
 

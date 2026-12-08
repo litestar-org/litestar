@@ -5,19 +5,21 @@ from typing import Annotated, Any
 import annotated_types
 import pytest
 
-from litestar import Litestar, get
+from litestar import Litestar, get, post
 from litestar.di import NamedDependency
 from litestar.di.exceptions import DIRegistrationError
 from litestar.enums import ParamType
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.openapi.spec import Parameter as OpenAPIParameter
 from litestar.params import (
+    Body,
     CookieParameter,
     FromCookie,
     FromHeader,
     FromPath,
     FromQuery,
     HeaderParameter,
+    MultipartBody,
     PathParameter,
     QueryParameter,
 )
@@ -297,4 +299,13 @@ def test_unmarked_raises() -> None:
         return foo
 
     with pytest.raises(ImproperlyConfiguredException):
+        Litestar([handler])
+
+
+def test_shorthand_combined_with_declaration_raises() -> None:
+    @post("/")
+    async def handler(data: Annotated[MultipartBody[dict[str, Any]], Body(multipart_form_part_limit=1)]) -> None:
+        return None
+
+    with pytest.raises(ImproperlyConfiguredException, match=r"handler='handler'.*Multiple declarations.*'data'"):
         Litestar([handler])

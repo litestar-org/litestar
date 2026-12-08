@@ -25,7 +25,17 @@ try:
 except ImportError:
     TypeAliasType = TeTypeAliasType
 
-from litestar.params import KwargDefinition, ParameterKwarg
+from litestar.params import (
+    Body,
+    FromHeader,
+    FromQuery,
+    HeaderParameter,
+    JSONBody,
+    KwargDefinition,
+    MultipartBody,
+    ParameterKwarg,
+    QueryParameter,
+)
 from litestar.typing import FieldDefinition
 from tests.unit.test_utils.test_signature import T, _check_field_definition, field_definition_int, test_type_hints
 
@@ -177,6 +187,39 @@ def test_field_definition_with_annotated_kwarg_definition() -> None:
     kwarg_definition = KwargDefinition()
     fd = FieldDefinition.from_annotation(Annotated[str, kwarg_definition])
     assert fd.kwarg_definition is kwarg_definition
+
+
+@pytest.mark.parametrize(
+    "annotation",
+    [
+        Annotated[MultipartBody[dict[str, Any]], Body(multipart_form_part_limit=1)],
+        MultipartBody[Annotated[dict[str, Any], Body(title="foo")]],
+        MultipartBody[JSONBody[dict[str, Any]]],
+        JSONBody[MultipartBody[dict[str, Any]]],
+        JSONBody[Annotated[dict[str, Any], Body(title="foo")]],
+        Annotated[FromQuery[int], QueryParameter(gt=1)],
+        Annotated[FromQuery[int], QueryParameter()],
+        Annotated[FromHeader[str], HeaderParameter(name="x-foo")],
+        FromHeader[Annotated[int, QueryParameter(gt=1)]],
+        FromQuery[Annotated[int, QueryParameter(gt=1)]],
+        FromQuery[FromQuery[int]],
+        Annotated[int, QueryParameter(gt=1), QueryParameter(gt=1)],
+    ],
+)
+def test_field_definition_with_multiple_declarations_raises(annotation: Any) -> None:
+    with pytest.raises(ImproperlyConfiguredException, match="Multiple declarations for parameter 'foo'"):
+        FieldDefinition.from_annotation(annotation, name="foo")
+
+
+def test_field_definition_with_multiple_declarations_raises_without_name() -> None:
+    with pytest.raises(ImproperlyConfiguredException, match="Multiple declarations for an annotation"):
+        FieldDefinition.from_annotation(Annotated[FromQuery[int], QueryParameter(gt=1)])
+
+
+def test_field_definition_with_declaration_and_constraint() -> None:
+    annotation = Annotated[FromQuery[int], annotated_types.Gt(1)]
+
+    assert FieldDefinition.from_annotation(annotation, name="foo").kwarg_definition == QueryParameter(gt=1)
 
 
 def test_constraint_metadata_on_data_is_plain_kwarg_definition() -> None:

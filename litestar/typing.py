@@ -469,6 +469,14 @@ class FieldDefinition:
 
         if not kwargs.get("kwarg_definition"):
             if kwarg_definition := next((v for v in metadata if isinstance(v, KwargDefinition)), None):
+                if sum(isinstance(v, KwargDefinition) and isinstance(v, ParameterMarker) for v in metadata) > 1:
+                    name = kwargs.get("name")
+                    declaration = type(kwarg_definition).__name__.replace("BodyKwarg", "Body")
+                    raise ImproperlyConfiguredException(
+                        f"Multiple declarations for {f'parameter {name!r}' if name else 'an annotation'}: "
+                        "a parameter or request body can only be declared once per annotation. "
+                        f"Declare it once with all options, e.g. 'Annotated[<type>, {declaration}(...)]'"
+                    )
                 kwargs["kwarg_definition"] = kwarg_definition
 
                 metadata = tuple(v for v in metadata if not isinstance(v, KwargDefinition))
