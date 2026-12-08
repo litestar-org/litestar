@@ -88,6 +88,17 @@ async def test_expires(store: Store, frozen_datetime: Traveller) -> None:
     assert stored_value is None
 
 
+@pytest.mark.parametrize("store_fixture", ["memory_store", "file_store"])
+@pytest.mark.parametrize("expires_in", [0, timedelta(0)])
+async def test_expires_in_zero_expires_immediately(
+    request: FixtureRequest, store_fixture: str, expires_in: int | timedelta
+) -> None:
+    store = cast("Store", request.getfixturevalue(store_fixture))
+    await store.set("foo", b"bar", expires_in=expires_in)
+
+    assert await store.get("foo") is None
+
+
 @pytest.mark.flaky(reruns=5)
 @pytest.mark.parametrize("renew_for", [10, timedelta(seconds=10)])
 async def test_get_and_renew(store: Store, renew_for: int | timedelta, frozen_datetime: Traveller) -> None:
