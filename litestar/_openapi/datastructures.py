@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from typing import TYPE_CHECKING, _GenericAlias  # type: ignore[attr-defined]
+from typing import TYPE_CHECKING, Any, _GenericAlias  # type: ignore[attr-defined]
 
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.openapi.spec import Reference, Schema
@@ -275,6 +275,22 @@ class OpenAPIContext:
         self.init_plugins = init_plugins
         self.operation_ids: set[str] = set()
         self.schema_registry = SchemaRegistry()
+
+    def generate_components_schemas(self, *documents: Any) -> dict[str, Schema]:
+        """Generate the components/schemas section of the spec, including the library-generated schemas.
+
+        Args:
+            *documents: OpenAPI objects, or lists, tuples and dicts of them, holding references created with
+                this context; their references to library-generated schemas are pointed at the components in place.
+
+        Returns:
+            A dictionary of schemas.
+        """
+        self.schema_registry.library.resolve(self)
+        schemas = self.schema_registry.generate_components_schemas()
+        for document in documents:
+            self.schema_registry.library.point_references(document)
+        return schemas
 
     def add_operation_id(self, operation_id: str) -> None:
         """Add an operation ID to the context.

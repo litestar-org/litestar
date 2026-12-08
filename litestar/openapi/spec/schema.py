@@ -341,7 +341,7 @@ class Schema(BaseSchemaObject):
     "maximum".
     """
 
-    exclusive_maximum: float | None = None
+    exclusive_maximum: float | None = field(default=None, metadata={"alias": "exclusiveMaximum"})
     """The value of "exclusiveMaximum" MUST be a number, representing an exclusive upper limit for a numeric instance.
 
     If the instance is a number, then the instance is valid only if it has a value strictly less than (not equal to)

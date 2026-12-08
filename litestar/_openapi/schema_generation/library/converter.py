@@ -13,7 +13,7 @@ __all__ = ("json_schema_to_spec",)
 
 _RefResolver = Callable[[str], Schema | Reference]
 EMBED_PREFIX = "litestar-embed:"
-_ATTRIBUTES = {**Schema.field_aliases(), "exclusiveMaximum": "exclusive_maximum"}
+_ATTRIBUTES = Schema.field_aliases()
 _ANNOTATIONS = frozenset({"title", "description", "default", "examples", "deprecated", "read_only", "write_only"})
 
 _SUBSCHEMA_KEYS = frozenset(

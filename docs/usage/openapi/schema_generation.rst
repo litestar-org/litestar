@@ -326,8 +326,8 @@ ways:
 
   - ``AnyUrl`` has ``format: uri`` and ``minLength: 1``, and ``HttpUrl`` also
     ``maxLength: 2083``.
-  - ``IPvAnyAddress``, ``IPvAnyInterface`` and ``IPvAnyNetwork`` are strings with
-    ``format: ipvanyaddress``, ``ipvanyinterface`` and ``ipvanynetwork``.
+  - ``IPvAnyAddress``, ``IPvAnyInterface`` and ``IPvAnyNetwork`` are documented as an
+    ``anyOf`` of the ``ipv4`` / ``ipv6`` or ``ipv4-cidr`` / ``ipv6-cidr`` formats.
   - ``NameEmail`` has ``format: name-email``.
   - ``SecretStr`` and ``SecretBytes`` are ``writeOnly`` strings with ``format: password``.
   - ``ByteSize`` is a non-negative integer, or in request schemas also a size string such

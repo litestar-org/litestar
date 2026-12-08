@@ -119,10 +119,10 @@ class PydanticSchemaPlugin(OpenAPISchemaPlugin):
         Returns:
             An :class:`OpenAPI <litestar.openapi.spec.schema.Schema>` instance.
         """
-        from litestar.plugins.pydantic.plugins._json_schema import PYDANTIC_RESOLVER
-
         if is_pydantic_model_class(field_definition.annotation):
             _check_pydantic_version()
+            from litestar.plugins.pydantic.plugins._json_schema import PYDANTIC_RESOLVER
+
             return schema_creator.for_library(field_definition, PYDANTIC_RESOLVER)
         return _type_schema(field_definition.annotation, schema_creator.schema_mode)
 

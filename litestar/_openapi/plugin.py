@@ -92,10 +92,7 @@ class OpenAPIPlugin(InitPlugin, ReceiveRoutePlugin):
             path_items[path] = path_item
 
         openapi.paths = path_items
-        context.schema_registry.library.resolve(context)
-        schemas = context.schema_registry.generate_components_schemas()
-        context.schema_registry.library.point_references(openapi)
-        openapi.components.schemas = schemas
+        openapi.components.schemas = context.generate_components_schemas(openapi)
         return openapi
 
     def invalidate_schema_cache(self) -> None:

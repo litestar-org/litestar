@@ -1142,6 +1142,19 @@ def raise_bare_reference(monkeypatch: pytest.MonkeyPatch) -> None:
     fake_document([get_marker()])
 
 
+def test_context_generates_components_schemas_outside_an_application_document() -> None:
+    @dataclasses.dataclass
+    class Item:
+        value: int
+
+    context = OpenAPIContext(openapi_config=OpenAPIConfig(title="t", version="1"), plugins=openapi_schema_plugins)
+    creator = SchemaCreator.from_openapi_context(context, prefer_alias=False)
+    schemas = {"item": creator.for_field_definition(FieldDefinition.from_annotation(Item))}
+
+    assert list(context.generate_components_schemas(schemas)) == ["Item"]
+    assert schemas == {"item": Reference(ref="#/components/schemas/Item")}
+
+
 def raise_undocumentable(monkeypatch: pytest.MonkeyPatch) -> None:
     use(monkeypatch, canned({}, root=lambda request: "Missing"))
     fake_document([get_marker()])
