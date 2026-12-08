@@ -38,19 +38,18 @@ from litestar.di import NamedDependency, Provide
 from litestar.enums import ParamType
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.openapi.config import OpenAPIConfig
-from litestar.openapi.spec import ExternalDocumentation, OpenAPIType, Reference
+from litestar.openapi.spec import ExternalDocumentation, Info, OpenAPI, OpenAPIType, Operation, Reference, Server
 from litestar.openapi.spec.enums import OpenAPIFormat
 from litestar.openapi.spec.example import Example
 from litestar.openapi.spec.parameter import Parameter as OpenAPIParameter
 from litestar.openapi.spec.schema import Schema
-from litestar.pagination import ClassicPagination, CursorPagination, OffsetPagination
 from litestar.params import (
     Body,
     FromPath,
     FromQuery,
     HeaderParameter,
+    JSONBody,
     KwargDefinition,
-    Parameter,
     ParameterKwarg,
     PathParameter,
     QueryParameter,
@@ -109,12 +108,12 @@ def test_override_schema_component_key() -> None:
 
     @post("/")
     def handler(
-        data: Data,
-    ) -> Annotated[Data, Parameter(schema_component_key="not_data")]:
+        data: JSONBody[Data],
+    ) -> Annotated[Data, Body(schema_component_key="not_data")]:
         return Data()
 
     @get("/")
-    def handler_2() -> Annotated[Data, Parameter(schema_component_key="not_data")]:
+    def handler_2() -> Annotated[Data, Body(schema_component_key="not_data")]:
         return Data()
 
     app = Litestar([handler, handler_2])
@@ -154,12 +153,12 @@ def test_override_schema_component_key_raise_if_keys_are_not_unique() -> None:
 
     @post("/")
     def handler(
-        data: Data,
-    ) -> Annotated[Data, Parameter(schema_component_key="not_data")]:
+        data: JSONBody[Data],
+    ) -> Annotated[Data, Body(schema_component_key="not_data")]:
         return Data()
 
     @get("/")
-    def handler_2() -> Annotated[Data2, Parameter(schema_component_key="not_data")]:
+    def handler_2() -> Annotated[Data2, Body(schema_component_key="not_data")]:
         return Data2()
 
     with pytest.raises(ImproperlyConfiguredException, match="Schema component keys must be unique"):
@@ -171,7 +170,7 @@ def test_dependency_schema_generation() -> None:
         return query_param
 
     async def mid_level_dependency(
-        header_param: Annotated[str, HeaderParameter(name="header_param", required=False)],
+        header_param: Annotated[str, HeaderParameter(name="header_param", required=False)] = "",
     ) -> int:
         return 5
 
@@ -519,26 +518,6 @@ def test_schema_generation_with_generic_classes_constrained() -> None:
     )
 
 
-@pytest.mark.parametrize(
-    "annotation",
-    (
-        ClassicPagination[DataclassGeneric[int]],
-        OffsetPagination[DataclassGeneric[int]],
-        CursorPagination[int, DataclassGeneric[int]],
-    ),
-)
-def test_schema_generation_with_pagination(annotation: Any) -> None:
-    expected_foo_schema = Schema(type=OpenAPIType.INTEGER)
-    expected_optional_foo_schema = Schema(type=[OpenAPIType.INTEGER, OpenAPIType.NULL])
-
-    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(annotation).inner_types[-1]).properties
-
-    assert properties
-    assert properties["foo"] == expected_foo_schema
-    assert properties["annotated_foo"] == expected_foo_schema
-    assert properties["optional_foo"] == expected_optional_foo_schema
-
-
 def test_schema_generation_with_ellipsis() -> None:
     schema = get_schema_for_field_definition(FieldDefinition.from_annotation(tuple[int, ...]))
     assert isinstance(schema.items, Schema)
@@ -879,7 +858,7 @@ def test_enum_schema_respects_annotated_title_and_description() -> None:
         FieldDefinition.from_kwarg(
             name="color",
             annotation=Color,
-            kwarg_definition=Parameter(title="Custom Color", description="A custom color"),
+            kwarg_definition=QueryParameter(title="Custom Color", description="A custom color"),
         )
     )
 
@@ -900,7 +879,7 @@ def test_new_type_preserves_constraints() -> None:
     UserId = NewType("UserId", int)
 
     schema = get_schema_for_field_definition(
-        FieldDefinition.from_kwarg(name="user_id", annotation=UserId, kwarg_definition=Parameter(gt=0))
+        FieldDefinition.from_kwarg(name="user_id", annotation=UserId, kwarg_definition=QueryParameter(gt=0))
     )
 
     assert schema.exclusive_minimum == 0
@@ -1089,7 +1068,7 @@ def test_reference_result_keeps_kwarg_metadata() -> None:
         FieldDefinition.from_kwarg(
             name="person",
             annotation=DataclassPerson,
-            kwarg_definition=Parameter(title="A person", description="The person to greet"),
+            kwarg_definition=QueryParameter(title="A person", description="The person to greet"),
         )
     )
 
@@ -1113,7 +1092,7 @@ def test_reference_result_keeps_kwarg_metadata_on_subsequent_use() -> None:
     first = creator.for_field_definition(FieldDefinition.from_kwarg(name="a", annotation=DataclassPerson))
     second = creator.for_field_definition(
         FieldDefinition.from_kwarg(
-            name="b", annotation=DataclassPerson, kwarg_definition=Parameter(description="second use")
+            name="b", annotation=DataclassPerson, kwarg_definition=QueryParameter(description="second use")
         )
     )
 
@@ -1139,3 +1118,31 @@ def test_union_of_enums() -> None:
     assert len(schema.one_of) == 2
     components = creator.schema_registry.generate_components_schemas()
     assert {tuple(v.enum or ()) for v in components.values()} == {("red",), ("small",)}
+
+
+def test_openapi_spec_repr_omits_defaults() -> None:
+    assert repr(Operation()) == "Operation()"
+    assert repr(Schema(title="foo", items=Schema(max_length=3))) == "Schema(items=Schema(max_length=3), title='foo')"
+    assert repr(Schema(deprecated=False)) == "Schema(deprecated=False)"
+    assert repr(OpenAPI(info=Info(title="foo", version="1"))) == (
+        "OpenAPI(info=Info(title='foo', version='1'), servers=[Server(url='/')], components=Components(schemas={}))"
+    )
+    assert OpenAPI(info=Info(title="foo", version="1")).servers == [Server(url="/")]
+
+
+def test_openapi_spec_repr_of_recursive_schema() -> None:
+    schema = Schema(title="foo")
+    schema.items = schema
+
+    assert repr(schema) == "Schema(items=..., title='foo')"
+
+
+def test_openapi_spec_repr_keeps_inherited_custom_repr() -> None:
+    class Custom(Schema):
+        def __repr__(self) -> str:
+            return "custom"
+
+    class Child(Custom):
+        pass
+
+    assert repr(Child()) == "custom"
