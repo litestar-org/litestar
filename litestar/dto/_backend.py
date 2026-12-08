@@ -36,7 +36,7 @@ from litestar.dto.data_structures import DTOData, DTOFieldDefinition
 from litestar.dto.field import Mark
 from litestar.enums import RequestEncodingType
 from litestar.exceptions import ImproperlyConfiguredException
-from litestar.params import KwargDefinition
+from litestar.params import BodyKwarg, KwargDefinition
 from litestar.serialization import decode_json, decode_msgpack, default_deserializer
 from litestar.types import Empty
 from litestar.typing import FieldDefinition
@@ -342,14 +342,18 @@ class DTOBackend:
         Args:
             raw: bytes
             asgi_connection: The current ASGI Connection, if any.
-            media_type: The media type of ``raw``. Defaults to the content type of ``asgi_connection``, or to JSON.
+            media_type: The media type of ``raw``. Defaults to the content type of ``asgi_connection``, without a
+                connection to the media type of the body the backend was created for, or to JSON.
 
         Returns:
             The raw bytes parsed into transfer model type.
         """
         request_encoding = media_type or RequestEncodingType.JSON
+        kwarg_definition = self.field_definition.kwarg_definition
 
-        if (
+        if media_type is None and asgi_connection is None and isinstance(kwarg_definition, BodyKwarg):
+            request_encoding = kwarg_definition.media_type
+        elif (
             media_type is None
             and (content_type := getattr(asgi_connection, "content_type", None))
             and (connection_media_type := content_type[0])
@@ -424,7 +428,8 @@ class DTOBackend:
         Args:
             raw: bytes
             asgi_connection: The current ASGI Connection, if any.
-            media_type: The media type of ``raw``. Defaults to the content type of ``asgi_connection``, or to JSON.
+            media_type: The media type of ``raw``. Defaults to the content type of ``asgi_connection``, without a
+                connection to the media type of the body the backend was created for, or to JSON.
 
         Returns:
             Instance or collection of ``model_type`` instances.
