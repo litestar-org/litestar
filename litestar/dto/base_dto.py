@@ -58,6 +58,8 @@ class AbstractDTO(Generic[T]):
     """:func:`getattr` like callable to access attributes on the data source"""
 
     __schema_name__: ClassVar[None | str] = None
+    _decodes_with_backend: ClassVar[bool] = False
+    """Whether a DTO overriding :meth:`decode_bytes` or :meth:`decode_builtins` still decodes with its backend."""
     _is_anonymous: ClassVar[bool]
     """Set on the class a subscription creates, ``DataclassDTO[Model]``, which has no name of its own. Read it from
     the class's own ``__dict__``: a subclass declared with a class statement inherits the value but is named.

@@ -29,7 +29,7 @@ from litestar.exceptions import DTOFactoryException, InvalidAnnotationException,
 from litestar.openapi.spec.example import Example
 from litestar.openapi.spec.reference import Reference
 from litestar.openapi.spec.schema import Schema
-from litestar.params import JSONBody, KwargDefinition
+from litestar.params import JSONBody, KwargDefinition, MsgPackBody
 from litestar.plugins.pydantic import PydanticDTO
 from litestar.serialization import encode_json
 from litestar.testing import RequestFactory
@@ -1049,6 +1049,12 @@ def test_create_for_annotation() -> None:
 
     assert data_backend.populate_data_from_raw(RAW) == STRUCTURED
     assert to_builtins(return_backend.encode_data(STRUCTURED)) == DESTRUCTURED
+
+
+def test_create_for_annotation_decodes_with_the_media_type_of_the_body() -> None:
+    backend = DataclassDTO[DC].create_for_annotation(MsgPackBody[DC])
+
+    assert backend.populate_data_from_raw(msgspec.msgpack.encode(msgspec.json.decode(RAW))) == STRUCTURED
 
 
 def test_create_for_annotation_type_decoders() -> None:

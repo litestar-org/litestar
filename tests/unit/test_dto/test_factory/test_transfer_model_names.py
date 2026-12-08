@@ -506,6 +506,24 @@ def test_anonymous_dtos_over_one_model_with_different_configs_fail_at_startup() 
         Litestar([create, update])
 
 
+def test_subscripted_generic_dto_subclasses_are_named_after_their_class_and_model() -> None:
+    class WriteDTO(DataclassDTO[T], Generic[T]):
+        config = DTOConfig(exclude={"id"})
+
+    class PatchDTO(DataclassDTO[T], Generic[T]):
+        config = DTOConfig(exclude={"id"}, partial=True)
+
+    @post("/u", dto=WriteDTO[User], return_dto=None)
+    async def create(data: JSONBody[User]) -> None:
+        return None
+
+    @patch("/u", dto=PatchDTO[User], return_dto=None)
+    async def update(data: JSONBody[DTOData[User]]) -> None:
+        return None
+
+    assert component_names([create, update]) == ["PatchDTOUserRequestBody", "WriteDTOUserRequestBody"]
+
+
 def test_named_subclasses_of_anonymous_dtos_over_one_model_with_different_configs() -> None:
     class CreateUser(DataclassDTO[Annotated[User, DTOConfig(exclude={"id"})]]):
         pass
@@ -548,6 +566,17 @@ def test_backend_without_application_has_the_same_names_and_no_sharing() -> None
     assert first.transfer_model_type.__name__ == second.transfer_model_type.__name__
     assert first.transfer_model_type.__name__ == "UserDTOResponseBody"
     assert first.transfer_model_type is not second.transfer_model_type
+
+
+def test_parse_model_names_the_transfer_model_after_the_dto_by_default() -> None:
+    backend = UserDTO.create_for_field_definition(FieldDefinition.from_annotation(User), handler_id="h")
+
+    config = UserDTO.config
+    field_definitions = backend.parse_model(
+        User, exclude=config.exclude, include=config.include, rename_fields=config.rename_fields
+    )
+
+    assert field_definitions == backend.parsed_field_definitions
 
 
 def test_field_paths_get_distinct_names() -> None:

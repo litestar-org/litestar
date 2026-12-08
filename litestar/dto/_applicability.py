@@ -165,7 +165,9 @@ def _resolve_type_aliases(annotation: Any, namespace: dict[str, Any], expanding:
         module = getattr(annotation, "__forward_module__", None) or expanding[-1].__module__
         source = annotation.__forward_arg__ if isinstance(annotation, ForwardRef) else annotation
         try:
-            value = eval(source, {**namespace, **getattr(sys.modules.get(module), "__dict__", {})})  # noqa: S307
+            type_params = {param.__name__: param for param in expanding[-1].__type_params__}
+            module_namespace = getattr(sys.modules.get(module), "__dict__", {})
+            value = eval(source, {**namespace, **module_namespace, **type_params})  # noqa: S307
         except Exception as exc:
             raise _unresolvable_alias(expanding[-1], exc) from exc
         return _resolve_type_aliases(value, namespace, expanding)
@@ -289,13 +291,9 @@ def _union_members(field_definition: FieldDefinition) -> tuple[FieldDefinition, 
 def _match_wrapper(
     dto: "type[AbstractDTO[Any]]", field_definition: FieldDefinition
 ) -> tuple[FieldDefinition, FieldDefinition, str] | None:
-    if field_definition.is_union or not (wrapped := dto.resolve_generic_wrapper_type(field_definition)):
+    if field_definition.is_union:
         return None
-    model_field, transfer_field, wrapper_attribute_name = wrapped
-    attribute = dto.get_model_type_hints(field_definition.origin).get(wrapper_attribute_name)
-    if attribute is not None and attribute.is_optional and not transfer_field.is_optional:
-        transfer_field = FieldDefinition.from_annotation(Union[transfer_field.annotation, None])
-    return model_field, transfer_field, wrapper_attribute_name
+    return dto.resolve_generic_wrapper_type(field_definition)
 
 
 def _wrapper_rejection(dto: "type[AbstractDTO[Any]]", field_definition: FieldDefinition) -> str | None:

@@ -43,7 +43,7 @@ from litestar.exceptions import (
     ImproperlyConfiguredException,
     SerializationException,
 )
-from litestar.params import KwargDefinition
+from litestar.params import BodyKwarg, KwargDefinition
 from litestar.serialization import decode_json, decode_msgpack, default_deserializer
 from litestar.types import Empty
 from litestar.typing import FieldDefinition
@@ -297,13 +297,16 @@ class DTOBackend:
     def _decodes_with_annotation(self) -> bool:
         from litestar.dto.base_dto import AbstractDTO
 
+        dto_factory = self.dto_factory
         return (
-            self.dto_factory.decode_bytes is AbstractDTO.decode_bytes
-            and self.dto_factory.decode_builtins is AbstractDTO.decode_builtins
-            and all(
-                getattr(type(self), name) is getattr(DTOBackend, name)
-                for name in ("parse_raw", "parse_builtins", "populate_data_from_raw", "populate_data_from_builtins")
+            dto_factory._decodes_with_backend
+            or (
+                dto_factory.decode_bytes is AbstractDTO.decode_bytes
+                and dto_factory.decode_builtins is AbstractDTO.decode_builtins
             )
+        ) and all(
+            getattr(type(self), name) is getattr(DTOBackend, name)
+            for name in ("parse_raw", "parse_builtins", "populate_data_from_raw", "populate_data_from_builtins")
         )
 
     def _parse_root_model(self, name: str) -> tuple[TransferDTOFieldDefinition, ...]:
@@ -393,7 +396,11 @@ class DTOBackend:
         if self.dto_factory.__schema_name__:
             return self.dto_factory.__schema_name__
         if _is_anonymous(self.dto_factory):
-            return f"{_escape(self.model_type.__name__)}{self._direction_suffix}"
+            from litestar.dto.base_dto import AbstractDTO
+
+            subscripted = self.dto_factory.__bases__[0]
+            prefix = "" if AbstractDTO in subscripted.__bases__ else _escape(subscripted.__name__)
+            return f"{prefix}{_escape(self.model_type.__name__)}{self._direction_suffix}"
         name = _escape(self.dto_factory.__name__)
         if self.model_type != getattr(self.dto_factory, "model_type", self.model_type):
             name += _escape(self.model_type.__name__)
@@ -440,14 +447,18 @@ class DTOBackend:
         Args:
             raw: bytes
             asgi_connection: The current ASGI Connection, if any.
-            media_type: The media type of ``raw``. Defaults to the content type of ``asgi_connection``, or to JSON.
+            media_type: The media type of ``raw``. Defaults to the content type of ``asgi_connection``, without a
+                connection to the media type of the body the backend was created for, or to JSON.
 
         Returns:
             The raw bytes parsed into transfer model type.
         """
         request_encoding = media_type or RequestEncodingType.JSON
+        kwarg_definition = self.field_definition.kwarg_definition
 
-        if (
+        if media_type is None and asgi_connection is None and isinstance(kwarg_definition, BodyKwarg):
+            request_encoding = kwarg_definition.media_type
+        elif (
             media_type is None
             and (content_type := getattr(asgi_connection, "content_type", None))
             and (connection_media_type := content_type[0])
@@ -520,7 +531,8 @@ class DTOBackend:
         Args:
             raw: bytes
             asgi_connection: The current ASGI Connection, if any.
-            media_type: The media type of ``raw``. Defaults to the content type of ``asgi_connection``, or to JSON.
+            media_type: The media type of ``raw``. Defaults to the content type of ``asgi_connection``, without a
+                connection to the media type of the body the backend was created for, or to JSON.
 
         Returns:
             Instance or collection of ``model_type`` instances.
