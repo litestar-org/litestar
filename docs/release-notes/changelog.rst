@@ -8,6 +8,7 @@
 
     .. change:: Reject ``EmptyType`` and ``UnsetType`` in the type of a request parameter
         :type: bugfix
+        :pr: 5357
         :issue: 4247
 
         A request parameter or request body whose type is, or is a union containing,
