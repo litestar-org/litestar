@@ -729,6 +729,13 @@ make OpenAPI schema generation fail.</p>
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5163">https://github.com/litestar-org/litestar/pull/5163</a></span></p>
 </div>
 </dd>
+<dt>Remove the deprecated <code class="docutils literal notranslate"><span class="pre">ExperimentalFeatures.DTO_CODEGEN</span></code> flag<a class="headerlink reference internal" href="#3.0.0-remove the deprecated" id="3.0.0-remove the deprecated">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
+<p>The <code class="docutils literal notranslate"><span class="pre">DTO_CODEGEN</span></code> experimental feature flag has been removed. The DTO codegen
+backend has been enabled by default since <code class="docutils literal notranslate"><span class="pre">2.8.0</span></code>, so the flag was a no-op that
+only emitted a warning. Drop it from <code class="docutils literal notranslate"><span class="pre">Litestar(experimental_features=...)</span></code>.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5162">https://github.com/litestar-org/litestar/pull/5162</a></span></p>
+</div>
+</dd>
 <dt>Require “reserved kwargs” to be declared with their type<a class="headerlink reference internal" href="#3.0.0-require &quot;reserved kwargs&quot; to be declared with their type" id="3.0.0-require &quot;reserved kwargs&quot; to be declared with their type">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
 <p>Declaring the “reserved kwargs” <code class="docutils literal notranslate"><span class="pre">body</span></code>, <code class="docutils literal notranslate"><span class="pre">cookies</span></code>, <code class="docutils literal notranslate"><span class="pre">data</span></code>,
 <code class="docutils literal notranslate"><span class="pre">headers</span></code>, <code class="docutils literal notranslate"><span class="pre">query</span></code>, <code class="docutils literal notranslate"><span class="pre">request</span></code>, <code class="docutils literal notranslate"><span class="pre">scope</span></code> and <code class="docutils literal notranslate"><span class="pre">socket</span></code> without the type
