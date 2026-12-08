@@ -158,8 +158,9 @@ Three characteristics are unique to path parameters:
   :exc:`~litestar.exceptions.ImproperlyConfiguredException` when the application is
   created. Handlers for different HTTP methods can use a different name and type for
   the parameter, except for the ``path`` type, which has to be used by all handlers of
-  the route or by none. To accept several types, declare the widest one in the path
-  and convert the value in the handler
+  the route or by none; mixing it with another type raises the same exception. To
+  accept several types, declare the widest one in the path and convert the value in
+  the handler
 
 .. tip::
     You only need to declare the path :term:`parameter` in the function signature if the

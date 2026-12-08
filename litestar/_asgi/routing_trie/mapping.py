@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, NoReturn, cast
+from typing import TYPE_CHECKING, Literal, cast
 
 from litestar._asgi.routing_trie.types import (
     ASGIHandlerTuple,
@@ -123,42 +123,87 @@ def add_route_to_trie(
     return current_node
 
 
-def _raise_already_registered(
+def _get_registered_path(
     node: RouteTrieNode,
     route: HTTPRoute | WebSocketRoute | ASGIRoute,
     key: Method | Literal["websocket", "asgi"],
-    handler: RouteHandlerType,
-) -> NoReturn:
-    """Raise an exception for a handler registered on a node that already has a handler for the same key.
+) -> str:
+    """Return the path a handler was registered with on a node.
 
     Args:
-        node: The trie node being configured.
-        route: The route that is being added.
+        node: A trie node.
+        route: A route that resolves to the node.
         key: The HTTP method, or the connection type, the handler is registered for.
-        handler: The route handler that is being added.
 
-    Raises:
-        ImproperlyConfiguredException: Always
+    Returns:
+        The path of ``route``, with its path parameters replaced by those of the registered handler.
     """
     parameters = iter(node.path_parameters[key])
-    registered_path = "/" + "/".join(
+    return "/" + "/".join(
         component if isinstance(component, str) else f"{{{next(parameters, component).full}}}"
         for component in route.path_components
     )
 
-    if key == "websocket":
-        message = f"WebSocket handler already registered for path {registered_path!r}"
-    elif key == "asgi":
-        message = f"ASGI handler already registered for path {registered_path!r}"
-    else:
-        message = f"Handler already registered for path {registered_path!r} and http method {key}"
-    message += f": {node.asgi_handlers[key].handler}"
-    if registered_path != route.path:
-        message += (
-            f". The path {route.path!r} of {handler} is the same route, as the name and the type of a path "
-            "parameter are not used to select a route"
-        )
-    raise ImproperlyConfiguredException(message)
+
+def _validate_route_handlers(
+    node: RouteTrieNode,
+    route: HTTPRoute | WebSocketRoute | ASGIRoute,
+    route_handlers: dict[Method | Literal["websocket", "asgi"], RouteHandlerType],
+) -> None:
+    """Ensure the handlers of a route do not conflict with the handlers registered on a node.
+
+    Handlers for ``OPTIONS`` requests that were generated are removed from ``route_handlers`` if the node has a
+    handler for these requests.
+
+    Args:
+        node: The trie node being configured.
+        route: The route that is being added.
+        route_handlers: The handlers of the route, by HTTP method or connection type.
+
+    Raises:
+        ImproperlyConfiguredException: If a handler is already registered on the node for the same HTTP method or
+            connection type, or if a path parameter of type ``path`` is not used by all handlers of the node
+    """
+    from litestar.handlers.http_handlers._options import GeneratedOptionsRouteHandler
+
+    path_parameters = tuple(route.path_parameters.values())
+
+    for key, handler in tuple(route_handlers.items()):
+        if (registered := node.asgi_handlers.get(key)) is None:
+            continue
+        if isinstance(registered.handler, GeneratedOptionsRouteHandler):
+            continue
+        if isinstance(handler, GeneratedOptionsRouteHandler):
+            del route_handlers[key]
+            continue
+        if registered.handler is handler and node.path_parameters[key] == path_parameters:
+            continue
+
+        registered_path = _get_registered_path(node=node, route=route, key=key)
+        if key == "websocket":
+            message = f"WebSocket handler already registered for path {registered_path!r}"
+        elif key == "asgi":
+            message = f"ASGI handler already registered for path {registered_path!r}"
+        else:
+            message = f"Handler already registered for path {registered_path!r} and http method {key}"
+        message += f": {registered.handler}"
+        if registered_path != route.path:
+            message += (
+                f". The path {route.path!r} of {handler} is the same route, as the name and the type of a path "
+                "parameter are not used to select a route"
+            )
+        raise ImproperlyConfiguredException(message)
+
+    if not path_parameters or not isinstance(route.path_components[-1], PathParameterDefinition):
+        return
+
+    for key, registered_parameters in node.path_parameters.items():
+        if (registered_parameters[-1].type is Path) is not (path_parameters[-1].type is Path):
+            raise ImproperlyConfiguredException(
+                f"The path {route.path!r} is the same route as {_get_registered_path(node=node, route=route, key=key)!r} "
+                f"of {node.asgi_handlers[key].handler}, but only one of them uses a path parameter of type 'path'. "
+                "This type has to be used by all route handlers of a route or by none"
+            )
 
 
 def configure_node(
@@ -180,7 +225,6 @@ def configure_node(
     Returns:
         None
     """
-    from litestar.handlers.http_handlers._options import GeneratedOptionsRouteHandler
     from litestar.routes import HTTPRoute, WebSocketRoute
 
     route_handlers: dict[Method | Literal["websocket", "asgi"], RouteHandlerType] = {}
@@ -191,17 +235,10 @@ def configure_node(
     else:
         route_handlers["asgi"] = route.route_handler
 
-    path_parameters = tuple(route.path_parameters.values())
+    if not getattr(route_handlers.get("asgi"), "is_mount", False):
+        _validate_route_handlers(node=node, route=route, route_handlers=route_handlers)
 
-    for key, handler in tuple(route_handlers.items()):
-        if (registered := node.asgi_handlers.get(key)) is None:
-            continue
-        if isinstance(registered.handler, GeneratedOptionsRouteHandler) or getattr(handler, "is_mount", False):
-            continue
-        if isinstance(handler, GeneratedOptionsRouteHandler):
-            del route_handlers[key]
-        elif registered.handler is not handler or node.path_parameters.get(key) != path_parameters:
-            _raise_already_registered(node=node, route=route, key=key, handler=handler)
+    path_parameters = tuple(route.path_parameters.values())
 
     node.path_template = route.path_format
     if not node.path_parameters:

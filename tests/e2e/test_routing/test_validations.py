@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -10,8 +11,6 @@ from litestar.status_codes import HTTP_200_OK, HTTP_405_METHOD_NOT_ALLOWED
 from litestar.testing import TestClient, create_test_client
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from litestar.types import Method, Receive, Scope, Send
 
 
@@ -115,6 +114,44 @@ def test_paths_differing_in_path_parameters_only_with_different_methods() -> Non
 
         with client.websocket_connect("/1") as ws:
             assert ws.receive_json() == {"socket_id": 1}
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("other_type", ["int", "str"])
+def test_register_validation_path_type_not_used_by_all_handlers_of_route(reverse: bool, other_type: str) -> None:
+    @get(path="/files/{file_path:path}")
+    def get_handler() -> None:
+        pass
+
+    @post(path=f"/files/{{name:{other_type}}}")
+    def post_handler() -> None:
+        pass
+
+    @websocket(path=f"/files/{{name:{other_type}}}")
+    async def websocket_handler(socket: "WebSocket[Any, Any, Any]") -> None:
+        pass
+
+    for other_handler in (post_handler, websocket_handler):
+        route_handlers = [other_handler, get_handler] if reverse else [get_handler, other_handler]
+
+        with pytest.raises(
+            ImproperlyConfiguredException, match="only one of them uses a path parameter of type 'path'"
+        ):
+            Litestar(route_handlers=route_handlers)
+
+
+def test_path_type_used_by_all_handlers_of_route() -> None:
+    @get(path="/files/{file_path:path}")
+    def get_handler(file_path: FromPath[Path]) -> str:
+        return str(file_path)
+
+    @post(path="/files/{name:path}")
+    def post_handler(name: FromPath[Path]) -> str:
+        return str(name)
+
+    with create_test_client([get_handler, post_handler]) as client:
+        assert client.get("/files/a/b").text == "/a/b"
+        assert client.post("/files/a/b").text == "/a/b"
 
 
 def test_generated_options_handler_does_not_replace_options_handler() -> None:
