@@ -8,7 +8,7 @@
 
     .. change:: Dependency injection in guards
         :type: feature
-        :pr: TBD
+        :pr: 5361
 
         Add the :func:`~litestar.security.guards.guard` decorator, creating a
         :class:`~litestar.security.guards.ComposableGuard`. These can take part in
