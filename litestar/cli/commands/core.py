@@ -21,6 +21,7 @@ from rich.tree import Tree
 from litestar.app import DEFAULT_OPENAPI_CONFIG
 from litestar.cli._utils import (
     UVICORN_INSTALLED,
+    LitestarCLIException,
     LitestarEnv,
     console,
     create_ssl_files,
@@ -54,6 +55,46 @@ def _server_lifespan(app: Litestar) -> Iterator[None]:
             exit_stack.enter_context(manager)  # type: ignore[arg-type]
 
         yield
+
+
+_UVICORN_OPTIONS_IGNORED_FROM_ENV = frozenset(
+    {
+        "app",
+        "app_dir",
+        "host",
+        "port",
+        "reload",
+        "reload_dirs",
+        "reload_includes",
+        "reload_excludes",
+        "reload_delay",
+        "workers",
+    }
+)
+
+
+def _uvicorn_options_from_env() -> dict[str, Any]:
+    """Return the options uvicorn's own CLI reads from ``UVICORN_*`` environment variables,
+    except those ``litestar run`` always sets itself.
+    """
+    from click import BadParameter, Context
+    from uvicorn.main import main as uvicorn_command
+
+    ctx = Context(uvicorn_command, auto_envvar_prefix="UVICORN")
+    options: dict[str, Any] = {}
+    for param in uvicorn_command.params:
+        if param.name is None or not param.expose_value or param.name in _UVICORN_OPTIONS_IGNORED_FROM_ENV:
+            continue
+        try:
+            if (value := param.value_from_envvar(ctx)) is not None:
+                options[param.name] = param.type_cast_value(ctx, value)
+        except BadParameter as e:
+            raise LitestarCLIException(
+                f"Invalid value for environment variable 'UVICORN_{param.name.upper()}': {e.message}"
+            ) from e
+    if "headers" in options:
+        options["headers"] = [header.split(":", 1) for header in options["headers"]]
+    return options
 
 
 def _convert_uvicorn_args(args: dict[str, Any]) -> list[str]:
@@ -307,26 +348,33 @@ def run_command(
         else validate_ssl_file_paths(ssl_certfile, ssl_keyfile)
     )
 
+    run_in_process = workers == 1 and not reload
+    uvicorn_options_from_env = _uvicorn_options_from_env() if run_in_process else {}
+
     if not quiet_console and isatty():
         console.rule("[yellow]Starting server process", align="left")
         show_app_info(app)
     with _server_lifespan(app):
-        if workers == 1 and not reload:
+        if run_in_process:
             import uvicorn
 
             # A guard statement at the beginning of this function prevents uvicorn from being unbound
             # See "reportUnboundVariable in:
             # https://microsoft.github.io/pyright/#/configuration?id=type-check-diagnostics-settings
-            uvicorn.run(
-                app=env.app_path,
-                host=host,
-                port=port,
-                fd=fd,
-                uds=uds,
-                factory=env.is_app_factory,
-                ssl_certfile=certfile_path,
-                ssl_keyfile=keyfile_path,
-            )
+            uvicorn_options: dict[str, Any] = {
+                "app": env.app_path,
+                "host": host,
+                "port": port,
+                "fd": fd,
+                "uds": uds,
+                "factory": env.is_app_factory,
+                "ssl_certfile": certfile_path,
+                "ssl_keyfile": keyfile_path,
+            }
+            for name, value in uvicorn_options_from_env.items():
+                if not uvicorn_options.get(name):
+                    uvicorn_options[name] = value
+            uvicorn.run(**uvicorn_options)
         else:
             # invoke uvicorn in a subprocess to be able to use the --reload flag. see
             # https://github.com/litestar-org/litestar/issues/1191 and https://github.com/encode/uvicorn/issues/1045

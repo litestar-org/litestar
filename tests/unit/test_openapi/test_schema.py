@@ -40,7 +40,7 @@ from litestar.dto import DataclassDTO, DTOConfig
 from litestar.enums import ParamType
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.openapi.config import OpenAPIConfig
-from litestar.openapi.spec import ExternalDocumentation, OpenAPIType, Reference
+from litestar.openapi.spec import ExternalDocumentation, Info, OpenAPI, OpenAPIType, Operation, Reference, Server
 from litestar.openapi.spec.enums import OpenAPIFormat
 from litestar.openapi.spec.example import Example
 from litestar.openapi.spec.parameter import Parameter as OpenAPIParameter
@@ -1218,3 +1218,31 @@ def test_schema_dynamic_ref_and_anchor() -> None:
     schema = Schema(dynamic_anchor="node", properties={"child": Schema(dynamic_ref="#node")})
 
     assert schema.to_schema() == {"$dynamicAnchor": "node", "properties": {"child": {"$dynamicRef": "#node"}}}
+
+
+def test_openapi_spec_repr_omits_defaults() -> None:
+    assert repr(Operation()) == "Operation()"
+    assert repr(Schema(title="foo", items=Schema(max_length=3))) == "Schema(items=Schema(max_length=3), title='foo')"
+    assert repr(Schema(deprecated=False)) == "Schema(deprecated=False)"
+    assert repr(OpenAPI(info=Info(title="foo", version="1"))) == (
+        "OpenAPI(info=Info(title='foo', version='1'), servers=[Server(url='/')], components=Components(schemas={}))"
+    )
+    assert OpenAPI(info=Info(title="foo", version="1")).servers == [Server(url="/")]
+
+
+def test_openapi_spec_repr_of_recursive_schema() -> None:
+    schema = Schema(title="foo")
+    schema.items = schema
+
+    assert repr(schema) == "Schema(items=..., title='foo')"
+
+
+def test_openapi_spec_repr_keeps_inherited_custom_repr() -> None:
+    class Custom(Schema):
+        def __repr__(self) -> str:
+            return "custom"
+
+    class Child(Custom):
+        pass
+
+    assert repr(Child()) == "custom"

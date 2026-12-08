@@ -48,10 +48,11 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         ws_handler_send_history: int = 0,
         ws_handler_base_path: str = "/",
         ws_send_mode: WebSocketMode = "text",
-        subscriber_max_backlog: int | None = None,
+        subscriber_max_backlog: int | None = 1000,
         subscriber_backlog_strategy: BacklogStrategy = "backoff",
         subscriber_class: type[Subscriber] = Subscriber,
         type_encoders: TypeEncodersMap | None = None,
+        backend_retry_delay: float = 1.0,
     ) -> None:
         """Plugin to handle broadcasting to WebSockets with support for channels.
 
@@ -72,12 +73,15 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
             ws_send_mode: Send mode to use for sending data through a :class:`WebSocket <.connection.WebSocket>`.
                 This will be used when sending within generated route handlers or :meth:`Subscriber.run_in_background`
             subscriber_max_backlog: Maximum amount of unsent messages to be held in memory for a given subscriber. If
-                that limit is reached, new messages will be treated accordingly to ``backlog_strategy``
-            subscriber_backlog_strategy: Define the behaviour if ``max_backlog`` is reached for a subscriber. `
-                `backoff`` will result in new messages being dropped until older ones have been processed. ``dropleft``
-                will drop older messages in favour of new ones.
+                that limit is reached, new messages will be treated accordingly to ``subscriber_backlog_strategy``.
+                ``None`` or ``0`` removes the limit
+            subscriber_backlog_strategy: Define the behaviour if ``subscriber_max_backlog`` is reached for a
+                subscriber. ``backoff`` will result in new messages being dropped until older ones have been
+                processed. ``dropleft`` will drop older messages in favour of new ones.
             subscriber_class: A :class:`Subscriber` subclass to return from :meth:`subscribe`
             type_encoders: An additional mapping of type encoders used to encode data before sending
+            backend_retry_delay: Seconds to wait before streaming events from the backend again after it raised an
+                error
 
         """
         self._backend = backend
@@ -104,6 +108,7 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         self._max_backlog = subscriber_max_backlog
         self._backlog_strategy: BacklogStrategy = subscriber_backlog_strategy
         self._subscriber_class = subscriber_class
+        self._backend_retry_delay = backend_retry_delay
 
         self._channels: dict[str, set[Subscriber]] = {channel: set() for channel in channels or []}
 
@@ -285,6 +290,9 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         if isinstance(channels, str):
             channels = [channels]
 
+        if self._max_backlog:
+            limit = min(limit, self._max_backlog) if limit else self._max_backlog
+
         for channel in channels:
             history = await self._backend.get_history(channel, limit)
             for entry in history:
@@ -329,15 +337,38 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
                 self._pub_queue.task_done()
 
     async def _sub_worker(self) -> None:
+        yield_every = self._max_backlog
+        events_since_yield = 0
         async for channel, payload in self._backend.stream_events():
             for subscriber in self._channels.get(channel, []):
                 subscriber.put_nowait(payload)
+            if yield_every:
+                events_since_yield += 1
+                if events_since_yield >= yield_every:
+                    events_since_yield = 0
+                    await asyncio.sleep(0)
+
+    async def _run_sub_worker(self) -> None:
+        """Run :meth:`_sub_worker`, starting it again after ``backend_retry_delay`` seconds whenever it raises."""
+        last_error: str | None = None
+        while True:
+            try:
+                await self._sub_worker()
+            except Exception as exc:
+                if repr(exc) == last_error:
+                    logger.warning("Error while receiving events from the channels backend: %r", exc)
+                else:
+                    logger.exception("Error while receiving events from the channels backend")
+                last_error = repr(exc)
+            else:
+                return
+            await asyncio.sleep(self._backend_retry_delay)
 
     async def _on_startup(self) -> None:
         await self._backend.on_startup()
         self._pub_queue = Queue()
         self._pub_task = create_task(self._pub_worker())
-        self._sub_task = create_task(self._sub_worker())
+        self._sub_task = create_task(self._run_sub_worker())
         if self._channels:
             await self._backend.subscribe(list(self._channels))
 
