@@ -6,6 +6,34 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Remove duplicated JWT token validation
+      :type: bugfix
+      :pr: 5044
+      :breaking:
+
+      ``Token.__post_init__`` checked ``exp`` and ``iat`` a second time, after PyJWT
+      had already checked them while decoding.
+
+      Incoming tokens are now checked only by PyJWT. The checks that a new token is not
+      already expired, and was not issued in the future, moved to ``Token.validate_issued_claims``,
+      which is called by ``Token.encode``.
+
+      ``Token(sub=..., exp=<in the past>)`` no longer raises an error when it is created - it
+      raises from ``encode()`` instead. The same is true of ``Token(sub=..., iat=<in the future>)``.
+      Token subclasses that override ``__post_init__`` to issue such tokens must now override
+      ``validate_issued_claims``.
+
+      If you override ``Token.decode_payload``, your override is now responsible for the ``exp``,
+      ``iat`` and ``nbf`` claims. Before, ``__post_init__`` caught an expired token even if the
+      override did not.
+
+    .. change:: Fix the ``verify_expiry`` parameter of the JWT security backends
+      :type: bugfix
+      :pr: 5044
+
+      With ``verify_expiry=False``, an expired token was still rejected, because
+      ``Token.__post_init__`` checked ``exp`` a second time after decoding.
+
     .. change:: Keep the definition order of the route handlers of a ``Controller``
         :type: bugfix
         :breaking:
