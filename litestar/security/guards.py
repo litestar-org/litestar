@@ -88,7 +88,7 @@ def guard(*, sync_to_thread: bool | None = None) -> Callable[[Callable[P, Awaita
         sync_to_thread: Whether a synchronous callable runs in a worker thread; see :class:`ComposableGuard`
     """
 
-    def decorator(fn: Callable[..., Awaitable[None] | None]) -> ComposableGuard:
+    def decorator(fn: Callable[P, Awaitable[None] | None]) -> ComposableGuard[P]:
         return ComposableGuard(fn, sync_to_thread=sync_to_thread)
 
     return decorator
