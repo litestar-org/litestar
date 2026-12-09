@@ -6,6 +6,31 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Raise an exception for route handlers whose paths differ only in their path parameters
+        :type: bugfix
+        :breaking:
+        :pr: 5356
+        :issue: 3622
+
+        Route handlers for the same HTTP method whose paths differ only in the name or
+        the type of a path parameter, such as ``/{id:int}`` and ``/{id:str}``, are the
+        same route. Previously, the handler registered last silently replaced the other
+        one, including its guards. This now raises an
+        :exc:`~litestar.exceptions.ImproperlyConfiguredException` when the application is
+        created, as identical paths already do. The same applies to two WebSocket
+        handlers, or two ASGI handlers that are not mounts, registered for one path, and
+        to :meth:`Litestar.register() <litestar.app.Litestar.register>`.
+
+        An exception is also raised if handlers for different HTTP methods share such a
+        route and only some of them use a path parameter of type ``path``, in which case
+        the other handlers could not be reached.
+
+        This includes a handler such as ``@get("/{slug:str}")`` next to
+        ``create_static_files_router(path="/")``, or next to the OpenAPI routes if they
+        are served from the same path: register one of them under a different path. To
+        accept several types in one position, declare a single handler with the widest
+        type and convert the value in the handler.
+
     .. change:: Keep the definition order of the route handlers of a ``Controller``
         :type: bugfix
         :breaking:
