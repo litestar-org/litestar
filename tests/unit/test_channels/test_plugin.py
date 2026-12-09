@@ -518,5 +518,13 @@ async def test_shutdown_when_first_cancel_is_swallowed() -> None:
             await backend.streaming.wait()
 
     # not wait_for: cancelling run() on timeout would hide a hanging shutdown
-    done, _ = await asyncio.wait({asyncio.ensure_future(run())}, timeout=5)
-    assert done, "shutdown did not finish"
+    task = asyncio.create_task(run())
+    _, pending = await asyncio.wait({task}, timeout=5)
+    if pending:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        pytest.fail("shutdown did not finish")
+    task.result()
