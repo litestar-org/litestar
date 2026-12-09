@@ -482,9 +482,10 @@ async def test_startup_shutdown_cycle(memory_backend: MemoryChannelsBackend) -> 
 
 
 async def test_failed_publish_does_not_block_shutdown(
-    memory_backend: MemoryChannelsBackend, caplog: pytest.LogCaptureFixture
+    memory_backend: MemoryChannelsBackend, mocker: MockerFixture
 ) -> None:
     memory_backend.publish = AsyncMock(side_effect=RuntimeError("boom"))  # type: ignore[method-assign]
+    logger = mocker.patch("litestar.channels.plugin.logger")
 
     async def run() -> None:
         async with ChannelsPlugin(backend=memory_backend, channels=["foo"]) as plugin:
@@ -492,7 +493,7 @@ async def test_failed_publish_does_not_block_shutdown(
 
     await asyncio.wait_for(run(), timeout=5)
 
-    assert "Failed to publish to channels" in caplog.text
+    logger.exception.assert_called_once()
 
 
 async def test_shutdown_when_first_cancel_is_swallowed() -> None:
