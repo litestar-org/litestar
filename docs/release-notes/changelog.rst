@@ -6,6 +6,38 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Fix ASGI apps mounted at ``/`` shadowing route handlers with path parameters
+        :type: bugfix
+        :breaking:
+        :pr: 5359
+        :issue: 3535
+
+        Fix a request for a route handler with path parameters, such as
+        ``/users/{user_id:int}``, being passed to an ASGI app mounted at ``/`` instead
+        of the route handler. Route handlers registered below a mount path now always
+        take precedence over the mounted application, which receives the requests for
+        paths that are not registered for a route handler.
+
+        This changes the handling of some requests below a mount path:
+
+        - The app mounted at ``/`` receives ``scope["path"]`` with its leading slash,
+          ``/users/`` instead of ``users/``
+        - A request for the path of a route handler registered below a mount at ``/``
+          is no longer passed to the mounted application if it cannot be handled: it
+          receives a ``404 - Not Found`` response if the value of a path parameter is
+          not of the declared type, and a ``405 - Method Not Allowed`` response if
+          there is no handler for its method. A WebSocket connection to the path of
+          an HTTP route handler is rejected. This also applies to route handlers with
+          a path parameter directly below any other mount path, which could not be
+          reached before
+        - A request for a path that only starts like the path of a route handler, such
+          as ``/admin/users/1/unknown`` if ``/admin/users/{user_id:int}`` is registered
+          below a mount at ``/admin``, is passed to the mounted application instead of
+          receiving a ``404 - Not Found`` response
+
+        Also fix an ASGI route handler with path parameters, such as
+        ``@asgi("/files/{name:str}")``, responding with a ``500`` to HTTP requests.
+
     .. change:: Keep the definition order of the route handlers of a ``Controller``
         :type: bugfix
         :breaking:
