@@ -6,6 +6,20 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Dependency injection in guards
+        :type: feature
+        :pr: 5361
+
+        Add the :func:`~litestar.security.guards.guard` decorator, creating a
+        :class:`~litestar.security.guards.ComposableGuard`. These can take part in
+        dependency injection and declare request parameters.
+
+        Add a ``dependencies`` parameter to :func:`~litestar.handlers.asgi`, so it can
+        declare dependencies for its guards.
+
+        "Plain guards" (i.e. ones that aren't instances of
+        :class:`~litestar.security.guards.ComposableGuard`) keep working unchanged.
+
     .. change:: Keep the definition order of the route handlers of a ``Controller``
         :type: bugfix
         :breaking:

@@ -114,7 +114,8 @@ class ASGIRouter:
             scope["route_handler"] = route_handler
             scope["path_template"] = path_template
 
-        if is_asgi_route:
+        if is_asgi_route and not route_handler._injection_setup.takes_dependencies:
+            # nothing is resolved in a context: none of the handler's callables takes dependencies
             await asgi_app(scope, receive, send)
             return
 

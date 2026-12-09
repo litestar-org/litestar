@@ -15,7 +15,7 @@ from litestar._openapi.plugin import OpenAPIPlugin
 from litestar.connection import ASGIConnection
 from litestar.datastructures import CacheControlHeader, Cookie, ETag, ResponseHeader
 from litestar.di import NamedDependency
-from litestar.di._route_handler import HandlerInjectionSetup, create_handler_injection_setup
+from litestar.di._route_handler import HandlerInjectionSetup, HandlerInjectionTargets
 from litestar.dto import DataclassDTO
 from litestar.dto._backend import DTOBackend
 from litestar.exceptions import NotFoundException, ValidationException
@@ -251,11 +251,15 @@ def test_handler_injection_setup_create(benchmark: BenchmarkFixture) -> None:
 
     app = Litestar(route_handlers=[fn], openapi_config=None)
     route_handler = app.routes[0].route_handlers[0]  # type: ignore[union-attr]
-    setup = benchmark(
-        lambda: create_handler_injection_setup(
-            route_handler, app, connection_class=route_handler.request_class, accepts_body=False
+
+    def create_setup() -> HandlerInjectionSetup:
+        injection_targets = HandlerInjectionTargets(route_handler)
+        injection_targets.instrument_function()
+        return injection_targets.create_injection_setup(
+            app, connection_class=route_handler.request_class, accepts_body=False
         )
-    )
+
+    setup = benchmark(create_setup)
     assert isinstance(setup, HandlerInjectionSetup)
     assert len(setup.request_parameter_definitions) == 8
 

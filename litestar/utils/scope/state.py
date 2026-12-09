@@ -40,6 +40,7 @@ class ScopeState:
         "exception_hooks_called_for",
         "flash_messages",
         "form",
+        "handler_dependency_context",
         "headers",
         "is_cached",
         "json",
@@ -66,6 +67,7 @@ class ScopeState:
         self.exception_hooks_called_for = Empty
         self.form = Empty
         self.flash_messages = []
+        self.handler_dependency_context = Empty
         self.headers = Empty
         self.is_cached = Empty
         self.json = Empty
@@ -90,6 +92,7 @@ class ScopeState:
     exception_hooks_called_for: Exception | EmptyType
     form: dict[str, str | list[str] | UploadFile] | EmptyType
     flash_messages: list[dict[str, str]]
+    handler_dependency_context: DIContext | EmptyType
     headers: Headers | EmptyType
     is_cached: bool | EmptyType
     json: Any | EmptyType

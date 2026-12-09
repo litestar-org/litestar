@@ -527,7 +527,7 @@ class Litestar(Router):
 
         if config.di_check_graph_divergence:
             check_divergence(
-                (h._injection_setup.registry for h in all_handlers if hasattr(h, "_injection_setup")),
+                (h._injection_setup.registry for h in all_handlers),
                 raise_on_divergence=config.di_check_graph_divergence == "raise",
                 ignore=config.di_check_graph_divergence_ignore,
             )

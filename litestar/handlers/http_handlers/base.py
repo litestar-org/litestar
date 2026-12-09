@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, AnyStr, TypedDict, cast
 from msgspec.msgpack import decode as _decode_msgpack_plain
 
 from litestar._layers.utils import narrow_response_cookies, narrow_response_headers
-from litestar._request_parameters.validation import create_request_param_validaton_fn
 from litestar.connection import Request
 from litestar.datastructures import CacheControlHeader, ETag, FormMultiDict, Header
 from litestar.datastructures.response_header import ResponseHeader
@@ -67,6 +66,8 @@ if TYPE_CHECKING:
     from litestar.background_tasks import BackgroundTask, BackgroundTasks
     from litestar.config.response_cache import CACHE_FOREVER
     from litestar.datastructures.cookie import Cookie
+    from litestar.di import DependencyKey, DIContext, InjectionTarget
+    from litestar.di._route_handler import HandlerInjectionTargets
     from litestar.dto import AbstractDTO
     from litestar.openapi.datastructures import ResponseSpec
     from litestar.openapi.spec import SecurityRequirement
@@ -92,6 +93,8 @@ class ResponseHandlerMap(TypedDict):
 class HTTPRouteHandler(BaseRouteHandler):
     __slots__ = (
         "_default_response_handler",
+        "_fn_injection_target",
+        "_fn_seed_parameters",
         "_include_in_schema",
         "_request_class",
         "_request_max_body_size",
@@ -126,6 +129,15 @@ class HTTPRouteHandler(BaseRouteHandler):
         "summary",
         "tags",
     )
+
+    _fn_injection_target: InjectionTarget
+    """The handler's function as an injection target. Set on registration"""
+
+    _fn_seed_parameters: tuple[tuple[str, DependencyKey], ...]
+    """The parameters of the handler's function that take a seed of the handler context,
+    the request or a request parameter, each as its name and the seed's key. Set in
+    on_registration
+    """
 
     def __init__(
         self,
@@ -531,13 +543,20 @@ class HTTPRouteHandler(BaseRouteHandler):
     def request_max_body_size(self) -> int | None:
         return value_or_default(self._request_max_body_size, None)  # pyright: ignore[reportReturnType]
 
-    def on_registration(self, route: BaseRoute, app: Litestar) -> None:
-        from litestar.di._route_handler import create_handler_injection_setup
+    def _instrument_callables(self, injection_targets: HandlerInjectionTargets) -> None:
+        super()._instrument_callables(injection_targets)
+        self._fn_injection_target = injection_targets.instrument_function()
 
-        self._injection_setup = create_handler_injection_setup(
-            self, app, connection_class=self.request_class, accepts_body="GET" not in self.http_methods
+    def on_registration(self, route: BaseRoute, app: Litestar) -> None:
+        from litestar.di._route_handler import HandlerInjectionTargets
+
+        injection_targets = HandlerInjectionTargets(self)
+        self._instrument_callables(injection_targets)
+        self._injection_setup = setup = injection_targets.create_injection_setup(
+            app, connection_class=self.request_class, accepts_body="GET" not in self.http_methods
         )
-        definitions = self._injection_setup.request_parameter_definitions
+        self._fn_seed_parameters = setup.seed_parameters(self._fn_injection_target)
+        definitions = setup.request_parameter_definitions
         # there is at most one definition of the request body, since declarations of it,
         # by the handler and its dependencies are merged into one
         for definition in definitions.values():
@@ -547,12 +566,11 @@ class HTTPRouteHandler(BaseRouteHandler):
 
         super().on_registration(route=route, app=app)
 
-        self._validate_request_parameters = (
-            create_request_param_validaton_fn(
-                definitions.values(), data_dto=self.data_dto, type_decoders=self.type_decoders
-            )
-            if definitions
-            else None
+        self._validate_guard_request_parameters = self._create_guard_request_parameter_validation(
+            setup.guard_request_parameters
+        )
+        self._validate_request_parameters = self._create_request_parameter_validation(
+            setup.handler_request_parameters, self.data_dto
         )
 
         if type(self).resolve_before_request is not HTTPRouteHandler.resolve_before_request:
@@ -674,30 +692,45 @@ class HTTPRouteHandler(BaseRouteHandler):
                 None
         """
 
+        setup = self._injection_setup
         try:
-            if self.guards:
-                await self.authorize_connection(connection=connection)
-
-            response = await self._call_handler_function(request=connection)
+            # the seeds of the handler context. the validated request parameters
+            # the guards and their dependencies declare, and the connection
+            validate = self._validate_guard_request_parameters
+            seeds: dict[Any, Any] = await validate(connection) if validate else {}
+            for key in setup.connection_seed_keys:
+                seeds[key] = connection
+            if setup.fn_has_dependencies_to_resolve or setup.guards_take_dependencies:
+                async with self._create_di_handler_context(connection, seeds) as handler_context:
+                    response = await self._call_handler_function(connection, seeds, handler_context)
+            else:
+                # nothing to resolve
+                response = await self._call_handler_function(connection, seeds, None)
 
             await response(connection.scope, connection.receive, connection.send)
 
             if after_response_handler := self.after_response:
                 await after_response_handler(connection)
         finally:
-            if (form_data := ScopeState.from_scope(connection.scope).form) is not Empty:
+            scope_state = ScopeState.from_scope(connection.scope)
+            # the handler context holds the connection, which holds the scope state,
+            # forming a reference cycle. clearing this explicitly is a bit faster
+            scope_state.handler_dependency_context = Empty
+            if (form_data := scope_state.form) is not Empty:
                 await FormMultiDict.from_form_data(form_data).close()
 
     async def _call_handler_function(
-        self,
-        request: Request,
+        self, request: Request, seeds: dict[Any, Any], handler_context: DIContext | None
     ) -> ASGIApp:
-        """Call the before request handlers, retrieve any data required for the route handler, then return the cached
-        response if there is one, or call the route handler's ``to_response`` method.
+        """Run the guards, call the before request handlers, retrieve any data required for the route handler, then
+        return the cached response if there is one, or call the route handler's ``to_response`` method.
 
         This is wrapped in a try except block - and if an exception is raised,
-        it tries to pass it to an appropriate exception handler - if defined.
+        it tries to pass it to an appropriate exception handler - if defined
         """
+        if self.guards:
+            await self.authorize_connection(connection=request)
+
         response_data: Any = None
 
         if before_request_handler := self._resolved_before_request:
@@ -706,31 +739,23 @@ class HTTPRouteHandler(BaseRouteHandler):
         if response_data:
             return await self.to_response(data=response_data, request=request)
 
-        setup = self._injection_setup
-        # the seeds of the handler context, by key: the validated request parameters of the handler, its
-        # dependencies and its layers, and the request
-        validate = self._validate_request_parameters
-        seeds: dict[Any, Any] = await validate(request) if validate else {}
-        for key in setup.connection_seed_keys:
-            seeds[key] = request
-        kwargs = {name: seeds[key] for name, key in setup.fn_seed_parameters}
-        if not setup.fn_has_dependencies_to_resolve:
-            # nothing is resolved in a handler context: the function takes seeds only
-            if self.cache:
-                if cached_response := await self._get_cached_response(request=request):
-                    return cached_response
-                ScopeState.from_scope(request.scope).do_cache = True
-            response_data = self.fn(**kwargs) if self.has_sync_callable else await self.fn(**kwargs)
-            return await self.to_response(data=response_data, request=request)
-
-        async with self._create_di_handler_context(request, seeds) as handler_context:
-            kwargs.update(await handler_context.solve_arguments(setup.target, supplied=kwargs.keys()))
-            if self.cache:
-                if cached_response := await self._get_cached_response(request=request):
-                    return cached_response
-                ScopeState.from_scope(request.scope).do_cache = True
-            response_data = self.fn(**kwargs) if self.has_sync_callable else await self.fn(**kwargs)
-            return await self.to_response(data=response_data, request=request)
+        # the validated request parameters of the handler, its dependencies and its layers that are left
+        if validate := self._validate_request_parameters:
+            values: dict[Any, Any] = await validate(request)
+            seeds.update(values)
+            if handler_context is not None:
+                handler_context.seed(values)
+        if handler_context is not None and self._injection_setup.fn_has_dependencies_to_resolve:
+            kwargs = await handler_context.solve_arguments(self._fn_injection_target)
+        else:
+            # the function takes seeds only: nothing of it is resolved in a context
+            kwargs = {name: seeds[key] for name, key in self._fn_seed_parameters}
+        if self.cache:
+            if cached_response := await self._get_cached_response(request=request):
+                return cached_response
+            ScopeState.from_scope(request.scope).do_cache = True
+        response_data = self.fn(**kwargs) if self.has_sync_callable else await self.fn(**kwargs)
+        return await self.to_response(data=response_data, request=request)
 
     async def _get_cached_response(self, request: Request) -> ASGIApp | None:
         """Retrieve and un-pickle the cached response, if existing.

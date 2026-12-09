@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 from inspect import isclass
 from typing import TYPE_CHECKING, Any, Final
 
+from litestar._layers.utils import LayerParameters
 from litestar._request_parameters.declarations import (
     RequestParameterDefinition,
     apply_layer_parameters,
@@ -23,30 +24,306 @@ from litestar.exceptions import ImproperlyConfiguredException, LitestarDeprecati
 from litestar.params import QueryParams, RawBody, RequestCookies
 from litestar.routes.base import BaseRoute
 from litestar.types import Scope
-from litestar.utils.helpers import unwrap_partial
+from litestar.utils.helpers import get_name, unwrap_partial
 from litestar.utils.signature import ParsedSignature
 from litestar.utils.warnings import warn_implicit_sync_to_thread
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Iterable
 
-    from litestar._layers.utils import LayerParameters
     from litestar.app import Litestar
     from litestar.connection import ASGIConnection
     from litestar.di.provider import DependencyKey
     from litestar.handlers import BaseRouteHandler
     from litestar.plugins import PluginRegistry
+    from litestar.security.guards import ComposableGuard
     from litestar.types import AnyCallable
 
-__all__ = ("HandlerInjectionSetup", "ProvideConverter", "create_handler_injection_setup")
+__all__ = (
+    "HandlerInjectionSetup",
+    "HandlerInjectionTargets",
+    "ProvideConverter",
+)
+
+
+class HandlerInjectionTargets:
+    """The injection targets of a handler: its callables that take dependencies"""
+
+    __slots__ = ("_error_prefix", "_function", "_guards", "_handler", "_targets")
+
+    def __init__(self, handler: BaseRouteHandler) -> None:
+        """Create the injection targets of ``handler``, without a target.
+
+        Args:
+            handler: The handler
+        """
+        self._handler = handler
+        self._error_prefix = HandlerErrorPrefix(
+            handler=handler.name or handler.handler_name, paths=sorted(handler.paths)
+        )
+        self._function: InjectionTarget | None = None
+        # each with the prefix of the error messages about it: the guards, and the function with the other targets
+        self._guards: list[tuple[HandlerErrorPrefix, InjectionTarget]] = []
+        self._targets: list[tuple[HandlerErrorPrefix, InjectionTarget]] = []
+
+    def instrument(self, fn: Callable[..., Any], *, kind: str) -> InjectionTarget:
+        """Return ``fn`` as an injection target of the handler. The signature of a callable is read as a
+        provider's is. The request parameters it declares are validated with the handler's, see
+        :attr:`HandlerInjectionSetup.handler_request_parameters`. A parameter that binds one of the handler's
+        layer parameters carries that layer parameter's declaration, see
+        :func:`~litestar._request_parameters.declarations.apply_layer_parameters`.
+
+        Args:
+            fn: The callable, or an :class:`~litestar.di.InjectionTarget` of it
+            kind: What the callable is, used with its name in error messages, e.g. ``"hook"``
+
+        Raises:
+            ImproperlyConfiguredException: If a parameter of ``fn`` declares no dependency.
+            DIRegistrationError: If the signature of ``fn`` cannot be read.
+        """
+        error_prefix, target = self._create_target(fn, kind)
+        self._targets.append((error_prefix, target))
+        return target
+
+    def instrument_guard(self, guard: ComposableGuard) -> InjectionTarget:
+        """Return the callable of ``guard`` as an injection target of the handler, as :meth:`instrument` does
+        with :attr:`~litestar.security.guards.ComposableGuard.injection_target`. The request parameters it and
+        the providers it reaches declare are validated before the others of the handler, see
+        :attr:`HandlerInjectionSetup.guard_request_parameters`.
+
+        Raises:
+            ImproperlyConfiguredException: If a parameter of the callable declares no dependency.
+            DIRegistrationError: If the signature of the callable cannot be read.
+        """
+        with self._error_prefix.wrap_config_exception():
+            injection_target = guard.injection_target
+        error_prefix, target = self._create_target(injection_target, "guard")
+        self._guards.append((error_prefix, target))
+        return target
+
+    def instrument_function(self) -> InjectionTarget:
+        """Return the handler's function as an injection target, with the signature the handler parsed.
+
+        Error messages name the function as the handler. The handler's layers count with it in full: their
+        parameters that no callable declares are validated with its request parameters, and the handler's
+        registry holds their providers of every scope but ``"handler"``, with the ones they name in turn.
+
+        Raises:
+            ImproperlyConfiguredException: If a parameter of the function declares no dependency.
+            DIRegistrationError: If an injection target cannot be created from the function.
+        """
+        handler = self._handler
+        error_prefix, self._function = self._create_target(handler.fn, None, handler.parsed_fn_signature)
+        self._targets.append((error_prefix, self._function))
+        return self._function
+
+    def create_injection_setup(
+        self, app: Litestar, *, connection_class: type[ASGIConnection], accepts_body: bool
+    ) -> HandlerInjectionSetup:
+        """Return what injecting the instrumented callables takes.
+
+        Args:
+            app: The app the handler is registered with
+            connection_class: The class of the handler's connection
+            accepts_body: Whether the handler takes the request body: whether its function, the callables
+                given to :meth:`instrument` and its providers may declare it
+
+        Raises:
+            ImproperlyConfiguredException: If the declarations of a request parameter differ, a required
+                path parameter is missing from one of the handler's paths, a guard or a provider a guard
+                reaches declares the body, or the handler does not accept the body and an injection target
+                or a provider declares it.
+            DIException: If a provider cannot be registered, the registry's graph is invalid, an injection
+                target depends on a key without a provider, or a context of the registry cannot be nested
+                in the app's context.
+        """
+        layer_providers = self._collect_providers(app)
+        definitions = self._merge_request_parameters(
+            layer_providers, connection_class=connection_class, accepts_body=accepts_body
+        )
+        registry, connection_seed_keys = self._create_registry(
+            app, layer_providers, definitions, connection_class=connection_class, accepts_body=accepts_body
+        )
+        function = self._function
+        # the name of the parameter the handler's function takes its connection with by convention
+        connection = "socket" if issubclass(connection_class, WebSocket) else "request"
+        for error_prefix, target in (*self._targets, *self._guards):
+            _warn_deprecated_request_values(target, error_prefix, connection=connection if target is function else None)
+        for provider in layer_providers.providers:
+            _warn_deprecated_request_values(
+                provider, replace(self._error_prefix, dependencies=(provider.key,)), connection=None
+            )
+        app_registry = app.dependency_registry
+        request_context = PreparedDIContext(
+            registry, parent=PreparedDIContext(app_registry) if app_registry is not None else None
+        )
+        guard_callables: list[InjectionTarget | Provider] = [
+            *(target for _, target in self._guards),
+            *layer_providers.guard_providers,
+        ]
+        guard_keys = {parameter.key for callable_ in guard_callables for parameter in callable_.request_parameters}
+        return HandlerInjectionSetup(
+            registry=registry,
+            request_context=request_context,
+            handler_context=PreparedDIContext(registry, parent=request_context),
+            request_parameter_definitions=definitions,
+            guard_request_parameters=tuple(definition for key, definition in definitions.items() if key in guard_keys),
+            handler_request_parameters=tuple(
+                definition for key, definition in definitions.items() if key not in guard_keys
+            ),
+            connection_seed_keys=connection_seed_keys,
+            takes_dependencies=bool(self._targets or self._guards),
+            guards_take_dependencies=bool(self._guards),
+            fn_has_dependencies_to_resolve=function is not None
+            and any(
+                dependency.key not in connection_seed_keys and dependency.key not in definitions
+                for dependency in function.dependencies
+            ),
+        )
+
+    def _create_target(
+        self, fn: Callable[..., Any], kind: str | None, signature: ParsedSignature | None = None
+    ) -> tuple[HandlerErrorPrefix, InjectionTarget]:
+        """Return ``fn`` as an injection target of the handler, with the prefix of the error messages about it:
+        the handler's for its function, whose kind is ``None``.
+        """
+        with self._error_prefix.wrap_config_exception():
+            target = fn if isinstance(fn, InjectionTarget) else InjectionTarget(fn, signature=signature)
+            signature = apply_layer_parameters(target._signature, self._handler.parameters)
+            if signature is not target._signature:
+                target = InjectionTarget(target.fn, signature=signature)
+        error_prefix = self._error_prefix
+        if kind is not None:
+            error_prefix = replace(error_prefix, callable_=(kind, get_name(unwrap_partial(target.fn))))
+        with error_prefix.wrap_config_exception():
+            _check_parameters_declared(target, signature)
+        return error_prefix, target
+
+    def _collect_providers(self, app: Litestar) -> _HandlerProviders:
+        """Return the providers of the handler's ``dependencies`` its registry holds: the ones the injection
+        targets reach (those their dependencies name, and the ones these name in turn) and, with the handler's
+        function, the ones of every scope but ``"handler"`` with the ones they name in turn.
+
+        Raises:
+            DIRegistrationError: If a provider cannot be created.
+        """
+        handler = self._handler
+        reached: dict[DependencyKey, Provider] = {}
+
+        def reach(keys: Iterable[DependencyKey]) -> None:
+            # the chain of keys each pending key is reached through, the key itself last
+            pending: list[tuple[DependencyKey, ...]] = [(key,) for key in keys]
+            while pending:
+                chain = pending.pop()
+                key = chain[-1]
+                if key in reached or key not in handler.dependencies:
+                    continue
+                with replace(self._error_prefix, dependencies=chain).wrap_config_exception():
+                    reached[key] = provider = _apply_layer_parameters_to_provider(
+                        app._provide_converter.convert(handler.dependencies[key], key), handler.parameters
+                    )
+                pending.extend((*chain, dependency.key) for dependency in provider.dependencies)
+
+        reach(dependency.key for _, target in self._guards for dependency in target.dependencies)
+        guard_providers = tuple(reached.values())
+        reach(dependency.key for _, target in self._targets for dependency in target.dependencies)
+        used = frozenset(reached)
+        if self._function is not None:
+            reach(key for key, declaration in handler.dependencies.items() if not _has_handler_scope(declaration))
+        return _HandlerProviders(
+            providers=tuple(reached[key] for key in handler.dependencies if key in reached),
+            guard_providers=guard_providers,
+            used=used,
+        )
+
+    def _merge_request_parameters(
+        self, layer_providers: _HandlerProviders, *, connection_class: type[ASGIConnection], accepts_body: bool
+    ) -> dict[str, RequestParameterDefinition]:
+        """Return the request parameters of the handler, by key, each merged from the parameters of the
+        injection targets and ``layer_providers`` and, with the function, the layer parameters that declare
+        it, see :func:`~litestar._request_parameters.declarations.merge_request_parameters`.
+
+        Raises:
+            ImproperlyConfiguredException: If the declarations of a request parameter differ, a required
+                path parameter is missing from one of the handler's paths, a guard or a provider a guard
+                reaches declares the body, or without ``accepts_body`` an injection target or a provider
+                declares it.
+        """
+        handler, function = self._handler, self._function
+        declaring: list[tuple[str, InjectionTarget | Provider]] = [
+            *((error_prefix.describe_callable(), target) for error_prefix, target in self._targets),
+            *_describe_providers(layer_providers.providers),
+        ]
+        guards: list[tuple[str, InjectionTarget | Provider]] = [
+            (error_prefix.describe_callable(), target) for error_prefix, target in self._guards
+        ]
+        with self._error_prefix.wrap_config_exception():
+            _check_body_not_declared(guards, "a guard")
+            _check_body_not_declared(_describe_providers(layer_providers.guard_providers), "a dependency of a guard")
+            if not accepts_body:
+                if issubclass(connection_class, WebSocket):
+                    taker = "a websocket handler"
+                elif function is not None:
+                    taker = "a handler whose methods include 'GET'"
+                else:
+                    taker = "a handler whose function takes no dependencies"
+                _check_body_not_declared(declaring, taker)
+            return merge_request_parameters(
+                [(owner, callable_.request_parameters) for owner, callable_ in (*declaring, *guards)],
+                layer_parameters=handler.parameters if function is not None else LayerParameters(),
+                paths={path: BaseRoute._parse_path(path)[3].keys() for path in handler.paths},
+            )
+
+    def _create_registry(
+        self,
+        app: Litestar,
+        layer_providers: _HandlerProviders,
+        definitions: dict[str, RequestParameterDefinition],
+        *,
+        connection_class: type[ASGIConnection],
+        accepts_body: bool,
+    ) -> tuple[DIRegistry, tuple[DependencyKey, ...]]:
+        """Return the frozen registry of the handler, with the keys it seeds the connection under.
+
+        Raises:
+            DIException: If a provider cannot be registered, the registry's graph is invalid, or an injection
+                target depends on a key without a provider.
+        """
+        error_prefix = self._error_prefix
+        provider_factory = app._builtin_provider_factory
+        connection_seeds = provider_factory.connection_seeds(connection_class)
+        targets = [target for _, target in (*self._targets, *self._guards)]
+        providers = [
+            *(provider_factory.app_seeds if app.dependency_registry is not None else ()),
+            *connection_seeds,
+            *provider_factory.request_value_providers(accepts_body=accepts_body),
+            *(Provider.seed(key, scope="handler") for key in definitions),
+            *layer_providers.providers,
+        ]
+        state_providers = [
+            provider_factory.state_provider(key)
+            for key in _dependency_keys([*targets, *providers])
+            if isinstance(key, type) and issubclass(key, ImmutableState)
+        ]
+        registry = DIRegistry(error_prefix.format(), [*state_providers, *providers], scopes=app._dependency_scopes)
+        try:
+            registry.freeze()
+        except MissingProviderError as exc:
+            if len(exc.path) > 1 and (key := exc.path[-2]) not in layer_providers.used:
+                kept_scopes = " and ".join(repr(scope) for scope in registry.scopes if scope != "handler")
+                exc.add_note(
+                    f"Handler {error_prefix.handler!r} does not use {_format_key(key)}. Its registry holds the providers of "
+                    f"scope {kept_scopes} of its layers and what they depend on"
+                )
+            raise
+        for target in targets:
+            registry.check_target(target)
+        return registry, tuple(seed.key for seed in connection_seeds)
 
 
 @dataclass(frozen=True, slots=True)
 class HandlerInjectionSetup:
-    """What injecting a handler's function takes"""
-
-    target: InjectionTarget
-    """The handler's function as an injection target"""
+    """What injecting a handler's callables takes"""
 
     registry: DIRegistry
     """The frozen registry of the handler's providers"""
@@ -55,25 +332,56 @@ class HandlerInjectionSetup:
     """Creates the context of a request: of the registry, nested in the app's context if the app has one"""
 
     handler_context: PreparedDIContext
-    """Creates the context of a call of the handler's function: of the registry, nested in the request's context"""
+    """Creates the handler's context: of the registry, nested in the request's context"""
 
     request_parameter_definitions: dict[str, RequestParameterDefinition]
-    """The request parameters of the handler's function, providers and layers, by key, each merged
-    from its declarations
+    """The request parameters of the handler's function, guards, providers and layers, by key, each
+    merged from its declarations
     """
+
+    guard_request_parameters: tuple[RequestParameterDefinition, ...]
+    """The request parameters the handler's guards and the providers they reach declare"""
+
+    handler_request_parameters: tuple[RequestParameterDefinition, ...]
+    """The request parameters of the handler that are none of :attr:`guard_request_parameters`"""
 
     connection_seed_keys: tuple[DependencyKey, ...]
     """The keys the registry seeds the handler's connection under: its class and each class it inherits
     from up to :class:`~litestar.connection.ASGIConnection`
     """
 
-    fn_seed_parameters: tuple[tuple[str, DependencyKey], ...]
-    """The parameters of the handler's function that take a seed of the handler context, the
-    connection or a request parameter, each as its name and the seed's key
-    """
+    takes_dependencies: bool
+    """Whether one of the handler's callables takes dependencies"""
+
+    guards_take_dependencies: bool
+    """Whether one of the handler's guards takes dependencies"""
 
     fn_has_dependencies_to_resolve: bool
     """Whether the handler's function has a dependency that is no seed of the handler context"""
+
+    def seed_parameters(self, target: InjectionTarget) -> tuple[tuple[str, DependencyKey], ...]:
+        """Return the parameters of ``target`` that take a seed of the handler context, the connection or
+        a request parameter, each as its name and the seed's key.
+        """
+        return tuple(
+            (dependency.parameter_name, dependency.key)
+            for dependency in target.dependencies
+            if dependency.key in self.connection_seed_keys or dependency.key in self.request_parameter_definitions
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class _HandlerProviders:
+    """The layer providers of a handler's registry"""
+
+    providers: tuple[Provider, ...]
+    """All of them, in the order of the handler's dependencies"""
+
+    guard_providers: tuple[Provider, ...]
+    """The ones the guards reach"""
+
+    used: frozenset[DependencyKey]
+    """The keys of the ones an injection target reaches"""
 
 
 class ProvideConverter:
@@ -150,16 +458,25 @@ class HandlerErrorPrefix:
     handler: str
     paths: list[str]
     dependencies: tuple[DependencyKey, ...] = ()
+    callable_: tuple[str, str] | None = None
+    """The kind and the name of the callable the message is about, if it is not the handler's function"""
 
     def format(self, msg: str | None = None) -> str:
         paths = ",".join(sorted(self.paths))
         out = f"[paths={paths!r}, handler={self.handler!r}"
+        if self.callable_:
+            out += f", {self.callable_[0]}={self.callable_[1]!r}"
         if self.dependencies:
             out += f", dependencies={' -> '.join(_format_key(key) for key in reversed(self.dependencies))}"
         out += "]"
         if msg:
             out = f"{out} {msg}"
         return out
+
+    def describe_callable(self) -> str:
+        """Return a description of the callable the message is about, used in error messages"""
+        kind, name = self.callable_ or ("handler", self.handler)
+        return f"{kind} {name!r}"
 
     @contextlib.contextmanager
     def wrap_config_exception(self) -> Generator[None]:
@@ -178,15 +495,17 @@ def _has_handler_scope(declaration: Provider | Provide | AnyCallable) -> bool:
     return not (isinstance(declaration, Provide) and declaration.use_cache)
 
 
-def _create_fn_injection_target(handler: BaseRouteHandler) -> InjectionTarget:
-    signature = apply_layer_parameters(handler.parsed_fn_signature, handler.parameters)
-    target = InjectionTarget(handler.fn, signature=signature)
+def _check_parameters_declared(target: InjectionTarget, signature: ParsedSignature) -> None:
+    """Raise if a parameter of ``signature``, the signature ``target`` was created with, declares no dependency.
+
+    Raises:
+        ImproperlyConfiguredException: If a parameter declares no dependency.
+    """
     declared = {dependency.parameter_name for dependency in target.dependencies}
     for name, field in signature.parameters.items():
         # a parameter a partial binds is no dependency of the target, marked or not
-        if name not in declared and _marked_dependency(handler.fn, name, field) is None:
+        if name not in declared and _marked_dependency(target.fn, name, field) is None:
             raise ImproperlyConfiguredException(f"Missing declaration for parameter {name!r}")
-    return target
 
 
 def _apply_layer_parameters_to_provider(provider: Provider, layer_parameters: LayerParameters) -> Provider:
@@ -211,29 +530,20 @@ def _apply_layer_parameters_to_provider(provider: Provider, layer_parameters: La
     )
 
 
-def _dependency_keys(target: InjectionTarget, providers: Iterable[Provider]) -> set[DependencyKey]:
-    return {
-        dependency.key
-        for dependencies in (target.dependencies, *(provider.dependencies for provider in providers))
-        for dependency in dependencies
-    }
+def _dependency_keys(callables: Iterable[InjectionTarget | Provider]) -> set[DependencyKey]:
+    return {dependency.key for callable_ in callables for dependency in callable_.dependencies}
 
 
-def _check_body_not_declared(
-    callables: Iterable[tuple[str, InjectionTarget | Provider]], connection_class: type[ASGIConnection]
-) -> None:
-    """Raise if one of ``callables``, those of a handler taking no body, declares the body.
+def _check_body_not_declared(callables: Iterable[tuple[str, InjectionTarget | Provider]], taker: str) -> None:
+    """Raise if one of ``callables`` declares the body.
 
     Args:
-        callables: The handler's function and providers, each with a description used in error messages
-        connection_class: The class of the handler's connection
+        callables: The callables, each with a description used in error messages
+        taker: A description of what does not take the body, used in error messages
 
     Raises:
         ImproperlyConfiguredException: If a parameter declares the body or the raw body.
     """
-    handler_kind = (
-        "a websocket handler" if issubclass(connection_class, WebSocket) else "a handler whose methods include 'GET'"
-    )
     for owner, callable_ in callables:
         body_parameter_names = {
             parameter.parameter_name for parameter in callable_.request_parameters if parameter.is_body
@@ -242,8 +552,7 @@ def _check_body_not_declared(
             if dependency.key is RawBody or dependency.parameter_name in body_parameter_names:
                 body = "the raw request body" if dependency.key is RawBody else "the request body"
                 raise ImproperlyConfiguredException(
-                    f"Parameter {dependency.parameter_name!r} of {owner} declares {body}, which {handler_kind} "
-                    "does not take"
+                    f"Parameter {dependency.parameter_name!r} of {owner} declares {body}, which {taker} does not take"
                 )
 
 
@@ -281,133 +590,5 @@ def _warn_deprecated_request_values(
     warnings.warn(prefix.format(f"{message} instead"), LitestarDeprecationWarning, stacklevel=2)
 
 
-def create_handler_injection_setup(
-    handler: BaseRouteHandler,
-    app: Litestar,
-    *,
-    connection_class: type[ASGIConnection],
-    accepts_body: bool,
-) -> HandlerInjectionSetup:
-    """Return what injecting ``handler``'s function takes.
-
-    A parameter of the function or of a provider that binds a layer parameter takes on that layer
-    parameter's declaration, see
-    :func:`~litestar._request_parameters.declarations.apply_layer_parameters`. One that corresponds
-    to a layer parameter without binding it replaces that layer parameter, see
-    :func:`~litestar._request_parameters.declarations.merge_request_parameters`.
-
-    The registry holds the app's seeds, the seeds of ``connection_class``, the providers of the
-    reserved request values and of the state classes the providers and the function depend on,
-    a seed for each request parameter of the function, the providers and the layers, and these
-    providers of ``handler.dependencies``:
-    the ones the function reaches (those its dependencies name, and the ones these name in
-    turn), and the ones of every scope but ``"handler"`` with the ones they name in turn. A
-    provider with a parameter declaring a layer parameter is held as a provider of its own for
-    this handler, of the same callable, kind, key, scope and ``sync_to_thread``.
-
-    Args:
-        handler: A registered handler
-        app: The app the handler is registered with
-        connection_class: The class of the handler's connection
-        accepts_body: Whether the handler takes the request body
-
-    Raises:
-        ImproperlyConfiguredException: If a parameter of the function declares no dependency,
-            the declarations of a request parameter differ, a required path parameter is missing
-            from one of the handler's paths, or without ``accepts_body`` the function or a
-            provider declares the body.
-        DIException: If the function's signature cannot be read, a provider cannot be
-            registered, the registry's graph is invalid, the function depends on a key
-            without a provider, or a context of the registry cannot be nested in the app's
-            context.
-    """
-    prefix = HandlerErrorPrefix(handler=handler.name or handler.handler_name, paths=sorted(handler.paths))
-    with prefix.wrap_config_exception():
-        target = _create_fn_injection_target(handler)
-    reached: dict[DependencyKey, Provider] = {}
-
-    def reach(keys: Iterable[DependencyKey]) -> None:
-        # the chain of keys each pending key is reached through, the key itself last
-        pending: list[tuple[DependencyKey, ...]] = [(key,) for key in keys]
-        while pending:
-            chain = pending.pop()
-            key = chain[-1]
-            if key in reached or key not in handler.dependencies:
-                continue
-            with replace(prefix, dependencies=chain).wrap_config_exception():
-                reached[key] = provider = _apply_layer_parameters_to_provider(
-                    app._provide_converter.convert(handler.dependencies[key], key), handler.parameters
-                )
-            pending.extend((*chain, dependency.key) for dependency in provider.dependencies)
-
-    # the layer providers the function uses: those its dependencies name, and the ones these name in turn. then
-    # those of every scope but 'handler', used or not: they can be resolved through the request's context
-    reach(dependency.key for dependency in target.dependencies)
-    used = set(reached)
-    reach(key for key, declaration in handler.dependencies.items() if not _has_handler_scope(declaration))
-    user_providers = [reached[key] for key in handler.dependencies if key in reached]
-    callables: list[tuple[str, InjectionTarget | Provider]] = [
-        (f"handler {prefix.handler!r}", target),
-        *((f"provider {_format_key(provider.key)}", provider) for provider in user_providers),
-    ]
-    with prefix.wrap_config_exception():
-        if not accepts_body:
-            _check_body_not_declared(callables, connection_class)
-        definitions = merge_request_parameters(
-            {owner: callable_.request_parameters for owner, callable_ in callables},
-            layer_parameters=handler.parameters,
-            paths={path: BaseRoute._parse_path(path)[3].keys() for path in handler.paths},
-        )
-
-    provider_factory = app._builtin_provider_factory
-    app_registry = app.dependency_registry
-    connection_seeds = provider_factory.connection_seeds(connection_class)
-    providers = [
-        *(provider_factory.app_seeds if app_registry is not None else ()),
-        *connection_seeds,
-        *provider_factory.request_value_providers(accepts_body=accepts_body),
-        *(Provider.seed(key, scope="handler") for key in definitions),
-        *user_providers,
-    ]
-    state_providers = [
-        provider_factory.state_provider(key)
-        for key in _dependency_keys(target, providers)
-        if isinstance(key, type) and issubclass(key, ImmutableState)
-    ]
-    registry = DIRegistry(prefix.format(), [*state_providers, *providers], scopes=app._dependency_scopes)
-    try:
-        registry.freeze()
-    except MissingProviderError as exc:
-        if len(exc.path) > 1 and (key := exc.path[-2]) not in used:
-            kept_scopes = " and ".join(repr(scope) for scope in registry.scopes if scope != "handler")
-            exc.add_note(
-                f"Handler {prefix.handler!r} does not use {_format_key(key)}. Its registry holds the providers of scope "
-                f"{kept_scopes} of its layers and what they depend on"
-            )
-        raise
-    registry.check_target(target)
-    _warn_deprecated_request_values(
-        target, prefix, connection="socket" if issubclass(connection_class, WebSocket) else "request"
-    )
-    for provider in user_providers:
-        _warn_deprecated_request_values(provider, replace(prefix, dependencies=(provider.key,)), connection=None)
-    request_context = PreparedDIContext(
-        registry, parent=PreparedDIContext(app_registry) if app_registry is not None else None
-    )
-    handler_context = PreparedDIContext(registry, parent=request_context)
-    connection_seed_keys = tuple(seed.key for seed in connection_seeds)
-    fn_seed_parameters = tuple(
-        (dependency.parameter_name, dependency.key)
-        for dependency in target.dependencies
-        if dependency.key in connection_seed_keys or dependency.key in definitions
-    )
-    return HandlerInjectionSetup(
-        target=target,
-        registry=registry,
-        request_context=request_context,
-        handler_context=handler_context,
-        request_parameter_definitions=definitions,
-        connection_seed_keys=connection_seed_keys,
-        fn_seed_parameters=fn_seed_parameters,
-        fn_has_dependencies_to_resolve=len(target.dependencies) > len(fn_seed_parameters),
-    )
+def _describe_providers(providers: Iterable[Provider]) -> list[tuple[str, InjectionTarget | Provider]]:
+    return [(f"provider {_format_key(provider.key)}", provider) for provider in providers]
