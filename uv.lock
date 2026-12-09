@@ -4948,8 +4948,7 @@ full = [
     { name = "pydantic-extra-types", version = "2.11.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.9'" },
     { name = "pyjwt", version = "2.9.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.9'" },
     { name = "pyjwt", version = "2.15.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.9'" },
-    { name = "redis", version = "6.1.1", source = { registry = "https://pypi.org/simple" }, extra = ["hiredis"], marker = "python_full_version < '3.9'" },
-    { name = "redis", version = "7.0.1", source = { registry = "https://pypi.org/simple" }, extra = ["hiredis"], marker = "python_full_version == '3.9.*'" },
+    { name = "redis", version = "5.2.1", source = { registry = "https://pypi.org/simple" }, extra = ["hiredis"], marker = "python_full_version < '3.10'" },
     { name = "redis", version = "8.1.0", source = { registry = "https://pypi.org/simple" }, extra = ["hiredis"], marker = "python_full_version == '3.10.*'" },
     { name = "redis", version = "8.2.0", source = { registry = "https://pypi.org/simple" }, extra = ["hiredis"], marker = "python_full_version >= '3.11'" },
     { name = "structlog", version = "25.5.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.10'" },
@@ -5008,8 +5007,7 @@ pydantic = [
     { name = "pydantic-extra-types", version = "2.11.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.9'" },
 ]
 redis = [
-    { name = "redis", version = "6.1.1", source = { registry = "https://pypi.org/simple" }, extra = ["hiredis"], marker = "python_full_version < '3.9'" },
-    { name = "redis", version = "7.0.1", source = { registry = "https://pypi.org/simple" }, extra = ["hiredis"], marker = "python_full_version == '3.9.*'" },
+    { name = "redis", version = "5.2.1", source = { registry = "https://pypi.org/simple" }, extra = ["hiredis"], marker = "python_full_version < '3.10'" },
     { name = "redis", version = "8.1.0", source = { registry = "https://pypi.org/simple" }, extra = ["hiredis"], marker = "python_full_version == '3.10.*'" },
     { name = "redis", version = "8.2.0", source = { registry = "https://pypi.org/simple" }, extra = ["hiredis"], marker = "python_full_version >= '3.11'" },
 ]
@@ -5190,7 +5188,8 @@ requires-dist = [
     { name = "pydantic-extra-types", marker = "python_full_version < '3.9' and extra == 'pydantic'", specifier = "!=2.9.0" },
     { name = "pyjwt", marker = "extra == 'jwt'", specifier = ">=2.9.0" },
     { name = "pyyaml" },
-    { name = "redis", extras = ["hiredis"], marker = "extra == 'redis'", specifier = ">=4.4.4" },
+    { name = "redis", extras = ["hiredis"], marker = "python_full_version >= '3.10' and extra == 'redis'", specifier = ">=4.4.4" },
+    { name = "redis", extras = ["hiredis"], marker = "python_full_version < '3.10' and extra == 'redis'", specifier = ">=4.4.4,<5.3" },
     { name = "rich", specifier = ">=13.0.0" },
     { name = "rich-click" },
     { name = "sniffio", specifier = ">=1.3.1" },
@@ -9752,45 +9751,27 @@ wheels = [
 
 [[package]]
 name = "redis"
-version = "6.1.1"
+version = "5.2.1"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
+    "python_full_version >= '3.9.12' and python_full_version < '3.10'",
+    "python_full_version > '3.9' and python_full_version < '3.9.12'",
+    "python_full_version == '3.9'",
     "python_full_version >= '3.8.1' and python_full_version < '3.9'",
     "python_full_version < '3.8.1'",
 ]
 dependencies = [
     { name = "async-timeout" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/07/8b/14ef373ffe71c0d2fde93c204eab78472ea13c021d9aee63b0e11bd65896/redis-6.1.1.tar.gz", hash = "sha256:88c689325b5b41cedcbdbdfd4d937ea86cf6dab2222a83e86d8a466e4b3d2600", size = 4629515, upload-time = "2025-06-02T11:44:04.137Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/47/da/d283a37303a995cd36f8b92db85135153dc4f7a8e4441aa827721b442cfb/redis-5.2.1.tar.gz", hash = "sha256:16f2e22dff21d5125e8481515e386711a34cbec50f0e44413dd7d9c060a54e0f", size = 4608355, upload-time = "2024-12-06T09:50:41.956Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c2/cd/29503c609186104c363ef1f38d6e752e7d91ef387fc90aa165e96d69f446/redis-6.1.1-py3-none-any.whl", hash = "sha256:ed44d53d065bbe04ac6d76864e331cfe5c5353f86f6deccc095f8794fd15bb2e", size = 273930, upload-time = "2025-06-02T11:44:02.705Z" },
+    { url = "https://files.pythonhosted.org/packages/3c/5f/fa26b9b2672cbe30e07d9a5bdf39cf16e3b80b42916757c5f92bca88e4ba/redis-5.2.1-py3-none-any.whl", hash = "sha256:ee7e1056b9aea0f04c6c2ed59452947f34c4940ee025f5dd83e6a6418b6989e4", size = 261502, upload-time = "2024-12-06T09:50:39.656Z" },
 ]
 
 [package.optional-dependencies]
 hiredis = [
-    { name = "hiredis", version = "3.4.2", source = { registry = "https://pypi.org/simple" } },
-]
-
-[[package]]
-name = "redis"
-version = "7.0.1"
-source = { registry = "https://pypi.org/simple" }
-resolution-markers = [
-    "python_full_version >= '3.9.12' and python_full_version < '3.10'",
-    "python_full_version > '3.9' and python_full_version < '3.9.12'",
-    "python_full_version == '3.9'",
-]
-dependencies = [
-    { name = "async-timeout" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/57/8f/f125feec0b958e8d22c8f0b492b30b1991d9499a4315dfde466cf4289edc/redis-7.0.1.tar.gz", hash = "sha256:c949df947dca995dc68fdf5a7863950bf6df24f8d6022394585acc98e81624f1", size = 4755322, upload-time = "2025-10-27T14:34:00.33Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/e9/97/9f22a33c475cda519f20aba6babb340fb2f2254a02fb947816960d1e669a/redis-7.0.1-py3-none-any.whl", hash = "sha256:4977af3c7d67f8f0eb8b6fec0dafc9605db9343142f634041fb0235f67c0588a", size = 339938, upload-time = "2025-10-27T14:33:58.553Z" },
-]
-
-[package.optional-dependencies]
-hiredis = [
-    { name = "hiredis", version = "3.5.0", source = { registry = "https://pypi.org/simple" } },
+    { name = "hiredis", version = "3.4.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version != '3.9.*'" },
+    { name = "hiredis", version = "3.5.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.9.*'" },
 ]
 
 [[package]]
