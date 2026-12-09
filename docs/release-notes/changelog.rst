@@ -6,6 +6,16 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Let ``URL.with_replacements`` clear the scheme, netloc, path and fragment
+        :type: bugfix
+        :pr: 5074
+
+        :meth:`URL.with_replacements() <litestar.datastructures.URL.with_replacements>`
+        ignored an empty string passed for ``scheme``, ``netloc``, ``path`` or
+        ``fragment``, so those components could not be removed. They now work like
+        ``query``: omitting a component keeps it, and passing ``None`` (or ``""``)
+        clears it.
+
     .. change:: Keep the definition order of the route handlers of a ``Controller``
         :type: bugfix
         :breaking:

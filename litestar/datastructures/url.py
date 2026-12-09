@@ -202,13 +202,16 @@ class URL:
 
     def with_replacements(
         self,
-        scheme: str = "",
-        netloc: str = "",
-        path: str = "",
+        scheme: str | None | EmptyType = Empty,
+        netloc: str | None | EmptyType = Empty,
+        path: str | None | EmptyType = Empty,
         query: str | MultiDict | None | EmptyType = Empty,
-        fragment: str = "",
+        fragment: str | None | EmptyType = Empty,
     ) -> Self:
         """Create a new URL, replacing the given components.
+
+        A component that is not passed keeps its current value. Passing ``None``
+        (or an empty string) clears it.
 
         Args:
             scheme: URL scheme
@@ -223,14 +226,15 @@ class URL:
         if isinstance(query, MultiDict):
             query = urlencode(query=query)
 
-        query = (query if query is not Empty else self.query) or ""
+        def replace(value: str | None | EmptyType, current: str) -> str:
+            return current if value is Empty else value or ""
 
         return type(self).from_components(
-            scheme=scheme or self.scheme,
-            netloc=netloc or self.netloc,
-            path=path or self.path,
-            query=query,
-            fragment=fragment or self.fragment,
+            scheme=replace(scheme, self.scheme),
+            netloc=replace(netloc, self.netloc),
+            path=replace(path, self.path),
+            query=replace(query, self.query),
+            fragment=replace(fragment, self.fragment),
         )
 
     @property
