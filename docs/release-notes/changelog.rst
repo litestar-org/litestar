@@ -6,6 +6,16 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Use HTTP status phrases for OpenAPI response descriptions
+        :type: bugfix
+        :pr: 5075
+        :breaking:
+
+        Generated OpenAPI response descriptions now use the standard HTTP status
+        phrase, e.g. ``OK``, instead of the verbose description, e.g.
+        ``Request fulfilled, document follows``. Explicit descriptions set via
+        ``response_description`` are unchanged.
+
     .. change:: Keep the definition order of the route handlers of a ``Controller``
         :type: bugfix
         :breaking:
