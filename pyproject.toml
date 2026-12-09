@@ -104,7 +104,7 @@ pydantic = [
 redis = [
   # redis-py >= 5.3 ties its connection pool lock to the event loop that created the client on Python < 3.10
   "redis[hiredis]>=4.4.4,<5.3; python_version < \"3.10\"",
-  "redis[hiredis]>=4.4.4; python_version >= \"3.10\"",
+  "redis[hiredis]>=4.4.4,!=5.3.*; python_version >= \"3.10\"",
 ]
 sqlalchemy = ["advanced-alchemy>=0.2.2"]
 standard = [
