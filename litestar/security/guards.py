@@ -25,7 +25,7 @@ P = ParamSpec("P")
 class ComposableGuard(Generic[P]):
     """A guard whose callable takes dependencies"""
 
-    __slots__ = ("__dict__", "_call", "_fn", "_injection_target")
+    __slots__ = ("__dict__", "_call", "_fn")
 
     def __init__(self, fn: Callable[P, Awaitable[None] | None], sync_to_thread: bool | None = None) -> None:
         """Create a guard from ``fn``.
