@@ -457,6 +457,8 @@ application or request, for example in a worker or a CLI. Pass a body type such 
 way a handler's ``data`` is decoded, and the bare model to encode data the way a handler's return value is encoded. Raw
 data is read with the media type of the body type, so as MessagePack for ``MsgPackBody[Model]``, unless a ``media_type``
 is passed, and ``type_decoders`` can be given when the backend is created.
+A backend only works in the direction it was created for: decoding with one created to encode, or encoding with one
+created to decode, raises a :exc:`~litestar.exceptions.DTOFactoryException`.
 
 .. literalinclude:: /examples/data_transfer_objects/factory/outside_a_request.py
     :caption: Using a DTO outside a request
