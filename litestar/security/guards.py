@@ -1,18 +1,14 @@
 import functools
-from typing import TYPE_CHECKING, Any, Generic, ParamSpec, cast
+from typing import TYPE_CHECKING, Any, Generic, ParamSpec
 
 from litestar.di.provider import InjectionTarget
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.utils.predicates import is_async_callable
-from litestar.utils.scope.state import ScopeState
 from litestar.utils.sync import AsyncCallable
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
-    from litestar.connection import ASGIConnection
-    from litestar.di import DIContext
-    from litestar.handlers import BaseRouteHandler
 
 __all__ = ("ComposableGuard", "guard")
 
@@ -56,7 +52,6 @@ class ComposableGuard(Generic[P]):
                 fn(*args, **kwargs)
 
             self._call = call_on_event_loop
-        self._injection_target: InjectionTarget | None = None
 
     @functools.cached_property
     def injection_target(self) -> InjectionTarget:
@@ -66,17 +61,6 @@ class ComposableGuard(Generic[P]):
     async def __call__(self, *args: P.args, **kwargs: P.kwargs) -> None:
         """Call the guard's callable"""
         await self._call(*args, **kwargs)
-
-    async def authorize_connection(self, connection: "ASGIConnection", route_handler: "BaseRouteHandler") -> None:
-        """Call the guard's callable with its dependencies, resolved in the dependency context of
-        ``route_handler`` for ``connection``.
-
-        Args:
-            connection: The connection
-            route_handler: The route handler the guard runs for
-        """
-        context = cast("DIContext", ScopeState.from_scope(connection.scope).handler_dependency_context)
-        await self._call(**await context.solve_arguments(route_handler._guard_injection_targets[self]))
 
 
 def guard(

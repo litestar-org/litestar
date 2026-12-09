@@ -66,7 +66,6 @@ class BaseRouteHandler:
         "_dto",
         "_dto_data_backend",
         "_dto_return_backend",
-        "_guard_injection_targets",
         "_injection_setup",
         "_instrumented_guards",
         "_parsed_data_field",
@@ -518,14 +517,26 @@ class BaseRouteHandler:
         """
         from litestar.security.guards import ComposableGuard
 
-        self._guard_injection_targets = {
-            guard: injection_targets.instrument_guard(guard)
-            for guard in self.guards
-            if isinstance(guard, ComposableGuard)
-        }
         self._instrumented_guards = tuple(
-            guard.authorize_connection if isinstance(guard, ComposableGuard) else guard for guard in self.guards
+            partial(
+                self._call_guard_with_context,
+                guard=guard,
+                injection_target=injection_targets.instrument_guard(guard),
+            )
+            if isinstance(guard, ComposableGuard)
+            else guard
+            for guard in self.guards
         )
+
+    @staticmethod
+    async def _call_guard_with_context(
+        connection: ASGIConnection,
+        route_handler: BaseRouteHandler,
+        guard: ComposableGuard,
+        injection_target: InjectionTarget,
+    ) -> None:
+        context = cast("DIContext", ScopeState.from_scope(connection.scope).handler_dependency_context)
+        await guard(**await context.solve_arguments(injection_target))
 
     def _create_request_parameter_validation(
         self, definitions: Collection[RequestParameterDefinition], data_dto: type[AbstractDTO] | None = None

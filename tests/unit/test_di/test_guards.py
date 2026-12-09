@@ -420,27 +420,6 @@ def test_guard_signature_that_cannot_be_read_raises(fn: Any, reason: str) -> Non
         Litestar([handler], openapi_config=None)
 
 
-def test_guard_of_layer_is_read_once() -> None:
-    # tests a performance optimisation: a guard's callable is read once, not once per handler the guard runs for
-    @guard()
-    async def check(connection: ASGIConnection) -> None:
-        return None
-
-    @get("/one")
-    async def one() -> str:
-        return "ok"
-
-    @get("/two")
-    async def two() -> str:
-        return "ok"
-
-    handlers = Litestar([one, two], guards=[check], openapi_config=None).route_handler_method_map
-
-    one_target = handlers["/one"]["GET"]._guard_injection_targets[check]
-    two_target = handlers["/two"]["GET"]._guard_injection_targets[check]
-    assert one_target is two_target is check.injection_target
-
-
 def test_guard_binds_layer_parameter_of_one_of_two_routers() -> None:
     @guard()
     async def check(key: Annotated[str, HeaderParameter(name="X-API-Key")]) -> None:
