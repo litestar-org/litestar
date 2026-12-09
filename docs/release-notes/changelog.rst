@@ -6,6 +6,21 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Keep the definition order of the route handlers of a ``Controller``
+        :type: bugfix
+        :breaking:
+        :pr: 5354
+        :issue: 3130
+
+        :meth:`Controller.get_route_handlers() <litestar.controller.Controller.get_route_handlers>`
+        now returns the route handlers in the order they are defined on the class,
+        handlers inherited from a base class first, instead of sorting them
+        alphabetically by name. The paths of a controller are therefore listed in
+        definition order in the OpenAPI schema, as they already are for route handlers
+        registered on a router or the application. An overridden handler keeps the
+        position of the handler it overrides. Generated schemas and the output of
+        ``litestar routes`` change order accordingly; routing is not affected.
+
     .. change:: Channels: Redis streams backend can keep streams without a TTL
         :type: feature
         :breaking:
@@ -20,6 +35,28 @@
         :exc:`~litestar.exceptions.ImproperlyConfiguredException` when the backend is
         created. Such a value was passed to ``PEXPIRE`` as is, which made Redis delete
         the stream on every publish.
+
+    .. change:: Show option names in full in the CLI ``--help`` output
+        :type: bugfix
+        :pr: 5346
+        :issue: 3822
+
+        With ``rich-click`` installed, the ``--help`` output of the CLI commands cut off
+        long option names such as ``--create-self-signed-cert`` on a terminal 80 columns
+        wide. The separate column for the type of an option is removed to make room for
+        the names; the type is still shown after the description of the option.
+
+    .. change:: Expire the session cookie when a server-side session is cleared
+        :type: bugfix
+        :pr: 5341
+        :issue: 5171
+
+        The cookie set by
+        :class:`~litestar.middleware.session.server_side.ServerSideSessionBackend` after
+        the session was cleared, for example with ``request.clear_session()``, still
+        carried the configured ``Max-Age``. As ``Max-Age`` takes precedence over
+        ``Expires``, browsers kept the ``null`` cookie and sent it with every request.
+        The cookie is now set with ``Max-Age=0``, so it is removed.
 
     .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
         :type: bugfix
@@ -107,6 +144,31 @@
 
         .. seealso::
             :ref:`usage/cli:Loading environment variables from a file`
+
+    .. change:: Fix the type of ``headers`` on ``ASGIStreamingResponse``
+        :type: bugfix
+        :pr: 5314
+        :issue: 4780
+
+        Annotate the ``headers`` parameter of
+        :class:`~litestar.response.streaming.ASGIStreamingResponse` as accepting an
+        iterable of ``(name, value)`` tuples, as its base class
+        :class:`~litestar.response.base.ASGIResponse` already does.
+
+    .. change:: Fix ``MemoryStore`` and ``FileStore`` treating ``expires_in=0`` as no expiry
+        :type: bugfix
+        :pr: 5313
+        :issue: 5308
+
+        Fix a bug where a value set with ``expires_in=0`` or ``expires_in=timedelta(0)``
+        on a :class:`~litestar.stores.memory.MemoryStore` or
+        :class:`~litestar.stores.file.FileStore` never expired. Such a value now
+        expires immediately.
+
+        This also applies to a
+        :class:`~litestar.config.response_cache.ResponseCacheConfig` with
+        ``default_expiration=0``, which cached responses indefinitely with these
+        stores. Use ``default_expiration=None`` for that.
 
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix
@@ -841,6 +903,15 @@
         ignored in 2.x and only emitted a deprecation warning. Remove the declaration and
         use ``Annotated[int, DTOField(mark="read-only")]`` instead; leaving it in place can
         make OpenAPI schema generation fail.
+
+    .. change:: Remove the deprecated ``ExperimentalFeatures.DTO_CODEGEN`` flag
+        :type: feature
+        :breaking:
+        :pr: 5162
+
+        The ``DTO_CODEGEN`` experimental feature flag has been removed. The DTO codegen
+        backend has been enabled by default since ``2.8.0``, so the flag was a no-op that
+        only emitted a warning. Drop it from ``Litestar(experimental_features=...)``.
 
     .. change:: Declare ``socket`` in the original signature of a ``websocket_stream`` handler
         :type: bugfix
