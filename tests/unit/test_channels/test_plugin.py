@@ -4,7 +4,7 @@ import asyncio
 import sys
 import time
 from secrets import token_hex
-from typing import cast
+from typing import Any, AsyncGenerator, cast
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -479,3 +479,52 @@ async def test_startup_shutdown_cycle(memory_backend: MemoryChannelsBackend) -> 
     assert messages == [b"final_message"]
 
     await plugin._on_shutdown()
+
+
+async def test_failed_publish_does_not_block_shutdown(
+    memory_backend: MemoryChannelsBackend, mocker: MockerFixture
+) -> None:
+    memory_backend.publish = AsyncMock(side_effect=RuntimeError("boom"))  # type: ignore[method-assign]
+    logger = mocker.patch("litestar.channels.plugin.logger")
+
+    async def run() -> None:
+        async with ChannelsPlugin(backend=memory_backend, channels=["foo"]) as plugin:
+            plugin.publish(b"bar", "foo")
+
+    await asyncio.wait_for(run(), timeout=5)
+
+    logger.exception.assert_called_once()
+
+
+async def test_shutdown_when_first_cancel_is_swallowed() -> None:
+    class SwallowFirstCancelBackend(MemoryChannelsBackend):
+        def __init__(self) -> None:
+            super().__init__()
+            self.streaming = asyncio.Event()
+
+        async def stream_events(self) -> AsyncGenerator[tuple[str, Any], None]:
+            self.streaming.set()
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                pass  # what redis-py >= 8.0 sometimes does on Python < 3.12
+            await asyncio.Event().wait()
+            yield "", b""
+
+    backend = SwallowFirstCancelBackend()
+
+    async def run() -> None:
+        async with ChannelsPlugin(backend=backend, channels=["foo"]):
+            await backend.streaming.wait()
+
+    # not wait_for: cancelling run() on timeout would hide a hanging shutdown
+    task = asyncio.create_task(run())
+    _, pending = await asyncio.wait({task}, timeout=5)
+    if pending:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        pytest.fail("shutdown did not finish")
+    task.result()
