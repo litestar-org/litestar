@@ -121,15 +121,14 @@ class ResponseFactory:
             Redirect: "Redirect Response",
             File: "File Download",
         }
-        status_phrase = ""
-        with contextlib.suppress(Exception):
-            status_phrase = HTTPStatus(self.route_handler.status_code).phrase
-
-        return (
-            self.route_handler.response_description
-            or default_descriptions.get(self.field_definition.annotation)
-            or status_phrase
+        description = self.route_handler.response_description or default_descriptions.get(
+            self.field_definition.annotation
         )
+        if description:
+            return description
+        with contextlib.suppress(ValueError):
+            return HTTPStatus(self.route_handler.status_code).phrase
+        return ""
 
     def create_success_response(self) -> OpenAPIResponse:
         """Create the schema for a success response."""
