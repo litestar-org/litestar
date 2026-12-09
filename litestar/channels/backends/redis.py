@@ -7,6 +7,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, Any, cast
 
 from litestar.channels.backends.base import ChannelsBackend
+from litestar.exceptions import ImproperlyConfiguredException
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Iterable
@@ -174,7 +175,7 @@ class RedisChannelsStreamBackend(RedisChannelsBackend):
         redis: Redis,
         stream_sleep_no_subscriptions: int = 1,
         cap_streams_approximate: bool = True,
-        stream_ttl: int | timedelta = timedelta(seconds=60),
+        stream_ttl: int | timedelta | None = timedelta(seconds=60),
         key_prefix: str = "LITESTAR_CHANNELS",
     ) -> None:
         """Redis channels backend, `streams <https://redis.io/docs/data-types/streams/>`_.
@@ -188,7 +189,9 @@ class RedisChannelsStreamBackend(RedisChannelsBackend):
             cap_streams_approximate: Set the streams ``MAXLEN`` using the ``~`` approximation
                 operator for improved performance
             stream_ttl: TTL of a stream in milliseconds or as a timedelta. A streams TTL will be set on each publishing
-                operation using ``PEXPIRE``
+                operation using ``PEXPIRE``. Must be greater than 0. If ``None``, no TTL is set and streams are
+                kept until they are deleted, for example with :meth:`flush_all`; a TTL already set on an
+                existing stream is not removed
         """
         super().__init__(
             redis=redis, stream_sleep_no_subscriptions=stream_sleep_no_subscriptions, key_prefix=key_prefix
@@ -197,7 +200,12 @@ class RedisChannelsStreamBackend(RedisChannelsBackend):
         self._history_limit = history
         self._subscribed_channels: set[str] = set()
         self._cap_streams_approximate = cap_streams_approximate
-        self._stream_ttl = stream_ttl if isinstance(stream_ttl, int) else int(stream_ttl.total_seconds() * 1000)
+        if stream_ttl is None:
+            self._stream_ttl = 0
+        else:
+            self._stream_ttl = stream_ttl if isinstance(stream_ttl, int) else int(stream_ttl.total_seconds() * 1000)
+            if self._stream_ttl <= 0:
+                raise ImproperlyConfiguredException("stream_ttl must be greater than 0, or None to disable it")
         self._flush_all_streams_script = self._redis.register_script(_FLUSHALL_STREAMS_SCRIPT)
         self._publish_script = self._redis.register_script(_XADD_EXPIRE_SCRIPT)
         self._has_subscribed_channels = _LazyEvent()
