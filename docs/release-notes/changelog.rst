@@ -414,6 +414,18 @@
         DTOs always transfer data through the codegen backend, the default since
         ``2.8.0``. The ``DTOConfig.experimental_codegen_backend`` option and the private
         ``DTOCodegenBackend`` class are removed.
+    .. change:: Remove ``AbstractMiddleware`` and ``MiddlewareProtocol``
+        :type: feature
+        :pr: 5245
+        :issue: 4009
+        :breaking:
+
+        Remove ``AbstractMiddleware`` and ``MiddlewareProtocol``. Use
+        :class:`~litestar.middleware.ASGIMiddleware` instead.
+
+        .. seealso::
+            :ref:`asgi-middleware-migration`
+
     .. change:: Migrate ``OpenTelemetryInstrumentationMiddleware`` to ``ASGIMiddleware``
         :type: feature
         :pr: 5244
@@ -2024,9 +2036,6 @@
         functions. If a middleware had defined ``scopes = (ScopeType.HTTP,)``, it would
         still be called for *every* request, regardless of the scope type. Only for
         requests with the type ``HTTP``, it would then call the user's function.
-
-        .. note::
-            This behaviour is still true for the legacy ``AbstractMiddleware``
 
         With *zero cost exclusion*, the exclusion is being evaluated statically. At app
         creation time, when route handlers are registered and their middleware stacks
