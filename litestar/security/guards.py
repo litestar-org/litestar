@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import functools
 from typing import TYPE_CHECKING, Any, Generic, ParamSpec, cast
 
@@ -27,7 +25,7 @@ class ComposableGuard(Generic[P]):
 
     __slots__ = ("__dict__", "_call", "_fn")
 
-    def __init__(self, fn: Callable[P, Awaitable[None] | None], sync_to_thread: bool | None = None) -> None:
+    def __init__(self, fn: "Callable[P, Awaitable[None] | None]", sync_to_thread: bool | None = None) -> None:
         """Create a guard from ``fn``.
 
         The parameters of ``fn`` are declared like those of a route handler function: the connection by a
@@ -69,7 +67,7 @@ class ComposableGuard(Generic[P]):
         """Call the guard's callable"""
         await self._call(*args, **kwargs)
 
-    async def authorize_connection(self, connection: ASGIConnection, route_handler: BaseRouteHandler) -> None:
+    async def authorize_connection(self, connection: "ASGIConnection", route_handler: "BaseRouteHandler") -> None:
         """Call the guard's callable with its dependencies, resolved in the dependency context of
         ``route_handler`` for ``connection``.
 
@@ -81,14 +79,16 @@ class ComposableGuard(Generic[P]):
         await self._call(**await context.solve_arguments(route_handler._guard_injection_targets[self]))
 
 
-def guard(*, sync_to_thread: bool | None = None) -> Callable[[Callable[P, Awaitable[None] | None]], ComposableGuard[P]]:
+def guard(
+    *, sync_to_thread: bool | None = None
+) -> "Callable[[Callable[P, Awaitable[None] | None]], ComposableGuard[P]]":
     """A decorator wrapping the callable into a :class:`ComposableGuard`.
 
     Args:
         sync_to_thread: Whether a synchronous callable runs in a worker thread; see :class:`ComposableGuard`
     """
 
-    def decorator(fn: Callable[P, Awaitable[None] | None]) -> ComposableGuard[P]:
+    def decorator(fn: "Callable[P, Awaitable[None] | None]") -> ComposableGuard[P]:
         return ComposableGuard(fn, sync_to_thread=sync_to_thread)
 
     return decorator
