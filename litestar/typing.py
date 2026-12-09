@@ -120,8 +120,6 @@ def _split_kwarg_definition(
         if not isinstance(value, KwargDefinition):
             remaining_metadata.append(value)
             continue
-        if kwarg_definition is None:
-            kwarg_definition = value
         if isinstance(value, ParameterMarker):
             if is_declared:
                 declaration = type(kwarg_definition).__name__.replace("BodyKwarg", "Body")
@@ -131,6 +129,9 @@ def _split_kwarg_definition(
                     f"Declare it once with all options, e.g. 'Annotated[<type>, {declaration}(...)]'"
                 )
             is_declared = True
+            kwarg_definition = value
+        elif kwarg_definition is None:
+            kwarg_definition = value
     return kwarg_definition, tuple(remaining_metadata)
 
 

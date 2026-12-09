@@ -222,6 +222,17 @@ def test_field_definition_with_declaration_and_constraint() -> None:
     assert FieldDefinition.from_annotation(annotation, name="foo").kwarg_definition == QueryParameter(gt=1)
 
 
+@pytest.mark.parametrize(
+    "annotation",
+    [
+        Annotated[int, KwargDefinition(description="foo"), QueryParameter(gt=1)],
+        Annotated[int, QueryParameter(gt=1), KwargDefinition(description="foo")],
+    ],
+)
+def test_field_definition_declaration_is_kept_next_to_plain_kwarg_definition(annotation: Any) -> None:
+    assert FieldDefinition.from_annotation(annotation, name="foo").kwarg_definition == QueryParameter(gt=1)
+
+
 def test_constraint_metadata_on_data_is_plain_kwarg_definition() -> None:
     field_definition = FieldDefinition.from_kwarg(annotation=Annotated[int, annotated_types.Gt(0)], name="data")
     assert type(field_definition.kwarg_definition) is KwargDefinition
