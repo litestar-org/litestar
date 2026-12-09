@@ -28,6 +28,7 @@ if TYPE_CHECKING:
 
     from litestar._openapi.schema_generation import SchemaCreator
     from litestar.connection import ASGIConnection
+    from litestar.dto._backend import TransferModelRegistry
     from litestar.dto.data_structures import DTOFieldDefinition
     from litestar.handlers.base import BaseRouteHandler
     from litestar.openapi.spec import Reference, Schema
@@ -51,6 +52,10 @@ class AbstractDTO(Generic[T]):
     """:func:`getattr` like callable to access attributes on the data source"""
 
     __schema_name__: ClassVar[None | str] = None
+    _is_anonymous: ClassVar[bool]
+    """Set on the class a subscription creates, ``DataclassDTO[Model]``, which has no name of its own. Read it from
+    the class's own ``__dict__``: a subclass declared with a class statement inherits the value but is named.
+    """
 
     def __init__(self, asgi_connection: ASGIConnection) -> None:
         """Create an AbstractDTOFactory type.
@@ -79,7 +84,12 @@ class AbstractDTO(Generic[T]):
                 return cls
             config = cls.config if hasattr(cls, "config") else DTOConfig()
 
-        cls_dict: dict[str, Any] = {"config": config, "_type_backend_map": {}, "_handler_backend_map": {}}
+        cls_dict: dict[str, Any] = {
+            "config": config,
+            "_type_backend_map": {},
+            "_handler_backend_map": {},
+            "_is_anonymous": True,
+        }
         if not field_definition.is_type_var:
             cls_dict.update(model_type=field_definition.annotation)
 
@@ -164,6 +174,8 @@ class AbstractDTO(Generic[T]):
         field_definition: FieldDefinition,
         handler_id: str,
         backend_cls: type[DTOBackend] | None = None,
+        *,
+        transfer_models: TransferModelRegistry | None = None,
     ) -> DTOBackend:
         """Creates a DTO backend for a field definition.
 
@@ -172,6 +184,7 @@ class AbstractDTO(Generic[T]):
                 body, e.g. ``JSONBody[Model]``, it is the data the handler receives, otherwise the data it returns.
             handler_id: ID of the route handler for which to create a DTO instance.
             backend_cls: Alternative DTO backend class to use
+            transfer_models: The transfer models of the application, shared by the backends that build the same one.
 
         Returns:
             The DTO backend, to be stored on the route handler.
@@ -201,6 +214,7 @@ class AbstractDTO(Generic[T]):
             wrapper_attribute_name=wrapper_attribute_name,
             is_data_field=is_data_field,
             handler_id=handler_id,
+            transfer_models=transfer_models,
         )
 
     @classmethod
