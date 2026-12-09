@@ -204,10 +204,23 @@ def test_field_definition_with_annotated_kwarg_definition() -> None:
         FromQuery[Annotated[int, QueryParameter(gt=1)]],
         FromQuery[FromQuery[int]],
         Annotated[int, QueryParameter(gt=1), QueryParameter(gt=1)],
+        Annotated[int, KwargDefinition(description="foo"), KwargDefinition(title="foo")],
     ],
 )
 def test_field_definition_with_multiple_declarations_raises(annotation: Any) -> None:
     with pytest.raises(ImproperlyConfiguredException, match="Multiple declarations for parameter 'foo'"):
+        FieldDefinition.from_annotation(annotation, name="foo")
+
+
+@pytest.mark.parametrize(
+    "annotation",
+    [
+        Annotated[int, KwargDefinition(description="foo"), QueryParameter(gt=1)],
+        Annotated[int, QueryParameter(gt=1), KwargDefinition(description="foo")],
+    ],
+)
+def test_field_definition_with_declaration_and_plain_kwarg_definition_raises(annotation: Any) -> None:
+    with pytest.raises(ImproperlyConfiguredException, match=r"Annotated\[<type>, QueryParameter\(\.\.\.\)\]"):
         FieldDefinition.from_annotation(annotation, name="foo")
 
 
@@ -219,17 +232,6 @@ def test_field_definition_with_multiple_declarations_raises_without_name() -> No
 def test_field_definition_with_declaration_and_constraint() -> None:
     annotation = Annotated[FromQuery[int], annotated_types.Gt(1)]
 
-    assert FieldDefinition.from_annotation(annotation, name="foo").kwarg_definition == QueryParameter(gt=1)
-
-
-@pytest.mark.parametrize(
-    "annotation",
-    [
-        Annotated[int, KwargDefinition(description="foo"), QueryParameter(gt=1)],
-        Annotated[int, QueryParameter(gt=1), KwargDefinition(description="foo")],
-    ],
-)
-def test_field_definition_declaration_is_kept_next_to_plain_kwarg_definition(annotation: Any) -> None:
     assert FieldDefinition.from_annotation(annotation, name="foo").kwarg_definition == QueryParameter(gt=1)
 
 

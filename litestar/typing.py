@@ -114,24 +114,20 @@ def _split_kwarg_definition(
     metadata: tuple[Any, ...], name: str | None
 ) -> tuple[KwargDefinition | None, tuple[Any, ...]]:
     kwarg_definition: KwargDefinition | None = None
-    is_declared = False
     remaining_metadata = []
     for value in metadata:
         if not isinstance(value, KwargDefinition):
             remaining_metadata.append(value)
             continue
-        if isinstance(value, ParameterMarker):
-            if is_declared:
-                declaration = type(kwarg_definition).__name__.replace("BodyKwarg", "Body")
-                raise ImproperlyConfiguredException(
-                    f"Multiple declarations for {f'parameter {name!r}' if name else 'an annotation'}: "
-                    "a parameter or request body can only be declared once per annotation. "
-                    f"Declare it once with all options, e.g. 'Annotated[<type>, {declaration}(...)]'"
-                )
-            is_declared = True
-            kwarg_definition = value
-        elif kwarg_definition is None:
-            kwarg_definition = value
+        if kwarg_definition is not None:
+            declared = value if isinstance(value, ParameterMarker) else kwarg_definition
+            declaration = type(declared).__name__.replace("BodyKwarg", "Body")
+            raise ImproperlyConfiguredException(
+                f"Multiple declarations for {f'parameter {name!r}' if name else 'an annotation'}: "
+                "a parameter or request body can only be declared once per annotation. "
+                f"Declare it once with all options, e.g. 'Annotated[<type>, {declaration}(...)]'"
+            )
+        kwarg_definition = value
     return kwarg_definition, tuple(remaining_metadata)
 
 
