@@ -275,6 +275,17 @@ def test_create_success_response_with_response_class(create_factory: CreateFacto
     assert isinstance(factory.context.schema_registry.from_reference(reference).schema, Schema)
 
 
+def test_create_success_response_with_unknown_status_code(create_factory: CreateFactoryFixture) -> None:
+    @get(path="/test", status_code=599, name="test")
+    def handler() -> None:
+        return None
+
+    handler = get_registered_route_handler(handler, "test")
+    response = create_factory(handler, True).create_success_response()
+
+    assert response.description == ""
+
+
 def test_create_success_response_with_stream(create_factory: CreateFactoryFixture) -> None:
     @get(path="/test", name="test")
     def handler() -> Stream:
