@@ -6,6 +6,18 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Do not leak field metadata into shared OpenAPI component schemas
+        :type: bugfix
+        :pr: 5123
+        :issue: 5121
+
+        When a field declared its own metadata, for example with ``Field(description=...)``,
+        the metadata was applied directly to the generated schema. If that schema was a
+        registered component, this mutated the shared schema in ``components.schemas``, so
+        the component description depended on the order in which handlers were registered.
+        The metadata is now kept at the use site on the ``allOf`` wrapper instead of
+        mutating the component schema.
+
     .. change:: Keep the definition order of the route handlers of a ``Controller``
         :type: bugfix
         :breaking:
