@@ -757,6 +757,122 @@ async def test_missing_seed_raises() -> None:
             app_ctx.enter_nested()
 
 
+async def test_seed_after_creation() -> None:
+    @provide(scope="request")
+    async def current_user(request_obj: NamedDependency[dict[str, str]]) -> str:
+        return request_obj["user"]
+
+    registry = DIRegistry(
+        "app", [current_user, Provider.seed("request_obj", scope="request"), Provider.seed("trace", scope="request")]
+    )
+
+    async with (
+        DIContext(registry) as app_ctx,
+        app_ctx.enter_nested(seeds={"trace": "abc"}, allow_lazy_seeds=True) as req,
+    ):
+        req.seed({"request_obj": {"user": "alice"}})
+
+        assert await req.solve("current_user") == "alice"
+        assert req.get("request_obj") == {"user": "alice"}
+        assert req.get("trace") == "abc"
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        pytest.param("cfg", id="seed"),
+        pytest.param("needs_cfg", id="required"),
+        pytest.param("wants_cfg", id="optional"),
+    ],
+)
+async def test_resolving_missing_seed_raises(key: str) -> None:
+    registry = DIRegistry("app", [needs_cfg, wants_cfg, Provider.seed("cfg", scope="app")])
+
+    async with DIContext(registry, allow_lazy_seeds=True) as ctx:
+        with pytest.raises(
+            MissingSeedError,
+            match=(
+                "Registry 'app' declares 'cfg' as a seed at scope 'app', but context "
+                r"<DIContext \[open\] scope='app' registry='app' at .*> "
+                r"was not provided the value. \(seeded=\[\]\)"
+            ),
+        ):
+            await ctx.solve(key)
+
+
+async def test_seed_after_resolving_missing_seed() -> None:
+    registry = DIRegistry("app", [needs_cfg, Provider.seed("cfg", scope="app")])
+
+    async with DIContext(registry, allow_lazy_seeds=True) as ctx:
+        with pytest.raises(MissingSeedError):
+            await ctx.solve("cfg")
+        with pytest.raises(MissingSeedError):
+            await ctx.solve("needs_cfg")
+        ctx.seed({"cfg": "value"})
+
+        assert await ctx.solve("needs_cfg") == "value"
+        assert await ctx.solve("cfg") == "value"
+        assert ctx._slots.keys() == {slot_key(registry, needs_cfg)}
+
+
+async def test_seed_undeclared_key_raises() -> None:
+    registry = DIRegistry("app", [Provider.seed("cfg", scope="app")])
+
+    async with DIContext(registry, allow_lazy_seeds=True) as ctx:
+        with pytest.raises(DIRegistrationError, match="was seeded with 'other', which registry 'app' does not declare"):
+            ctx.seed({"cfg": "value", "other": "value"})
+
+        assert not ctx.has_solved("cfg")
+
+
+async def test_seed_key_with_value_raises() -> None:
+    registry = DIRegistry("app", [Provider.seed("cfg", scope="app"), Provider.seed("other", scope="app")])
+
+    async with DIContext(registry, seeds={"cfg": "first"}, allow_lazy_seeds=True) as ctx:
+        with pytest.raises(DIRegistrationError, match="Cannot seed <DIContext .*>: it has a value for 'cfg'"):
+            ctx.seed({"other": "value", "cfg": "second"})
+
+        assert ctx.get("cfg") == "first"
+        assert not ctx.has_solved("other")
+
+
+async def test_enter_nested_with_missing_seed_raises() -> None:
+    registry = DIRegistry("app", [Provider.seed("cfg", scope="app"), Provider.seed("user", scope="app")])
+
+    async with DIContext(registry, allow_lazy_seeds=True) as app_ctx:
+        app_ctx.seed({"user": "alice"})
+
+        with pytest.raises(
+            MissingSeedError,
+            match=(
+                "Registry 'app' declares 'cfg' as a seed at scope 'app', but context "
+                r"<DIContext \[open\] scope='app' registry='app' at .*> "
+                r"was not provided the value. \(seeded=\[\"'user'\"\]\)"
+            ),
+        ):
+            app_ctx.enter_nested()
+
+
+async def test_enter_nested_after_seed() -> None:
+    registry = DIRegistry("app", [needs_cfg, Provider.seed("cfg", scope="app"), Provider.seed("user", scope="request")])
+
+    async with DIContext(registry, allow_lazy_seeds=True) as app_ctx:
+        app_ctx.seed({"cfg": "value"})
+
+        async with app_ctx.enter_nested(seeds={"user": "bob"}) as request_ctx:
+            assert request_ctx.get("cfg") == "value"
+            assert await request_ctx.solve("needs_cfg") == "value"
+
+
+async def test_seed_closed_context_raises() -> None:
+    ctx = DIContext(DIRegistry("app", [Provider.seed("cfg", scope="app")]), allow_lazy_seeds=True)
+    async with ctx:
+        pass
+
+    with pytest.raises(DIContextClosedError):
+        ctx.seed({"cfg": "value"})
+
+
 async def test_seed_with_factory_raises() -> None:
     calls = 0
 
@@ -1137,7 +1253,13 @@ async def test_seed_of_nested_registry_at_parent_scope_raises() -> None:
 
     async with DIContext(app_registry) as app_ctx:
         async with DIContext(route, parent=app_ctx) as req:
-            with pytest.raises(DIResolutionError, match="'cfg' is declared as a seed and has no callable"):
+            with pytest.raises(
+                MissingSeedError,
+                match=(
+                    "Registry 'route' declares 'cfg' as a seed at scope 'app', but context "
+                    r"<DIContext \[open\] scope='app' registry='app' at .*> was not provided the value"
+                ),
+            ):
                 await req.solve("cfg")
 
 
