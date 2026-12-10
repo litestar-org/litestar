@@ -64,9 +64,13 @@ def traverse_route_map(
                 path_params.append(normalize_path("/".join(path_components[i:])))
                 break
 
-            catch_all_node = current_node
-            catch_all_index = i
-            catch_all_path_params_len = len(path_params)
+            # an intermediate path-type node without handlers of its own (e.g. the
+            # '{b:path}' of '{slug:str}/{b:path}/end') is not a catch-all, and must not
+            # replace an outer one recorded earlier.
+            if current_node.asgi_handlers:
+                catch_all_node = current_node
+                catch_all_index = i
+                catch_all_path_params_len = len(path_params)
 
         path_params.append(component)
 
@@ -77,9 +81,6 @@ def traverse_route_map(
         current_node = catch_all_node
         del path_params[catch_all_path_params_len:]
         path_params.append(normalize_path("/".join(path_components[catch_all_index:])))
-
-        if not current_node.asgi_handlers:
-            raise NotFoundException()
 
     return current_node, path_params, path
 

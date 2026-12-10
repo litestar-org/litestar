@@ -316,6 +316,33 @@ def test_path_type_node_without_handlers_is_not_found() -> None:
         assert client.get("/a/b").status_code == HTTP_404_NOT_FOUND
 
 
+@pytest.mark.parametrize("reverse_registration", [False, True])
+def test_nested_path_type_node_without_handlers_keeps_outer_catchall(reverse_registration: bool) -> None:
+    # https://github.com/litestar-org/litestar/issues/4991
+    @get("/{slug:str}/{inner:path}/end", media_type=MediaType.TEXT)
+    def nested_handler(slug: FromPath[str], inner: FromPath[Path]) -> str:
+        return f"{slug}:{inner.as_posix()}"
+
+    @get("/{path:path}", media_type=MediaType.TEXT)
+    def catchall_handler(path: FromPath[Path]) -> str:
+        return path.as_posix()
+
+    handlers = [catchall_handler, nested_handler] if reverse_registration else [nested_handler, catchall_handler]
+
+    with create_test_client(handlers) as client:
+        nested_response = client.get("/foo/bar/end")
+        assert nested_response.status_code == HTTP_200_OK
+        assert nested_response.text == "foo:bar"
+
+        catchall_response = client.get("/foo/bar/other")
+        assert catchall_response.status_code == HTTP_200_OK
+        assert catchall_response.text == "/foo/bar/other"
+
+        intermediate_response = client.get("/foo/bar")
+        assert intermediate_response.status_code == HTTP_200_OK
+        assert intermediate_response.text == "/foo/bar"
+
+
 def test_base_path_param_resolution() -> None:
     # https://github.com/litestar-org/litestar/issues/1830
     @get("/{name:str}")
