@@ -6,6 +6,14 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: OpenAPI: Fix fields with constraints not matching their type documented as array
+        :type: bugfix
+        :pr: 5367
+
+        Fix a bug where the schema of a constrained was set as ``type: array``
+        if the field type was not a number, string, or a date, e.g.
+        ``limit: Annotated[Any, QueryParameter(gt=3)]`` was documented as
+        ``{"type": "array", "exclusiveMinimum": 3}``.
     .. change:: Channels: Remove channels and subscribers that are no longer subscribed
         :type: bugfix
         :pr: 5281

@@ -20,6 +20,7 @@ from typing import (
     TypeVar,
     Union,
 )
+from uuid import UUID
 
 import annotated_types
 import msgspec
@@ -848,6 +849,24 @@ def test_constrained_collection_with_example_generation_registers_item_component
 
     referenced = set(re.findall(r'"#/components/schemas/([^"]+)"', json.dumps(schema, default=str)))
     assert referenced <= set(schema["components"]["schemas"])
+
+
+@pytest.mark.parametrize(
+    "annotation, kwarg_definition, expected_type",
+    [
+        pytest.param(Any, QueryParameter(gt=3), None, id="any"),
+        pytest.param(UUID, QueryParameter(min_length=3), OpenAPIType.STRING, id="uuid"),
+        pytest.param(dict[str, int], Body(min_items=1), OpenAPIType.OBJECT, id="mapping"),
+    ],
+)
+def test_constrained_field_keeps_type(
+    annotation: Any, kwarg_definition: KwargDefinition, expected_type: OpenAPIType | None
+) -> None:
+    schema = get_schema_for_field_definition(
+        FieldDefinition.from_kwarg(name="value", annotation=annotation, kwarg_definition=kwarg_definition)
+    )
+
+    assert schema.type == expected_type
 
 
 def test_enum_schema_respects_annotated_title_and_description() -> None:
