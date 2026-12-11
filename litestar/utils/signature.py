@@ -11,7 +11,7 @@ from litestar import connection, datastructures, params, types
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.types import Empty
 from litestar.typing import FieldDefinition
-from litestar.utils.typing import expand_type_var_in_type_hint, unwrap_annotation
+from litestar.utils.typing import expand_type_var_in_type_hint, unwrap_annotation, unwrap_type_alias_type
 from litestar.utils.warnings import warn_signature_namespace_override
 
 if TYPE_CHECKING:
@@ -129,7 +129,7 @@ def _unwrap_implicit_optional_hints(defaults: dict[str, Any], hints: dict[str, A
 
 
 def get_fn_type_hints(fn: Any, namespace: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Resolve type hints for ``fn``.
+    """Resolve type hints for ``fn``, with any PEP 695 type alias resolved to the type it aliases.
 
     Args:
         fn: Callable that is being inspected
@@ -162,7 +162,7 @@ def get_fn_type_hints(fn: Any, namespace: dict[str, Any] | None = None) -> dict[
     }
     hints = get_type_hints(fn_to_inspect, globalns=namespace, include_extras=True)
 
-    return hints
+    return {name: unwrap_type_alias_type(hint) for name, hint in hints.items()}
 
 
 @dataclass(frozen=True)
@@ -171,7 +171,8 @@ class ParsedSignature:
 
     This object is the primary source of handler/dependency signature information.
 
-    The only post-processing that occurs is the conversion of any forward referenced type annotations.
+    The only post-processing that occurs is the conversion of any forward referenced type
+    annotations, and the resolution of any PEP 695 type alias.
     """
 
     __slots__ = ("original_signature", "parameters", "return_type")

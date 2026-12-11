@@ -805,6 +805,27 @@
         component with ``required`` fields and without the plugin's per-field descriptions,
         so regenerate any client generated from the document.
 
+    .. change:: Resolve PEP 695 type aliases in handler and dependency signatures
+        :type: bugfix
+        :breaking:
+        :pr: 5198
+        :issue: 5192 3912
+
+        A parameter typed through a PEP 695 ``type`` alias was handled as the alias rather than as
+        the type it aliases, so a reserved parameter such as ``request`` declared as
+        ``type AppRequest = Request[User, Token, State]`` was refused as improperly configured, and
+        a marker such as ``FromQuery`` declared by an alias was lost along with the constraints the
+        OpenAPI schema went on documenting. An alias standing on its own is now resolved when a
+        signature is parsed, for every parameter and return annotation, in handlers and in the
+        dependencies they resolve. A subscripted generic alias, an alias nested inside another type,
+        and an alias behind an ``Annotated`` are left as they are.
+
+        An application declaring such an alias changes behaviour, in each case matching the
+        equivalent ``TypeAlias``: a handler returning an alias of ``str`` or ``bytes`` is served as
+        ``text/plain`` rather than ``application/json``, and a
+        :func:`~litestar.handlers.websocket_listener` receives its ``data`` as the raw text or bytes
+        it declares rather than JSON decoded from them.
+
     .. change:: DI: Correctly set Pydantic dependency fields as required without a default
         :type: bugfix
         :pr: 5195
