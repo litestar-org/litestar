@@ -512,140 +512,135 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="10">
 </span><span data-line="11"><span class="kn">import</span><span class="w"> </span><span class="nn">anyio</span>
 </span><span data-line="12">
-</span><span data-line="13"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ImproperlyConfiguredException</span>
-</span><span data-line="14">
-</span><span data-line="15"><span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-</span><span data-line="16">    <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
-</span><span data-line="17">    <span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">TracebackType</span>
+</span><span data-line="13"><span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+</span><span data-line="14">    <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
+</span><span data-line="15">    <span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">TracebackType</span>
+</span><span data-line="16">
+</span><span data-line="17">    <span class="kn">from</span><span class="w"> </span><span class="nn">anyio.streams.memory</span><span class="w"> </span><span class="kn">import</span> <span class="n">MemoryObjectReceiveStream</span><span class="p">,</span> <span class="n">MemoryObjectSendStream</span>
 </span><span data-line="18">
-</span><span data-line="19">    <span class="kn">from</span><span class="w"> </span><span class="nn">anyio.streams.memory</span><span class="w"> </span><span class="kn">import</span> <span class="n">MemoryObjectReceiveStream</span><span class="p">,</span> <span class="n">MemoryObjectSendStream</span>
+</span><span data-line="19">    <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.events.listener</span><span class="w"> </span><span class="kn">import</span> <span class="n">EventListener</span>
 </span><span data-line="20">
-</span><span data-line="21">    <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.events.listener</span><span class="w"> </span><span class="kn">import</span> <span class="n">EventListener</span>
+</span><span data-line="21"><span class="n">__all__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;BaseEventEmitterBackend&quot;</span><span class="p">,</span> <span class="s2">&quot;SimpleEventEmitter&quot;</span><span class="p">)</span>
 </span><span data-line="22">
-</span><span data-line="23"><span class="n">__all__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;BaseEventEmitterBackend&quot;</span><span class="p">,</span> <span class="s2">&quot;SimpleEventEmitter&quot;</span><span class="p">)</span>
-</span><span data-line="24">
-</span><span data-line="25">
+</span><span data-line="23">
 <div class="viewcode-block" id="BaseEventEmitterBackend">
 <a class="viewcode-back" href="../../../reference/events.html#litestar.config.app.BaseEventEmitterBackend">[docs]</a>
-</span><span data-line="26"><span class="k">class</span><span class="w"> </span><span class="nc">BaseEventEmitterBackend</span><span class="p">(</span><span class="n">AsyncContextManager</span><span class="p">[</span><span class="s2">&quot;BaseEventEmitterBackend&quot;</span><span class="p">],</span> <span class="n">ABC</span><span class="p">):</span>
-</span><span data-line="27"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Abstract class used to define event emitter backends.&quot;&quot;&quot;</span>
+</span><span data-line="24"><span class="k">class</span><span class="w"> </span><span class="nc">BaseEventEmitterBackend</span><span class="p">(</span><span class="n">AsyncContextManager</span><span class="p">[</span><span class="s2">&quot;BaseEventEmitterBackend&quot;</span><span class="p">],</span> <span class="n">ABC</span><span class="p">):</span>
+</span><span data-line="25"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Abstract class used to define event emitter backends.&quot;&quot;&quot;</span>
+</span><span data-line="26">
+</span><span data-line="27">    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;listeners&quot;</span><span class="p">,)</span>
 </span><span data-line="28">
-</span><span data-line="29">    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;listeners&quot;</span><span class="p">,)</span>
+</span><span data-line="29">    <span class="n">listeners</span><span class="p">:</span> <span class="n">defaultdict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="n">EventListener</span><span class="p">]]</span>
 </span><span data-line="30">
-</span><span data-line="31">    <span class="n">listeners</span><span class="p">:</span> <span class="n">defaultdict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="n">EventListener</span><span class="p">]]</span>
-</span><span data-line="32">
 <div class="viewcode-block" id="BaseEventEmitterBackend.__init__">
 <a class="viewcode-back" href="../../../reference/events.html#litestar.config.app.BaseEventEmitterBackend.__init__">[docs]</a>
-</span><span data-line="33">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">listeners</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">EventListener</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="34"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create an event emitter instance.</span>
-</span><span data-line="35">
-</span><span data-line="36"><span class="sd">        Args:</span>
-</span><span data-line="37"><span class="sd">            listeners: A list of listeners.</span>
-</span><span data-line="38"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="39">        <span class="bp">self</span><span class="o">.</span><span class="n">listeners</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">set</span><span class="p">)</span>
-</span><span data-line="40">        <span class="k">for</span> <span class="n">listener</span> <span class="ow">in</span> <span class="n">listeners</span><span class="p">:</span>
-</span><span data-line="41">            <span class="k">for</span> <span class="n">event_id</span> <span class="ow">in</span> <span class="n">listener</span><span class="o">.</span><span class="n">event_ids</span><span class="p">:</span>
-</span><span data-line="42">                <span class="bp">self</span><span class="o">.</span><span class="n">listeners</span><span class="p">[</span><span class="n">event_id</span><span class="p">]</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">listener</span><span class="p">)</span></div>
+</span><span data-line="31">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">listeners</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">EventListener</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="32"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create an event emitter instance.</span>
+</span><span data-line="33">
+</span><span data-line="34"><span class="sd">        Args:</span>
+</span><span data-line="35"><span class="sd">            listeners: A list of listeners.</span>
+</span><span data-line="36"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="37">        <span class="bp">self</span><span class="o">.</span><span class="n">listeners</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">set</span><span class="p">)</span>
+</span><span data-line="38">        <span class="k">for</span> <span class="n">listener</span> <span class="ow">in</span> <span class="n">listeners</span><span class="p">:</span>
+</span><span data-line="39">            <span class="k">for</span> <span class="n">event_id</span> <span class="ow">in</span> <span class="n">listener</span><span class="o">.</span><span class="n">event_ids</span><span class="p">:</span>
+</span><span data-line="40">                <span class="bp">self</span><span class="o">.</span><span class="n">listeners</span><span class="p">[</span><span class="n">event_id</span><span class="p">]</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">listener</span><span class="p">)</span></div>
 
-</span><span data-line="43">
+</span><span data-line="41">
 <div class="viewcode-block" id="BaseEventEmitterBackend.emit">
 <a class="viewcode-back" href="../../../reference/events.html#litestar.config.app.BaseEventEmitterBackend.emit">[docs]</a>
-</span><span data-line="44">    <span class="nd">@abstractmethod</span>
-</span><span data-line="45">    <span class="k">def</span><span class="w"> </span><span class="nf">emit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">event_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="46"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Emit an event to all attached listeners.</span>
-</span><span data-line="47">
-</span><span data-line="48"><span class="sd">        Args:</span>
-</span><span data-line="49"><span class="sd">            event_id: The ID of the event to emit, e.g &#39;my_event&#39;.</span>
-</span><span data-line="50"><span class="sd">            *args: args to pass to the listener(s).</span>
-</span><span data-line="51"><span class="sd">            **kwargs: kwargs to pass to the listener(s)</span>
-</span><span data-line="52">
-</span><span data-line="53"><span class="sd">        Returns:</span>
-</span><span data-line="54"><span class="sd">            None</span>
-</span><span data-line="55"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="56">        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">&quot;not implemented&quot;</span><span class="p">)</span></div>
+</span><span data-line="42">    <span class="nd">@abstractmethod</span>
+</span><span data-line="43">    <span class="k">def</span><span class="w"> </span><span class="nf">emit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">event_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="44"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Emit an event to all attached listeners.</span>
+</span><span data-line="45">
+</span><span data-line="46"><span class="sd">        Args:</span>
+</span><span data-line="47"><span class="sd">            event_id: The ID of the event to emit, e.g &#39;my_event&#39;.</span>
+</span><span data-line="48"><span class="sd">            *args: args to pass to the listener(s).</span>
+</span><span data-line="49"><span class="sd">            **kwargs: kwargs to pass to the listener(s)</span>
+</span><span data-line="50">
+</span><span data-line="51"><span class="sd">        Returns:</span>
+</span><span data-line="52"><span class="sd">            None</span>
+</span><span data-line="53"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="54">        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">&quot;not implemented&quot;</span><span class="p">)</span></div>
 </div>
 
-</span><span data-line="57">
-</span><span data-line="58">
+</span><span data-line="55">
+</span><span data-line="56">
 <div class="viewcode-block" id="SimpleEventEmitter">
 <a class="viewcode-back" href="../../../reference/events.html#litestar.config.app.SimpleEventEmitter">[docs]</a>
-</span><span data-line="59"><span class="k">class</span><span class="w"> </span><span class="nc">SimpleEventEmitter</span><span class="p">(</span><span class="n">BaseEventEmitterBackend</span><span class="p">):</span>
-</span><span data-line="60"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Event emitter the works only in the current process&quot;&quot;&quot;</span>
+</span><span data-line="57"><span class="k">class</span><span class="w"> </span><span class="nc">SimpleEventEmitter</span><span class="p">(</span><span class="n">BaseEventEmitterBackend</span><span class="p">):</span>
+</span><span data-line="58"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Event emitter the works only in the current process&quot;&quot;&quot;</span>
+</span><span data-line="59">
+</span><span data-line="60">    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;_exit_stack&quot;</span><span class="p">,</span> <span class="s2">&quot;_queue&quot;</span><span class="p">,</span> <span class="s2">&quot;_receive_stream&quot;</span><span class="p">,</span> <span class="s2">&quot;_send_stream&quot;</span><span class="p">)</span>
 </span><span data-line="61">
-</span><span data-line="62">    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;_exit_stack&quot;</span><span class="p">,</span> <span class="s2">&quot;_queue&quot;</span><span class="p">,</span> <span class="s2">&quot;_receive_stream&quot;</span><span class="p">,</span> <span class="s2">&quot;_send_stream&quot;</span><span class="p">)</span>
-</span><span data-line="63">
 <div class="viewcode-block" id="SimpleEventEmitter.__init__">
 <a class="viewcode-back" href="../../../reference/events.html#litestar.config.app.SimpleEventEmitter.__init__">[docs]</a>
-</span><span data-line="64">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">listeners</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">EventListener</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="65"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create an event emitter instance.</span>
-</span><span data-line="66">
-</span><span data-line="67"><span class="sd">        Args:</span>
-</span><span data-line="68"><span class="sd">            listeners: A list of listeners.</span>
-</span><span data-line="69"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="70">        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">listeners</span><span class="o">=</span><span class="n">listeners</span><span class="p">)</span>
-</span><span data-line="71">        <span class="bp">self</span><span class="o">.</span><span class="n">_receive_stream</span><span class="p">:</span> <span class="n">MemoryObjectReceiveStream</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="72">        <span class="bp">self</span><span class="o">.</span><span class="n">_send_stream</span><span class="p">:</span> <span class="n">MemoryObjectSendStream</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="73">        <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span><span class="p">:</span> <span class="n">AsyncExitStack</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
+</span><span data-line="62">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">listeners</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">EventListener</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="63"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create an event emitter instance.</span>
+</span><span data-line="64">
+</span><span data-line="65"><span class="sd">        Args:</span>
+</span><span data-line="66"><span class="sd">            listeners: A list of listeners.</span>
+</span><span data-line="67"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="68">        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">listeners</span><span class="o">=</span><span class="n">listeners</span><span class="p">)</span>
+</span><span data-line="69">        <span class="bp">self</span><span class="o">.</span><span class="n">_receive_stream</span><span class="p">:</span> <span class="n">MemoryObjectReceiveStream</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="70">        <span class="bp">self</span><span class="o">.</span><span class="n">_send_stream</span><span class="p">:</span> <span class="n">MemoryObjectSendStream</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="71">        <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span><span class="p">:</span> <span class="n">AsyncExitStack</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
 
-</span><span data-line="74">
-</span><span data-line="75">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_worker</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">receive_stream</span><span class="p">:</span> <span class="n">MemoryObjectReceiveStream</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="76"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Run items from ``receive_stream`` in a task group.</span>
-</span><span data-line="77">
-</span><span data-line="78"><span class="sd">        Returns:</span>
-</span><span data-line="79"><span class="sd">            None</span>
-</span><span data-line="80"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="81">        <span class="k">async</span> <span class="k">with</span> <span class="n">receive_stream</span><span class="p">,</span> <span class="n">anyio</span><span class="o">.</span><span class="n">create_task_group</span><span class="p">()</span> <span class="k">as</span> <span class="n">task_group</span><span class="p">:</span>
-</span><span data-line="82">            <span class="k">async</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">receive_stream</span><span class="p">:</span>
-</span><span data-line="83">                <span class="n">fn</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">kwargs</span> <span class="o">=</span> <span class="n">item</span>
-</span><span data-line="84">                <span class="k">if</span> <span class="n">kwargs</span><span class="p">:</span>
-</span><span data-line="85">                    <span class="n">fn</span> <span class="o">=</span> <span class="n">partial</span><span class="p">(</span><span class="n">fn</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-</span><span data-line="86">                <span class="n">task_group</span><span class="o">.</span><span class="n">start_soon</span><span class="p">(</span><span class="n">fn</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">)</span>
-</span><span data-line="87">
-</span><span data-line="88">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="fm">__aenter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SimpleEventEmitter</span><span class="p">:</span>
-</span><span data-line="89">        <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span> <span class="o">=</span> <span class="n">AsyncExitStack</span><span class="p">()</span>
-</span><span data-line="90">        <span class="n">send_stream</span><span class="p">,</span> <span class="n">receive_stream</span> <span class="o">=</span> <span class="n">anyio</span><span class="o">.</span><span class="n">create_memory_object_stream</span><span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
-</span><span data-line="91">        <span class="bp">self</span><span class="o">.</span><span class="n">_send_stream</span> <span class="o">=</span> <span class="n">send_stream</span>
-</span><span data-line="92">        <span class="n">task_group</span> <span class="o">=</span> <span class="n">anyio</span><span class="o">.</span><span class="n">create_task_group</span><span class="p">()</span>
-</span><span data-line="93">
-</span><span data-line="94">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span><span class="o">.</span><span class="n">enter_async_context</span><span class="p">(</span><span class="n">task_group</span><span class="p">)</span>
-</span><span data-line="95">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span><span class="o">.</span><span class="n">enter_async_context</span><span class="p">(</span><span class="n">send_stream</span><span class="p">)</span>
-</span><span data-line="96">        <span class="n">task_group</span><span class="o">.</span><span class="n">start_soon</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_worker</span><span class="p">,</span> <span class="n">receive_stream</span><span class="p">)</span>
+</span><span data-line="72">
+</span><span data-line="73">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_worker</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">receive_stream</span><span class="p">:</span> <span class="n">MemoryObjectReceiveStream</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="74"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Run items from ``receive_stream`` in a task group.</span>
+</span><span data-line="75">
+</span><span data-line="76"><span class="sd">        Returns:</span>
+</span><span data-line="77"><span class="sd">            None</span>
+</span><span data-line="78"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="79">        <span class="k">async</span> <span class="k">with</span> <span class="n">receive_stream</span><span class="p">,</span> <span class="n">anyio</span><span class="o">.</span><span class="n">create_task_group</span><span class="p">()</span> <span class="k">as</span> <span class="n">task_group</span><span class="p">:</span>
+</span><span data-line="80">            <span class="k">async</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">receive_stream</span><span class="p">:</span>
+</span><span data-line="81">                <span class="n">fn</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">kwargs</span> <span class="o">=</span> <span class="n">item</span>
+</span><span data-line="82">                <span class="k">if</span> <span class="n">kwargs</span><span class="p">:</span>
+</span><span data-line="83">                    <span class="n">fn</span> <span class="o">=</span> <span class="n">partial</span><span class="p">(</span><span class="n">fn</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+</span><span data-line="84">                <span class="n">task_group</span><span class="o">.</span><span class="n">start_soon</span><span class="p">(</span><span class="n">fn</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">)</span>
+</span><span data-line="85">
+</span><span data-line="86">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="fm">__aenter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SimpleEventEmitter</span><span class="p">:</span>
+</span><span data-line="87">        <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span> <span class="o">=</span> <span class="n">AsyncExitStack</span><span class="p">()</span>
+</span><span data-line="88">        <span class="n">send_stream</span><span class="p">,</span> <span class="n">receive_stream</span> <span class="o">=</span> <span class="n">anyio</span><span class="o">.</span><span class="n">create_memory_object_stream</span><span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+</span><span data-line="89">        <span class="bp">self</span><span class="o">.</span><span class="n">_send_stream</span> <span class="o">=</span> <span class="n">send_stream</span>
+</span><span data-line="90">        <span class="n">task_group</span> <span class="o">=</span> <span class="n">anyio</span><span class="o">.</span><span class="n">create_task_group</span><span class="p">()</span>
+</span><span data-line="91">
+</span><span data-line="92">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span><span class="o">.</span><span class="n">enter_async_context</span><span class="p">(</span><span class="n">task_group</span><span class="p">)</span>
+</span><span data-line="93">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span><span class="o">.</span><span class="n">enter_async_context</span><span class="p">(</span><span class="n">send_stream</span><span class="p">)</span>
+</span><span data-line="94">        <span class="n">task_group</span><span class="o">.</span><span class="n">start_soon</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_worker</span><span class="p">,</span> <span class="n">receive_stream</span><span class="p">)</span>
+</span><span data-line="95">
+</span><span data-line="96">        <span class="k">return</span> <span class="bp">self</span>
 </span><span data-line="97">
-</span><span data-line="98">        <span class="k">return</span> <span class="bp">self</span>
-</span><span data-line="99">
-</span><span data-line="100">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="fm">__aexit__</span><span class="p">(</span>
-</span><span data-line="101">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="102">        <span class="n">exc_type</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="ne">BaseException</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="103">        <span class="n">exc_val</span><span class="p">:</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="104">        <span class="n">exc_tb</span><span class="p">:</span> <span class="n">TracebackType</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="105">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="106">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span><span class="p">:</span>
-</span><span data-line="107">            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span><span class="o">.</span><span class="fm">__aexit__</span><span class="p">(</span><span class="n">exc_type</span><span class="p">,</span> <span class="n">exc_val</span><span class="p">,</span> <span class="n">exc_tb</span><span class="p">)</span>
-</span><span data-line="108">
-</span><span data-line="109">        <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="110">        <span class="bp">self</span><span class="o">.</span><span class="n">_send_stream</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="111">
+</span><span data-line="98">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="fm">__aexit__</span><span class="p">(</span>
+</span><span data-line="99">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="100">        <span class="n">exc_type</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="ne">BaseException</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="101">        <span class="n">exc_val</span><span class="p">:</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="102">        <span class="n">exc_tb</span><span class="p">:</span> <span class="n">TracebackType</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="103">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="104">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span><span class="p">:</span>
+</span><span data-line="105">            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span><span class="o">.</span><span class="fm">__aexit__</span><span class="p">(</span><span class="n">exc_type</span><span class="p">,</span> <span class="n">exc_val</span><span class="p">,</span> <span class="n">exc_tb</span><span class="p">)</span>
+</span><span data-line="106">
+</span><span data-line="107">        <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="108">        <span class="bp">self</span><span class="o">.</span><span class="n">_send_stream</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="109">
 <div class="viewcode-block" id="SimpleEventEmitter.emit">
 <a class="viewcode-back" href="../../../reference/events.html#litestar.config.app.SimpleEventEmitter.emit">[docs]</a>
-</span><span data-line="112">    <span class="k">def</span><span class="w"> </span><span class="nf">emit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">event_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="113"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Emit an event to all attached listeners.</span>
-</span><span data-line="114">
-</span><span data-line="115"><span class="sd">        Args:</span>
-</span><span data-line="116"><span class="sd">            event_id: The ID of the event to emit, e.g &#39;my_event&#39;.</span>
-</span><span data-line="117"><span class="sd">            *args: args to pass to the listener(s).</span>
-</span><span data-line="118"><span class="sd">            **kwargs: kwargs to pass to the listener(s)</span>
-</span><span data-line="119">
-</span><span data-line="120"><span class="sd">        Returns:</span>
-</span><span data-line="121"><span class="sd">            None</span>
-</span><span data-line="122"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="123">        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_send_stream</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span><span class="p">):</span>
-</span><span data-line="124">            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Emitter not initialized&quot;</span><span class="p">)</span>
-</span><span data-line="125">
-</span><span data-line="126">        <span class="k">if</span> <span class="n">listeners</span> <span class="o">:=</span> <span class="bp">self</span><span class="o">.</span><span class="n">listeners</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">event_id</span><span class="p">):</span>
-</span><span data-line="127">            <span class="k">for</span> <span class="n">listener</span> <span class="ow">in</span> <span class="n">listeners</span><span class="p">:</span>
-</span><span data-line="128">                <span class="bp">self</span><span class="o">.</span><span class="n">_send_stream</span><span class="o">.</span><span class="n">send_nowait</span><span class="p">((</span><span class="n">listener</span><span class="o">.</span><span class="n">fn</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">))</span>
-</span><span data-line="129">            <span class="k">return</span>
-</span><span data-line="130">        <span class="k">raise</span> <span class="n">ImproperlyConfiguredException</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;no event listeners are registered for event ID: </span><span class="si">{</span><span class="n">event_id</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span></div>
+</span><span data-line="110">    <span class="k">def</span><span class="w"> </span><span class="nf">emit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">event_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="111"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Emit an event to all attached listeners.</span>
+</span><span data-line="112">
+</span><span data-line="113"><span class="sd">        Args:</span>
+</span><span data-line="114"><span class="sd">            event_id: The ID of the event to emit, e.g &#39;my_event&#39;.</span>
+</span><span data-line="115"><span class="sd">            *args: args to pass to the listener(s).</span>
+</span><span data-line="116"><span class="sd">            **kwargs: kwargs to pass to the listener(s)</span>
+</span><span data-line="117">
+</span><span data-line="118"><span class="sd">        Returns:</span>
+</span><span data-line="119"><span class="sd">            None</span>
+</span><span data-line="120"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="121">        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_send_stream</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span><span class="p">):</span>
+</span><span data-line="122">            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Emitter not initialized&quot;</span><span class="p">)</span>
+</span><span data-line="123">
+</span><span data-line="124">        <span class="k">for</span> <span class="n">listener</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listeners</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">event_id</span><span class="p">,</span> <span class="p">()):</span>
+</span><span data-line="125">            <span class="bp">self</span><span class="o">.</span><span class="n">_send_stream</span><span class="o">.</span><span class="n">send_nowait</span><span class="p">((</span><span class="n">listener</span><span class="o">.</span><span class="n">fn</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">))</span></div>
 </div>
 
 </span></pre></div>
