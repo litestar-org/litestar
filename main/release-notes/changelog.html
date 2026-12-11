@@ -547,6 +547,13 @@ data-aria-dark="Switch to auto color mode">
 <strong>Released: </strong>2364-01-27<section id="3.0.0-feature">
 <h3>Features<a class="headerlink" href="#3.0.0-feature" title="Link to this heading">¶</a></h3>
 <dl>
+<dt>Allow weak references to <code class="docutils literal notranslate"><span class="pre">Litestar</span></code> instances<a class="headerlink reference internal" href="#3.0.0-allow weak references to" id="3.0.0-allow weak references to">#</a></dt><dd><div class="changelog-change docutils container">
+<p><a class="reference internal" href="../reference/app.html#litestar.app.Litestar" title="litestar.app.Litestar"><code class="xref py py-class docutils literal notranslate"><span class="pre">Litestar</span></code></a> no longer defines <code class="docutils literal notranslate"><span class="pre">__slots__</span></code>, so its instances
+can be weakly referenced, for example as keys of a
+<a class="reference external" href="https://docs.python.org/3/library/weakref.html#weakref.WeakKeyDictionary" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">weakref.WeakKeyDictionary</span></code></a>.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/4186">https://github.com/litestar-org/litestar/issues/4186</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5339">https://github.com/litestar-org/litestar/pull/5339</a></span></p>
+</div>
+</dd>
 <dt>Channels: Redis streams backend can keep streams without a TTL<a class="headerlink reference internal" href="#3.0.0-channels: redis streams backend can keep streams without a ttl" id="3.0.0-channels: redis streams backend can keep streams without a ttl">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
 <p><a class="reference internal" href="../reference/channels/backends/redis.html#litestar.channels.backends.redis.RedisChannelsStreamBackend" title="litestar.channels.backends.redis.RedisChannelsStreamBackend"><code class="xref py py-class docutils literal notranslate"><span class="pre">RedisChannelsStreamBackend</span></code></a> accepts
 <code class="docutils literal notranslate"><span class="pre">stream_ttl=None</span></code> to not set a TTL on its streams, which are then kept until
