@@ -1569,6 +1569,21 @@ to indicate whether to bypass the middleware for the current request.</p>
 <section id="3.0.0-bugfix">
 <h3>Bugfixes<a class="headerlink" href="#3.0.0-bugfix" title="Link to this heading">¶</a></h3>
 <dl>
+<dt>Channels: Remove channels and subscribers that are no longer subscribed<a class="headerlink reference internal" href="#3.0.0-channels: remove channels and subscribers that are no longer subscribed" id="3.0.0-channels: remove channels and subscribers that are no longer subscribed">#</a></dt><dd><div class="changelog-change docutils container">
+<p>With <code class="docutils literal notranslate"><span class="pre">arbitrary_channels_allowed=True</span></code>, the
+<a class="reference internal" href="../reference/channels/plugin.html#litestar.channels.plugin.ChannelsPlugin" title="litestar.channels.plugin.ChannelsPlugin"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelsPlugin</span></code></a> kept an entry for every channel
+name ever subscribed to, and every unsubscribe iterated over all of them. A
+channel that was not passed to <code class="docutils literal notranslate"><span class="pre">channels</span></code> is now removed once its last
+subscriber unsubscribes.</p>
+<p>If subscribing failed, because the backend raised, the history could not be
+fetched or one of several channels was unknown, the new subscriber stayed
+registered and the channel was never subscribed to on the backend again. The
+subscriber is now removed and the error is raised as before; subscribers of the
+same channel that were subscribing at the same time are not affected.</p>
+<p>Unsubscribing from a channel that is not known no longer raises a <code class="docutils literal notranslate"><span class="pre">KeyError</span></code>.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5281">https://github.com/litestar-org/litestar/pull/5281</a></span></p>
+</div>
+</dd>
 <dt>Keep the definition order of the route handlers of a <code class="docutils literal notranslate"><span class="pre">Controller</span></code><a class="headerlink reference internal" href="#3.0.0-keep the definition order of the route handlers of a" id="3.0.0-keep the definition order of the route handlers of a">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
 <p><a class="reference internal" href="../reference/controller.html#litestar.controller.Controller.get_route_handlers" title="litestar.controller.Controller.get_route_handlers"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Controller.get_route_handlers()</span></code></a>
 now returns the route handlers in the order they are defined on the class,
