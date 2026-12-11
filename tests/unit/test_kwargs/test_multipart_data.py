@@ -552,6 +552,29 @@ def test_upload_multiple_files(file_count: int, optional: bool) -> None:
         assert response.status_code == HTTP_201_CREATED
 
 
+def test_required_upload_files_without_file_submitted() -> None:
+    @post("/")
+    async def handler(data: MultipartBody[list[UploadFile]]) -> None: ...
+
+    with create_test_client([handler]) as client:
+        response = client.post("/")
+        assert response.status_code == HTTP_400_BAD_REQUEST
+        assert response.json()["extra"] == [
+            {"message": "Missing required request body", "key": "data", "source": "body"}
+        ]
+
+
+def test_optional_upload_files_without_file_submitted() -> None:
+    @post("/")
+    async def handler(data: MultipartBody[Optional[list[UploadFile]]] = None) -> str:
+        return "none" if data is None else "files"
+
+    with create_test_client([handler]) as client:
+        response = client.post("/")
+        assert response.status_code == HTTP_201_CREATED
+        assert response.text == "none"
+
+
 @dataclass
 class Files:
     file_list: list[UploadFile]

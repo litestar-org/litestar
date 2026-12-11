@@ -6,6 +6,19 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Fix ``500`` response for a list of file uploads sent without a file
+        :type: bugfix
+        :pr: 5366
+
+        Fix a bug where a route handler declaring a list as its multipart request
+        body (e.g. ``data: MultipartBody[list[UploadFile]]``) failed with a ``500``
+        error when the request had no body or its form was empty.
+
+        Such a request now responds with a regular validation error response. If the
+        list is declared as optional
+        (e.g. ``data: MultipartBody[Optional[list[UploadFile]]] = None``), the route
+        handler receives ``None``.
+
     .. change:: Fix ``500`` response for optional file upload sent with a file
         :type: bugfix
         :pr: 5366

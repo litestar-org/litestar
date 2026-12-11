@@ -141,6 +141,9 @@ async def _extract_multipart(
     else:
         form_values = scope_state.form
 
+    if not form_values and (is_data_optional or field_definition.is_non_string_sequence):
+        return None if is_data_optional else Empty
+
     if field_definition.is_non_string_sequence:
         values = list(form_values.values())
         if isinstance(values[0], list) and (
@@ -159,9 +162,6 @@ async def _extract_multipart(
             return None if is_data_optional else Empty
         # without an upload, the first value is returned and fails validation
         return next((v for v in values if isinstance(v, UploadFile)), values[0])
-
-    if not form_values and is_data_optional:
-        return None
 
     if data_dto:
         return data_dto(connection).decode_builtins(form_values)
