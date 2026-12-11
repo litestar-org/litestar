@@ -76,6 +76,19 @@
         ``Expires``, browsers kept the ``null`` cookie and sent it with every request.
         The cookie is now set with ``Max-Age=0``, so it is removed.
 
+    .. change:: Events: Allow emitting an event that has no listeners
+        :type: feature
+        :breaking:
+        :pr: 5338
+        :issue: 4263
+
+        :meth:`SimpleEventEmitter.emit <litestar.events.SimpleEventEmitter.emit>`, and
+        with it :meth:`Litestar.emit <litestar.app.Litestar.emit>`, no longer raises an
+        :exc:`~litestar.exceptions.ImproperlyConfiguredException` if no listener is
+        registered for the emitted event ID. Such an event is now ignored, so the code
+        emitting an event does not need to know whether anything listens to it.
+        As a consequence, a misspelled event ID is no longer reported.
+
     .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
         :type: bugfix
         :pr: 5332
