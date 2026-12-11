@@ -54,6 +54,17 @@
         created. Such a value was passed to ``PEXPIRE`` as is, which made Redis delete
         the stream on every publish.
 
+    .. change:: Match a more specific route before a ``path`` type catch-all
+        :type: bugfix
+        :pr: 5058
+        :issue: 4991
+
+        Fix a bug where a route with a ``path`` type parameter, e.g. ``/{path:path}``,
+        shadowed a more specific route registered at the same position, such as
+        ``/{slug:str}/hello``, so that a request to ``/foo/hello`` was answered by the
+        catch-all. The more specific route is now tried first, and the catch-all is used
+        when it does not resolve.
+
     .. change:: Show option names in full in the CLI ``--help`` output
         :type: bugfix
         :pr: 5346
