@@ -330,14 +330,20 @@ def run_command(
 
     if callable(ctx.obj):
         ctx.obj = ctx.obj()
-    else:
-        if debug:
-            ctx.obj.app.debug = True
-        if pdb:
-            ctx.obj.app.pdb_on_exception = True
 
     env: LitestarEnv = ctx.obj
     app = env.app
+
+    if debug and not app.debug:
+        console.print(
+            "[yellow]'--debug' has no effect: the application was created with debug mode disabled. "
+            "Remove 'debug=False' from the application, or set LITESTAR_DEBUG before it is created[/]"
+        )
+    if pdb and not app.pdb_on_exception:
+        console.print(
+            "[yellow]'--pdb' has no effect: the application was created with 'pdb_on_exception' disabled. "
+            "Remove 'pdb_on_exception=False' from the application, or set LITESTAR_PDB before it is created[/]"
+        )
 
     reload = reload or bool(reload_dir) or bool(reload_include) or bool(reload_exclude)
     workers = wc

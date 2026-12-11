@@ -244,13 +244,33 @@ class LitestarExtensionGroup(LitestarGroup):
             _wrap_commands([command])
             self.add_command(command, entry_point.name)
 
-    def _prepare(self, ctx: Context) -> None:
+    def _export_run_flags(self, ctx: Context, args: Sequence[str]) -> None:
+        command_index = len(args) - len(ctx.args) - 1
+        run_command = self.commands.get("run")
+        if run_command is None or command_index < 0 or args[command_index] != "run":
+            return
+
+        run_ctx = run_command.make_context(
+            "run",
+            list(ctx.args),
+            parent=ctx,
+            resilient_parsing=True,
+            ignore_unknown_options=True,
+            allow_extra_args=True,
+        )
+        if run_ctx.params.get("debug"):
+            os.environ["LITESTAR_DEBUG"] = "1"
+        if run_ctx.params.get("pdb"):
+            os.environ["LITESTAR_PDB"] = "1"
+
+    def _prepare(self, ctx: Context, args: Sequence[str] = ()) -> None:
         if self._prepare_done:
             return
 
         if isinstance(ctx.obj, LitestarEnv):
             env: LitestarEnv | None = ctx.obj
         else:
+            self._export_run_flags(ctx, args)
             try:
                 app_path = ctx.params.get("app_path")
                 app_dir = ctx.params.get("app_dir")
@@ -276,8 +296,9 @@ class LitestarExtensionGroup(LitestarGroup):
         parent: Context | None = None,
         **extra: Any,
     ) -> Context:
+        raw_args = list(args)
         ctx = super().make_context(info_name, args, parent, **extra)
-        self._prepare(ctx)
+        self._prepare(ctx, raw_args)
         return ctx
 
     def list_commands(self, ctx: Context) -> list[str]:
