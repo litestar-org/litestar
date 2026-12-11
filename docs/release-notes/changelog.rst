@@ -412,6 +412,34 @@
         parameters; when a limit is exceeded, the oldest values are deleted. No limit is
         applied by default.
 
+    .. change:: DTO: Keep nested ``DTOData`` models as dicts until ``create_instance()``
+        :type: bugfix
+        :breaking:
+        :pr: 5069
+        :issue: 3620
+
+        Fix a bug where nested models inside collections, mappings and unions were
+        instantiated during request body decoding, even when the handler received
+        :class:`~litestar.dto.data_structures.DTOData`. Nested values are now kept as
+        plain ``dict`` values until
+        :meth:`~litestar.dto.data_structures.DTOData.create_instance` is called,
+        consistent with how the top-level model is handled.
+
+        As a result, :meth:`~litestar.dto.data_structures.DTOData.as_builtins` and
+        :meth:`~litestar.dto.data_structures.DTOData.update_instance` now keep ``dict``
+        values instead of model instances for those nested fields, and model-level
+        validation (such as Pydantic constraints) runs when
+        :meth:`~litestar.dto.data_structures.DTOData.create_instance` is called rather
+        than during request decoding. The request body is still validated against the
+        transfer model while decoding, so nested data with missing required fields or
+        wrong types still results in a ``400`` response before the handler is called.
+
+        :meth:`~litestar.dto.data_structures.DTOData.update_instance` remains a shallow
+        update and does not merge nested models or relationships in place. Code that
+        relied on nested fields such as ``list[Child]`` or ``Optional[Child]`` being
+        model instances when passed to ``update_instance()`` should build them
+        explicitly, or use :meth:`~litestar.dto.data_structures.DTOData.create_instance`.
+
     .. change:: DTO: Store DTO backends on the route handler
         :type: misc
         :breaking:

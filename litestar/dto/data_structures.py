@@ -40,6 +40,11 @@ class DTOData(Generic[T]):
     def update_instance(self, instance: T, **kwargs: Any) -> T:
         """Update an instance with the DTO validated data.
 
+        This is a shallow update: each top-level field of :meth:`as_builtins` is assigned to ``instance`` with
+        :func:`setattr`. Nested models and relationships are not merged in place, and nested values are assigned
+        as builtins (for example ``dict`` or ``list[dict]``) rather than as model instances. Use
+        :meth:`create_instance` if nested values need to be rebuilt into model instances.
+
         Args:
             instance: The instance to update.
             **kwargs: Additional data to update the instance with. Takes precedence over DTO validated data.
