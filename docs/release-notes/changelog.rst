@@ -14,6 +14,88 @@
         :class:`~litestar.app.Litestar` no longer defines ``__slots__``, so its instances
         can be weakly referenced, for example as keys of a
         :class:`weakref.WeakKeyDictionary`.
+    .. change:: Channels: Remove channels and subscribers that are no longer subscribed
+        :type: bugfix
+        :pr: 5281
+
+        With ``arbitrary_channels_allowed=True``, the
+        :class:`~litestar.channels.plugin.ChannelsPlugin` kept an entry for every channel
+        name ever subscribed to, and every unsubscribe iterated over all of them. A
+        channel that was not passed to ``channels`` is now removed once its last
+        subscriber unsubscribes.
+
+        If subscribing failed, because the backend raised, the history could not be
+        fetched or one of several channels was unknown, the new subscriber stayed
+        registered and the channel was never subscribed to on the backend again. The
+        subscriber is now removed and the error is raised as before; subscribers of the
+        same channel that were subscribing at the same time are not affected.
+
+        Unsubscribing from a channel that is not known no longer raises a ``KeyError``.
+
+    .. change:: Keep the definition order of the route handlers of a ``Controller``
+        :type: bugfix
+        :breaking:
+        :pr: 5354
+        :issue: 3130
+
+        :meth:`Controller.get_route_handlers() <litestar.controller.Controller.get_route_handlers>`
+        now returns the route handlers in the order they are defined on the class,
+        handlers inherited from a base class first, instead of sorting them
+        alphabetically by name. The paths of a controller are therefore listed in
+        definition order in the OpenAPI schema, as they already are for route handlers
+        registered on a router or the application. An overridden handler keeps the
+        position of the handler it overrides. Generated schemas and the output of
+        ``litestar routes`` change order accordingly; routing is not affected.
+
+    .. change:: Channels: Redis streams backend can keep streams without a TTL
+        :type: feature
+        :breaking:
+        :pr: 5352
+        :issue: 3609
+
+        :class:`~litestar.channels.backends.redis.RedisChannelsStreamBackend` accepts
+        ``stream_ttl=None`` to not set a TTL on its streams, which are then kept until
+        they are deleted. Their length stays limited by ``history``.
+
+        A ``stream_ttl`` of ``0`` or less now raises an
+        :exc:`~litestar.exceptions.ImproperlyConfiguredException` when the backend is
+        created. Such a value was passed to ``PEXPIRE`` as is, which made Redis delete
+        the stream on every publish.
+
+    .. change:: Show option names in full in the CLI ``--help`` output
+        :type: bugfix
+        :pr: 5346
+        :issue: 3822
+
+        With ``rich-click`` installed, the ``--help`` output of the CLI commands cut off
+        long option names such as ``--create-self-signed-cert`` on a terminal 80 columns
+        wide. The separate column for the type of an option is removed to make room for
+        the names; the type is still shown after the description of the option.
+
+    .. change:: Expire the session cookie when a server-side session is cleared
+        :type: bugfix
+        :pr: 5341
+        :issue: 5171
+
+        The cookie set by
+        :class:`~litestar.middleware.session.server_side.ServerSideSessionBackend` after
+        the session was cleared, for example with ``request.clear_session()``, still
+        carried the configured ``Max-Age``. As ``Max-Age`` takes precedence over
+        ``Expires``, browsers kept the ``null`` cookie and sent it with every request.
+        The cookie is now set with ``Max-Age=0``, so it is removed.
+
+    .. change:: Events: Allow emitting an event that has no listeners
+        :type: feature
+        :breaking:
+        :pr: 5338
+        :issue: 4263
+
+        :meth:`SimpleEventEmitter.emit <litestar.events.SimpleEventEmitter.emit>`, and
+        with it :meth:`Litestar.emit <litestar.app.Litestar.emit>`, no longer raises an
+        :exc:`~litestar.exceptions.ImproperlyConfiguredException` if no listener is
+        registered for the emitted event ID. Such an event is now ignored, so the code
+        emitting an event does not need to know whether anything listens to it.
+        As a consequence, a misspelled event ID is no longer reported.
 
     .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
         :type: bugfix
@@ -101,6 +183,54 @@
 
         .. seealso::
             :ref:`usage/cli:Loading environment variables from a file`
+
+    .. change:: Fix ``MutableScopeHeaders.__setitem__`` with more than two duplicate headers
+        :type: bugfix
+        :pr: 5312
+        :issue: 5147
+
+        Fix a bug where setting a header that was present more than twice raised an
+        :exc:`IndexError`, or removed an unrelated header and left a stale duplicate
+        in place.
+    .. change:: Accept any sequence for the ``CORSConfig`` collections and treat a string as one value
+        :type: bugfix
+        :pr: 5315
+        :issue: 4143
+
+        Annotate ``allow_origins``, ``allow_methods``, ``allow_headers`` and
+        ``expose_headers`` of :class:`~litestar.config.cors.CORSConfig` as
+        :class:`~collections.abc.Sequence` instead of :class:`list`. Since ``list`` is
+        invariant, a ``list[Method]`` passed as ``allow_methods`` was rejected by type
+        checkers.
+
+        A single string is now treated as one value, so ``allow_methods="*"`` is
+        equivalent to ``allow_methods=["*"]``. Previously, a string was iterated
+        character by character, and an ``allow_origins`` string containing a ``*``
+        allowed every origin.
+    .. change:: Fix the type of ``headers`` on ``ASGIStreamingResponse``
+        :type: bugfix
+        :pr: 5314
+        :issue: 4780
+
+        Annotate the ``headers`` parameter of
+        :class:`~litestar.response.streaming.ASGIStreamingResponse` as accepting an
+        iterable of ``(name, value)`` tuples, as its base class
+        :class:`~litestar.response.base.ASGIResponse` already does.
+
+    .. change:: Fix ``MemoryStore`` and ``FileStore`` treating ``expires_in=0`` as no expiry
+        :type: bugfix
+        :pr: 5313
+        :issue: 5308
+
+        Fix a bug where a value set with ``expires_in=0`` or ``expires_in=timedelta(0)``
+        on a :class:`~litestar.stores.memory.MemoryStore` or
+        :class:`~litestar.stores.file.FileStore` never expired. Such a value now
+        expires immediately.
+
+        This also applies to a
+        :class:`~litestar.config.response_cache.ResponseCacheConfig` with
+        ``default_expiration=0``, which cached responses indefinitely with these
+        stores. Use ``default_expiration=None`` for that.
 
     .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
         :type: bugfix
@@ -835,6 +965,15 @@
         ignored in 2.x and only emitted a deprecation warning. Remove the declaration and
         use ``Annotated[int, DTOField(mark="read-only")]`` instead; leaving it in place can
         make OpenAPI schema generation fail.
+
+    .. change:: Remove the deprecated ``ExperimentalFeatures.DTO_CODEGEN`` flag
+        :type: feature
+        :breaking:
+        :pr: 5162
+
+        The ``DTO_CODEGEN`` experimental feature flag has been removed. The DTO codegen
+        backend has been enabled by default since ``2.8.0``, so the flag was a no-op that
+        only emitted a warning. Drop it from ``Litestar(experimental_features=...)``.
 
     .. change:: Declare ``socket`` in the original signature of a ``websocket_stream`` handler
         :type: bugfix
