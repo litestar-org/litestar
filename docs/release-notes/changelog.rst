@@ -1130,6 +1130,24 @@
         .. seealso::
             :ref:`asgi-middleware-migration`
 
+    .. change:: Fix chunking and reassembly of large client-side sessions
+        :type: bugfix
+        :pr: 5022
+        :issue: 5021
+
+        Fix two bugs in
+        :class:`~litestar.middleware.session.client_side.ClientSideSessionBackend` that
+        affected sessions too large for a single cookie:
+
+        - A session split across ten or more cookies was reassembled in the wrong order,
+          as ``session-10`` was sorted before ``session-2``, and was lost.
+        - A chunk could exceed the 4096 bytes a cookie may occupy, since the name and
+          attributes of the cookie were not fully accounted for. The space left for the
+          value is now measured from the cookie itself.
+
+        An :exc:`~litestar.exceptions.ImproperlyConfiguredException` is raised if the
+        name and attributes of the session cookie leave no room for session data.
+
     .. change:: Migrate ``PrometheusMiddleware`` to ``ASGIMiddleware``
         :type: feature
         :pr: 5006
