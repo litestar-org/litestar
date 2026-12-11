@@ -445,7 +445,10 @@ data-aria-dark="Switch to auto color mode">
     <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
       <i class="i-lucide close"></i>
     </button>
-    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/litestar-org/litestar"
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#complete-example">Complete example</a></li>
+</ul>
+</div><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/litestar-org/litestar"
   data-type="github" data-user="litestar-org" data-repo="litestar">
   <span class="w-8 flex items-center justify-around shrink-0 text-3xl">
     <iconify-icon icon="simple-icons:github"></iconify-icon>
@@ -567,11 +570,62 @@ the Litestar constructor:</p>
 </span><span data-line="6"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span><span class="n">plugins</span><span class="o">=</span><span class="p">[</span><span class="n">OpenTelemetryPlugin</span><span class="p">(</span><span class="n">open_telemetry_config</span><span class="p">)])</span>
 </span></pre></div>
 </div>
-<p>The above example will work out of the box if you configure a global <code class="docutils literal notranslate"><span class="pre">tracer_provider</span></code> and/or <code class="docutils literal notranslate"><span class="pre">metric_provider</span></code> and an
+<p>The above example will work out of the box if you configure a global <code class="docutils literal notranslate"><span class="pre">tracer_provider</span></code> and/or <code class="docutils literal notranslate"><span class="pre">meter_provider</span></code> and an
 exporter to use these (see the
 <a class="reference external" href="https://opentelemetry.io/docs/instrumentation/python/exporters/">OpenTelemetry Exporter docs</a> for further details).</p>
 <p>You can also pass configuration to the <code class="docutils literal notranslate"><span class="pre">OpenTelemetryConfig</span></code> telling it which providers to use. Consult
 <a class="reference internal" href="../../reference/plugins/opentelemetry.html#litestar.plugins.opentelemetry.OpenTelemetryConfig" title="litestar.plugins.opentelemetry.OpenTelemetryConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">reference</span> <span class="pre">docs</span></code></a> regarding the configuration options you can use.</p>
+<section id="complete-example">
+<h2>Complete example<a class="headerlink" href="#complete-example" title="Link to this heading">¶</a></h2>
+<p>The following application sets up its own <code class="docutils literal notranslate"><span class="pre">TracerProvider</span></code> and passes it to the <code class="docutils literal notranslate"><span class="pre">OpenTelemetryConfig</span></code>. It exports
+spans with the SDK’s <code class="docutils literal notranslate"><span class="pre">ConsoleSpanExporter</span></code>, which prints them to standard output, so no collector is needed to try it
+out:</p>
+<div class="literal-block-wrapper docutils container" id="id3">
+<div class="code-block-caption"><span class="caption-text">Exporting traces to the console</span><a class="headerlink" href="#id3" title="Link to this code">¶</a></div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">opentelemetry.sdk.resources</span><span class="w"> </span><span class="kn">import</span> <span class="n">Resource</span>
+</span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">opentelemetry.sdk.trace</span><span class="w"> </span><span class="kn">import</span> <span class="n">TracerProvider</span>
+</span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">opentelemetry.sdk.trace.export</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConsoleSpanExporter</span><span class="p">,</span> <span class="n">SimpleSpanProcessor</span>
+</span><span data-line="4">
+</span><span data-line="5"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span><span class="p">,</span> <span class="n">get</span>
+</span><span data-line="6"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.plugins.opentelemetry</span><span class="w"> </span><span class="kn">import</span> <span class="n">OpenTelemetryConfig</span><span class="p">,</span> <span class="n">OpenTelemetryPlugin</span>
+</span><span data-line="7">
+</span><span data-line="8"><span class="n">tracer_provider</span> <span class="o">=</span> <span class="n">TracerProvider</span><span class="p">(</span><span class="n">resource</span><span class="o">=</span><span class="n">Resource</span><span class="o">.</span><span class="n">create</span><span class="p">({</span><span class="s2">&quot;service.name&quot;</span><span class="p">:</span> <span class="s2">&quot;litestar-example&quot;</span><span class="p">}))</span>
+</span><span data-line="9"><span class="n">tracer_provider</span><span class="o">.</span><span class="n">add_span_processor</span><span class="p">(</span><span class="n">SimpleSpanProcessor</span><span class="p">(</span><span class="n">ConsoleSpanExporter</span><span class="p">()))</span>
+</span><span data-line="10">
+</span><span data-line="11">
+</span><span data-line="12"><span class="nd">@get</span><span class="p">(</span><span class="s2">&quot;/&quot;</span><span class="p">)</span>
+</span><span data-line="13"><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">index</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="14">    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;hello&quot;</span><span class="p">:</span> <span class="s2">&quot;world&quot;</span><span class="p">}</span>
+</span><span data-line="15">
+</span><span data-line="16">
+</span><span data-line="17"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span>
+</span><span data-line="18">    <span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="n">index</span><span class="p">],</span>
+</span><span data-line="19">    <span class="n">plugins</span><span class="o">=</span><span class="p">[</span><span class="n">OpenTelemetryPlugin</span><span class="p">(</span><span class="n">OpenTelemetryConfig</span><span class="p">(</span><span class="n">tracer_provider</span><span class="o">=</span><span class="n">tracer_provider</span><span class="p">))],</span>
+</span><span data-line="20"><span class="p">)</span>
+</span></pre></div>
+</div>
+</div>
+<p>The example uses the OpenTelemetry SDK, which the <code class="docutils literal notranslate"><span class="pre">litestar[opentelemetry]</span></code> extra includes; otherwise install it with
+<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">opentelemetry-sdk</span></code>. Save the example as <code class="docutils literal notranslate"><span class="pre">app.py</span></code>, run the application and send a request to it; the
+spans created for that request are printed to the terminal the application is running in:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">litestar<span class="w"> </span>run
+</span><span data-line="2">curl<span class="w"> </span>http://127.0.0.1:8000/
+</span></pre></div>
+</div>
+<p>To send the spans to a collector instead, replace the <code class="docutils literal notranslate"><span class="pre">ConsoleSpanExporter</span></code> with the exporter of your backend, and
+the <code class="docutils literal notranslate"><span class="pre">SimpleSpanProcessor</span></code> with a <code class="docutils literal notranslate"><span class="pre">BatchSpanProcessor</span></code>, which exports spans in batches from a background thread
+instead of once per span.</p>
+<div class="note admonition">
+<p class="admonition-title">Running with multiple workers</p>
+<p>Every worker process exports the spans of the requests it handles. Workers started with <code class="docutils literal notranslate"><span class="pre">litestar</span> <span class="pre">run</span> <span class="pre">--wc</span></code> each
+import the application themselves, so a provider that is set up at module level, as in the example above, is
+created once per worker, each with its own span processor and exporter.</p>
+<p>With a server that forks its workers after loading the application, each worker inherits a copy of the provider
+that was set up before the fork. The SDK’s <code class="docutils literal notranslate"><span class="pre">BatchSpanProcessor</span></code> restarts its export thread in a forked process;
+whether an exporter can be used across a fork depends on the exporter, see
+<a class="reference external" href="https://opentelemetry-python.readthedocs.io/en/latest/examples/fork-process-model/README.html">Working with fork process models</a>.</p>
+</div>
+</section>
 </section>
 
         </article><button class="back-to-top" type="button">
