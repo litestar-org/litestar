@@ -1654,6 +1654,19 @@ the key instead of renewing it.</p>
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5320">https://github.com/litestar-org/litestar/pull/5320</a></span></p>
 </div>
 </dd>
+<dt>Accept any sequence for the <code class="docutils literal notranslate"><span class="pre">CORSConfig</span></code> collections and treat a string as one value<a class="headerlink reference internal" href="#3.0.0-accept any sequence for the" id="3.0.0-accept any sequence for the">#</a></dt><dd><div class="changelog-change docutils container">
+<p>Annotate <code class="docutils literal notranslate"><span class="pre">allow_origins</span></code>, <code class="docutils literal notranslate"><span class="pre">allow_methods</span></code>, <code class="docutils literal notranslate"><span class="pre">allow_headers</span></code> and
+<code class="docutils literal notranslate"><span class="pre">expose_headers</span></code> of <a class="reference internal" href="../reference/config.html#litestar.config.cors.CORSConfig" title="litestar.config.cors.CORSConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">CORSConfig</span></code></a> as
+<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a> instead of <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>. Since <code class="docutils literal notranslate"><span class="pre">list</span></code> is
+invariant, a <code class="docutils literal notranslate"><span class="pre">list[Method]</span></code> passed as <code class="docutils literal notranslate"><span class="pre">allow_methods</span></code> was rejected by type
+checkers.</p>
+<p>A single string is now treated as one value, so <code class="docutils literal notranslate"><span class="pre">allow_methods=&quot;*&quot;</span></code> is
+equivalent to <code class="docutils literal notranslate"><span class="pre">allow_methods=[&quot;*&quot;]</span></code>. Previously, a string was iterated
+character by character, and an <code class="docutils literal notranslate"><span class="pre">allow_origins</span></code> string containing a <code class="docutils literal notranslate"><span class="pre">*</span></code>
+allowed every origin.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/4143">https://github.com/litestar-org/litestar/issues/4143</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5315">https://github.com/litestar-org/litestar/pull/5315</a></span></p>
+</div>
+</dd>
 <dt>Fix the type of <code class="docutils literal notranslate"><span class="pre">headers</span></code> on <code class="docutils literal notranslate"><span class="pre">ASGIStreamingResponse</span></code><a class="headerlink reference internal" href="#3.0.0-fix the type of" id="3.0.0-fix the type of">#</a></dt><dd><div class="changelog-change docutils container">
 <p>Annotate the <code class="docutils literal notranslate"><span class="pre">headers</span></code> parameter of
 <a class="reference internal" href="../reference/response/streaming.html#litestar.response.streaming.ASGIStreamingResponse" title="litestar.response.streaming.ASGIStreamingResponse"><code class="xref py py-class docutils literal notranslate"><span class="pre">ASGIStreamingResponse</span></code></a> as accepting an
