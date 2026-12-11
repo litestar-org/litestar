@@ -499,6 +499,38 @@ def test_image_upload() -> None:
         assert response.status_code == HTTP_201_CREATED
 
 
+@pytest.mark.parametrize(
+    "request_kwargs",
+    [
+        pytest.param({}, id="no-body"),
+        pytest.param(
+            {
+                # a file input without a selected file
+                "content": (
+                    b"--testboundary\r\n"
+                    b'Content-Disposition: form-data; name="file"; filename=""\r\n'
+                    b"Content-Type: application/octet-stream\r\n\r\n"
+                    b"\r\n"
+                    b"--testboundary--\r\n"
+                ),
+                "headers": {"Content-Type": "multipart/form-data; boundary=testboundary"},
+            },
+            id="empty-file-part-without-filename",
+        ),
+    ],
+)
+def test_required_upload_file_without_file_submitted(request_kwargs: dict[str, Any]) -> None:
+    @post("/", signature_types=[UploadFile])
+    async def handler(data: MultipartBody[UploadFile]) -> None: ...
+
+    with create_test_client([handler]) as client:
+        response = client.post("/", **request_kwargs)
+        assert response.status_code == HTTP_400_BAD_REQUEST
+        assert response.json()["extra"] == [
+            {"message": "Missing required request body", "key": "data", "source": "body"}
+        ]
+
+
 @pytest.mark.parametrize("optional", [True, False])
 @pytest.mark.parametrize("file_count", (1, 2))
 def test_upload_multiple_files(file_count: int, optional: bool) -> None:
@@ -557,6 +589,64 @@ def test_optional_formdata() -> None:
     with create_test_client(route_handlers=[hello_world]) as client:
         response = client.post("/")
         assert response.status_code == HTTP_201_CREATED
+
+
+def test_optional_upload_file_body_with_file_submitted() -> None:
+    @post("/", signature_types=[UploadFile])
+    async def handler(data: MultipartBody[Optional[UploadFile]] = None) -> str:
+        assert data is not None
+        return (await data.read()).decode()
+
+    with create_test_client([handler]) as client:
+        response = client.post("/", files={"file": ("a.txt", b"abc")})
+        assert response.status_code == HTTP_201_CREATED
+        assert response.text == "abc"
+
+
+def test_optional_upload_file_body_without_file_submitted() -> None:
+    @post("/", signature_types=[UploadFile])
+    async def handler(data: MultipartBody[Optional[UploadFile]] = None) -> str:
+        return "none" if data is None else "file"
+
+    with create_test_client([handler]) as client:
+        # what a browser sends for a file input without a selected file
+        response = client.post(
+            "/",
+            content=(
+                b"--testboundary\r\n"
+                b'Content-Disposition: form-data; name="file"; filename=""\r\n'
+                b"Content-Type: application/octet-stream\r\n\r\n"
+                b"\r\n"
+                b"--testboundary--\r\n"
+            ),
+            headers={"Content-Type": "multipart/form-data; boundary=testboundary"},
+        )
+        assert response.status_code == HTTP_201_CREATED
+        assert response.text == "none"
+
+
+@pytest.mark.parametrize("annotation", [UploadFile, Optional[UploadFile]])
+@pytest.mark.parametrize(
+    "disposition",
+    [
+        pytest.param(b'form-data; name="file"', id="text-field"),
+        pytest.param(b'form-data; name="file"; filename=""', id="file-part-without-filename"),
+    ],
+)
+def test_upload_file_body_with_content_that_is_no_file(annotation: Any, disposition: bytes) -> None:
+    @post("/", signature_namespace={"annotation": annotation})
+    async def handler(data: MultipartBody[annotation]) -> None: ...  # pyright: ignore[reportInvalidTypeForm]
+
+    with create_test_client([handler]) as client:
+        response = client.post(
+            "/",
+            content=b"--testboundary\r\nContent-Disposition: " + disposition + b"\r\n\r\nabc\r\n--testboundary--\r\n",
+            headers={"Content-Type": "multipart/form-data; boundary=testboundary"},
+        )
+        assert response.status_code == HTTP_400_BAD_REQUEST
+        assert response.json()["extra"] == [
+            {"message": "Unsupported type: <class 'str'>", "key": "data", "source": "body"}
+        ]
 
 
 @pytest.mark.parametrize("limit", (1000, 100, 10))

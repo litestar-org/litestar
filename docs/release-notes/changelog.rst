@@ -6,6 +6,31 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Fix ``500`` response for optional file upload sent with a file
+        :type: bugfix
+        :pr: 5366
+
+        Fix a bug where a route handler declaring an optional ``UploadFile`` as its
+        request body (e.g. ``data: MultipartBody[Optional[UploadFile]] = None``)
+        failed with a ``500`` error when the sent form was not empty.
+
+        The route handler will now receive the file, or ``None`` if the form's file
+        input was left empty. A form that holds other values but no file is answered
+        with a regular validation error response.
+
+    .. change:: Fix ``Unsupported type`` error for a required file upload sent without a file
+        :type: bugfix
+        :pr: 5366
+
+        Fix a bug where a route handler declaring an ``UploadFile`` as its request
+        body (e.g. ``data: MultipartBody[UploadFile]``) would raise
+        ``Unsupported type: <class 'collections.defaultdict'>`` error if the request had
+        no body, and a ``500`` response if its form was not empty.
+
+        A request without a body, a form with an empty file input, and a form
+        that holds other values but no file, now respond with a regular validation
+        error response.
+
     .. change:: Keep the definition order of the route handlers of a ``Controller``
         :type: bugfix
         :breaking:
