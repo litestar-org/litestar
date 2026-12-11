@@ -8,7 +8,7 @@
 
     .. change:: OpenAPI: Fix fields with constraints not matching their type documented as array
         :type: bugfix
-        :pr: TBD
+        :pr: 5367
 
         Fix a bug where the schema of a constrained was set as ``type: array``
         if the field type was not a number, string, or a date, e.g.
