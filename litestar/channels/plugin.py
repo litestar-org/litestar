@@ -110,7 +110,9 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         self._subscriber_class = subscriber_class
         self._backend_retry_delay = backend_retry_delay
 
-        self._channels: dict[str, set[Subscriber]] = {channel: set() for channel in channels or []}
+        self._declared_channels = frozenset(channels or [])
+        self._channels: dict[str, set[Subscriber]] = {channel: set() for channel in self._declared_channels}
+        self._backend_channels: set[str] = set()
 
     def encode_data(self, data: LitestarEncodableType) -> bytes:
         """Encode data before storing it in the backend"""
@@ -191,35 +193,39 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
             ChannelsException: If a channel in ``channels`` has not been declared on this backend and
                 ``arbitrary_channels_allowed`` has not been set to ``True``
         """
-        if isinstance(channels, str):
-            channels = [channels]
+        channels = [channels] if isinstance(channels, str) else list(channels)
+
+        if not self._arbitrary_channels_allowed:
+            for channel in channels:
+                if channel not in self._channels:
+                    raise ChannelsException(
+                        f"Unknown channel: {channel!r}. Either explicitly defined the channel or set "
+                        "arbitrary_channels_allowed=True"
+                    )
 
         subscriber = self._subscriber_class(
             plugin=self,
             max_backlog=self._max_backlog,
             backlog_strategy=self._backlog_strategy,
         )
-        channels_to_subscribe = set()
-
         for channel in channels:
-            if channel not in self._channels:
-                if not self._arbitrary_channels_allowed:
-                    raise ChannelsException(
-                        f"Unknown channel: {channel!r}. Either explicitly defined the channel or set "
-                        "arbitrary_channels_allowed=True"
-                    )
-                self._channels[channel] = set()
-            channel_subscribers = self._channels[channel]
-            if not channel_subscribers:
-                channels_to_subscribe.add(channel)
+            self._channels.setdefault(channel, set()).add(subscriber)
 
-            channel_subscribers.add(subscriber)
-
-        if channels_to_subscribe:
-            await self._backend.subscribe(channels_to_subscribe)
+        if channels_to_subscribe := set(channels) - self._backend_channels:
+            try:
+                await self._backend.subscribe(channels_to_subscribe)
+            except BaseException:
+                for channel in channels:
+                    self._remove_subscription(subscriber, channel)
+                raise
+            self._backend_channels.update(channels_to_subscribe)
 
         if history:
-            await self.put_subscriber_history(subscriber=subscriber, limit=history, channels=channels)
+            try:
+                await self.put_subscriber_history(subscriber=subscriber, limit=history, channels=channels)
+            except BaseException:
+                await self.unsubscribe(subscriber, channels)
+                raise
 
         return subscriber
 
@@ -236,26 +242,30 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         elif isinstance(channels, str):
             channels = [channels]
 
-        channels_to_unsubscribe: set[str] = set()
-
-        for channel in channels:
-            channel_subscribers = self._channels[channel]
-
-            try:
-                channel_subscribers.remove(subscriber)
-            except KeyError:  # subscriber was not subscribed to this channel. This may happen if channels is None
-                continue
-
-            if not channel_subscribers:
-                channels_to_unsubscribe.add(channel)
+        removed_from = {channel for channel in channels if self._remove_subscription(subscriber, channel)}
 
         if all(subscriber not in queues for queues in self._channels.values()):
             subscriber._close()  # this will stop any running task or generator by breaking the inner loop
             if subscriber.is_running:
                 await subscriber.stop()
 
+        channels_to_unsubscribe = {
+            channel for channel in removed_from & self._backend_channels if not self._channels.get(channel)
+        }
         if channels_to_unsubscribe:
+            self._backend_channels -= channels_to_unsubscribe
             await self._backend.unsubscribe(channels_to_unsubscribe)
+
+    def _remove_subscription(self, subscriber: Subscriber, channel: str) -> bool:
+        """Remove the subscription of ``subscriber`` to ``channel`` and return whether there was one."""
+        channel_subscribers = self._channels.get(channel)
+        if channel_subscribers is None or subscriber not in channel_subscribers:
+            return False
+
+        channel_subscribers.remove(subscriber)
+        if not channel_subscribers and channel not in self._declared_channels:
+            del self._channels[channel]
+        return True
 
     @asynccontextmanager
     async def start_subscription(
@@ -274,6 +284,7 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         Returns:
             A :class:`Subscriber`
         """
+        channels = [channels] if isinstance(channels, str) else list(channels)
         subscriber = await self.subscribe(channels, history=history)
 
         try:
@@ -369,8 +380,9 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         self._pub_queue = Queue()
         self._pub_task = create_task(self._pub_worker())
         self._sub_task = create_task(self._run_sub_worker())
-        if self._channels:
-            await self._backend.subscribe(list(self._channels))
+        if channels := list(self._channels):
+            await self._backend.subscribe(channels)
+            self._backend_channels.update(channels)
 
     async def _on_shutdown(self) -> None:
         if self._pub_queue:
