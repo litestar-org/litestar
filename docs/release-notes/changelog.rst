@@ -14,6 +14,23 @@
         if the field type was not a number, string, or a date, e.g.
         ``limit: Annotated[Any, QueryParameter(gt=3)]`` was documented as
         ``{"type": "array", "exclusiveMinimum": 3}``.
+    .. change:: Channels: Remove channels and subscribers that are no longer subscribed
+        :type: bugfix
+        :pr: 5281
+
+        With ``arbitrary_channels_allowed=True``, the
+        :class:`~litestar.channels.plugin.ChannelsPlugin` kept an entry for every channel
+        name ever subscribed to, and every unsubscribe iterated over all of them. A
+        channel that was not passed to ``channels`` is now removed once its last
+        subscriber unsubscribes.
+
+        If subscribing failed, because the backend raised, the history could not be
+        fetched or one of several channels was unknown, the new subscriber stayed
+        registered and the channel was never subscribed to on the backend again. The
+        subscriber is now removed and the error is raised as before; subscribers of the
+        same channel that were subscribing at the same time are not affected.
+
+        Unsubscribing from a channel that is not known no longer raises a ``KeyError``.
 
     .. change:: Keep the definition order of the route handlers of a ``Controller``
         :type: bugfix
