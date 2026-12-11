@@ -9,6 +9,7 @@ from msgspec.msgpack import decode as _decode_msgpack_plain
 
 from litestar._layers.utils import narrow_response_cookies, narrow_response_headers
 from litestar._request_parameters.validation import create_request_param_validaton_fn
+from litestar.config.response_cache import _build_cache_key
 from litestar.connection import Request
 from litestar.datastructures import CacheControlHeader, ETag, FormMultiDict, Header
 from litestar.datastructures.response_header import ResponseHeader
@@ -549,7 +550,10 @@ class HTTPRouteHandler(BaseRouteHandler):
 
         self._validate_request_parameters = (
             create_request_param_validaton_fn(
-                definitions.values(), data_dto=self.data_dto, type_decoders=self.type_decoders
+                definitions.values(),
+                data_dto=self.data_dto,
+                type_decoders=self.type_decoders,
+                serves_query=HttpMethod.QUERY in self.http_methods,
             )
             if definitions
             else None
@@ -743,7 +747,7 @@ class HTTPRouteHandler(BaseRouteHandler):
         """
 
         cache_config = request.app.response_cache_config
-        cache_key = (self.cache_key_builder or cache_config.key_builder)(request)
+        cache_key = await _build_cache_key(request, self.cache_key_builder or cache_config.key_builder)
         store = cache_config.get_store_from_app(request.app)
 
         if not (cached_response_data := await store.get(key=cache_key)):

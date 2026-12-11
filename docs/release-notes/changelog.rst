@@ -504,6 +504,26 @@
         :class:`~litestar.openapi.plugins.SwaggerRenderPlugin` now loads Swagger UI 5.35.0 instead of 5.18.2, and
         :class:`~litestar.openapi.plugins.StoplightRenderPlugin` loads Stoplight Elements 9.0.29 instead of 7.7.18.
 
+    .. change:: Support the HTTP ``QUERY`` method
+        :type: feature
+        :pr: 5234
+        :issue: 4626
+
+        Add support for the HTTP ``QUERY`` method, a safe and idempotent method that carries a request body. Handlers
+        are created with the new :func:`~litestar.handlers.query` decorator or ``@route(http_method="QUERY")``, and
+        ``HttpMethod.QUERY`` is available.
+
+        ``QUERY`` is a safe method for the CSRF middleware by default, and is included in the
+        ``Access-Control-Allow-Methods`` header when CORS allows all methods. ``QUERY`` handlers are left out of the
+        OpenAPI document, since OpenAPI 3.1 cannot describe them.
+
+        As :rfc:`10008` requires, a ``QUERY`` request whose ``Content-Type`` is missing is answered with ``400``,
+        and one whose ``Content-Type`` does not match the body the handler declares with ``415`` and an
+        ``Accept-Query`` header. The cache key of a ``QUERY`` request includes a digest of the request body, its media
+        type and its content coding, so responses to different queries are cached separately.
+
+        :meth:`RequestFactory.query() <litestar.testing.RequestFactory.query>` creates ``QUERY`` requests.
+
     .. change:: Apply the constraints of a layer parameter to corresponding handler / DI parameters
         :type: bugfix
         :breaking:
