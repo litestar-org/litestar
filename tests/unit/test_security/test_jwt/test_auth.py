@@ -15,6 +15,7 @@ from hypothesis import given, settings
 from hypothesis.strategies import dictionaries, integers, none, one_of, sampled_from, text, timedeltas
 
 from litestar import Litestar, Request, Response, get
+from litestar.openapi.spec import Components
 from litestar.params import FromPath
 from litestar.security.jwt import JWTAuth, JWTCookieAuth, OAuth2PasswordBearerAuth, Token
 from litestar.status_codes import HTTP_200_OK, HTTP_201_CREATED, HTTP_401_UNAUTHORIZED
@@ -158,6 +159,21 @@ async def test_jwt_auth(
 
         response = client.get("/my-endpoint", headers={auth_header: jwt_auth.format_auth_header(fake_token)})
         assert response.status_code == HTTP_401_UNAUTHORIZED
+
+
+def test_format_auth_header_without_security_scheme() -> None:
+    async def retrieve_user_handler(token: Token, _: "ASGIConnection") -> Any:
+        return object()
+
+    @dataclasses.dataclass
+    class UndocumentedJWTAuth(JWTAuth[Any, Token]):
+        @property
+        def openapi_components(self) -> Components:
+            return Components()
+
+    jwt_auth = UndocumentedJWTAuth(retrieve_user_handler=retrieve_user_handler, token_secret=secrets.token_hex())
+
+    assert jwt_auth.format_auth_header("token") == "token"
 
 
 @pytest.mark.parametrize("auth_cls", [JWTAuth, JWTCookieAuth, OAuth2PasswordBearerAuth])
@@ -484,12 +500,14 @@ async def test_oauth2_password_bearer_auth_openapi(mock_db: "MemoryStore") -> No
             "BearerToken": {
                 "type": "oauth2",
                 "description": "OAUTH2 password bearer authentication and authorization.",
-                "name": "Authorization",
-                "in": "header",
-                "scheme": "Bearer",
-                "bearerFormat": "JWT",
-                "flows": {"password": {"tokenUrl": "/login"}},
-            }
+                "flows": {"password": {"tokenUrl": "/login", "scopes": {}}},
+            },
+            "BearerTokenCookie": {
+                "type": "apiKey",
+                "description": "OAUTH2 password bearer authentication and authorization.",
+                "name": "token",
+                "in": "cookie",
+            },
         },
     }
 
@@ -507,16 +525,28 @@ async def test_oauth2_password_bearer_auth_openapi(mock_db: "MemoryStore") -> No
                 "BearerToken": {
                     "type": "oauth2",
                     "description": "OAUTH2 password bearer authentication and authorization.",
-                    "name": "Authorization",
-                    "in": "header",
-                    "scheme": "Bearer",
-                    "bearerFormat": "JWT",
-                    "flows": {"password": {"tokenUrl": "/login"}},
-                }
+                    "flows": {"password": {"tokenUrl": "/login", "scopes": {}}},
+                },
+                "BearerTokenCookie": {
+                    "type": "apiKey",
+                    "description": "OAUTH2 password bearer authentication and authorization.",
+                    "name": "token",
+                    "in": "cookie",
+                },
             },
         },
-        "security": [{"BearerToken": []}],
+        "security": [{"BearerToken": []}, {"BearerTokenCookie": []}],
     }
+
+
+@pytest.mark.parametrize("auth_cls", [JWTAuth, JWTCookieAuth, OAuth2PasswordBearerAuth])
+def test_format_auth_header(auth_cls: Any) -> None:
+    kwargs: dict[str, Any] = {"token_url": "/login"} if auth_cls is OAuth2PasswordBearerAuth else {}
+    jwt_auth = auth_cls(
+        token_secret=secrets.token_hex(), retrieve_user_handler=lambda token, connection: None, **kwargs
+    )
+
+    assert jwt_auth.format_auth_header("token") == "Bearer token"
 
 
 def test_type_encoders() -> None:

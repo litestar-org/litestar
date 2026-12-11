@@ -168,6 +168,84 @@ via :attr:`OpenAPIConfig.render_plugins`, e.g. :class:`ScalarRenderPlugin` (the 
 :class:`SwaggerRenderPlugin`, :class:`RedocRenderPlugin` or :class:`StoplightRenderPlugin`.
 
 
+OpenAPI security schemes of the JWT backends
+--------------------------------------------
+
+The security schemes of :class:`~litestar.security.jwt.JWTAuth`,
+:class:`~litestar.security.jwt.JWTCookieAuth` and
+:class:`~litestar.security.jwt.OAuth2PasswordBearerAuth` did not validate against the
+OpenAPI specification in 2.x, because they carried fields their type does not allow. These
+fields are gone: ``name`` from the ``http`` schemes, ``in`` from the scheme of
+``JWTCookieAuth``, and ``name``, ``in``, ``scheme`` and ``bearerFormat`` from the ``oauth2``
+scheme, whose password flow now always has ``scopes``.
+
+``JWTCookieAuth`` and ``OAuth2PasswordBearerAuth`` accept the token in a header or in a
+cookie, and document the cookie with a second ``apiKey`` scheme, named after
+``openapi_security_scheme_name`` followed by ``Cookie``. The document lists a security
+requirement for each, so either is accepted. For ``JWTCookieAuth`` with its defaults:
+
+.. code-block:: json
+    :caption: 2.x
+
+    {
+      "components": {
+        "securitySchemes": {
+          "BearerToken": {
+            "type": "http",
+            "description": "JWT cookie-based authentication and authorization.",
+            "name": "token",
+            "in": "cookie",
+            "scheme": "Bearer",
+            "bearerFormat": "JWT"
+          }
+        }
+      },
+      "security": [{"BearerToken": []}]
+    }
+
+.. code-block:: json
+    :caption: 3.0
+
+    {
+      "components": {
+        "securitySchemes": {
+          "BearerToken": {
+            "type": "http",
+            "description": "JWT cookie-based authentication and authorization.",
+            "scheme": "Bearer",
+            "bearerFormat": "JWT"
+          },
+          "BearerTokenCookie": {
+            "type": "apiKey",
+            "description": "JWT cookie-based authentication and authorization.",
+            "name": "token",
+            "in": "cookie"
+          }
+        }
+      },
+      "security": [{"BearerToken": []}, {"BearerTokenCookie": []}]
+    }
+
+What to check when migrating:
+
+- Clients generated from the document may need to be regenerated.
+- A ``security`` set on a route handler, controller or router replaces the requirements of
+  the application. Where it repeats the requirement of the backend, e.g.
+  ``security=[{"BearerToken": []}]``, the cookie is no longer documented for those routes.
+  Use ``security=jwt_cookie_auth.security_requirements`` to list both.
+- A component named like the cookie scheme, e.g. ``BearerTokenCookie``, now clashes with it.
+- A subclass of :class:`~litestar.security.AbstractSecurityConfig` that accepts several
+  credentials can return a requirement for each from the new ``security_requirements``
+  property. It defaults to the single ``security_requirement``.
+- With an ``auth_header`` other than ``Authorization``, ``JWTAuth`` and ``JWTCookieAuth``
+  document that header with an ``apiKey`` scheme instead of the ``http`` Bearer scheme, which
+  implies the ``Authorization`` header. The value of the header is unchanged: it is still
+  ``Bearer <token>``, as the description of the scheme says.
+- ``OAuth2PasswordBearerAuth`` documents an ``oauth2`` scheme whatever its ``auth_header``.
+  OpenAPI cannot name another header for it, so with a custom ``auth_header`` the document
+  does not tell clients which header to use.
+
+
 Deprecated ``app`` parameter for ``Response.to_asgi_response`` has been removed
 -------------------------------------------------------------------------------
 
