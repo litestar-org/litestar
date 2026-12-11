@@ -171,6 +171,21 @@
         Fix a bug where setting a header that was present more than twice raised an
         :exc:`IndexError`, or removed an unrelated header and left a stale duplicate
         in place.
+    .. change:: Accept any sequence for the ``CORSConfig`` collections and treat a string as one value
+        :type: bugfix
+        :pr: 5315
+        :issue: 4143
+
+        Annotate ``allow_origins``, ``allow_methods``, ``allow_headers`` and
+        ``expose_headers`` of :class:`~litestar.config.cors.CORSConfig` as
+        :class:`~collections.abc.Sequence` instead of :class:`list`. Since ``list`` is
+        invariant, a ``list[Method]`` passed as ``allow_methods`` was rejected by type
+        checkers.
+
+        A single string is now treated as one value, so ``allow_methods="*"`` is
+        equivalent to ``allow_methods=["*"]``. Previously, a string was iterated
+        character by character, and an ``allow_origins`` string containing a ``*``
+        allowed every origin.
     .. change:: Fix the type of ``headers`` on ``ASGIStreamingResponse``
         :type: bugfix
         :pr: 5314
