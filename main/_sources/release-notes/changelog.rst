@@ -163,6 +163,14 @@
         .. seealso::
             :ref:`usage/cli:Loading environment variables from a file`
 
+    .. change:: Fix ``MutableScopeHeaders.__setitem__`` with more than two duplicate headers
+        :type: bugfix
+        :pr: 5312
+        :issue: 5147
+
+        Fix a bug where setting a header that was present more than twice raised an
+        :exc:`IndexError`, or removed an unrelated header and left a stale duplicate
+        in place.
     .. change:: Accept any sequence for the ``CORSConfig`` collections and treat a string as one value
         :type: bugfix
         :pr: 5315

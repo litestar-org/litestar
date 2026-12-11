@@ -1654,6 +1654,13 @@ the key instead of renewing it.</p>
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5320">https://github.com/litestar-org/litestar/pull/5320</a></span></p>
 </div>
 </dd>
+<dt>Fix <code class="docutils literal notranslate"><span class="pre">MutableScopeHeaders.__setitem__</span></code> with more than two duplicate headers<a class="headerlink reference internal" href="#3.0.0-fix" id="3.0.0-fix">#</a></dt><dd><div class="changelog-change docutils container">
+<p>Fix a bug where setting a header that was present more than twice raised an
+<a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#IndexError" title="(in Python v3.15)"><code class="xref py py-exc docutils literal notranslate"><span class="pre">IndexError</span></code></a>, or removed an unrelated header and left a stale duplicate
+in place.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/5147">https://github.com/litestar-org/litestar/issues/5147</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5312">https://github.com/litestar-org/litestar/pull/5312</a></span></p>
+</div>
+</dd>
 <dt>Accept any sequence for the <code class="docutils literal notranslate"><span class="pre">CORSConfig</span></code> collections and treat a string as one value<a class="headerlink reference internal" href="#3.0.0-accept any sequence for the" id="3.0.0-accept any sequence for the">#</a></dt><dd><div class="changelog-change docutils container">
 <p>Annotate <code class="docutils literal notranslate"><span class="pre">allow_origins</span></code>, <code class="docutils literal notranslate"><span class="pre">allow_methods</span></code>, <code class="docutils literal notranslate"><span class="pre">allow_headers</span></code> and
 <code class="docutils literal notranslate"><span class="pre">expose_headers</span></code> of <a class="reference internal" href="../reference/config.html#litestar.config.cors.CORSConfig" title="litestar.config.cors.CORSConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">CORSConfig</span></code></a> as
