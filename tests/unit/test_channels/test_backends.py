@@ -177,6 +177,46 @@ async def test_redis_pubsub_backend_reusable_across_plugin_lifecycles(
             assert await asyncio.wait_for(_consume(), timeout=2.0) == [b"x"]
 
 
+@pytest.mark.xdist_group("redis")
+async def test_redis_stream_backend_without_ttl_does_not_expire(redis_client: Redis) -> None:
+    backend = RedisChannelsStreamBackend(redis=redis_client, stream_ttl=None, history=2)
+
+    await backend.publish(b"something", ["foo"])
+
+    assert await redis_client.pttl(backend._make_key("foo")) == -1
+    assert await backend.get_history("foo") == [b"something"]
+
+
+@pytest.mark.xdist_group("redis")
+async def test_redis_stream_backend_sets_ttl(redis_client: Redis) -> None:
+    backend = RedisChannelsStreamBackend(redis=redis_client, stream_ttl=timedelta(seconds=60), history=2)
+
+    await backend.publish(b"something", ["foo"])
+
+    assert 0 < await redis_client.pttl(backend._make_key("foo")) <= 60_000
+
+
+@pytest.mark.parametrize(
+    "stream_ttl, expected",
+    [(None, 0), (1500, 1500), (timedelta(seconds=2), 2000)],
+)
+async def test_redis_stream_backend_publish_ttl_argument(stream_ttl: int | timedelta | None, expected: int) -> None:
+    redis_mock = MagicMock(spec=Redis)
+    publish_script = AsyncMock()
+    redis_mock.register_script.return_value = publish_script
+    backend = RedisChannelsStreamBackend(redis=redis_mock, stream_ttl=stream_ttl, history=2)
+
+    await backend.publish(b"something", ["foo"])
+
+    publish_script.assert_awaited_once_with(keys=["LITESTAR_CHANNELS_foo"], args=[b"something", 2, expected, 1, "foo"])
+
+
+@pytest.mark.parametrize("stream_ttl", [0, -1, timedelta(0), timedelta(seconds=-1), timedelta(microseconds=1)])
+def test_redis_stream_backend_rejects_non_positive_ttl(stream_ttl: int | timedelta) -> None:
+    with pytest.raises(ImproperlyConfiguredException, match="stream_ttl"):
+        RedisChannelsStreamBackend(redis=MagicMock(spec=Redis), stream_ttl=stream_ttl, history=2)
+
+
 @pytest.mark.flaky(reruns=5)  # this should not really happen but just in case, we retry
 @pytest.mark.xdist_group("redis")
 async def test_redis_stream_backend_expires(redis_client: Redis) -> None:
