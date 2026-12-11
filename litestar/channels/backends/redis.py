@@ -7,6 +7,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, Any, cast
 
 from litestar.channels.backends.base import ChannelsBackend
+from litestar.exceptions import ImproperlyConfiguredException
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Iterable
@@ -64,29 +65,32 @@ class RedisChannelsBackend(ChannelsBackend, ABC):
         self._stream_sleep_no_subscriptions = stream_sleep_no_subscriptions
 
     def _make_key(self, channel: str) -> str:
-        return f"{self._key_prefix}_{channel.upper()}"
+        return f"{self._key_prefix}_{channel}"
 
 
 class RedisChannelsPubSubBackend(RedisChannelsBackend):
-    def __init__(
-        self, *, redis: Redis, stream_sleep_no_subscriptions: int = 1, key_prefix: str = "LITESTAR_CHANNELS"
-    ) -> None:
+    def __init__(self, *, redis: Redis, stream_sleep_no_subscriptions: int = 1, key_prefix: str | None = None) -> None:
         """Redis channels backend, `Pub/Sub <https://redis.io/docs/manual/pubsub/>`_.
 
         This backend provides low overhead and resource usage but no support for history.
 
         Args:
             redis: A :class:`redis.asyncio.Redis` instance
-            key_prefix: Key prefix to use for storing data in redis
+            key_prefix: If given and not empty, a channel uses the Redis channel ``<key_prefix>_<channel>``
+                instead of the one with its own name, separating it from channels of the same name using another
+                prefix or none
             stream_sleep_no_subscriptions: Amount of time in milliseconds to pause the
                 :meth:`stream_events` generator, should no subscribers exist
         """
         super().__init__(
-            redis=redis, stream_sleep_no_subscriptions=stream_sleep_no_subscriptions, key_prefix=key_prefix
+            redis=redis, stream_sleep_no_subscriptions=stream_sleep_no_subscriptions, key_prefix=key_prefix or ""
         )
         self.__pub_sub: PubSub | None = None
         self._publish_script = self._redis.register_script(_PUBSUB_PUBLISH_SCRIPT)
         self._has_subscribed = _LazyEvent()
+
+    def _make_key(self, channel: str) -> str:
+        return super()._make_key(channel) if self._key_prefix else channel
 
     @property
     def _pub_sub(self) -> PubSub:
@@ -114,12 +118,12 @@ class RedisChannelsPubSubBackend(RedisChannelsBackend):
 
     async def subscribe(self, channels: Iterable[str]) -> None:
         """Subscribe to ``channels``, and enable publishing to them"""
-        await self._pub_sub.subscribe(*channels)
+        await self._pub_sub.subscribe(*(self._make_key(channel) for channel in channels))
         self._has_subscribed.set()
 
     async def unsubscribe(self, channels: Iterable[str]) -> None:
         """Stop listening for events on ``channels``"""
-        await self._pub_sub.unsubscribe(*channels)
+        await self._pub_sub.unsubscribe(*(self._make_key(channel) for channel in channels))
         # if we have no active subscriptions, or only subscriptions which are pending
         # to be unsubscribed we consider the backend to be unsubscribed from all
         # channels, so we reset the event
@@ -132,7 +136,7 @@ class RedisChannelsPubSubBackend(RedisChannelsBackend):
         .. note::
             This operation is performed atomically, using a lua script
         """
-        await self._publish_script(keys=list(set(channels)), args=[data])
+        await self._publish_script(keys=[self._make_key(channel) for channel in set(channels)], args=[data])
 
     async def stream_events(self) -> AsyncGenerator[tuple[str, Any], None]:
         """Return a generator, iterating over events of subscribed channels as they become available.
@@ -149,14 +153,14 @@ class RedisChannelsPubSubBackend(RedisChannelsBackend):
             if message is None:
                 continue
 
-            channel: str = message["channel"].decode()
+            key: bytes = message["channel"]
             data: bytes = message["data"]
             # redis handles the unsubscribing with a queue; Unsubscribing doesn't mean
             # the unsubscribe will happen immediately after requesting it, so we could
             # receive a message on a channel that, from a client's perspective, it's not
             # subscribed to anymore
-            if channel.encode() in self._pub_sub.channels.keys() - self._pub_sub.pending_unsubscribe_channels:
-                yield channel, data
+            if key in self._pub_sub.channels.keys() - self._pub_sub.pending_unsubscribe_channels:
+                yield key.decode().removeprefix(self._make_key("")), data
 
     async def get_history(self, channel: str, limit: int | None = None) -> list[bytes]:
         """Not implemented"""
@@ -171,7 +175,7 @@ class RedisChannelsStreamBackend(RedisChannelsBackend):
         redis: Redis,
         stream_sleep_no_subscriptions: int = 1,
         cap_streams_approximate: bool = True,
-        stream_ttl: int | timedelta = timedelta(seconds=60),
+        stream_ttl: int | timedelta | None = timedelta(seconds=60),
         key_prefix: str = "LITESTAR_CHANNELS",
     ) -> None:
         """Redis channels backend, `streams <https://redis.io/docs/data-types/streams/>`_.
@@ -185,7 +189,9 @@ class RedisChannelsStreamBackend(RedisChannelsBackend):
             cap_streams_approximate: Set the streams ``MAXLEN`` using the ``~`` approximation
                 operator for improved performance
             stream_ttl: TTL of a stream in milliseconds or as a timedelta. A streams TTL will be set on each publishing
-                operation using ``PEXPIRE``
+                operation using ``PEXPIRE``. Must be greater than 0. If ``None``, no TTL is set and streams are
+                kept until they are deleted, for example with :meth:`flush_all`; a TTL already set on an
+                existing stream is not removed
         """
         super().__init__(
             redis=redis, stream_sleep_no_subscriptions=stream_sleep_no_subscriptions, key_prefix=key_prefix
@@ -194,7 +200,12 @@ class RedisChannelsStreamBackend(RedisChannelsBackend):
         self._history_limit = history
         self._subscribed_channels: set[str] = set()
         self._cap_streams_approximate = cap_streams_approximate
-        self._stream_ttl = stream_ttl if isinstance(stream_ttl, int) else int(stream_ttl.total_seconds() * 1000)
+        if stream_ttl is None:
+            self._stream_ttl = 0
+        else:
+            self._stream_ttl = stream_ttl if isinstance(stream_ttl, int) else int(stream_ttl.total_seconds() * 1000)
+            if self._stream_ttl <= 0:
+                raise ImproperlyConfiguredException("stream_ttl must be greater than 0, or None to disable it")
         self._flush_all_streams_script = self._redis.register_script(_FLUSHALL_STREAMS_SCRIPT)
         self._publish_script = self._redis.register_script(_XADD_EXPIRE_SCRIPT)
         self._has_subscribed_channels = _LazyEvent()

@@ -94,7 +94,7 @@ if TYPE_CHECKING:
         Message,
         Middleware,
         OnAppInitHandler,
-        ParametersMap,
+        Parameters,
         Receive,
         ResponseCookies,
         ResponseHeaders,
@@ -209,7 +209,7 @@ class Litestar(Router):
         on_startup: Sequence[LifespanHook] | None = None,
         openapi_config: OpenAPIConfig | None = DEFAULT_OPENAPI_CONFIG,
         opt: Mapping[str, Any] | None = None,
-        parameters: ParametersMap | None = None,
+        parameters: Parameters | None = None,
         path: str | None = None,
         plugins: Sequence[PluginProtocol] | None = None,
         request_class: type[Request] | None = None,
@@ -295,8 +295,8 @@ class Litestar(Router):
             opt: A string keyed mapping of arbitrary values that can be accessed in :class:`Guards <.types.Guard>` or
                 wherever you have access to :class:`Request <litestar.connection.request.Request>` or
                 :class:`ASGI Scope <.types.Scope>`.
-            parameters: A mapping of :class:`Parameter <.params.ParameterKwarg>` definitions available to all application
-                paths.
+            parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``, available to all
+                application paths. A mapping of them is deprecated.
             path: A path fragment that is prefixed to all route handlers, controllers and routers associated
                 with the application instance.
 
@@ -431,15 +431,6 @@ class Litestar(Router):
             self._lifespan_managers.append(store)
         self._server_lifespan_managers = [p.server_lifespan for p in config.plugins or [] if isinstance(p, CLIPlugin)]
         self.experimental_features = frozenset(config.experimental_features or [])
-        if ExperimentalFeatures.DTO_CODEGEN in self.experimental_features:
-            warnings.warn(
-                "Use of redundant experimental feature flag DTO_CODEGEN. "
-                "DTO codegen backend is enabled by default since Litestar 2.8. The "
-                "DTO_CODEGEN feature flag can be safely removed from the configuration "
-                "and will be removed in version 3.0.",
-                category=LitestarWarning,
-                stacklevel=2,
-            )
 
         self.after_exception = [ensure_async_callable(h) for h in config.after_exception]
         self.allowed_hosts = cast("AllowedHostsConfig | None", config.allowed_hosts)

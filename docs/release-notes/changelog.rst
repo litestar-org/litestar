@@ -24,6 +24,370 @@
 
         Unsubscribing from a channel that is not known no longer raises a ``KeyError``.
 
+    .. change:: Keep the definition order of the route handlers of a ``Controller``
+        :type: bugfix
+        :breaking:
+        :pr: 5354
+        :issue: 3130
+
+        :meth:`Controller.get_route_handlers() <litestar.controller.Controller.get_route_handlers>`
+        now returns the route handlers in the order they are defined on the class,
+        handlers inherited from a base class first, instead of sorting them
+        alphabetically by name. The paths of a controller are therefore listed in
+        definition order in the OpenAPI schema, as they already are for route handlers
+        registered on a router or the application. An overridden handler keeps the
+        position of the handler it overrides. Generated schemas and the output of
+        ``litestar routes`` change order accordingly; routing is not affected.
+
+    .. change:: Channels: Redis streams backend can keep streams without a TTL
+        :type: feature
+        :breaking:
+        :pr: 5352
+        :issue: 3609
+
+        :class:`~litestar.channels.backends.redis.RedisChannelsStreamBackend` accepts
+        ``stream_ttl=None`` to not set a TTL on its streams, which are then kept until
+        they are deleted. Their length stays limited by ``history``.
+
+        A ``stream_ttl`` of ``0`` or less now raises an
+        :exc:`~litestar.exceptions.ImproperlyConfiguredException` when the backend is
+        created. Such a value was passed to ``PEXPIRE`` as is, which made Redis delete
+        the stream on every publish.
+
+    .. change:: Show option names in full in the CLI ``--help`` output
+        :type: bugfix
+        :pr: 5346
+        :issue: 3822
+
+        With ``rich-click`` installed, the ``--help`` output of the CLI commands cut off
+        long option names such as ``--create-self-signed-cert`` on a terminal 80 columns
+        wide. The separate column for the type of an option is removed to make room for
+        the names; the type is still shown after the description of the option.
+
+    .. change:: Expire the session cookie when a server-side session is cleared
+        :type: bugfix
+        :pr: 5341
+        :issue: 5171
+
+        The cookie set by
+        :class:`~litestar.middleware.session.server_side.ServerSideSessionBackend` after
+        the session was cleared, for example with ``request.clear_session()``, still
+        carried the configured ``Max-Age``. As ``Max-Age`` takes precedence over
+        ``Expires``, browsers kept the ``null`` cookie and sent it with every request.
+        The cookie is now set with ``Max-Age=0``, so it is removed.
+
+    .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
+        :type: bugfix
+        :pr: 5332
+
+        Fix a bug where a synchronous dependency declared with ``sync_to_thread=True``
+        always ran in the default executor of the event loop, ignoring the one set with
+        :func:`~litestar.concurrency.set_asyncio_executor`, which route handlers and
+        synchronous generator dependencies use.
+
+        Also fix a ``TypeError`` raised when a synchronous route handler run with
+        ``sync_to_thread=True`` had a parameter named ``fn``.
+
+    .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
+        :type: misc
+        :pr: 5330
+        :issue: 3379
+
+        The ``repr`` of :class:`~litestar.params.KwargDefinition` and its subclasses, such
+        as :class:`~litestar.params.QueryParameter`, and of the classes in
+        :mod:`litestar.openapi.spec` no longer includes the fields that are set to their
+        default value: ``repr(QueryParameter(ge=3))`` is now ``QueryParameter(ge=3)``
+        instead of a listing of all of its fields. Fields declared with a
+        ``default_factory`` are always included.
+
+        This also fixes creating an :class:`~litestar.openapi.spec.open_api.OpenAPI`
+        without ``servers``, which raised a :exc:`TypeError`.
+
+    .. change:: Honour ``UVICORN_*`` environment variables in ``litestar run``
+        :type: bugfix
+        :pr: 5325
+        :issue: 4415
+
+        Fix a bug where ``litestar run`` ignored uvicorn's ``UVICORN_*`` environment
+        variables, such as ``UVICORN_LOOP``, unless ``--reload`` or more than one
+        worker was used. The application, host, port, reload and worker settings are
+        always controlled by ``litestar run``, and its other options take precedence
+        over the corresponding variable when given.
+
+    .. change:: CLI: Look for the ``.env`` file in the application and current working directory
+        :type: bugfix
+        :breaking:
+        :pr: 5324
+
+        Fix a bug where the ``litestar`` CLI looked for the ``.env`` file to load
+        starting from the directory Litestar is installed in, instead of the current
+        working directory. A ``.env`` file in the project directory was only found if
+        the virtual environment was located inside that directory.
+
+        The file is now taken from the directory given with ``--app-dir`` if it has
+        one, and otherwise from the current working directory or one of its parents.
+        A ``.env`` file that is only reachable from the directory Litestar is
+        installed in is no longer loaded.
+
+    .. change:: Remove the unused ``PrometheusConfig.exclude_unhandled_paths`` option
+        :type: misc
+        :breaking:
+        :pr: 5322
+        :issue: 3532
+
+        Remove ``exclude_unhandled_paths`` from
+        :class:`~litestar.plugins.prometheus.PrometheusConfig`. The option had no
+        effect: requests that do not match a route are never recorded.
+
+    .. change:: Fix ``RedisStore.get`` and ``ValkeyStore.get`` with a ``renew_for`` of a day or longer
+        :type: bugfix
+        :pr: 5320
+
+        Fix a bug where :meth:`RedisStore.get <litestar.stores.redis.RedisStore.get>` and
+        :meth:`ValkeyStore.get <litestar.stores.valkey.ValkeyStore.get>` converted a
+        :class:`~datetime.timedelta` passed as ``renew_for`` with ``timedelta.seconds``,
+        which drops whole days. ``timedelta(days=1)`` became ``0`` seconds and deleted
+        the key instead of renewing it.
+
+    .. change:: Add ``--env-file`` and ``--no-env-file`` options to the CLI
+        :type: feature
+        :pr: 5319
+        :issue: 4211, 3217
+
+        Add the ``--env-file`` option to the ``litestar`` command, to load environment
+        variables from one or more specific files instead of the default ``.env``
+        file, and the ``--no-env-file`` option, to not load the default ``.env`` file.
+        If several files are given, later ones take precedence. Variables already set
+        in the environment are never overridden.
+
+        .. seealso::
+            :ref:`usage/cli:Loading environment variables from a file`
+
+    .. change:: Fix the type of ``headers`` on ``ASGIStreamingResponse``
+        :type: bugfix
+        :pr: 5314
+        :issue: 4780
+
+        Annotate the ``headers`` parameter of
+        :class:`~litestar.response.streaming.ASGIStreamingResponse` as accepting an
+        iterable of ``(name, value)`` tuples, as its base class
+        :class:`~litestar.response.base.ASGIResponse` already does.
+
+    .. change:: Fix ``MemoryStore`` and ``FileStore`` treating ``expires_in=0`` as no expiry
+        :type: bugfix
+        :pr: 5313
+        :issue: 5308
+
+        Fix a bug where a value set with ``expires_in=0`` or ``expires_in=timedelta(0)``
+        on a :class:`~litestar.stores.memory.MemoryStore` or
+        :class:`~litestar.stores.file.FileStore` never expired. Such a value now
+        expires immediately.
+
+        This also applies to a
+        :class:`~litestar.config.response_cache.ResponseCacheConfig` with
+        ``default_expiration=0``, which cached responses indefinitely with these
+        stores. Use ``default_expiration=None`` for that.
+
+    .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
+        :type: bugfix
+        :pr: 5307
+
+        Escape the configured session cookie ``key`` with ``re.escape()`` when
+        compiling ``ClientSideSessionBackend.cookie_re`` so regex metacharacters
+        in cookie names match literally instead of acting as wildcards or raising
+        ``re.error``.
+
+    .. change:: Fix an error response for a request without an optional layer parameter
+        :type: bugfix
+        :pr: 5303
+
+        Fix a bug where a request returned a ``500`` (``4500`` for WebSocket handlers)
+        status code if a layer parameter was declared as ``required=False``, no route
+        handler or dependency declared that parameter, and the route handler declared
+        and requested a dependency.
+
+    .. change:: Always close file uploads when a guard raises an exception
+        :type: bugfix
+        :pr: 5302
+
+        Fix a bug where ``UploadFile`` instances were not closed, if a guard read
+        :meth:`~litestar.connection.Request.form`, and raised an exception
+        afterwards.
+
+    .. change:: DI: Lazy seeding
+        :type: feature
+        :pr: 5301
+
+        Allow passing seeds to a DI context after it has been created, if
+        ``allow_lazy_seeds=True``. :meth:`DIContext.seed <litestar.di.DIContext.seed>`,
+        can be used to supply seeds that have been left out during the context's
+        creation. Trying to resolve a missing seed, or to nest a context in one with a
+        missing seed, will raise :exc:`~litestar.di.exceptions.MissingSeedError`.
+
+    .. change:: Channels: Redis backends use ``key_prefix`` and the exact channel name
+        :type: bugfix
+        :breaking:
+        :pr: 5288
+
+        :class:`~litestar.channels.backends.redis.RedisChannelsStreamBackend` upper-cased
+        channel names to build its stream keys, so channels whose names differed only by
+        case shared one stream and one history. The stream key now contains the channel
+        name as given. The key of a channel whose name is not all upper case changes:
+        for such channels, instances running an earlier version do not exchange events
+        with upgraded ones, and the history stored before the upgrade is not returned.
+
+        :class:`~litestar.channels.backends.redis.RedisChannelsPubSubBackend` ignored
+        ``key_prefix`` and always used the channel name as the Redis channel, so
+        applications with different prefixes on the same Redis received each other's
+        events. ``key_prefix`` now defaults to ``None``, which keeps using the channel
+        name; if a prefix is given, the Redis channel is ``<key_prefix>_<channel>``.
+        Applications that already pass ``key_prefix`` to this backend therefore change
+        Redis channel: they no longer exchange events with instances running an earlier
+        version or with other clients using the channel name. Remove the argument to
+        keep the previous behaviour.
+
+    .. change:: Channels: Apply concurrent subscription changes together in the psycopg backend
+        :type: bugfix
+        :pr: 5287
+
+        :class:`~litestar.channels.backends.psycopg.PsycoPgChannelsBackend` stopped and
+        restarted its listener for every ``LISTEN`` and ``UNLISTEN``, one at a time,
+        each waiting up to 0.1 seconds. With many clients subscribing to and
+        unsubscribing from channels at the same time, a subscription could wait for
+        seconds. The listener now applies all pending changes together between two
+        polls, so a change waits for the current poll and the changes applied with it
+        instead of one poll for each change requested before it.
+
+    .. change:: Channels: Skip events that cannot be sent as text
+        :type: bugfix
+        :pr: 5286
+
+        With ``ws_send_mode="text"`` (the default), an event that was not valid UTF-8
+        stopped the WebSocket handlers created by
+        :class:`~litestar.channels.plugin.ChannelsPlugin` from sending any further event
+        to the clients subscribed to its channel, while their connections stayed open.
+        Such an event is now skipped and logged.
+
+    .. change:: Channels: Limit the subscriber backlog by default
+        :type: feature
+        :breaking:
+        :pr: 5285
+
+        The backlog of a channels :class:`~litestar.channels.subscriber.Subscriber` was
+        unlimited by default, so a recipient that did not consume its events, such as a
+        WebSocket client that stopped reading, made it grow without bound.
+
+        ``subscriber_max_backlog`` of :class:`~litestar.channels.plugin.ChannelsPlugin`
+        now defaults to ``1000`` events; with the default ``backoff`` strategy, new events
+        are dropped for a subscriber while its backlog is full. The ``dropleft`` strategy,
+        which had no effect without a limit, now drops the oldest event instead. Pass
+        ``subscriber_max_backlog=None`` to remove the limit.
+
+        Events are handed to the subscribers at most ``subscriber_max_backlog`` at a time,
+        so a subscriber that processes its backlog without waiting, such as one sending
+        to a WebSocket client that reads, still receives a burst of more events than the
+        limit. One that has to wait while processing an event receives about as many
+        events of such a burst as its backlog holds. Of a history of more entries than the
+        limit, the newest are kept.
+
+        .. seealso::
+            :doc:`/usage/channels`
+
+    .. change:: Channels: Reject channel names PostgreSQL would truncate
+        :type: bugfix
+        :pr: 5284
+
+        PostgreSQL truncates channel names to 63 bytes. With
+        :class:`~litestar.channels.backends.psycopg.PsycoPgChannelsBackend`, an event
+        published to a longer name was delivered to the subscribers of the truncated
+        name, and not to its own; with
+        :class:`~litestar.channels.backends.asyncpg.AsyncPgChannelsBackend`, the
+        subscribers of a longer name never received anything. Both backends now raise a
+        :exc:`~litestar.channels.plugin.ChannelsException` when subscribing or publishing
+        to a channel name that is longer than 63 bytes or contains a NUL character, at
+        which psycopg also cut the name. A channel passed to ``channels`` with such a
+        name raises on startup.
+
+    .. change:: Channels: Keep delivering events after a backend error
+        :type: bugfix
+        :pr: 5283
+
+        If streaming events from the backend raised, for example because the connection
+        to Redis was lost, the :class:`~litestar.channels.plugin.ChannelsPlugin` stopped
+        delivering events to its subscribers for good and raised the error again on
+        shutdown. The error is now logged and the stream is started again after one
+        second, so the Redis backends deliver events again once Redis is reachable. The
+        delay can be set with the new ``backend_retry_delay`` argument of the plugin.
+        The PostgreSQL backends do not reconnect their listener connection.
+
+    .. change:: Run dependencies and ``before_request`` hooks before serving a cached response
+        :type: bugfix
+        :pr: 5217
+
+        Fix a bug where a cached response was served before ``before_request`` hooks,
+        parameter parsing and dependencies ran, so access checks done there were
+        skipped on a cache hit. The cache is now checked just before the handler is
+        called, so hooks, parameter validation and dependencies run on every request.
+        Responses returned before the handler is called, such as a ``before_request``
+        result or a dependency error, are no longer cached.
+
+    .. change:: Layer parameters as a sequence
+        :type: feature
+
+        ``parameters`` on the application, routers, controllers, and route handlers can
+        now be declared as a sequence, e.g.
+        ``parameters=[QueryParameter(name="limit", annotation=int, gt=0)]``.
+
+        Compared to the old declaration, using the mapping's key to refer to both the
+        name of the parameter on the request, and to determine if any handler on the
+        layer refers to the same layer parameter via the handler's function parameter
+        name, the sequence declaration only matches via one canonical name: That
+        explicit passed to the parameter.
+
+        As a consequence:
+
+        - A parameter declared in a handler or dependency provider will match a
+          parameter with the same ``name``, either by explicitly declaring a ``name``
+          argument, or by using a marker on a function parameter with the same name.
+          For a layer parameter ``QueryParameter(name="limit"; annotation=int, gt=0)``,
+          both of these will match it: ``limit: FromQuery[int]``,
+          ``page_size: Annotated[int, QueryParameter(name="limit")]``
+        - A matching parameter declared in a handler or dependency provider will
+          override a layer parameter if it defines any constraints itself
+
+        That is to say, layer parameters defined in the new way now behave the same as
+        any other parameter declaration in Litestar, with the declaration on the lowest
+        layer always overriding that of layers above it.
+
+        Declaring layer parameters as a mapping is deprecated in 3.0, and will be
+        removed in 4.0.
+
+        .. seealso::
+            :ref:`usage/routing/parameters:layered parameters`
+
+    .. change:: Override a layer parameter with a parameter declared in a handler / DI provider of the same name
+        :type: bugfix
+        :breaking:
+
+        A handler or dependency parameter with a parameter marker, named like the key
+        of a layer parameter given in a mapping, replaces it for that handler, unless
+        its marker is of the layer parameter's kind and has no arguments (e.g.
+        ``limit: FromQuery[int]``), which uses the layer's declaration. Previously:
+
+        Fix a bug that would cause overrides and merging of layer parameter to not
+        always occur as expected. In particular:
+
+        - A marker that only set documentation field, (e.g.
+          ``limit: Annotated[int, QueryParameter(description="...")]``) was ignored in
+          the OpenAPI schema, which instead only documented the layer parameter
+        - A marker of another type, and without arguments declared after a layer
+          parameter received the value of the layer parameter (e.g.
+          ``limit: FromHeader[int]`` on a handler with
+          ``parameters={"limit": QueryParameter(annotation=int)}`` would make ``limit``
+          a query parameter)
+        - A dependency parameter with the same name as a layer parameter raised an
+          exception during OpenAPI schema generation
+
     .. change:: Limit the size of the default response cache store
         :type: bugfix
         :breaking:
@@ -140,6 +504,24 @@
         :class:`~litestar.connection.ASGIConnection`\ 's ``headers``, ``query_params``,
         ``cookies``, or ``scope`` attributes should be used instead.
 
+    .. change:: OpenAPI: Load Redoc 3 in the Redoc page
+        :type: bugfix
+        :breaking:
+        :pr: 5235
+
+        Fix the page of :class:`~litestar.openapi.plugins.RedocRenderPlugin`, which stayed blank since Redoc 3 was
+        released: the plugin loaded the ``latest`` Redoc bundle as a classic script and called ``Redoc.init``, while
+        the Redoc 3 bundle is an ES module. The page now imports ``init`` from the bundle as a module, and the
+        default ``version`` is ``"v3.1.0"`` instead of ``"latest"``. A ``version`` or ``js_url`` must now refer to a
+        Redoc 3 bundle.
+
+    .. change:: OpenAPI: Update the default versions of Swagger UI and Stoplight Elements
+        :type: misc
+        :pr: 5235
+
+        :class:`~litestar.openapi.plugins.SwaggerRenderPlugin` now loads Swagger UI 5.35.0 instead of 5.18.2, and
+        :class:`~litestar.openapi.plugins.StoplightRenderPlugin` loads Stoplight Elements 9.0.29 instead of 7.7.18.
+
     .. change:: Apply the constraints of a layer parameter to corresponding handler / DI parameters
         :type: bugfix
         :breaking:
@@ -206,15 +588,6 @@
         Fix a bug that would cause a layer parameter declared with
         ``include_in_schema=False`` to still be included in the OpenAPI schema, if it
         was also consumed by a handler of a dependency of that handler.
-
-    .. change:: OpenAPI: Include a layer parameter defined next to a handler parameter of the same name that doesn't bind it
-        :type: bugfix
-        :pr: 5227
-
-        A handler parameter named like a layer parameter, with a marker that sets a field, is a
-        parameter of its own, e.g. ``limit: Annotated[int, QueryParameter(ge=1)]`` under a layer
-        parameter ``limit`` declared with ``name="page-limit"``. The OpenAPI schema documents
-        both. Previously, it documented only the handler parameter.
 
     .. change:: OpenAPI: Document header parameters case insensitively across handlers and dependencies
         :type: bugfix
@@ -330,6 +703,14 @@
         ``litestar.constants.DEFAULT_MULTIPART_FORM_ALLOWED_CHARSETS``, accepts UTF-8,
         ASCII and ISO-8859-1, and any alias Python knows for them. Other charsets, such
         as ``windows-1252`` or ``shift_jis``, must now be added explicitly.
+
+    .. change:: Only strip ``root_path`` from the start of the request path
+        :type: bugfix
+        :pr: 5209
+
+        Fix a bug that removed the ``root_path`` from anywhere in the request path when
+        routing, instead of only from its start. With a ``root_path`` of ``/api``, a
+        request to ``/public/api/admin`` was routed to ``/admin``.
 
     .. change:: Fix the paths of the ``OPTIONS`` handler added under an app with a ``path``
         :type: bugfix
@@ -540,6 +921,15 @@
         ignored in 2.x and only emitted a deprecation warning. Remove the declaration and
         use ``Annotated[int, DTOField(mark="read-only")]`` instead; leaving it in place can
         make OpenAPI schema generation fail.
+
+    .. change:: Remove the deprecated ``ExperimentalFeatures.DTO_CODEGEN`` flag
+        :type: feature
+        :breaking:
+        :pr: 5162
+
+        The ``DTO_CODEGEN`` experimental feature flag has been removed. The DTO codegen
+        backend has been enabled by default since ``2.8.0``, so the flag was a no-op that
+        only emitted a warning. Drop it from ``Litestar(experimental_features=...)``.
 
     .. change:: Declare ``socket`` in the original signature of a ``websocket_stream`` handler
         :type: bugfix
@@ -785,6 +1175,14 @@
         ``Token.decode`` and ``Token.decode_payload`` now take a ``leeway`` argument.
         Custom token classes overriding either method must accept it and forward to
         ``super()``, otherwise decoding raises ``TypeError``.
+
+    .. change:: Build the CORS ``Access-Control-Allow-Headers`` and ``Access-Control-Allow-Methods`` values once
+        :type: misc
+        :pr: 5035
+
+        The CORS middleware builds the values of the ``Access-Control-Allow-Headers`` and
+        ``Access-Control-Allow-Methods`` response headers once, when it is created,
+        instead of sorting and joining the configured lists for every response.
 
     .. change:: Fix ``TypeError`` when generating a schema for a union of enums
         :type: bugfix
