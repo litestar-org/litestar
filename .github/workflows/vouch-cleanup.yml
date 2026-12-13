@@ -1,13 +1,14 @@
 # Removes one-time (`once`) vouch entries after a contributor's PR is merged.
-# Runs on pull_request_target because fork PRs on pull_request cannot access secrets.
+# Runs on push to the default branch (instead of pull_request_target) so it has
+# access to vouch secrets without hitting GitHub's default pull_request_target block.
 # Temporary workflow intended for removal once GitHub adds built-in PR access
 # for vetted external contributors without granting write access.
 name: "Vouch - Cleanup on Merge"
 
 on:
-  pull_request_target:
-    types:
-      - closed
+  push:
+    branches:
+      - main
 
 concurrency:
   group: vouch-manage
@@ -15,11 +16,12 @@ concurrency:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   cleanup:
     name: Remove one-time vouch entry
-    if: github.event.pull_request.merged == true && vars.VOUCH_ENABLED != 'false'
+    if: vars.VOUCH_ENABLED != 'false'
     runs-on: ubuntu-latest
     steps:
       - name: Check out vouch helper from default branch
@@ -31,7 +33,7 @@ jobs:
             .github/VOUCHED.td
           sparse-checkout-cone-mode: false
 
-      - name: Resolve config, vouched author, and linked issues
+      - name: Resolve config, merged PRs, vouched authors, and linked issues
         id: config
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
@@ -43,38 +45,117 @@ jobs:
         with:
           script: |
             const td = require("./.github/workflows/vouch/trustdown.js");
-            const pr = context.payload.pull_request;
-            const vouchedAuthor = td.extractVouchedAuthor(pr.body);
-            const author = vouchedAuthor || pr.user.login;
+            const baseBranch = String(context.ref || "").replace(/^refs\/heads\//, "") || "main";
 
-            if (!vouchedAuthor && (pr.user.type === "Bot" || author.endsWith("[bot]"))) {
-              core.setOutput("skip", "true");
-              return;
+            const pushShas = [];
+            const pushShaSet = new Set();
+            const addSha = (sha) => {
+              const value = String(sha || "").trim();
+              if (value && !pushShaSet.has(value)) {
+                pushShaSet.add(value);
+                pushShas.push(value);
+              }
+            };
+            addSha(context.sha);
+            for (const commit of (context.payload.commits || []).slice(-20).reverse()) {
+              addSha(commit && commit.id);
             }
 
-            const referenced = new Set(td.extractReferencedIssues(`${pr.title || ""}\n${pr.body || ""}`));
-            try {
-              const query = `query($owner: String!, $repo: String!, $number: Int!) {
-                repository(owner: $owner, name: $repo) {
-                  pullRequest(number: $number) {
-                    closingIssuesReferences(first: 20) {
-                      nodes { number }
+            const matchedByNumber = new Map();
+            const recordMatches = (prs) => {
+              for (const pr of prs || []) {
+                if (!pr || !pr.merged_at) {
+                  continue;
+                }
+                if (pr.base && pr.base.ref && pr.base.ref !== baseBranch) {
+                  continue;
+                }
+                if (!pr.merge_commit_sha || !pushShaSet.has(pr.merge_commit_sha)) {
+                  continue;
+                }
+                matchedByNumber.set(pr.number, pr);
+              }
+            };
+
+            for (const sha of pushShas.slice(0, 20)) {
+              try {
+                const { data } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  commit_sha: sha,
+                  per_page: 20,
+                });
+                recordMatches(data);
+              } catch (err) {
+                core.info(`Could not list PRs for commit ${sha.slice(0, 8)}: ${err.message}`);
+              }
+            }
+
+            if (matchedByNumber.size === 0) {
+              try {
+                const { data } = await github.rest.pulls.list({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  state: "closed",
+                  base: baseBranch,
+                  sort: "updated",
+                  direction: "desc",
+                  per_page: 10,
+                });
+                recordMatches(data);
+              } catch (err) {
+                core.info(`Could not query recently closed PRs: ${err.message}`);
+              }
+            }
+
+            const candidates = [];
+            for (const pr of matchedByNumber.values()) {
+              const vouchedAuthor = td.extractVouchedAuthor(pr.body);
+              const author = vouchedAuthor || (pr.user && pr.user.login) || "";
+              if (!author) {
+                continue;
+              }
+              if (!vouchedAuthor && ((pr.user && pr.user.type === "Bot") || author.endsWith("[bot]"))) {
+                continue;
+              }
+
+              const referenced = new Set(td.extractReferencedIssues(`${pr.title || ""}\n${pr.body || ""}`));
+              try {
+                const query = `query($owner: String!, $repo: String!, $number: Int!) {
+                  repository(owner: $owner, name: $repo) {
+                    pullRequest(number: $number) {
+                      closingIssuesReferences(first: 20) {
+                        nodes { number }
+                      }
                     }
                   }
+                }`;
+                const res = await github.graphql(query, {
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  number: pr.number,
+                });
+                for (const node of res.repository.pullRequest.closingIssuesReferences.nodes || []) {
+                  if (node && typeof node.number === "number") {
+                    referenced.add(node.number);
+                  }
                 }
-              }`;
-              const res = await github.graphql(query, {
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                number: pr.number,
-              });
-              for (const node of res.repository.pullRequest.closingIssuesReferences.nodes || []) {
-                if (node && typeof node.number === "number") {
-                  referenced.add(node.number);
-                }
+              } catch (err) {
+                core.info(`Could not query closingIssuesReferences for #${pr.number}: ${err.message}`);
               }
-            } catch (err) {
-              core.info(`Could not query closingIssuesReferences: ${err.message}`);
+
+              candidates.push({
+                number: pr.number,
+                html_url: pr.html_url,
+                author,
+                referenced_issues: Array.from(referenced),
+              });
+            }
+
+            if (candidates.length === 0) {
+              core.info("No merged contributor PRs associated with this push; skipping.");
+              core.setOutput("skip", "true");
+              return;
             }
 
             const rawRepo = (process.env.VOUCH_REPO_SECRET || process.env.VOUCH_REPO_VAR || "").trim();
@@ -93,13 +174,12 @@ jobs:
             const filePath = (process.env.VOUCH_FILE || "").trim() || defaultFile;
 
             core.setOutput("skip", "false");
-            core.setOutput("target_author", author);
+            core.setOutput("candidates", JSON.stringify(candidates));
             core.setOutput("same_repo", sameRepo ? "true" : "false");
             core.setOutput("vouch_owner", owner);
             core.setOutput("vouch_repo", repo);
             core.setOutput("vouch_file", filePath);
             core.setOutput("use_pr", process.env.VOUCH_USE_PR === "true" ? "true" : "false");
-            core.setOutput("referenced_issues", JSON.stringify(Array.from(referenced)));
 
       - name: Check read credentials
         id: creds
@@ -143,12 +223,11 @@ jobs:
         if: steps.config.outputs.skip == 'false'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
-          TARGET_AUTHOR: ${{ steps.config.outputs.target_author }}
+          CANDIDATES: ${{ steps.config.outputs.candidates }}
           SAME_REPO: ${{ steps.config.outputs.same_repo }}
           VOUCH_OWNER: ${{ steps.config.outputs.vouch_owner }}
           VOUCH_REPO: ${{ steps.config.outputs.vouch_repo }}
           VOUCH_FILE: ${{ steps.config.outputs.vouch_file }}
-          REFERENCED_ISSUES: ${{ steps.config.outputs.referenced_issues }}
         with:
           github-token: ${{ steps.read_token.outputs.token || steps.fallback_token.outputs.token || secrets.GITHUB_TOKEN }}
           script: |
@@ -188,15 +267,16 @@ jobs:
               }
             }
 
-            const author = process.env.TARGET_AUTHOR;
-            const referenced = JSON.parse(process.env.REFERENCED_ISSUES || "[]");
+            const candidates = JSON.parse(process.env.CANDIDATES || "[]");
             const records = td.parseTrustdown(text);
-            const remove = td.shouldRemoveOnMerge(records, author, {
-              repoName: context.repo.repo,
-              referencedIssues: referenced,
-            });
-            core.info(`One-time entry cleanup needed: ${remove}.`);
-            core.setOutput("should_remove", remove ? "true" : "false");
+            const matches = candidates.filter((candidate) =>
+              td.shouldRemoveOnMerge(records, candidate.author, {
+                repoName: context.repo.repo,
+                referencedIssues: candidate.referenced_issues || [],
+              }),
+            );
+            core.info(`One-time entry cleanup needed: ${matches.length > 0}.`);
+            core.setOutput("should_remove", matches.length > 0 ? "true" : "false");
 
       - name: Mint write token (direct commit)
         id: write_token_direct
@@ -225,13 +305,12 @@ jobs:
         if: steps.inspect.outputs.should_remove == 'true'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
-          TARGET_AUTHOR: ${{ steps.config.outputs.target_author }}
+          CANDIDATES: ${{ steps.config.outputs.candidates }}
           SAME_REPO: ${{ steps.config.outputs.same_repo }}
           VOUCH_OWNER: ${{ steps.config.outputs.vouch_owner }}
           VOUCH_REPO: ${{ steps.config.outputs.vouch_repo }}
           VOUCH_FILE: ${{ steps.config.outputs.vouch_file }}
           USE_PR: ${{ steps.config.outputs.use_pr }}
-          REFERENCED_ISSUES: ${{ steps.config.outputs.referenced_issues }}
         with:
           github-token: ${{ steps.write_token_direct.outputs.token || steps.write_token_pr.outputs.token }}
           script: |
@@ -244,28 +323,46 @@ jobs:
             }
 
             const filePath = process.env.VOUCH_FILE;
-            const pr = context.payload.pull_request;
-            const author = process.env.TARGET_AUTHOR;
-            const referenced = JSON.parse(process.env.REFERENCED_ISSUES || "[]");
-            const title = `chore(vouch): remove one-time vouch for @${author.toLowerCase()} after #${pr.number}`;
-            const message = `${title}\n\nMerged PR: ${pr.html_url}`;
+            const candidates = JSON.parse(process.env.CANDIDATES || "[]");
 
             for (let attempt = 1; attempt <= 3; attempt += 1) {
               const { data } = await github.rest.repos.getContent({ owner, repo, path: filePath });
               const current = Buffer.from(data.content.replace(/\n/g, ""), "base64").toString("utf8");
-              const records = td.parseTrustdown(current);
-              if (!td.shouldRemoveOnMerge(records, author, { repoName: context.repo.repo, referencedIssues: referenced })) {
+              let records = td.parseTrustdown(current);
+              const removedMatches = [];
+              for (const candidate of candidates) {
+                if (
+                  !td.shouldRemoveOnMerge(records, candidate.author, {
+                    repoName: context.repo.repo,
+                    referencedIssues: candidate.referenced_issues || [],
+                  })
+                ) {
+                  continue;
+                }
+                const res = td.removeUser(records, candidate.author);
+                if (res.removed) {
+                  records = res.records;
+                  removedMatches.push(candidate);
+                }
+              }
+              if (removedMatches.length === 0) {
                 core.info("Entry already updated or removed; nothing to do.");
                 return;
               }
-              const { records: next } = td.removeUser(records, author);
-              const updated = td.formatTrustdown(next);
+              const updated = td.formatTrustdown(records);
+              const title =
+                removedMatches.length === 1
+                  ? `chore(vouch): remove one-time vouch for @${removedMatches[0].author.toLowerCase()} after #${removedMatches[0].number}`
+                  : `chore(vouch): remove ${removedMatches.length} one-time vouches after merge`;
+              const prBody = removedMatches.map((m) => `Merged PR: ${m.html_url}`).join("\n");
+              const message = `${title}\n\n${prBody}`;
 
               if (process.env.USE_PR === "true") {
                 const { data: repoInfo } = await github.rest.repos.get({ owner, repo });
                 const base = repoInfo.default_branch;
                 const { data: refData } = await github.rest.git.getRef({ owner, repo, ref: `heads/${base}` });
-                const branch = `vouch/cleanup-${author.toLowerCase()}-${Date.now()}`;
+                const suffix = removedMatches.length === 1 ? removedMatches[0].author.toLowerCase() : "batch";
+                const branch = `vouch/cleanup-${suffix}-${Date.now()}`;
                 await github.rest.git.createRef({ owner, repo, ref: `refs/heads/${branch}`, sha: refData.object.sha });
                 await github.rest.repos.createOrUpdateFileContents({
                   owner,
@@ -276,7 +373,7 @@ jobs:
                   sha: data.sha,
                   branch,
                 });
-                await github.rest.pulls.create({ owner, repo, title, head: branch, base, body: `Merged PR: ${pr.html_url}` });
+                await github.rest.pulls.create({ owner, repo, title, head: branch, base, body: prBody });
                 return;
               }
 
