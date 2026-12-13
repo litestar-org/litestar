@@ -1586,6 +1586,17 @@ to indicate whether to bypass the middleware for the current request.</p>
 <section id="3.0.0-bugfix">
 <h3>Bugfixes<a class="headerlink" href="#3.0.0-bugfix" title="Link to this heading">¶</a></h3>
 <dl>
+<dt>Infer the <code class="docutils literal notranslate"><span class="pre">text/plain</span></code> media type for a <code class="docutils literal notranslate"><span class="pre">Literal</span></code> of strings return annotation<a class="headerlink reference internal" href="#3.0.0-infer the" id="3.0.0-infer the">#</a></dt><dd><div class="changelog-change docutils container">
+<p>Fix a bug where a route handler annotated as returning a <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Literal</span></code></a>
+of strings, such as <code class="docutils literal notranslate"><span class="pre">-&gt;</span> <span class="pre">Literal[&quot;enabled&quot;,</span> <span class="pre">&quot;disabled&quot;]</span></code>, was inferred to have
+the <code class="docutils literal notranslate"><span class="pre">application/json</span></code> media type, while the returned string was sent as is,
+resulting in an invalid JSON response. Such a handler is now treated like one
+annotated with <code class="docutils literal notranslate"><span class="pre">-&gt;</span> <span class="pre">str</span></code> and its media type is inferred as <code class="docutils literal notranslate"><span class="pre">text/plain</span></code>, in the
+response and in the OpenAPI schema. An explicitly set <code class="docutils literal notranslate"><span class="pre">media_type</span></code> is not
+affected.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/4473">https://github.com/litestar-org/litestar/issues/4473</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5343">https://github.com/litestar-org/litestar/pull/5343</a></span></p>
+</div>
+</dd>
 <dt>Validation error <code class="docutils literal notranslate"><span class="pre">key</span></code> keeps paths starting with an index and formats indices with brackets<a class="headerlink reference internal" href="#3.0.0-validation error" id="3.0.0-validation error">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
 <p>The <code class="docutils literal notranslate"><span class="pre">key</span></code> of a validation error message lost the location of the invalid value
 if its path started with an index or a dictionary key: an invalid item in a

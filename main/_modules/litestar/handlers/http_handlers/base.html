@@ -1128,194 +1128,198 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="597">            <span class="p">)</span>
 </span><span data-line="598">
 </span><span data-line="599">        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">media_type</span><span class="p">:</span>
-</span><span data-line="600">            <span class="k">if</span> <span class="n">return_type</span><span class="o">.</span><span class="n">is_subclass_of</span><span class="p">((</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">))</span> <span class="ow">or</span> <span class="n">return_type</span><span class="o">.</span><span class="n">annotation</span> <span class="ow">is</span> <span class="n">AnyStr</span><span class="p">:</span>
-</span><span data-line="601">                <span class="bp">self</span><span class="o">.</span><span class="n">media_type</span> <span class="o">=</span> <span class="n">MediaType</span><span class="o">.</span><span class="n">TEXT</span>
-</span><span data-line="602">            <span class="k">elif</span> <span class="ow">not</span> <span class="n">return_type</span><span class="o">.</span><span class="n">is_subclass_of</span><span class="p">(</span><span class="n">Response</span><span class="p">):</span>
-</span><span data-line="603">                <span class="bp">self</span><span class="o">.</span><span class="n">media_type</span> <span class="o">=</span> <span class="n">MediaType</span><span class="o">.</span><span class="n">JSON</span>
-</span><span data-line="604">
-</span><span data-line="605">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">http_methods</span> <span class="o">==</span> <span class="p">{</span><span class="n">HttpMethod</span><span class="o">.</span><span class="n">HEAD</span><span class="p">}</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">parsed_fn_signature</span><span class="o">.</span><span class="n">return_type</span><span class="o">.</span><span class="n">is_subclass_of</span><span class="p">(</span>
-</span><span data-line="606">            <span class="p">(</span>
-</span><span data-line="607">                <span class="n">NoneType</span><span class="p">,</span>
-</span><span data-line="608">                <span class="n">File</span><span class="p">,</span>
-</span><span data-line="609">                <span class="n">ASGIFileResponse</span><span class="p">,</span>
-</span><span data-line="610">            <span class="p">)</span>
-</span><span data-line="611">        <span class="p">):</span>
-</span><span data-line="612">            <span class="n">field_definition</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parsed_fn_signature</span><span class="o">.</span><span class="n">return_type</span>
-</span><span data-line="613">            <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span>
-</span><span data-line="614">                <span class="n">is_empty_response_annotation</span><span class="p">(</span><span class="n">field_definition</span><span class="p">)</span>
-</span><span data-line="615">                <span class="ow">or</span> <span class="n">is_class_and_subclass</span><span class="p">(</span><span class="n">field_definition</span><span class="o">.</span><span class="n">annotation</span><span class="p">,</span> <span class="n">File</span><span class="p">)</span>
-</span><span data-line="616">                <span class="ow">or</span> <span class="n">is_class_and_subclass</span><span class="p">(</span><span class="n">field_definition</span><span class="o">.</span><span class="n">annotation</span><span class="p">,</span> <span class="n">ASGIFileResponse</span><span class="p">)</span>
-</span><span data-line="617">            <span class="p">):</span>
-</span><span data-line="618">                <span class="k">raise</span> <span class="n">ImproperlyConfiguredException</span><span class="p">(</span>
-</span><span data-line="619">                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">self</span><span class="si">}</span><span class="s2">: Handlers for &#39;HEAD&#39; requests must not return a value. Either return &#39;None&#39; or a response type without a body.&quot;</span>
-</span><span data-line="620">                <span class="p">)</span>
-</span><span data-line="621">
-</span><span data-line="622">    <span class="nd">@staticmethod</span>
-</span><span data-line="623">    <span class="k">def</span><span class="w"> </span><span class="nf">_create_response_handlers</span><span class="p">(</span>
-</span><span data-line="624">        <span class="o">*</span><span class="p">,</span>
-</span><span data-line="625">        <span class="n">media_type</span><span class="p">:</span> <span class="n">MediaType</span> <span class="o">|</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="626">        <span class="n">response_class</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">Response</span><span class="p">],</span>
-</span><span data-line="627">        <span class="n">headers</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="n">ResponseHeader</span><span class="p">],</span>
-</span><span data-line="628">        <span class="n">cookies</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="n">Cookie</span><span class="p">],</span>
-</span><span data-line="629">        <span class="n">type_encoders</span><span class="p">:</span> <span class="n">TypeEncodersMap</span><span class="p">,</span>
-</span><span data-line="630">        <span class="n">return_type</span><span class="p">:</span> <span class="n">FieldDefinition</span><span class="p">,</span>
-</span><span data-line="631">        <span class="n">status_code</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-</span><span data-line="632">        <span class="n">background</span><span class="p">:</span> <span class="n">BackgroundTask</span> <span class="o">|</span> <span class="n">BackgroundTasks</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="633">        <span class="n">after_request</span><span class="p">:</span> <span class="n">AfterRequestHookHandler</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="634">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Awaitable</span><span class="p">[</span><span class="n">ASGIApp</span><span class="p">]],</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Awaitable</span><span class="p">[</span><span class="n">ASGIApp</span><span class="p">]]]:</span>
-</span><span data-line="635">        <span class="n">media_type</span> <span class="o">=</span> <span class="n">media_type</span><span class="o">.</span><span class="n">value</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">media_type</span><span class="p">,</span> <span class="n">Enum</span><span class="p">)</span> <span class="k">else</span> <span class="n">media_type</span>
-</span><span data-line="636">        <span class="n">return_annotation</span> <span class="o">=</span> <span class="n">return_type</span><span class="o">.</span><span class="n">annotation</span>
-</span><span data-line="637">
-</span><span data-line="638">        <span class="n">response_type_handler</span> <span class="o">=</span> <span class="n">create_response_handler</span><span class="p">(</span>
-</span><span data-line="639">            <span class="n">after_request</span><span class="o">=</span><span class="n">after_request</span><span class="p">,</span>
-</span><span data-line="640">            <span class="n">background</span><span class="o">=</span><span class="n">background</span><span class="p">,</span>
-</span><span data-line="641">            <span class="n">cookies</span><span class="o">=</span><span class="n">cookies</span><span class="p">,</span>
-</span><span data-line="642">            <span class="n">headers</span><span class="o">=</span><span class="n">headers</span><span class="p">,</span>
-</span><span data-line="643">            <span class="n">media_type</span><span class="o">=</span><span class="n">media_type</span><span class="p">,</span>
-</span><span data-line="644">            <span class="n">status_code</span><span class="o">=</span><span class="n">status_code</span><span class="p">,</span>
-</span><span data-line="645">            <span class="n">type_encoders</span><span class="o">=</span><span class="n">type_encoders</span><span class="p">,</span>
-</span><span data-line="646">        <span class="p">)</span>
-</span><span data-line="647">
-</span><span data-line="648">        <span class="k">if</span> <span class="n">is_async_callable</span><span class="p">(</span><span class="n">return_annotation</span><span class="p">)</span> <span class="ow">or</span> <span class="n">return_annotation</span> <span class="ow">is</span> <span class="n">ASGIApp</span><span class="p">:</span>
-</span><span data-line="649">            <span class="n">default_handler</span> <span class="o">=</span> <span class="n">create_generic_asgi_response_handler</span><span class="p">(</span><span class="n">after_request</span><span class="o">=</span><span class="n">after_request</span><span class="p">)</span>
-</span><span data-line="650">        <span class="k">else</span><span class="p">:</span>
-</span><span data-line="651">            <span class="n">default_handler</span> <span class="o">=</span> <span class="n">create_data_handler</span><span class="p">(</span>
-</span><span data-line="652">                <span class="n">after_request</span><span class="o">=</span><span class="n">after_request</span><span class="p">,</span>
-</span><span data-line="653">                <span class="n">background</span><span class="o">=</span><span class="n">background</span><span class="p">,</span>
-</span><span data-line="654">                <span class="n">cookies</span><span class="o">=</span><span class="n">cookies</span><span class="p">,</span>
-</span><span data-line="655">                <span class="n">headers</span><span class="o">=</span><span class="n">headers</span><span class="p">,</span>
-</span><span data-line="656">                <span class="n">media_type</span><span class="o">=</span><span class="n">media_type</span><span class="p">,</span>
-</span><span data-line="657">                <span class="n">response_class</span><span class="o">=</span><span class="n">response_class</span><span class="p">,</span>
-</span><span data-line="658">                <span class="n">status_code</span><span class="o">=</span><span class="n">status_code</span><span class="p">,</span>
-</span><span data-line="659">                <span class="n">type_encoders</span><span class="o">=</span><span class="n">type_encoders</span><span class="p">,</span>
-</span><span data-line="660">            <span class="p">)</span>
-</span><span data-line="661">
-</span><span data-line="662">        <span class="k">return</span> <span class="n">default_handler</span><span class="p">,</span> <span class="n">response_type_handler</span>
-</span><span data-line="663">
+</span><span data-line="600">            <span class="k">if</span> <span class="p">(</span>
+</span><span data-line="601">                <span class="n">return_type</span><span class="o">.</span><span class="n">is_subclass_of</span><span class="p">((</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">))</span>
+</span><span data-line="602">                <span class="ow">or</span> <span class="n">return_type</span><span class="o">.</span><span class="n">annotation</span> <span class="ow">is</span> <span class="n">AnyStr</span>
+</span><span data-line="603">                <span class="ow">or</span> <span class="p">(</span><span class="n">return_type</span><span class="o">.</span><span class="n">is_literal</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">arg</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">return_type</span><span class="o">.</span><span class="n">args</span><span class="p">))</span>
+</span><span data-line="604">            <span class="p">):</span>
+</span><span data-line="605">                <span class="bp">self</span><span class="o">.</span><span class="n">media_type</span> <span class="o">=</span> <span class="n">MediaType</span><span class="o">.</span><span class="n">TEXT</span>
+</span><span data-line="606">            <span class="k">elif</span> <span class="ow">not</span> <span class="n">return_type</span><span class="o">.</span><span class="n">is_subclass_of</span><span class="p">(</span><span class="n">Response</span><span class="p">):</span>
+</span><span data-line="607">                <span class="bp">self</span><span class="o">.</span><span class="n">media_type</span> <span class="o">=</span> <span class="n">MediaType</span><span class="o">.</span><span class="n">JSON</span>
+</span><span data-line="608">
+</span><span data-line="609">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">http_methods</span> <span class="o">==</span> <span class="p">{</span><span class="n">HttpMethod</span><span class="o">.</span><span class="n">HEAD</span><span class="p">}</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">parsed_fn_signature</span><span class="o">.</span><span class="n">return_type</span><span class="o">.</span><span class="n">is_subclass_of</span><span class="p">(</span>
+</span><span data-line="610">            <span class="p">(</span>
+</span><span data-line="611">                <span class="n">NoneType</span><span class="p">,</span>
+</span><span data-line="612">                <span class="n">File</span><span class="p">,</span>
+</span><span data-line="613">                <span class="n">ASGIFileResponse</span><span class="p">,</span>
+</span><span data-line="614">            <span class="p">)</span>
+</span><span data-line="615">        <span class="p">):</span>
+</span><span data-line="616">            <span class="n">field_definition</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parsed_fn_signature</span><span class="o">.</span><span class="n">return_type</span>
+</span><span data-line="617">            <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span>
+</span><span data-line="618">                <span class="n">is_empty_response_annotation</span><span class="p">(</span><span class="n">field_definition</span><span class="p">)</span>
+</span><span data-line="619">                <span class="ow">or</span> <span class="n">is_class_and_subclass</span><span class="p">(</span><span class="n">field_definition</span><span class="o">.</span><span class="n">annotation</span><span class="p">,</span> <span class="n">File</span><span class="p">)</span>
+</span><span data-line="620">                <span class="ow">or</span> <span class="n">is_class_and_subclass</span><span class="p">(</span><span class="n">field_definition</span><span class="o">.</span><span class="n">annotation</span><span class="p">,</span> <span class="n">ASGIFileResponse</span><span class="p">)</span>
+</span><span data-line="621">            <span class="p">):</span>
+</span><span data-line="622">                <span class="k">raise</span> <span class="n">ImproperlyConfiguredException</span><span class="p">(</span>
+</span><span data-line="623">                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">self</span><span class="si">}</span><span class="s2">: Handlers for &#39;HEAD&#39; requests must not return a value. Either return &#39;None&#39; or a response type without a body.&quot;</span>
+</span><span data-line="624">                <span class="p">)</span>
+</span><span data-line="625">
+</span><span data-line="626">    <span class="nd">@staticmethod</span>
+</span><span data-line="627">    <span class="k">def</span><span class="w"> </span><span class="nf">_create_response_handlers</span><span class="p">(</span>
+</span><span data-line="628">        <span class="o">*</span><span class="p">,</span>
+</span><span data-line="629">        <span class="n">media_type</span><span class="p">:</span> <span class="n">MediaType</span> <span class="o">|</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="630">        <span class="n">response_class</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">Response</span><span class="p">],</span>
+</span><span data-line="631">        <span class="n">headers</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="n">ResponseHeader</span><span class="p">],</span>
+</span><span data-line="632">        <span class="n">cookies</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="n">Cookie</span><span class="p">],</span>
+</span><span data-line="633">        <span class="n">type_encoders</span><span class="p">:</span> <span class="n">TypeEncodersMap</span><span class="p">,</span>
+</span><span data-line="634">        <span class="n">return_type</span><span class="p">:</span> <span class="n">FieldDefinition</span><span class="p">,</span>
+</span><span data-line="635">        <span class="n">status_code</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+</span><span data-line="636">        <span class="n">background</span><span class="p">:</span> <span class="n">BackgroundTask</span> <span class="o">|</span> <span class="n">BackgroundTasks</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="637">        <span class="n">after_request</span><span class="p">:</span> <span class="n">AfterRequestHookHandler</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="638">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Awaitable</span><span class="p">[</span><span class="n">ASGIApp</span><span class="p">]],</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Awaitable</span><span class="p">[</span><span class="n">ASGIApp</span><span class="p">]]]:</span>
+</span><span data-line="639">        <span class="n">media_type</span> <span class="o">=</span> <span class="n">media_type</span><span class="o">.</span><span class="n">value</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">media_type</span><span class="p">,</span> <span class="n">Enum</span><span class="p">)</span> <span class="k">else</span> <span class="n">media_type</span>
+</span><span data-line="640">        <span class="n">return_annotation</span> <span class="o">=</span> <span class="n">return_type</span><span class="o">.</span><span class="n">annotation</span>
+</span><span data-line="641">
+</span><span data-line="642">        <span class="n">response_type_handler</span> <span class="o">=</span> <span class="n">create_response_handler</span><span class="p">(</span>
+</span><span data-line="643">            <span class="n">after_request</span><span class="o">=</span><span class="n">after_request</span><span class="p">,</span>
+</span><span data-line="644">            <span class="n">background</span><span class="o">=</span><span class="n">background</span><span class="p">,</span>
+</span><span data-line="645">            <span class="n">cookies</span><span class="o">=</span><span class="n">cookies</span><span class="p">,</span>
+</span><span data-line="646">            <span class="n">headers</span><span class="o">=</span><span class="n">headers</span><span class="p">,</span>
+</span><span data-line="647">            <span class="n">media_type</span><span class="o">=</span><span class="n">media_type</span><span class="p">,</span>
+</span><span data-line="648">            <span class="n">status_code</span><span class="o">=</span><span class="n">status_code</span><span class="p">,</span>
+</span><span data-line="649">            <span class="n">type_encoders</span><span class="o">=</span><span class="n">type_encoders</span><span class="p">,</span>
+</span><span data-line="650">        <span class="p">)</span>
+</span><span data-line="651">
+</span><span data-line="652">        <span class="k">if</span> <span class="n">is_async_callable</span><span class="p">(</span><span class="n">return_annotation</span><span class="p">)</span> <span class="ow">or</span> <span class="n">return_annotation</span> <span class="ow">is</span> <span class="n">ASGIApp</span><span class="p">:</span>
+</span><span data-line="653">            <span class="n">default_handler</span> <span class="o">=</span> <span class="n">create_generic_asgi_response_handler</span><span class="p">(</span><span class="n">after_request</span><span class="o">=</span><span class="n">after_request</span><span class="p">)</span>
+</span><span data-line="654">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="655">            <span class="n">default_handler</span> <span class="o">=</span> <span class="n">create_data_handler</span><span class="p">(</span>
+</span><span data-line="656">                <span class="n">after_request</span><span class="o">=</span><span class="n">after_request</span><span class="p">,</span>
+</span><span data-line="657">                <span class="n">background</span><span class="o">=</span><span class="n">background</span><span class="p">,</span>
+</span><span data-line="658">                <span class="n">cookies</span><span class="o">=</span><span class="n">cookies</span><span class="p">,</span>
+</span><span data-line="659">                <span class="n">headers</span><span class="o">=</span><span class="n">headers</span><span class="p">,</span>
+</span><span data-line="660">                <span class="n">media_type</span><span class="o">=</span><span class="n">media_type</span><span class="p">,</span>
+</span><span data-line="661">                <span class="n">response_class</span><span class="o">=</span><span class="n">response_class</span><span class="p">,</span>
+</span><span data-line="662">                <span class="n">status_code</span><span class="o">=</span><span class="n">status_code</span><span class="p">,</span>
+</span><span data-line="663">                <span class="n">type_encoders</span><span class="o">=</span><span class="n">type_encoders</span><span class="p">,</span>
+</span><span data-line="664">            <span class="p">)</span>
+</span><span data-line="665">
+</span><span data-line="666">        <span class="k">return</span> <span class="n">default_handler</span><span class="p">,</span> <span class="n">response_type_handler</span>
+</span><span data-line="667">
 <div class="viewcode-block" id="HTTPRouteHandler.handle">
 <a class="viewcode-back" href="../../../../reference/handlers.html#litestar.handlers.HTTPRouteHandler.handle">[docs]</a>
-</span><span data-line="664">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">handle</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">connection</span><span class="p">:</span> <span class="n">Request</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="665"><span class="w">        </span><span class="sd">&quot;&quot;&quot;ASGI app that creates a :class:`~.connection.Request` from the passed in args, determines which handler function to call and then</span>
-</span><span data-line="666"><span class="sd">            handles the call.</span>
-</span><span data-line="667">
-</span><span data-line="668"><span class="sd">        .. versionadded: 3.0</span>
-</span><span data-line="669">
-</span><span data-line="670"><span class="sd">        Args:</span>
-</span><span data-line="671"><span class="sd">                connection: The request</span>
-</span><span data-line="672">
-</span><span data-line="673"><span class="sd">        Returns:</span>
-</span><span data-line="674"><span class="sd">                None</span>
-</span><span data-line="675"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="668">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">handle</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">connection</span><span class="p">:</span> <span class="n">Request</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="669"><span class="w">        </span><span class="sd">&quot;&quot;&quot;ASGI app that creates a :class:`~.connection.Request` from the passed in args, determines which handler function to call and then</span>
+</span><span data-line="670"><span class="sd">            handles the call.</span>
+</span><span data-line="671">
+</span><span data-line="672"><span class="sd">        .. versionadded: 3.0</span>
+</span><span data-line="673">
+</span><span data-line="674"><span class="sd">        Args:</span>
+</span><span data-line="675"><span class="sd">                connection: The request</span>
 </span><span data-line="676">
-</span><span data-line="677">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="678">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">guards</span><span class="p">:</span>
-</span><span data-line="679">                <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">authorize_connection</span><span class="p">(</span><span class="n">connection</span><span class="o">=</span><span class="n">connection</span><span class="p">)</span>
+</span><span data-line="677"><span class="sd">        Returns:</span>
+</span><span data-line="678"><span class="sd">                None</span>
+</span><span data-line="679"><span class="sd">        &quot;&quot;&quot;</span>
 </span><span data-line="680">
-</span><span data-line="681">            <span class="n">response</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_handler_function</span><span class="p">(</span><span class="n">request</span><span class="o">=</span><span class="n">connection</span><span class="p">)</span>
-</span><span data-line="682">
-</span><span data-line="683">            <span class="k">await</span> <span class="n">response</span><span class="p">(</span><span class="n">connection</span><span class="o">.</span><span class="n">scope</span><span class="p">,</span> <span class="n">connection</span><span class="o">.</span><span class="n">receive</span><span class="p">,</span> <span class="n">connection</span><span class="o">.</span><span class="n">send</span><span class="p">)</span>
+</span><span data-line="681">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="682">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">guards</span><span class="p">:</span>
+</span><span data-line="683">                <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">authorize_connection</span><span class="p">(</span><span class="n">connection</span><span class="o">=</span><span class="n">connection</span><span class="p">)</span>
 </span><span data-line="684">
-</span><span data-line="685">            <span class="k">if</span> <span class="n">after_response_handler</span> <span class="o">:=</span> <span class="bp">self</span><span class="o">.</span><span class="n">after_response</span><span class="p">:</span>
-</span><span data-line="686">                <span class="k">await</span> <span class="n">after_response_handler</span><span class="p">(</span><span class="n">connection</span><span class="p">)</span>
-</span><span data-line="687">        <span class="k">finally</span><span class="p">:</span>
-</span><span data-line="688">            <span class="k">if</span> <span class="p">(</span><span class="n">form_data</span> <span class="o">:=</span> <span class="n">ScopeState</span><span class="o">.</span><span class="n">from_scope</span><span class="p">(</span><span class="n">connection</span><span class="o">.</span><span class="n">scope</span><span class="p">)</span><span class="o">.</span><span class="n">form</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">Empty</span><span class="p">:</span>
-</span><span data-line="689">                <span class="k">await</span> <span class="n">FormMultiDict</span><span class="o">.</span><span class="n">from_form_data</span><span class="p">(</span><span class="n">form_data</span><span class="p">)</span><span class="o">.</span><span class="n">close</span><span class="p">()</span></div>
+</span><span data-line="685">            <span class="n">response</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call_handler_function</span><span class="p">(</span><span class="n">request</span><span class="o">=</span><span class="n">connection</span><span class="p">)</span>
+</span><span data-line="686">
+</span><span data-line="687">            <span class="k">await</span> <span class="n">response</span><span class="p">(</span><span class="n">connection</span><span class="o">.</span><span class="n">scope</span><span class="p">,</span> <span class="n">connection</span><span class="o">.</span><span class="n">receive</span><span class="p">,</span> <span class="n">connection</span><span class="o">.</span><span class="n">send</span><span class="p">)</span>
+</span><span data-line="688">
+</span><span data-line="689">            <span class="k">if</span> <span class="n">after_response_handler</span> <span class="o">:=</span> <span class="bp">self</span><span class="o">.</span><span class="n">after_response</span><span class="p">:</span>
+</span><span data-line="690">                <span class="k">await</span> <span class="n">after_response_handler</span><span class="p">(</span><span class="n">connection</span><span class="p">)</span>
+</span><span data-line="691">        <span class="k">finally</span><span class="p">:</span>
+</span><span data-line="692">            <span class="k">if</span> <span class="p">(</span><span class="n">form_data</span> <span class="o">:=</span> <span class="n">ScopeState</span><span class="o">.</span><span class="n">from_scope</span><span class="p">(</span><span class="n">connection</span><span class="o">.</span><span class="n">scope</span><span class="p">)</span><span class="o">.</span><span class="n">form</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">Empty</span><span class="p">:</span>
+</span><span data-line="693">                <span class="k">await</span> <span class="n">FormMultiDict</span><span class="o">.</span><span class="n">from_form_data</span><span class="p">(</span><span class="n">form_data</span><span class="p">)</span><span class="o">.</span><span class="n">close</span><span class="p">()</span></div>
 
-</span><span data-line="690">
-</span><span data-line="691">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_call_handler_function</span><span class="p">(</span>
-</span><span data-line="692">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="693">        <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span>
-</span><span data-line="694">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ASGIApp</span><span class="p">:</span>
-</span><span data-line="695"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Call the before request handlers, retrieve any data required for the route handler, then return the cached</span>
-</span><span data-line="696"><span class="sd">        response if there is one, or call the route handler&#39;s ``to_response`` method.</span>
-</span><span data-line="697">
-</span><span data-line="698"><span class="sd">        This is wrapped in a try except block - and if an exception is raised,</span>
-</span><span data-line="699"><span class="sd">        it tries to pass it to an appropriate exception handler - if defined.</span>
-</span><span data-line="700"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="701">        <span class="n">response_data</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="702">
-</span><span data-line="703">        <span class="k">if</span> <span class="n">before_request_handler</span> <span class="o">:=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolved_before_request</span><span class="p">:</span>
-</span><span data-line="704">            <span class="n">response_data</span> <span class="o">=</span> <span class="k">await</span> <span class="n">before_request_handler</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
-</span><span data-line="705">
-</span><span data-line="706">        <span class="k">if</span> <span class="n">response_data</span><span class="p">:</span>
-</span><span data-line="707">            <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">to_response</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">response_data</span><span class="p">,</span> <span class="n">request</span><span class="o">=</span><span class="n">request</span><span class="p">)</span>
-</span><span data-line="708">
-</span><span data-line="709">        <span class="n">setup</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_injection_setup</span>
-</span><span data-line="710">        <span class="c1"># the seeds of the handler context, by key: the validated request parameters of the handler, its</span>
-</span><span data-line="711">        <span class="c1"># dependencies and its layers, and the request</span>
-</span><span data-line="712">        <span class="n">validate</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_validate_request_parameters</span>
-</span><span data-line="713">        <span class="n">seeds</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="k">await</span> <span class="n">validate</span><span class="p">(</span><span class="n">request</span><span class="p">)</span> <span class="k">if</span> <span class="n">validate</span> <span class="k">else</span> <span class="p">{}</span>
-</span><span data-line="714">        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">setup</span><span class="o">.</span><span class="n">connection_seed_keys</span><span class="p">:</span>
-</span><span data-line="715">            <span class="n">seeds</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">request</span>
-</span><span data-line="716">        <span class="n">kwargs</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">seeds</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">setup</span><span class="o">.</span><span class="n">fn_seed_parameters</span><span class="p">}</span>
-</span><span data-line="717">        <span class="k">if</span> <span class="ow">not</span> <span class="n">setup</span><span class="o">.</span><span class="n">fn_has_dependencies_to_resolve</span><span class="p">:</span>
-</span><span data-line="718">            <span class="c1"># nothing is resolved in a handler context: the function takes seeds only</span>
-</span><span data-line="719">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="p">:</span>
-</span><span data-line="720">                <span class="k">if</span> <span class="n">cached_response</span> <span class="o">:=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_cached_response</span><span class="p">(</span><span class="n">request</span><span class="o">=</span><span class="n">request</span><span class="p">):</span>
-</span><span data-line="721">                    <span class="k">return</span> <span class="n">cached_response</span>
-</span><span data-line="722">                <span class="n">ScopeState</span><span class="o">.</span><span class="n">from_scope</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">scope</span><span class="p">)</span><span class="o">.</span><span class="n">do_cache</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span data-line="723">            <span class="n">response_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fn</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_sync_callable</span> <span class="k">else</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">fn</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-</span><span data-line="724">            <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">to_response</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">response_data</span><span class="p">,</span> <span class="n">request</span><span class="o">=</span><span class="n">request</span><span class="p">)</span>
-</span><span data-line="725">
-</span><span data-line="726">        <span class="k">async</span> <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_di_handler_context</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">seeds</span><span class="p">)</span> <span class="k">as</span> <span class="n">handler_context</span><span class="p">:</span>
-</span><span data-line="727">            <span class="n">kwargs</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="k">await</span> <span class="n">handler_context</span><span class="o">.</span><span class="n">solve_arguments</span><span class="p">(</span><span class="n">setup</span><span class="o">.</span><span class="n">target</span><span class="p">,</span> <span class="n">supplied</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">keys</span><span class="p">()))</span>
-</span><span data-line="728">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="p">:</span>
-</span><span data-line="729">                <span class="k">if</span> <span class="n">cached_response</span> <span class="o">:=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_cached_response</span><span class="p">(</span><span class="n">request</span><span class="o">=</span><span class="n">request</span><span class="p">):</span>
-</span><span data-line="730">                    <span class="k">return</span> <span class="n">cached_response</span>
-</span><span data-line="731">                <span class="n">ScopeState</span><span class="o">.</span><span class="n">from_scope</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">scope</span><span class="p">)</span><span class="o">.</span><span class="n">do_cache</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span data-line="732">            <span class="n">response_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fn</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_sync_callable</span> <span class="k">else</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">fn</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-</span><span data-line="733">            <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">to_response</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">response_data</span><span class="p">,</span> <span class="n">request</span><span class="o">=</span><span class="n">request</span><span class="p">)</span>
-</span><span data-line="734">
-</span><span data-line="735">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_get_cached_response</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ASGIApp</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="736"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Retrieve and un-pickle the cached response, if existing.</span>
-</span><span data-line="737">
-</span><span data-line="738"><span class="sd">        Args:</span>
-</span><span data-line="739"><span class="sd">            request: The :class:`Request &lt;litestar.connection.Request&gt;` instance</span>
-</span><span data-line="740">
-</span><span data-line="741"><span class="sd">        Returns:</span>
-</span><span data-line="742"><span class="sd">            A cached response instance, if existing.</span>
-</span><span data-line="743"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="694">
+</span><span data-line="695">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_call_handler_function</span><span class="p">(</span>
+</span><span data-line="696">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="697">        <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span>
+</span><span data-line="698">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ASGIApp</span><span class="p">:</span>
+</span><span data-line="699"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Call the before request handlers, retrieve any data required for the route handler, then return the cached</span>
+</span><span data-line="700"><span class="sd">        response if there is one, or call the route handler&#39;s ``to_response`` method.</span>
+</span><span data-line="701">
+</span><span data-line="702"><span class="sd">        This is wrapped in a try except block - and if an exception is raised,</span>
+</span><span data-line="703"><span class="sd">        it tries to pass it to an appropriate exception handler - if defined.</span>
+</span><span data-line="704"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="705">        <span class="n">response_data</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="706">
+</span><span data-line="707">        <span class="k">if</span> <span class="n">before_request_handler</span> <span class="o">:=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolved_before_request</span><span class="p">:</span>
+</span><span data-line="708">            <span class="n">response_data</span> <span class="o">=</span> <span class="k">await</span> <span class="n">before_request_handler</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+</span><span data-line="709">
+</span><span data-line="710">        <span class="k">if</span> <span class="n">response_data</span><span class="p">:</span>
+</span><span data-line="711">            <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">to_response</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">response_data</span><span class="p">,</span> <span class="n">request</span><span class="o">=</span><span class="n">request</span><span class="p">)</span>
+</span><span data-line="712">
+</span><span data-line="713">        <span class="n">setup</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_injection_setup</span>
+</span><span data-line="714">        <span class="c1"># the seeds of the handler context, by key: the validated request parameters of the handler, its</span>
+</span><span data-line="715">        <span class="c1"># dependencies and its layers, and the request</span>
+</span><span data-line="716">        <span class="n">validate</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_validate_request_parameters</span>
+</span><span data-line="717">        <span class="n">seeds</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="k">await</span> <span class="n">validate</span><span class="p">(</span><span class="n">request</span><span class="p">)</span> <span class="k">if</span> <span class="n">validate</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span data-line="718">        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">setup</span><span class="o">.</span><span class="n">connection_seed_keys</span><span class="p">:</span>
+</span><span data-line="719">            <span class="n">seeds</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">request</span>
+</span><span data-line="720">        <span class="n">kwargs</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">seeds</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">setup</span><span class="o">.</span><span class="n">fn_seed_parameters</span><span class="p">}</span>
+</span><span data-line="721">        <span class="k">if</span> <span class="ow">not</span> <span class="n">setup</span><span class="o">.</span><span class="n">fn_has_dependencies_to_resolve</span><span class="p">:</span>
+</span><span data-line="722">            <span class="c1"># nothing is resolved in a handler context: the function takes seeds only</span>
+</span><span data-line="723">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="p">:</span>
+</span><span data-line="724">                <span class="k">if</span> <span class="n">cached_response</span> <span class="o">:=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_cached_response</span><span class="p">(</span><span class="n">request</span><span class="o">=</span><span class="n">request</span><span class="p">):</span>
+</span><span data-line="725">                    <span class="k">return</span> <span class="n">cached_response</span>
+</span><span data-line="726">                <span class="n">ScopeState</span><span class="o">.</span><span class="n">from_scope</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">scope</span><span class="p">)</span><span class="o">.</span><span class="n">do_cache</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="727">            <span class="n">response_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fn</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_sync_callable</span> <span class="k">else</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">fn</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+</span><span data-line="728">            <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">to_response</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">response_data</span><span class="p">,</span> <span class="n">request</span><span class="o">=</span><span class="n">request</span><span class="p">)</span>
+</span><span data-line="729">
+</span><span data-line="730">        <span class="k">async</span> <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_di_handler_context</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">seeds</span><span class="p">)</span> <span class="k">as</span> <span class="n">handler_context</span><span class="p">:</span>
+</span><span data-line="731">            <span class="n">kwargs</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="k">await</span> <span class="n">handler_context</span><span class="o">.</span><span class="n">solve_arguments</span><span class="p">(</span><span class="n">setup</span><span class="o">.</span><span class="n">target</span><span class="p">,</span> <span class="n">supplied</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">keys</span><span class="p">()))</span>
+</span><span data-line="732">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="p">:</span>
+</span><span data-line="733">                <span class="k">if</span> <span class="n">cached_response</span> <span class="o">:=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_cached_response</span><span class="p">(</span><span class="n">request</span><span class="o">=</span><span class="n">request</span><span class="p">):</span>
+</span><span data-line="734">                    <span class="k">return</span> <span class="n">cached_response</span>
+</span><span data-line="735">                <span class="n">ScopeState</span><span class="o">.</span><span class="n">from_scope</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">scope</span><span class="p">)</span><span class="o">.</span><span class="n">do_cache</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="736">            <span class="n">response_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fn</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_sync_callable</span> <span class="k">else</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">fn</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+</span><span data-line="737">            <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">to_response</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">response_data</span><span class="p">,</span> <span class="n">request</span><span class="o">=</span><span class="n">request</span><span class="p">)</span>
+</span><span data-line="738">
+</span><span data-line="739">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_get_cached_response</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ASGIApp</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="740"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Retrieve and un-pickle the cached response, if existing.</span>
+</span><span data-line="741">
+</span><span data-line="742"><span class="sd">        Args:</span>
+</span><span data-line="743"><span class="sd">            request: The :class:`Request &lt;litestar.connection.Request&gt;` instance</span>
 </span><span data-line="744">
-</span><span data-line="745">        <span class="n">cache_config</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">response_cache_config</span>
-</span><span data-line="746">        <span class="n">cache_key</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cache_key_builder</span> <span class="ow">or</span> <span class="n">cache_config</span><span class="o">.</span><span class="n">key_builder</span><span class="p">)(</span><span class="n">request</span><span class="p">)</span>
-</span><span data-line="747">        <span class="n">store</span> <span class="o">=</span> <span class="n">cache_config</span><span class="o">.</span><span class="n">get_store_from_app</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="p">)</span>
+</span><span data-line="745"><span class="sd">        Returns:</span>
+</span><span data-line="746"><span class="sd">            A cached response instance, if existing.</span>
+</span><span data-line="747"><span class="sd">        &quot;&quot;&quot;</span>
 </span><span data-line="748">
-</span><span data-line="749">        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">cached_response_data</span> <span class="o">:=</span> <span class="k">await</span> <span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="n">cache_key</span><span class="p">)):</span>
-</span><span data-line="750">            <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="751">
-</span><span data-line="752">        <span class="c1"># we use the regular msgspec.msgpack.decode here since we don&#39;t need any of</span>
-</span><span data-line="753">        <span class="c1"># the added decoders</span>
-</span><span data-line="754">        <span class="n">messages</span> <span class="o">=</span> <span class="n">_decode_msgpack_plain</span><span class="p">(</span><span class="n">cached_response_data</span><span class="p">)</span>
+</span><span data-line="749">        <span class="n">cache_config</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">response_cache_config</span>
+</span><span data-line="750">        <span class="n">cache_key</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cache_key_builder</span> <span class="ow">or</span> <span class="n">cache_config</span><span class="o">.</span><span class="n">key_builder</span><span class="p">)(</span><span class="n">request</span><span class="p">)</span>
+</span><span data-line="751">        <span class="n">store</span> <span class="o">=</span> <span class="n">cache_config</span><span class="o">.</span><span class="n">get_store_from_app</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="p">)</span>
+</span><span data-line="752">
+</span><span data-line="753">        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">cached_response_data</span> <span class="o">:=</span> <span class="k">await</span> <span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="n">cache_key</span><span class="p">)):</span>
+</span><span data-line="754">            <span class="k">return</span> <span class="kc">None</span>
 </span><span data-line="755">
-</span><span data-line="756">        <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">cached_response</span><span class="p">(</span><span class="n">scope</span><span class="p">:</span> <span class="n">Scope</span><span class="p">,</span> <span class="n">receive</span><span class="p">:</span> <span class="n">Receive</span><span class="p">,</span> <span class="n">send</span><span class="p">:</span> <span class="n">Send</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="757">            <span class="n">ScopeState</span><span class="o">.</span><span class="n">from_scope</span><span class="p">(</span><span class="n">scope</span><span class="p">)</span><span class="o">.</span><span class="n">is_cached</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span data-line="758">            <span class="k">for</span> <span class="n">message</span> <span class="ow">in</span> <span class="n">messages</span><span class="p">:</span>
-</span><span data-line="759">                <span class="k">await</span> <span class="n">send</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
-</span><span data-line="760">
-</span><span data-line="761">        <span class="k">return</span> <span class="n">cached_response</span>
-</span><span data-line="762">
+</span><span data-line="756">        <span class="c1"># we use the regular msgspec.msgpack.decode here since we don&#39;t need any of</span>
+</span><span data-line="757">        <span class="c1"># the added decoders</span>
+</span><span data-line="758">        <span class="n">messages</span> <span class="o">=</span> <span class="n">_decode_msgpack_plain</span><span class="p">(</span><span class="n">cached_response_data</span><span class="p">)</span>
+</span><span data-line="759">
+</span><span data-line="760">        <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">cached_response</span><span class="p">(</span><span class="n">scope</span><span class="p">:</span> <span class="n">Scope</span><span class="p">,</span> <span class="n">receive</span><span class="p">:</span> <span class="n">Receive</span><span class="p">,</span> <span class="n">send</span><span class="p">:</span> <span class="n">Send</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="761">            <span class="n">ScopeState</span><span class="o">.</span><span class="n">from_scope</span><span class="p">(</span><span class="n">scope</span><span class="p">)</span><span class="o">.</span><span class="n">is_cached</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="762">            <span class="k">for</span> <span class="n">message</span> <span class="ow">in</span> <span class="n">messages</span><span class="p">:</span>
+</span><span data-line="763">                <span class="k">await</span> <span class="n">send</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
+</span><span data-line="764">
+</span><span data-line="765">        <span class="k">return</span> <span class="n">cached_response</span>
+</span><span data-line="766">
 <div class="viewcode-block" id="HTTPRouteHandler.to_response">
 <a class="viewcode-back" href="../../../../reference/handlers.html#litestar.handlers.HTTPRouteHandler.to_response">[docs]</a>
-</span><span data-line="763">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">to_response</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ASGIApp</span><span class="p">:</span>
-</span><span data-line="764"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a :class:`Response &lt;.response.Response&gt;` from the handler by resolving and calling it.</span>
-</span><span data-line="765">
-</span><span data-line="766"><span class="sd">        Args:</span>
-</span><span data-line="767"><span class="sd">            data: Either an instance of a :class:`Response &lt;.response.Response&gt;`,</span>
-</span><span data-line="768"><span class="sd">                a Response instance or an arbitrary value.</span>
-</span><span data-line="769"><span class="sd">            request: A :class:`Request &lt;.connection.Request&gt;` instance</span>
-</span><span data-line="770">
-</span><span data-line="771"><span class="sd">        Returns:</span>
-</span><span data-line="772"><span class="sd">            A Response instance</span>
-</span><span data-line="773"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="774">        <span class="k">if</span> <span class="n">return_dto_type</span> <span class="o">:=</span> <span class="bp">self</span><span class="o">.</span><span class="n">return_dto</span><span class="p">:</span>
-</span><span data-line="775">            <span class="n">data</span> <span class="o">=</span> <span class="n">return_dto_type</span><span class="p">(</span><span class="n">request</span><span class="p">)</span><span class="o">.</span><span class="n">data_to_encodable_type</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
-</span><span data-line="776">
-</span><span data-line="777">        <span class="n">handler</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span>
-</span><span data-line="778">            <span class="s2">&quot;Callable[..., Awaitable[ASGIApp]]&quot;</span><span class="p">,</span>
-</span><span data-line="779">            <span class="bp">self</span><span class="o">.</span><span class="n">_response_type_handler</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">Response</span><span class="p">)</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_default_response_handler</span><span class="p">,</span>
-</span><span data-line="780">        <span class="p">)</span>
-</span><span data-line="781">
-</span><span data-line="782">        <span class="k">return</span> <span class="k">await</span> <span class="n">handler</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">request</span><span class="o">=</span><span class="n">request</span><span class="p">)</span></div>
+</span><span data-line="767">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">to_response</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ASGIApp</span><span class="p">:</span>
+</span><span data-line="768"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a :class:`Response &lt;.response.Response&gt;` from the handler by resolving and calling it.</span>
+</span><span data-line="769">
+</span><span data-line="770"><span class="sd">        Args:</span>
+</span><span data-line="771"><span class="sd">            data: Either an instance of a :class:`Response &lt;.response.Response&gt;`,</span>
+</span><span data-line="772"><span class="sd">                a Response instance or an arbitrary value.</span>
+</span><span data-line="773"><span class="sd">            request: A :class:`Request &lt;.connection.Request&gt;` instance</span>
+</span><span data-line="774">
+</span><span data-line="775"><span class="sd">        Returns:</span>
+</span><span data-line="776"><span class="sd">            A Response instance</span>
+</span><span data-line="777"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="778">        <span class="k">if</span> <span class="n">return_dto_type</span> <span class="o">:=</span> <span class="bp">self</span><span class="o">.</span><span class="n">return_dto</span><span class="p">:</span>
+</span><span data-line="779">            <span class="n">data</span> <span class="o">=</span> <span class="n">return_dto_type</span><span class="p">(</span><span class="n">request</span><span class="p">)</span><span class="o">.</span><span class="n">data_to_encodable_type</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+</span><span data-line="780">
+</span><span data-line="781">        <span class="n">handler</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span>
+</span><span data-line="782">            <span class="s2">&quot;Callable[..., Awaitable[ASGIApp]]&quot;</span><span class="p">,</span>
+</span><span data-line="783">            <span class="bp">self</span><span class="o">.</span><span class="n">_response_type_handler</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">Response</span><span class="p">)</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_default_response_handler</span><span class="p">,</span>
+</span><span data-line="784">        <span class="p">)</span>
+</span><span data-line="785">
+</span><span data-line="786">        <span class="k">return</span> <span class="k">await</span> <span class="n">handler</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">request</span><span class="o">=</span><span class="n">request</span><span class="p">)</span></div>
 </div>
 
 </span></pre></div>
