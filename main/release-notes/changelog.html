@@ -1586,6 +1586,19 @@ to indicate whether to bypass the middleware for the current request.</p>
 <section id="3.0.0-bugfix">
 <h3>Bugfixes<a class="headerlink" href="#3.0.0-bugfix" title="Link to this heading">¶</a></h3>
 <dl>
+<dt>Validation error <code class="docutils literal notranslate"><span class="pre">key</span></code> keeps paths starting with an index and formats indices with brackets<a class="headerlink reference internal" href="#3.0.0-validation error" id="3.0.0-validation error">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
+<p>The <code class="docutils literal notranslate"><span class="pre">key</span></code> of a validation error message lost the location of the invalid value
+if its path started with an index or a dictionary key: an invalid item in a
+<code class="docutils literal notranslate"><span class="pre">list[int]</span></code> body was reported as <code class="docutils literal notranslate"><span class="pre">data</span></code>, and in a <code class="docutils literal notranslate"><span class="pre">list[int]</span></code> query parameter
+as the name of the parameter. The index is now included, as <code class="docutils literal notranslate"><span class="pre">[2]</span></code> and
+<code class="docutils literal notranslate"><span class="pre">dataList[2]</span></code>. A single invalid value of a list parameter is therefore reported
+as <code class="docutils literal notranslate"><span class="pre">dataList[0]</span></code>.</p>
+<p>Indices in paths reported by Pydantic models are now formatted the same way, in
+brackets and without a leading dot: a <code class="docutils literal notranslate"><span class="pre">key</span></code> that was <code class="docutils literal notranslate"><span class="pre">other_child.val.1</span></code> is
+now <code class="docutils literal notranslate"><span class="pre">other_child.val[1]</span></code>.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/4215">https://github.com/litestar-org/litestar/issues/4215</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5353">https://github.com/litestar-org/litestar/pull/5353</a></span></p>
+</div>
+</dd>
 <dt>Channels: Remove channels and subscribers that are no longer subscribed<a class="headerlink reference internal" href="#3.0.0-channels: remove channels and subscribers that are no longer subscribed" id="3.0.0-channels: remove channels and subscribers that are no longer subscribed">#</a></dt><dd><div class="changelog-change docutils container">
 <p>With <code class="docutils literal notranslate"><span class="pre">arbitrary_channels_allowed=True</span></code>, the
 <a class="reference internal" href="../reference/channels/plugin.html#litestar.channels.plugin.ChannelsPlugin" title="litestar.channels.plugin.ChannelsPlugin"><code class="xref py py-class docutils literal notranslate"><span class="pre">ChannelsPlugin</span></code></a> kept an entry for every channel
