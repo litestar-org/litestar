@@ -9,5 +9,7 @@ for i, key in ipairs(KEYS) do
     else
         redis.call("XADD", key, "MAXLEN", limit, "*", "data", data, "channel", ARGV[i + 4])
     end
-    redis.call("PEXPIRE", key, exp)
+    if tonumber(exp) > 0 then
+        redis.call("PEXPIRE", key, exp)
+    end
 end
