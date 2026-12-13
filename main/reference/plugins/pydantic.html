@@ -447,15 +447,15 @@ data-aria-dark="Switch to auto color mode">
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#litestar.plugins.pydantic.PydanticDIPlugin"><code class="docutils literal notranslate"><span class="pre">PydanticDIPlugin</span></code></a><ul>
-<li><a class="reference internal" href="#litestar.plugins.pydantic.PydanticDIPlugin.get_typed_init"><code class="docutils literal notranslate">get_typed_init()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.plugins.pydantic.PydanticDIPlugin.has_typed_init"><code class="docutils literal notranslate">has_typed_init()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.plugins.pydantic.PydanticDIPlugin.get_typed_init"><code class="docutils literal notranslate">get_typed_init()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#litestar.plugins.pydantic.PydanticDTO"><code class="docutils literal notranslate"><span class="pre">PydanticDTO</span></code></a><ul>
 <li><a class="reference internal" href="#litestar.plugins.pydantic.PydanticDTO.decode_builtins"><code class="docutils literal notranslate">decode_builtins()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.plugins.pydantic.PydanticDTO.decode_bytes"><code class="docutils literal notranslate">decode_bytes()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.plugins.pydantic.PydanticDTO.detect_nested_field"><code class="docutils literal notranslate">detect_nested_field()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.plugins.pydantic.PydanticDTO.generate_field_definitions"><code class="docutils literal notranslate">generate_field_definitions()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.plugins.pydantic.PydanticDTO.detect_nested_field"><code class="docutils literal notranslate">detect_nested_field()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.plugins.pydantic.PydanticDTO.get_config_for_model_type"><code class="docutils literal notranslate">get_config_for_model_type()</span></code></a></li>
 </ul>
 </li>
@@ -471,10 +471,10 @@ data-aria-dark="Switch to auto color mode">
 </li>
 <li><a class="reference internal" href="#litestar.plugins.pydantic.PydanticSchemaPlugin"><code class="docutils literal notranslate"><span class="pre">PydanticSchemaPlugin</span></code></a><ul>
 <li><a class="reference internal" href="#litestar.plugins.pydantic.PydanticSchemaPlugin.__init__"><code class="docutils literal notranslate">__init__()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.plugins.pydantic.PydanticSchemaPlugin.for_pydantic_model"><code class="docutils literal notranslate">for_pydantic_model()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.plugins.pydantic.PydanticSchemaPlugin.is_plugin_supported_type"><code class="docutils literal notranslate">is_plugin_supported_type()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.plugins.pydantic.PydanticSchemaPlugin.is_undefined_sentinel"><code class="docutils literal notranslate">is_undefined_sentinel()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.plugins.pydantic.PydanticSchemaPlugin.to_openapi_schema"><code class="docutils literal notranslate">to_openapi_schema()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.plugins.pydantic.PydanticSchemaPlugin.for_pydantic_model"><code class="docutils literal notranslate">for_pydantic_model()</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -580,19 +580,19 @@ data-aria-dark="Switch to auto color mode">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">litestar.plugins.pydantic.</span></span><span class="sig-name descname"><span class="pre">PydanticDIPlugin</span></span><a class="reference internal" href="../../_modules/litestar/plugins/pydantic/plugins/di.html#PydanticDIPlugin"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.plugins.pydantic.PydanticDIPlugin" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference internal" href="index.html#litestar.plugins.DIPlugin" title="litestar.plugins.base.DIPlugin"><code class="xref py py-class docutils literal notranslate"><span class="pre">DIPlugin</span></code></a></p>
 <dl class="py method">
-<dt class="sig sig-object py" id="litestar.plugins.pydantic.PydanticDIPlugin.get_typed_init">
-<span class="sig-name descname"><span class="pre">get_typed_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">type_</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/inspect.html#inspect.Signature" title="(in Python v3.15)"><span class="pre">Signature</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="../datastructures/index.html#litestar.datastructures.Cookie.dict" title="litestar.datastructures.Cookie.dict"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../../_modules/litestar/plugins/pydantic/plugins/di.html#PydanticDIPlugin.get_typed_init"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.plugins.pydantic.PydanticDIPlugin.get_typed_init" title="Link to this definition">¶</a></dt>
-<dd><p>Return signature and type information about the <code class="docutils literal notranslate"><span class="pre">type_</span></code>s <a class="reference internal" href="../app.html#litestar.app.Litestar.__init__" title="litestar.app.Litestar.__init__"><code class="xref py py-func docutils literal notranslate"><span class="pre">__init__()</span></code></a>
-method.</p>
-</dd></dl>
-
-<dl class="py method">
 <dt class="sig sig-object py" id="litestar.plugins.pydantic.PydanticDIPlugin.has_typed_init">
 <span class="sig-name descname"><span class="pre">has_typed_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">type_</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></span><a class="reference internal" href="../../_modules/litestar/plugins/pydantic/plugins/di.html#PydanticDIPlugin.has_typed_init"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.plugins.pydantic.PydanticDIPlugin.has_typed_init" title="Link to this definition">¶</a></dt>
 <dd><p>Return <code class="docutils literal notranslate"><span class="pre">True</span></code> if <code class="docutils literal notranslate"><span class="pre">type_</span></code> has type information available for its
 <a class="reference internal" href="../app.html#litestar.app.Litestar.__init__" title="litestar.app.Litestar.__init__"><code class="xref py py-func docutils literal notranslate"><span class="pre">__init__()</span></code></a> method that cannot be extracted from this method’s type
 annotations (e.g. a Pydantic BaseModel subclass), and
 <a class="reference internal" href="index.html#litestar.plugins.DIPlugin.get_typed_init" title="litestar.plugins.DIPlugin.get_typed_init"><code class="xref py py-meth docutils literal notranslate"><span class="pre">DIPlugin.get_typed_init()</span></code></a> supports extraction of these annotations.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="litestar.plugins.pydantic.PydanticDIPlugin.get_typed_init">
+<span class="sig-name descname"><span class="pre">get_typed_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">type_</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/inspect.html#inspect.Signature" title="(in Python v3.15)"><span class="pre">Signature</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="../datastructures/index.html#litestar.datastructures.Cookie.dict" title="litestar.datastructures.Cookie.dict"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../../_modules/litestar/plugins/pydantic/plugins/di.html#PydanticDIPlugin.get_typed_init"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.plugins.pydantic.PydanticDIPlugin.get_typed_init" title="Link to this definition">¶</a></dt>
+<dd><p>Return signature and type information about the <code class="docutils literal notranslate"><span class="pre">type_</span></code>s <a class="reference internal" href="../app.html#litestar.app.Litestar.__init__" title="litestar.app.Litestar.__init__"><code class="xref py py-func docutils literal notranslate"><span class="pre">__init__()</span></code></a>
+method.</p>
 </dd></dl>
 
 </dd></dl>
@@ -615,6 +615,17 @@ annotations (e.g. a Pydantic BaseModel subclass), and
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="litestar.plugins.pydantic.PydanticDTO.generate_field_definitions">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">generate_field_definitions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model_type</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../openapi/spec.html#litestar.openapi.spec.Schema.type" title="litestar.openapi.spec.Schema.type"><span class="pre">type</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://pydantic.dev/docs/validation/latest/api/pydantic/base_model/#pydantic.BaseModel" title="(in Pydantic v0.0.0)"><span class="pre">pydantic.BaseModel</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Generator</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="../dto/data_structures.html#litestar.dto.data_structures.DTOFieldDefinition" title="litestar.dto.data_structures.DTOFieldDefinition"><span class="pre">DTOFieldDefinition</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../../_modules/litestar/plugins/pydantic/dto.html#PydanticDTO.generate_field_definitions"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.plugins.pydantic.PydanticDTO.generate_field_definitions" title="Link to this definition">¶</a></dt>
+<dd><p>Generate <code class="docutils literal notranslate"><span class="pre">FieldDefinition</span></code> instances from <code class="docutils literal notranslate"><span class="pre">model_type</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Yields<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">FieldDefinition</span></code> instances.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="litestar.plugins.pydantic.PydanticDTO.detect_nested_field">
 <span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">detect_nested_field</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">field_definition</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../typing.html#litestar.typing.FieldDefinition" title="litestar.typing.FieldDefinition"><span class="pre">FieldDefinition</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></span><a class="reference internal" href="../../_modules/litestar/plugins/pydantic/dto.html#PydanticDTO.detect_nested_field"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.plugins.pydantic.PydanticDTO.detect_nested_field" title="Link to this definition">¶</a></dt>
 <dd><p>Return <code class="docutils literal notranslate"><span class="pre">True</span></code> if <code class="docutils literal notranslate"><span class="pre">field_definition</span></code> represents a nested model field.</p>
@@ -624,17 +635,6 @@ annotations (e.g. a Pydantic BaseModel subclass), and
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">True</span></code> if <code class="docutils literal notranslate"><span class="pre">field_definition</span></code> represents a nested model field.</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="litestar.plugins.pydantic.PydanticDTO.generate_field_definitions">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">generate_field_definitions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model_type</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../openapi/spec.html#litestar.openapi.spec.Schema.type" title="litestar.openapi.spec.Schema.type"><span class="pre">type</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://pydantic.dev/docs/validation/latest/api/pydantic/base_model/#pydantic.BaseModel" title="(in Pydantic v0.0.0)"><span class="pre">pydantic.BaseModel</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Generator</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="../dto/data_structures.html#litestar.dto.data_structures.DTOFieldDefinition" title="litestar.dto.data_structures.DTOFieldDefinition"><span class="pre">DTOFieldDefinition</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../../_modules/litestar/plugins/pydantic/dto.html#PydanticDTO.generate_field_definitions"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.plugins.pydantic.PydanticDTO.generate_field_definitions" title="Link to this definition">¶</a></dt>
-<dd><p>Generate <code class="docutils literal notranslate"><span class="pre">FieldDefinition</span></code> instances from <code class="docutils literal notranslate"><span class="pre">model_type</span></code>.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Yields<span class="colon">:</span></dt>
-<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">FieldDefinition</span></code> instances.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -769,23 +769,6 @@ and <code class="docutils literal notranslate"><span class="pre">.model_dump_jso
 <dd></dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="litestar.plugins.pydantic.PydanticSchemaPlugin.for_pydantic_model">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">for_pydantic_model</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">field_definition</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../typing.html#litestar.typing.FieldDefinition" title="litestar.typing.FieldDefinition"><span class="pre">FieldDefinition</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema_creator</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">SchemaCreator</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="../openapi/spec.html#litestar.openapi.spec.Schema" title="litestar.openapi.spec.Schema"><span class="pre">Schema</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference internal" href="../openapi/spec.html#litestar.openapi.spec.Reference" title="litestar.openapi.spec.Reference"><span class="pre">Reference</span></a></span></span><a class="reference internal" href="../../_modules/litestar/plugins/pydantic/plugins/schema.html#PydanticSchemaPlugin.for_pydantic_model"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.plugins.pydantic.PydanticSchemaPlugin.for_pydantic_model" title="Link to this definition">¶</a></dt>
-<dd><p>Create a schema object for a given pydantic model class.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><span class="target" id="litestar.plugins.pydantic.PydanticSchemaPlugin.for_pydantic_model.params.field_definition"></span><strong>field_definition</strong><a class="paramlink headerlink reference internal" href="#litestar.plugins.pydantic.PydanticSchemaPlugin.for_pydantic_model.params.field_definition">¶</a> – FieldDefinition instance.</p></li>
-<li><p><span class="target" id="litestar.plugins.pydantic.PydanticSchemaPlugin.for_pydantic_model.params.schema_creator"></span><strong>schema_creator</strong><a class="paramlink headerlink reference internal" href="#litestar.plugins.pydantic.PydanticSchemaPlugin.for_pydantic_model.params.schema_creator">¶</a> – An instance of the schema creator class</p></li>
-</ul>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>A schema instance.</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
 <dt class="sig sig-object py" id="litestar.plugins.pydantic.PydanticSchemaPlugin.is_plugin_supported_type">
 <span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">is_plugin_supported_type</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></span><a class="reference internal" href="../../_modules/litestar/plugins/pydantic/plugins/schema.html#PydanticSchemaPlugin.is_plugin_supported_type"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.plugins.pydantic.PydanticSchemaPlugin.is_plugin_supported_type" title="Link to this definition">¶</a></dt>
 <dd><p>Given a value of indeterminate type, determine if this value is supported by the plugin.</p>
@@ -820,6 +803,23 @@ backwards compatibility. User’s should prefer to override that method instead.
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>An <a class="reference internal" href="../openapi/spec.html#litestar.openapi.spec.Schema" title="litestar.openapi.spec.schema.Schema"><code class="xref py py-class docutils literal notranslate"><span class="pre">OpenAPI</span></code></a> instance.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="litestar.plugins.pydantic.PydanticSchemaPlugin.for_pydantic_model">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">for_pydantic_model</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">field_definition</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../typing.html#litestar.typing.FieldDefinition" title="litestar.typing.FieldDefinition"><span class="pre">FieldDefinition</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">schema_creator</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">SchemaCreator</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="../openapi/spec.html#litestar.openapi.spec.Schema" title="litestar.openapi.spec.Schema"><span class="pre">Schema</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference internal" href="../openapi/spec.html#litestar.openapi.spec.Reference" title="litestar.openapi.spec.Reference"><span class="pre">Reference</span></a></span></span><a class="reference internal" href="../../_modules/litestar/plugins/pydantic/plugins/schema.html#PydanticSchemaPlugin.for_pydantic_model"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.plugins.pydantic.PydanticSchemaPlugin.for_pydantic_model" title="Link to this definition">¶</a></dt>
+<dd><p>Create a schema object for a given pydantic model class.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><span class="target" id="litestar.plugins.pydantic.PydanticSchemaPlugin.for_pydantic_model.params.field_definition"></span><strong>field_definition</strong><a class="paramlink headerlink reference internal" href="#litestar.plugins.pydantic.PydanticSchemaPlugin.for_pydantic_model.params.field_definition">¶</a> – FieldDefinition instance.</p></li>
+<li><p><span class="target" id="litestar.plugins.pydantic.PydanticSchemaPlugin.for_pydantic_model.params.schema_creator"></span><strong>schema_creator</strong><a class="paramlink headerlink reference internal" href="#litestar.plugins.pydantic.PydanticSchemaPlugin.for_pydantic_model.params.schema_creator">¶</a> – An instance of the schema creator class</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>A schema instance.</p>
 </dd>
 </dl>
 </dd></dl>

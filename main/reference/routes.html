@@ -458,8 +458,8 @@ data-aria-dark="Switch to auto color mode">
 </li>
 <li><a class="reference internal" href="#litestar.routes.HTTPRoute"><code class="docutils literal notranslate"><span class="pre">HTTPRoute</span></code></a><ul>
 <li><a class="reference internal" href="#litestar.routes.HTTPRoute.__init__"><code class="docutils literal notranslate">__init__()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.routes.HTTPRoute.create_handler_map"><code class="docutils literal notranslate">create_handler_map()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.routes.HTTPRoute.handle"><code class="docutils literal notranslate">handle()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.routes.HTTPRoute.create_handler_map"><code class="docutils literal notranslate">create_handler_map()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#litestar.routes.WebSocketRoute"><code class="docutils literal notranslate"><span class="pre">WebSocketRoute</span></code></a><ul>
@@ -657,13 +657,6 @@ data-aria-dark="Switch to auto color mode">
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="litestar.routes.HTTPRoute.create_handler_map">
-<span class="sig-name descname"><span class="pre">create_handler_map</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">route_handlers</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="handlers.html#litestar.handlers.HTTPRouteHandler" title="litestar.handlers.HTTPRouteHandler"><span class="pre">HTTPRouteHandler</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="datastructures/index.html#litestar.datastructures.Cookie.dict" title="litestar.datastructures.Cookie.dict"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><span class="pre">HttpMethodName</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="handlers.html#litestar.handlers.HTTPRouteHandler" title="litestar.handlers.HTTPRouteHandler"><span class="pre">HTTPRouteHandler</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/litestar/routes/http.html#HTTPRoute.create_handler_map"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.routes.HTTPRoute.create_handler_map" title="Link to this definition">¶</a></dt>
-<dd><p>Parse the <code class="docutils literal notranslate"><span class="pre">router_handlers</span></code> of this route and return a mapping of
-http- methods and route handlers.</p>
-</dd></dl>
-
-<dl class="py method">
 <dt class="sig sig-object py" id="litestar.routes.HTTPRoute.handle">
 <span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">handle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">scope</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="types.html#litestar.types.HTTPScope" title="litestar.types.HTTPScope"><span class="pre">HTTPScope</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">receive</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="types.html#litestar.types.Receive" title="litestar.types.Receive"><span class="pre">Receive</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">send</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="types.html#litestar.types.Send" title="litestar.types.Send"><span class="pre">Send</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/litestar/routes/http.html#HTTPRoute.handle"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.routes.HTTPRoute.handle" title="Link to this definition">¶</a></dt>
 <dd><p>ASGI app that creates a Request from the passed in args, determines which handler function to call and then
@@ -680,6 +673,13 @@ handles the call.</p>
 <dd class="field-even"><p>None</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="litestar.routes.HTTPRoute.create_handler_map">
+<span class="sig-name descname"><span class="pre">create_handler_map</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">route_handlers</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="handlers.html#litestar.handlers.HTTPRouteHandler" title="litestar.handlers.HTTPRouteHandler"><span class="pre">HTTPRouteHandler</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="datastructures/index.html#litestar.datastructures.Cookie.dict" title="litestar.datastructures.Cookie.dict"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><span class="pre">HttpMethodName</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="handlers.html#litestar.handlers.HTTPRouteHandler" title="litestar.handlers.HTTPRouteHandler"><span class="pre">HTTPRouteHandler</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/litestar/routes/http.html#HTTPRoute.create_handler_map"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.routes.HTTPRoute.create_handler_map" title="Link to this definition">¶</a></dt>
+<dd><p>Parse the <code class="docutils literal notranslate"><span class="pre">router_handlers</span></code> of this route and return a mapping of
+http- methods and route handlers.</p>
 </dd></dl>
 
 </dd></dl>

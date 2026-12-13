@@ -447,17 +447,17 @@ data-aria-dark="Switch to auto color mode">
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#litestar.middleware.compression.CompressionFacade"><code class="docutils literal notranslate"><span class="pre">CompressionFacade</span></code></a><ul>
-<li><a class="reference internal" href="#litestar.middleware.compression.CompressionFacade.__init__"><code class="docutils literal notranslate">__init__()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.middleware.compression.CompressionFacade.close"><code class="docutils literal notranslate">close()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.middleware.compression.CompressionFacade.write"><code class="docutils literal notranslate">write()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.middleware.compression.CompressionFacade.encoding"><code class="docutils literal notranslate">encoding</span></code></a></li>
+<li><a class="reference internal" href="#litestar.middleware.compression.CompressionFacade.__init__"><code class="docutils literal notranslate">__init__()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.middleware.compression.CompressionFacade.write"><code class="docutils literal notranslate">write()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.middleware.compression.CompressionFacade.close"><code class="docutils literal notranslate">close()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#litestar.middleware.compression.CompressionMiddleware"><code class="docutils literal notranslate"><span class="pre">CompressionMiddleware</span></code></a><ul>
-<li><a class="reference internal" href="#litestar.middleware.compression.CompressionMiddleware.__init__"><code class="docutils literal notranslate">__init__()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper"><code class="docutils literal notranslate">create_compression_send_wrapper()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.middleware.compression.CompressionMiddleware.handle"><code class="docutils literal notranslate">handle()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.middleware.compression.CompressionMiddleware.scopes"><code class="docutils literal notranslate">scopes</span></code></a></li>
+<li><a class="reference internal" href="#litestar.middleware.compression.CompressionMiddleware.__init__"><code class="docutils literal notranslate">__init__()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.middleware.compression.CompressionMiddleware.handle"><code class="docutils literal notranslate">handle()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper"><code class="docutils literal notranslate">create_compression_send_wrapper()</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -563,6 +563,12 @@ data-aria-dark="Switch to auto color mode">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">litestar.middleware.compression.</span></span><span class="sig-name descname"><span class="pre">CompressionFacade</span></span><a class="reference internal" href="../../_modules/litestar/middleware/compression/facade.html#CompressionFacade"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.middleware.compression.CompressionFacade" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Protocol" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Protocol</span></code></a></p>
 <p>A unified facade offering a uniform interface for different compression libraries.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.middleware.compression.CompressionFacade.encoding">
+<span class="sig-name descname"><span class="pre">encoding</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.ClassVar" title="(in Python v3.15)"><span class="pre">ClassVar</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#litestar.middleware.compression.CompressionFacade.encoding" title="Link to this definition">¶</a></dt>
+<dd><p>The encoding of the compression.</p>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="litestar.middleware.compression.CompressionFacade.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">buffer</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">BytesIO</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">compression_encoding</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../enums.html#litestar.enums.CompressionEncoding" title="litestar.enums.CompressionEncoding"><span class="pre">CompressionEncoding</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../config.html#litestar.config.compression.CompressionConfig" title="litestar.config.compression.CompressionConfig"><span class="pre">CompressionConfig</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../../_modules/litestar/middleware/compression/facade.html#CompressionFacade.__init__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.middleware.compression.CompressionFacade.__init__" title="Link to this definition">¶</a></dt>
@@ -574,17 +580,6 @@ data-aria-dark="Switch to auto color mode">
 <li><p><span class="target" id="litestar.middleware.compression.CompressionFacade.params.compression_encoding"></span><strong>compression_encoding</strong><a class="paramlink headerlink reference internal" href="#litestar.middleware.compression.CompressionFacade.params.compression_encoding">¶</a> – The compression encoding used.</p></li>
 <li><p><span class="target" id="litestar.middleware.compression.CompressionFacade.params.config"></span><strong>config</strong><a class="paramlink headerlink reference internal" href="#litestar.middleware.compression.CompressionFacade.params.config">¶</a> – The app compression config.</p></li>
 </ul>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="litestar.middleware.compression.CompressionFacade.close">
-<span class="sig-name descname"><span class="pre">close</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../../_modules/litestar/middleware/compression/facade.html#CompressionFacade.close"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.middleware.compression.CompressionFacade.close" title="Link to this definition">¶</a></dt>
-<dd><p>Close the compression stream.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>None</p>
 </dd>
 </dl>
 </dd></dl>
@@ -607,10 +602,15 @@ the compressor may flush any remaining internal buffers.</p></li>
 </dl>
 </dd></dl>
 
-<dl class="py attribute">
-<dt class="sig sig-object py" id="litestar.middleware.compression.CompressionFacade.encoding">
-<span class="sig-name descname"><span class="pre">encoding</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.ClassVar" title="(in Python v3.15)"><span class="pre">ClassVar</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#litestar.middleware.compression.CompressionFacade.encoding" title="Link to this definition">¶</a></dt>
-<dd><p>The encoding of the compression.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="litestar.middleware.compression.CompressionFacade.close">
+<span class="sig-name descname"><span class="pre">close</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../../_modules/litestar/middleware/compression/facade.html#CompressionFacade.close"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.middleware.compression.CompressionFacade.close" title="Link to this definition">¶</a></dt>
+<dd><p>Close the compression stream.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>None</p>
+</dd>
+</dl>
 </dd></dl>
 
 </dd></dl>
@@ -621,6 +621,12 @@ the compressor may flush any remaining internal buffers.</p></li>
 <dd><p>Bases: <a class="reference internal" href="index.html#litestar.middleware.ASGIMiddleware" title="litestar.middleware.base.ASGIMiddleware"><code class="xref py py-class docutils literal notranslate"><span class="pre">ASGIMiddleware</span></code></a></p>
 <p>Compression Middleware Wrapper.</p>
 <p>This is a wrapper allowing for generic compression configuration / handler middleware</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.middleware.compression.CompressionMiddleware.scopes">
+<span class="sig-name descname"><span class="pre">scopes</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="../enums.html#litestar.enums.ScopeType" title="litestar.enums.ScopeType"><span class="pre">ScopeType</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(ScopeType.HTTP,</span> <span class="pre">ScopeType.ASGI)</span></span><a class="headerlink" href="#litestar.middleware.compression.CompressionMiddleware.scopes" title="Link to this definition">¶</a></dt>
+<dd><p>Scope types this middleware should be applied to</p>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="litestar.middleware.compression.CompressionMiddleware.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../config.html#litestar.config.compression.CompressionConfig" title="litestar.config.compression.CompressionConfig"><span class="pre">CompressionConfig</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../../_modules/litestar/middleware/compression/middleware.html#CompressionMiddleware.__init__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.middleware.compression.CompressionMiddleware.__init__" title="Link to this definition">¶</a></dt>
@@ -628,24 +634,6 @@ the compressor may flush any remaining internal buffers.</p></li>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="target" id="litestar.middleware.compression.CompressionMiddleware.params.config"></span><strong>config</strong><a class="paramlink headerlink reference internal" href="#litestar.middleware.compression.CompressionMiddleware.params.config">¶</a> – An instance of CompressionConfig.</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper">
-<span class="sig-name descname"><span class="pre">create_compression_send_wrapper</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">send</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../types.html#litestar.types.Send" title="litestar.types.Send"><span class="pre">Send</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">compression_encoding</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="pre">CompressionEncoding.BROTLI</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">CompressionEncoding.GZIP</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">CompressionEncoding.ZSTD</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">scope</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../types.html#litestar.types.Scope" title="litestar.types.Scope"><span class="pre">Scope</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="../types.html#litestar.types.Send" title="litestar.types.Send"><span class="pre">Send</span></a></span></span><a class="reference internal" href="../../_modules/litestar/middleware/compression/middleware.html#CompressionMiddleware.create_compression_send_wrapper"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper" title="Link to this definition">¶</a></dt>
-<dd><p>Wrap <code class="docutils literal notranslate"><span class="pre">send</span></code> to handle brotli compression.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><span class="target" id="litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper.params.send"></span><strong>send</strong><a class="paramlink headerlink reference internal" href="#litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper.params.send">¶</a> – The ASGI send function.</p></li>
-<li><p><span class="target" id="litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper.params.compression_encoding"></span><strong>compression_encoding</strong><a class="paramlink headerlink reference internal" href="#litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper.params.compression_encoding">¶</a> – The compression encoding used.</p></li>
-<li><p><span class="target" id="litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper.params.scope"></span><strong>scope</strong><a class="paramlink headerlink reference internal" href="#litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper.params.scope">¶</a> – The ASGI connection scope</p></li>
-</ul>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>An ASGI send function.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -669,10 +657,22 @@ the compressor may flush any remaining internal buffers.</p></li>
 </dl>
 </dd></dl>
 
-<dl class="py attribute">
-<dt class="sig sig-object py" id="litestar.middleware.compression.CompressionMiddleware.scopes">
-<span class="sig-name descname"><span class="pre">scopes</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="../enums.html#litestar.enums.ScopeType" title="litestar.enums.ScopeType"><span class="pre">ScopeType</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(ScopeType.HTTP,</span> <span class="pre">ScopeType.ASGI)</span></span><a class="headerlink" href="#litestar.middleware.compression.CompressionMiddleware.scopes" title="Link to this definition">¶</a></dt>
-<dd><p>Scope types this middleware should be applied to</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper">
+<span class="sig-name descname"><span class="pre">create_compression_send_wrapper</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">send</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../types.html#litestar.types.Send" title="litestar.types.Send"><span class="pre">Send</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">compression_encoding</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="pre">CompressionEncoding.BROTLI</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">CompressionEncoding.GZIP</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">CompressionEncoding.ZSTD</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">scope</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../types.html#litestar.types.Scope" title="litestar.types.Scope"><span class="pre">Scope</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="../types.html#litestar.types.Send" title="litestar.types.Send"><span class="pre">Send</span></a></span></span><a class="reference internal" href="../../_modules/litestar/middleware/compression/middleware.html#CompressionMiddleware.create_compression_send_wrapper"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper" title="Link to this definition">¶</a></dt>
+<dd><p>Wrap <code class="docutils literal notranslate"><span class="pre">send</span></code> to handle brotli compression.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><span class="target" id="litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper.params.send"></span><strong>send</strong><a class="paramlink headerlink reference internal" href="#litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper.params.send">¶</a> – The ASGI send function.</p></li>
+<li><p><span class="target" id="litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper.params.compression_encoding"></span><strong>compression_encoding</strong><a class="paramlink headerlink reference internal" href="#litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper.params.compression_encoding">¶</a> – The compression encoding used.</p></li>
+<li><p><span class="target" id="litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper.params.scope"></span><strong>scope</strong><a class="paramlink headerlink reference internal" href="#litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper.params.scope">¶</a> – The ASGI connection scope</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>An ASGI send function.</p>
+</dd>
+</dl>
 </dd></dl>
 
 </dd></dl>

@@ -453,9 +453,9 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#litestar.exceptions.DTOFactoryException"><code class="docutils literal notranslate"><span class="pre">DTOFactoryException</span></code></a></li>
 <li><a class="reference internal" href="#litestar.exceptions.HTTPException"><code class="docutils literal notranslate"><span class="pre">HTTPException</span></code></a><ul>
 <li><a class="reference internal" href="#litestar.exceptions.HTTPException.__init__"><code class="docutils literal notranslate">__init__()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.exceptions.HTTPException.status_code"><code class="docutils literal notranslate">status_code</span></code></a></li>
 <li><a class="reference internal" href="#litestar.exceptions.HTTPException.extra"><code class="docutils literal notranslate">extra</span></code></a></li>
 <li><a class="reference internal" href="#litestar.exceptions.HTTPException.headers"><code class="docutils literal notranslate">headers</span></code></a></li>
-<li><a class="reference internal" href="#litestar.exceptions.HTTPException.status_code"><code class="docutils literal notranslate">status_code</span></code></a></li>
 <li><a class="reference internal" href="#litestar.exceptions.HTTPException.detail"><code class="docutils literal notranslate">detail</span></code></a></li>
 </ul>
 </li>
@@ -670,6 +670,12 @@ Set to <code class="docutils literal notranslate"><span class="pre">None</span><
 </dd></dl>
 
 <dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.exceptions.HTTPException.status_code">
+<span class="sig-name descname"><span class="pre">status_code</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">500</span></span><a class="headerlink" href="#litestar.exceptions.HTTPException.status_code" title="Link to this definition">¶</a></dt>
+<dd><p>Exception status code.</p>
+</dd></dl>
+
+<dl class="py attribute">
 <dt class="sig sig-object py" id="litestar.exceptions.HTTPException.extra">
 <span class="sig-name descname"><span class="pre">extra</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="datastructures/index.html#litestar.datastructures.Cookie.dict" title="litestar.datastructures.Cookie.dict"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#litestar.exceptions.HTTPException.extra" title="Link to this definition">¶</a></dt>
 <dd><p>An extra mapping to attach to the exception.</p>
@@ -679,12 +685,6 @@ Set to <code class="docutils literal notranslate"><span class="pre">None</span><
 <dt class="sig sig-object py" id="litestar.exceptions.HTTPException.headers">
 <span class="sig-name descname"><span class="pre">headers</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="datastructures/index.html#litestar.datastructures.Cookie.dict" title="litestar.datastructures.Cookie.dict"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#litestar.exceptions.HTTPException.headers" title="Link to this definition">¶</a></dt>
 <dd><p>Headers to attach to the response.</p>
-</dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="litestar.exceptions.HTTPException.status_code">
-<span class="sig-name descname"><span class="pre">status_code</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">500</span></span><a class="headerlink" href="#litestar.exceptions.HTTPException.status_code" title="Link to this definition">¶</a></dt>
-<dd><p>Exception status code.</p>
 </dd></dl>
 
 <dl class="py attribute">

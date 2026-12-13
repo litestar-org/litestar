@@ -452,8 +452,8 @@ data-aria-dark="Switch to auto color mode">
 </ul>
 </li>
 <li><a class="reference internal" href="#litestar.events.EventListener"><code class="docutils literal notranslate"><span class="pre">EventListener</span></code></a><ul>
-<li><a class="reference internal" href="#litestar.events.EventListener.__call__"><code class="docutils literal notranslate">__call__()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.events.EventListener.__init__"><code class="docutils literal notranslate">__init__()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.events.EventListener.__call__"><code class="docutils literal notranslate">__call__()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.events.EventListener.wrap_in_error_handler"><code class="docutils literal notranslate">wrap_in_error_handler()</span></code></a></li>
 </ul>
 </li>
@@ -599,6 +599,18 @@ data-aria-dark="Switch to auto color mode">
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>Decorator for event listeners</p>
 <dl class="py method">
+<dt class="sig sig-object py" id="litestar.events.EventListener.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">event_ids</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/litestar/events/listener.html#EventListener.__init__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.events.EventListener.__init__" title="Link to this definition">¶</a></dt>
+<dd><p>Create a decorator for event handlers.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="target" id="litestar.events.EventListener.params.*event_ids"></span><strong>*event_ids</strong><a class="paramlink headerlink reference internal" href="#litestar.events.EventListener.params.*event_ids">¶</a> – The id of the event to listen to or a list of
+event ids to listen to.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="litestar.events.EventListener.__call__">
 <span class="sig-name descname"><span class="pre">__call__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fn</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="types.html#litestar.types.AnyCallable" title="litestar.types.AnyCallable"><span class="pre">AnyCallable</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#litestar.events.EventListener" title="litestar.events.EventListener"><span class="pre">EventListener</span></a></span></span><a class="reference internal" href="../_modules/litestar/events/listener.html#EventListener.__call__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.events.EventListener.__call__" title="Link to this definition">¶</a></dt>
 <dd><p>Decorate a callable by wrapping it inside an instance of EventListener.</p>
@@ -608,18 +620,6 @@ data-aria-dark="Switch to auto color mode">
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>An instance of EventListener</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="litestar.events.EventListener.__init__">
-<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">event_ids</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/litestar/events/listener.html#EventListener.__init__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.events.EventListener.__init__" title="Link to this definition">¶</a></dt>
-<dd><p>Create a decorator for event handlers.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="target" id="litestar.events.EventListener.params.*event_ids"></span><strong>*event_ids</strong><a class="paramlink headerlink reference internal" href="#litestar.events.EventListener.params.*event_ids">¶</a> – The id of the event to listen to or a list of
-event ids to listen to.</p>
 </dd>
 </dl>
 </dd></dl>

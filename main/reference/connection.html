@@ -447,60 +447,60 @@ data-aria-dark="Switch to auto color mode">
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#litestar.connection.ASGIConnection"><code class="docutils literal notranslate"><span class="pre">ASGIConnection</span></code></a><ul>
-<li><a class="reference internal" href="#litestar.connection.ASGIConnection.receive"><code class="docutils literal notranslate">receive</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.ASGIConnection.scope"><code class="docutils literal notranslate">scope</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.ASGIConnection.send"><code class="docutils literal notranslate">send</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.ASGIConnection.__init__"><code class="docutils literal notranslate">__init__()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.ASGIConnection.scope"><code class="docutils literal notranslate">scope</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.ASGIConnection.receive"><code class="docutils literal notranslate">receive</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.ASGIConnection.send"><code class="docutils literal notranslate">send</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.ASGIConnection.app"><code class="docutils literal notranslate">app</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.ASGIConnection.auth"><code class="docutils literal notranslate">auth</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.ASGIConnection.base_url"><code class="docutils literal notranslate">base_url</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.ASGIConnection.clear_session"><code class="docutils literal notranslate">clear_session()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.ASGIConnection.client"><code class="docutils literal notranslate">client</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.ASGIConnection.cookies"><code class="docutils literal notranslate">cookies</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.ASGIConnection.headers"><code class="docutils literal notranslate">headers</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.ASGIConnection.path_params"><code class="docutils literal notranslate">path_params</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.ASGIConnection.query_params"><code class="docutils literal notranslate">query_params</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.ASGIConnection.route_handler"><code class="docutils literal notranslate">route_handler</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.ASGIConnection.session"><code class="docutils literal notranslate">session</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.ASGIConnection.set_session"><code class="docutils literal notranslate">set_session()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.ASGIConnection.state"><code class="docutils literal notranslate">state</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.ASGIConnection.url"><code class="docutils literal notranslate">url</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.ASGIConnection.url_for"><code class="docutils literal notranslate">url_for()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.ASGIConnection.base_url"><code class="docutils literal notranslate">base_url</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.ASGIConnection.headers"><code class="docutils literal notranslate">headers</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.ASGIConnection.query_params"><code class="docutils literal notranslate">query_params</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.ASGIConnection.path_params"><code class="docutils literal notranslate">path_params</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.ASGIConnection.cookies"><code class="docutils literal notranslate">cookies</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.ASGIConnection.client"><code class="docutils literal notranslate">client</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.ASGIConnection.auth"><code class="docutils literal notranslate">auth</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.ASGIConnection.user"><code class="docutils literal notranslate">user</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.ASGIConnection.session"><code class="docutils literal notranslate">session</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.ASGIConnection.set_session"><code class="docutils literal notranslate">set_session()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.ASGIConnection.clear_session"><code class="docutils literal notranslate">clear_session()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.ASGIConnection.url_for"><code class="docutils literal notranslate">url_for()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#litestar.connection.Request"><code class="docutils literal notranslate"><span class="pre">Request</span></code></a><ul>
 <li><a class="reference internal" href="#litestar.connection.Request.__init__"><code class="docutils literal notranslate">__init__()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.Request.accept"><code class="docutils literal notranslate">accept</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.Request.body"><code class="docutils literal notranslate">body()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.Request.content_type"><code class="docutils literal notranslate">content_type</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.Request.form"><code class="docutils literal notranslate">form()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.Request.json"><code class="docutils literal notranslate">json()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.Request.method"><code class="docutils literal notranslate">method</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.Request.content_type"><code class="docutils literal notranslate">content_type</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.Request.accept"><code class="docutils literal notranslate">accept</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.Request.json"><code class="docutils literal notranslate">json()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.Request.msgpack"><code class="docutils literal notranslate">msgpack()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.Request.send_push_promise"><code class="docutils literal notranslate">send_push_promise()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.Request.stream"><code class="docutils literal notranslate">stream()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.Request.body"><code class="docutils literal notranslate">body()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.Request.form"><code class="docutils literal notranslate">form()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.Request.send_push_promise"><code class="docutils literal notranslate">send_push_promise()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#litestar.connection.WebSocket"><code class="docutils literal notranslate"><span class="pre">WebSocket</span></code></a><ul>
 <li><a class="reference internal" href="#litestar.connection.WebSocket.__init__"><code class="docutils literal notranslate">__init__()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.WebSocket.receive_wrapper"><code class="docutils literal notranslate">receive_wrapper()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.WebSocket.send_wrapper"><code class="docutils literal notranslate">send_wrapper()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.WebSocket.accept"><code class="docutils literal notranslate">accept()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.WebSocket.close"><code class="docutils literal notranslate">close()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.WebSocket.iter_data"><code class="docutils literal notranslate">iter_data()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.WebSocket.iter_json"><code class="docutils literal notranslate">iter_json()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.WebSocket.iter_msgpack"><code class="docutils literal notranslate">iter_msgpack()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.WebSocket.receive_bytes"><code class="docutils literal notranslate">receive_bytes()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.WebSocket.receive_data"><code class="docutils literal notranslate">receive_data()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.WebSocket.iter_data"><code class="docutils literal notranslate">iter_data()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.WebSocket.receive_text"><code class="docutils literal notranslate">receive_text()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.WebSocket.receive_bytes"><code class="docutils literal notranslate">receive_bytes()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.WebSocket.receive_json"><code class="docutils literal notranslate">receive_json()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.WebSocket.receive_msgpack"><code class="docutils literal notranslate">receive_msgpack()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.WebSocket.receive_text"><code class="docutils literal notranslate">receive_text()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.WebSocket.receive_wrapper"><code class="docutils literal notranslate">receive_wrapper()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.WebSocket.send_bytes"><code class="docutils literal notranslate">send_bytes()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.WebSocket.iter_json"><code class="docutils literal notranslate">iter_json()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.WebSocket.iter_msgpack"><code class="docutils literal notranslate">iter_msgpack()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.WebSocket.send_data"><code class="docutils literal notranslate">send_data()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.WebSocket.send_text"><code class="docutils literal notranslate">send_text()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.WebSocket.send_bytes"><code class="docutils literal notranslate">send_bytes()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.WebSocket.send_json"><code class="docutils literal notranslate">send_json()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.WebSocket.send_msgpack"><code class="docutils literal notranslate">send_msgpack()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.WebSocket.send_text"><code class="docutils literal notranslate">send_text()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.connection.WebSocket.send_wrapper"><code class="docutils literal notranslate">send_wrapper()</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -602,24 +602,6 @@ data-aria-dark="Switch to auto color mode">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">litestar.connection.</span></span><span class="sig-name descname"><span class="pre">ASGIConnection</span></span><a class="reference internal" href="../_modules/litestar/connection/base.html#ASGIConnection"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.ASGIConnection" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Generic" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Generic</span></code></a>[<code class="xref py py-obj docutils literal notranslate"><span class="pre">HandlerT</span></code>, <code class="xref py py-obj docutils literal notranslate"><span class="pre">UserT</span></code>, <code class="xref py py-obj docutils literal notranslate"><span class="pre">AuthT</span></code>, <code class="xref py py-obj docutils literal notranslate"><span class="pre">StateT</span></code>]</p>
 <p>The base ASGI connection container.</p>
-<dl class="py attribute">
-<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.receive">
-<span class="sig-name descname"><span class="pre">receive</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="types.html#litestar.types.Receive" title="litestar.types.Receive"><span class="pre">Receive</span></a></span><a class="headerlink" href="#litestar.connection.ASGIConnection.receive" title="Link to this definition">¶</a></dt>
-<dd><p>The ASGI receive function.</p>
-</dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.scope">
-<span class="sig-name descname"><span class="pre">scope</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="types.html#litestar.types.Scope" title="litestar.types.Scope"><span class="pre">Scope</span></a></span><a class="headerlink" href="#litestar.connection.ASGIConnection.scope" title="Link to this definition">¶</a></dt>
-<dd><p>The ASGI scope attached to the connection.</p>
-</dd></dl>
-
-<dl class="py attribute">
-<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.send">
-<span class="sig-name descname"><span class="pre">send</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="types.html#litestar.types.Send" title="litestar.types.Send"><span class="pre">Send</span></a></span><a class="headerlink" href="#litestar.connection.ASGIConnection.send" title="Link to this definition">¶</a></dt>
-<dd><p>The ASGI send function.</p>
-</dd></dl>
-
 <dl class="py method">
 <dt class="sig sig-object py" id="litestar.connection.ASGIConnection.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">scope</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="types.html#litestar.types.Scope" title="litestar.types.Scope"><span class="pre">Scope</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">receive</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="types.html#litestar.types.Receive" title="litestar.types.Receive"><span class="pre">Receive</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">empty_receive&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">send</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="types.html#litestar.types.Send" title="litestar.types.Send"><span class="pre">Send</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">empty_send&gt;</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/litestar/connection/base.html#ASGIConnection.__init__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.ASGIConnection.__init__" title="Link to this definition">¶</a></dt>
@@ -635,6 +617,24 @@ data-aria-dark="Switch to auto color mode">
 </dl>
 </dd></dl>
 
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.scope">
+<span class="sig-name descname"><span class="pre">scope</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="types.html#litestar.types.Scope" title="litestar.types.Scope"><span class="pre">Scope</span></a></span><a class="headerlink" href="#litestar.connection.ASGIConnection.scope" title="Link to this definition">¶</a></dt>
+<dd><p>The ASGI scope attached to the connection.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.receive">
+<span class="sig-name descname"><span class="pre">receive</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="types.html#litestar.types.Receive" title="litestar.types.Receive"><span class="pre">Receive</span></a></span><a class="headerlink" href="#litestar.connection.ASGIConnection.receive" title="Link to this definition">¶</a></dt>
+<dd><p>The ASGI receive function.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.send">
+<span class="sig-name descname"><span class="pre">send</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="types.html#litestar.types.Send" title="litestar.types.Send"><span class="pre">Send</span></a></span><a class="headerlink" href="#litestar.connection.ASGIConnection.send" title="Link to this definition">¶</a></dt>
+<dd><p>The ASGI send function.</p>
+</dd></dl>
+
 <dl class="py property">
 <dt class="sig sig-object py" id="litestar.connection.ASGIConnection.app">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">app</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="app.html#litestar.app.Litestar" title="litestar.app.Litestar"><span class="pre">Litestar</span></a></span><a class="headerlink" href="#litestar.connection.ASGIConnection.app" title="Link to this definition">¶</a></dt>
@@ -647,15 +647,34 @@ data-aria-dark="Switch to auto color mode">
 </dd></dl>
 
 <dl class="py property">
-<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.auth">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">auth</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">AuthT</span></span><a class="headerlink" href="#litestar.connection.ASGIConnection.auth" title="Link to this definition">¶</a></dt>
-<dd><p>Return the <code class="docutils literal notranslate"><span class="pre">auth</span></code> data of this connection’s <code class="docutils literal notranslate"><span class="pre">Scope</span></code>.</p>
+<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.route_handler">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">route_handler</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">HandlerT</span></span><a class="headerlink" href="#litestar.connection.ASGIConnection.route_handler" title="Link to this definition">¶</a></dt>
+<dd><p>Return the <code class="docutils literal notranslate"><span class="pre">route_handler</span></code> for this connection.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference internal" href="exceptions.html#litestar.exceptions.ImproperlyConfiguredException" title="litestar.exceptions.ImproperlyConfiguredException"><strong>ImproperlyConfiguredException</strong></a> – If <code class="docutils literal notranslate"><span class="pre">auth</span></code> is not set in scope via an <code class="docutils literal notranslate"><span class="pre">AuthMiddleware</span></code>, raises an exception</p>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The target route handler instance.</p>
 </dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>A type correlating to the generic variable Auth.</p>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.state">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">state</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">StateT</span></span><a class="headerlink" href="#litestar.connection.ASGIConnection.state" title="Link to this definition">¶</a></dt>
+<dd><p>Return the <code class="docutils literal notranslate"><span class="pre">State</span></code> of this connection.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A State instance constructed from the scope[“state”] value.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.url">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">url</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="datastructures/index.html#litestar.datastructures.URL" title="litestar.datastructures.url.URL"><span class="pre">URL</span></a></span><a class="headerlink" href="#litestar.connection.ASGIConnection.url" title="Link to this definition">¶</a></dt>
+<dd><p>Return the URL of this connection’s <code class="docutils literal notranslate"><span class="pre">Scope</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A URL instance constructed from the request’s scope.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -672,26 +691,35 @@ data-aria-dark="Switch to auto color mode">
 </dl>
 </dd></dl>
 
-<dl class="py method">
-<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.clear_session">
-<span class="sig-name descname"><span class="pre">clear_session</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/litestar/connection/base.html#ASGIConnection.clear_session"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.ASGIConnection.clear_session" title="Link to this definition">¶</a></dt>
-<dd><p>Remove the session from the connection’s <code class="docutils literal notranslate"><span class="pre">Scope</span></code>.</p>
-<p>If the <a class="reference internal" href="middleware/session/base.html#litestar.middleware.session.base.SessionMiddleware" title="litestar.middleware.session.base.SessionMiddleware"><code class="xref py py-class docutils literal notranslate"><span class="pre">Litestar</span> <span class="pre">SessionMiddleware</span></code></a> is enabled, this will cause
-the session data to be cleared.</p>
+<dl class="py property">
+<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.headers">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">headers</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="datastructures/index.html#litestar.datastructures.Headers" title="litestar.datastructures.headers.Headers"><span class="pre">Headers</span></a></span><a class="headerlink" href="#litestar.connection.ASGIConnection.headers" title="Link to this definition">¶</a></dt>
+<dd><p>Return the headers of this connection’s <code class="docutils literal notranslate"><span class="pre">Scope</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>None.</p>
+<dd class="field-odd"><p>A Headers instance with the request’s scope[“headers”] value.</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py property">
-<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.client">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">client</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="datastructures/index.html#litestar.datastructures.Address" title="litestar.datastructures.url.Address"><span class="pre">Address</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><a class="headerlink" href="#litestar.connection.ASGIConnection.client" title="Link to this definition">¶</a></dt>
-<dd><p>Return the <code class="docutils literal notranslate"><span class="pre">client</span></code> data of this connection’s <code class="docutils literal notranslate"><span class="pre">Scope</span></code>.</p>
+<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.query_params">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">query_params</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="datastructures/index.html#litestar.datastructures.MultiDict" title="litestar.datastructures.multi_dicts.MultiDict"><span class="pre">MultiDict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#litestar.connection.ASGIConnection.query_params" title="Link to this definition">¶</a></dt>
+<dd><p>Return the query parameters of this connection’s <code class="docutils literal notranslate"><span class="pre">Scope</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>A two tuple of the host name and port number.</p>
+<dd class="field-odd"><p>A normalized dict of query parameters. Multiple values for the same key are returned as a list.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.path_params">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">path_params</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="datastructures/index.html#litestar.datastructures.Cookie.dict" title="litestar.datastructures.Cookie.dict"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#litestar.connection.ASGIConnection.path_params" title="Link to this definition">¶</a></dt>
+<dd><p>Return the <code class="docutils literal notranslate"><span class="pre">path_params</span></code> of this connection’s <code class="docutils literal notranslate"><span class="pre">Scope</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A string keyed dictionary of path parameter values.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -712,45 +740,40 @@ sent with.</p>
 </dd></dl>
 
 <dl class="py property">
-<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.headers">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">headers</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="datastructures/index.html#litestar.datastructures.Headers" title="litestar.datastructures.headers.Headers"><span class="pre">Headers</span></a></span><a class="headerlink" href="#litestar.connection.ASGIConnection.headers" title="Link to this definition">¶</a></dt>
-<dd><p>Return the headers of this connection’s <code class="docutils literal notranslate"><span class="pre">Scope</span></code>.</p>
+<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.client">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">client</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="datastructures/index.html#litestar.datastructures.Address" title="litestar.datastructures.url.Address"><span class="pre">Address</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><a class="headerlink" href="#litestar.connection.ASGIConnection.client" title="Link to this definition">¶</a></dt>
+<dd><p>Return the <code class="docutils literal notranslate"><span class="pre">client</span></code> data of this connection’s <code class="docutils literal notranslate"><span class="pre">Scope</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>A Headers instance with the request’s scope[“headers”] value.</p>
+<dd class="field-odd"><p>A two tuple of the host name and port number.</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py property">
-<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.path_params">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">path_params</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="datastructures/index.html#litestar.datastructures.Cookie.dict" title="litestar.datastructures.Cookie.dict"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#litestar.connection.ASGIConnection.path_params" title="Link to this definition">¶</a></dt>
-<dd><p>Return the <code class="docutils literal notranslate"><span class="pre">path_params</span></code> of this connection’s <code class="docutils literal notranslate"><span class="pre">Scope</span></code>.</p>
+<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.auth">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">auth</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">AuthT</span></span><a class="headerlink" href="#litestar.connection.ASGIConnection.auth" title="Link to this definition">¶</a></dt>
+<dd><p>Return the <code class="docutils literal notranslate"><span class="pre">auth</span></code> data of this connection’s <code class="docutils literal notranslate"><span class="pre">Scope</span></code>.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>A string keyed dictionary of path parameter values.</p>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="exceptions.html#litestar.exceptions.ImproperlyConfiguredException" title="litestar.exceptions.ImproperlyConfiguredException"><strong>ImproperlyConfiguredException</strong></a> – If <code class="docutils literal notranslate"><span class="pre">auth</span></code> is not set in scope via an <code class="docutils literal notranslate"><span class="pre">AuthMiddleware</span></code>, raises an exception</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>A type correlating to the generic variable Auth.</p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py property">
-<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.query_params">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">query_params</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="datastructures/index.html#litestar.datastructures.MultiDict" title="litestar.datastructures.multi_dicts.MultiDict"><span class="pre">MultiDict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#litestar.connection.ASGIConnection.query_params" title="Link to this definition">¶</a></dt>
-<dd><p>Return the query parameters of this connection’s <code class="docutils literal notranslate"><span class="pre">Scope</span></code>.</p>
+<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.user">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">user</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">UserT</span></span><a class="headerlink" href="#litestar.connection.ASGIConnection.user" title="Link to this definition">¶</a></dt>
+<dd><p>Return the <code class="docutils literal notranslate"><span class="pre">user</span></code> data of this connection’s <code class="docutils literal notranslate"><span class="pre">Scope</span></code>.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>A normalized dict of query parameters. Multiple values for the same key are returned as a list.</p>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="exceptions.html#litestar.exceptions.ImproperlyConfiguredException" title="litestar.exceptions.ImproperlyConfiguredException"><strong>ImproperlyConfiguredException</strong></a> – If <code class="docutils literal notranslate"><span class="pre">user</span></code> is not set in scope via an <code class="docutils literal notranslate"><span class="pre">AuthMiddleware</span></code>, raises an exception</p>
 </dd>
-</dl>
-</dd></dl>
-
-<dl class="py property">
-<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.route_handler">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">route_handler</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">HandlerT</span></span><a class="headerlink" href="#litestar.connection.ASGIConnection.route_handler" title="Link to this definition">¶</a></dt>
-<dd><p>Return the <code class="docutils literal notranslate"><span class="pre">route_handler</span></code> for this connection.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>The target route handler instance.</p>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>A type correlating to the generic variable User.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -785,24 +808,15 @@ to the response as a cookie header.</p>
 </dl>
 </dd></dl>
 
-<dl class="py property">
-<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.state">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">state</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">StateT</span></span><a class="headerlink" href="#litestar.connection.ASGIConnection.state" title="Link to this definition">¶</a></dt>
-<dd><p>Return the <code class="docutils literal notranslate"><span class="pre">State</span></code> of this connection.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.clear_session">
+<span class="sig-name descname"><span class="pre">clear_session</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/litestar/connection/base.html#ASGIConnection.clear_session"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.ASGIConnection.clear_session" title="Link to this definition">¶</a></dt>
+<dd><p>Remove the session from the connection’s <code class="docutils literal notranslate"><span class="pre">Scope</span></code>.</p>
+<p>If the <a class="reference internal" href="middleware/session/base.html#litestar.middleware.session.base.SessionMiddleware" title="litestar.middleware.session.base.SessionMiddleware"><code class="xref py py-class docutils literal notranslate"><span class="pre">Litestar</span> <span class="pre">SessionMiddleware</span></code></a> is enabled, this will cause
+the session data to be cleared.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>A State instance constructed from the scope[“state”] value.</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py property">
-<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.url">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">url</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="datastructures/index.html#litestar.datastructures.URL" title="litestar.datastructures.url.URL"><span class="pre">URL</span></a></span><a class="headerlink" href="#litestar.connection.ASGIConnection.url" title="Link to this definition">¶</a></dt>
-<dd><p>Return the URL of this connection’s <code class="docutils literal notranslate"><span class="pre">Scope</span></code>.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>A URL instance constructed from the request’s scope.</p>
+<dd class="field-odd"><p>None.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -824,20 +838,6 @@ to the response as a cookie header.</p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>A string representing the absolute url of the route handler.</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py property">
-<dt class="sig sig-object py" id="litestar.connection.ASGIConnection.user">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">user</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">UserT</span></span><a class="headerlink" href="#litestar.connection.ASGIConnection.user" title="Link to this definition">¶</a></dt>
-<dd><p>Return the <code class="docutils literal notranslate"><span class="pre">user</span></code> data of this connection’s <code class="docutils literal notranslate"><span class="pre">Scope</span></code>.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Raises<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference internal" href="exceptions.html#litestar.exceptions.ImproperlyConfiguredException" title="litestar.exceptions.ImproperlyConfiguredException"><strong>ImproperlyConfiguredException</strong></a> – If <code class="docutils literal notranslate"><span class="pre">user</span></code> is not set in scope via an <code class="docutils literal notranslate"><span class="pre">AuthMiddleware</span></code>, raises an exception</p>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>A type correlating to the generic variable User.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -865,23 +865,12 @@ to the response as a cookie header.</p>
 </dd></dl>
 
 <dl class="py property">
-<dt class="sig sig-object py" id="litestar.connection.Request.accept">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">accept</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="datastructures/index.html#litestar.datastructures.Accept" title="litestar.datastructures.headers.Accept"><span class="pre">Accept</span></a></span><a class="headerlink" href="#litestar.connection.Request.accept" title="Link to this definition">¶</a></dt>
-<dd><p>Parse the request’s ‘Accept’ header, returning an <a class="reference internal" href="datastructures/index.html#litestar.datastructures.Accept" title="litestar.datastructures.headers.Accept"><code class="xref py py-class docutils literal notranslate"><span class="pre">Accept</span></code></a> instance.</p>
+<dt class="sig sig-object py" id="litestar.connection.Request.method">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">method</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="types.html#litestar.types.Method" title="litestar.types.Method"><span class="pre">Method</span></a></span><a class="headerlink" href="#litestar.connection.Request.method" title="Link to this definition">¶</a></dt>
+<dd><p>Return the request method.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>An <a class="reference internal" href="datastructures/index.html#litestar.datastructures.Accept" title="litestar.datastructures.headers.Accept"><code class="xref py py-class docutils literal notranslate"><span class="pre">Accept</span></code></a> instance, representing the list of acceptable media types.</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="litestar.connection.Request.body">
-<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">body</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><span class="pre">bytes</span></a></span></span><a class="reference internal" href="../_modules/litestar/connection/request.html#Request.body"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.Request.body" title="Link to this definition">¶</a></dt>
-<dd><p>Return the body of the request.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>A byte-string representing the body of the request.</p>
+<dd class="field-odd"><p>The request <a class="reference internal" href="types.html#litestar.types.Method" title="litestar.types.Method"><code class="xref py py-class docutils literal notranslate"><span class="pre">Method</span></code></a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -897,15 +886,13 @@ to the response as a cookie header.</p>
 </dl>
 </dd></dl>
 
-<dl class="py method">
-<dt class="sig sig-object py" id="litestar.connection.Request.form">
-<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">form</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="datastructures/index.html#litestar.datastructures.FormMultiDict" title="litestar.datastructures.multi_dicts.FormMultiDict"><span class="pre">FormMultiDict</span></a></span></span><a class="reference internal" href="../_modules/litestar/connection/request.html#Request.form"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.Request.form" title="Link to this definition">¶</a></dt>
-<dd><p>Retrieve form data from the request. If the request is either a ‘multipart/form-data’ or an
-‘application/x-www-form- urlencoded’, return a FormMultiDict instance populated with the values sent in the
-request, otherwise, an empty instance.</p>
+<dl class="py property">
+<dt class="sig sig-object py" id="litestar.connection.Request.accept">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">accept</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="datastructures/index.html#litestar.datastructures.Accept" title="litestar.datastructures.headers.Accept"><span class="pre">Accept</span></a></span><a class="headerlink" href="#litestar.connection.Request.accept" title="Link to this definition">¶</a></dt>
+<dd><p>Parse the request’s ‘Accept’ header, returning an <a class="reference internal" href="datastructures/index.html#litestar.datastructures.Accept" title="litestar.datastructures.headers.Accept"><code class="xref py py-class docutils literal notranslate"><span class="pre">Accept</span></code></a> instance.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>A FormMultiDict instance</p>
+<dd class="field-odd"><p>An <a class="reference internal" href="datastructures/index.html#litestar.datastructures.Accept" title="litestar.datastructures.headers.Accept"><code class="xref py py-class docutils literal notranslate"><span class="pre">Accept</span></code></a> instance, representing the list of acceptable media types.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -921,17 +908,6 @@ request, otherwise, an empty instance.</p>
 </dl>
 </dd></dl>
 
-<dl class="py property">
-<dt class="sig sig-object py" id="litestar.connection.Request.method">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">method</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="types.html#litestar.types.Method" title="litestar.types.Method"><span class="pre">Method</span></a></span><a class="headerlink" href="#litestar.connection.Request.method" title="Link to this definition">¶</a></dt>
-<dd><p>Return the request method.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>The request <a class="reference internal" href="types.html#litestar.types.Method" title="litestar.types.Method"><code class="xref py py-class docutils literal notranslate"><span class="pre">Method</span></code></a></p>
-</dd>
-</dl>
-</dd></dl>
-
 <dl class="py method">
 <dt class="sig sig-object py" id="litestar.connection.Request.msgpack">
 <span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">msgpack</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a></span></span><a class="reference internal" href="../_modules/litestar/connection/request.html#Request.msgpack"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.Request.msgpack" title="Link to this definition">¶</a></dt>
@@ -939,6 +915,44 @@ request, otherwise, an empty instance.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>An arbitrary value</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="litestar.connection.Request.stream">
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">stream</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">AsyncGenerator</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><span class="pre">bytes</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/litestar/connection/request.html#Request.stream"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.Request.stream" title="Link to this definition">¶</a></dt>
+<dd><p>Return an async generator that streams chunks of bytes.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>An async generator.</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(in Python v3.15)"><strong>RuntimeError</strong></a> – if the stream is already consumed</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="litestar.connection.Request.body">
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">body</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><span class="pre">bytes</span></a></span></span><a class="reference internal" href="../_modules/litestar/connection/request.html#Request.body"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.Request.body" title="Link to this definition">¶</a></dt>
+<dd><p>Return the body of the request.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A byte-string representing the body of the request.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="litestar.connection.Request.form">
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">form</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="datastructures/index.html#litestar.datastructures.FormMultiDict" title="litestar.datastructures.multi_dicts.FormMultiDict"><span class="pre">FormMultiDict</span></a></span></span><a class="reference internal" href="../_modules/litestar/connection/request.html#Request.form"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.Request.form" title="Link to this definition">¶</a></dt>
+<dd><p>Retrieve form data from the request. If the request is either a ‘multipart/form-data’ or an
+‘application/x-www-form- urlencoded’, return a FormMultiDict instance populated with the values sent in the
+request, otherwise, an empty instance.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A FormMultiDict instance</p>
 </dd>
 </dl>
 </dd></dl>
@@ -962,20 +976,6 @@ the server</p></li>
 </dl>
 </dd></dl>
 
-<dl class="py method">
-<dt class="sig sig-object py" id="litestar.connection.Request.stream">
-<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">stream</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">AsyncGenerator</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><span class="pre">bytes</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/litestar/connection/request.html#Request.stream"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.Request.stream" title="Link to this definition">¶</a></dt>
-<dd><p>Return an async generator that streams chunks of bytes.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>An async generator.</p>
-</dd>
-<dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(in Python v3.15)"><strong>RuntimeError</strong></a> – if the stream is already consumed</p>
-</dd>
-</dl>
-</dd></dl>
-
 </dd></dl>
 
 <dl class="py class">
@@ -994,6 +994,34 @@ the server</p></li>
 <li><p><span class="target" id="litestar.connection.WebSocket.params.receive"></span><strong>receive</strong><a class="paramlink headerlink reference internal" href="#litestar.connection.WebSocket.params.receive">¶</a> – The ASGI receive function.</p></li>
 <li><p><span class="target" id="litestar.connection.WebSocket.params.send"></span><strong>send</strong><a class="paramlink headerlink reference internal" href="#litestar.connection.WebSocket.params.send">¶</a> – The ASGI send function.</p></li>
 </ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="litestar.connection.WebSocket.receive_wrapper">
+<span class="sig-name descname"><span class="pre">receive_wrapper</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">receive</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="types.html#litestar.types.Receive" title="litestar.types.Receive"><span class="pre">Receive</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="types.html#litestar.types.Receive" title="litestar.types.Receive"><span class="pre">Receive</span></a></span></span><a class="reference internal" href="../_modules/litestar/connection/websocket.html#WebSocket.receive_wrapper"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.WebSocket.receive_wrapper" title="Link to this definition">¶</a></dt>
+<dd><p>Wrap <code class="docutils literal notranslate"><span class="pre">receive</span></code> to set ‘self.connection_state’ and validate events.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="target" id="litestar.connection.WebSocket.receive_wrapper.params.receive"></span><strong>receive</strong><a class="paramlink headerlink reference internal" href="#litestar.connection.WebSocket.receive_wrapper.params.receive">¶</a> – The ASGI receive function.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>An ASGI receive function.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="litestar.connection.WebSocket.send_wrapper">
+<span class="sig-name descname"><span class="pre">send_wrapper</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">send</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="types.html#litestar.types.Send" title="litestar.types.Send"><span class="pre">Send</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="types.html#litestar.types.Send" title="litestar.types.Send"><span class="pre">Send</span></a></span></span><a class="reference internal" href="../_modules/litestar/connection/websocket.html#WebSocket.send_wrapper"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.WebSocket.send_wrapper" title="Link to this definition">¶</a></dt>
+<dd><p>Wrap <code class="docutils literal notranslate"><span class="pre">send</span></code> to ensure that state is not disconnected.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="target" id="litestar.connection.WebSocket.send_wrapper.params.send"></span><strong>send</strong><a class="paramlink headerlink reference internal" href="#litestar.connection.WebSocket.send_wrapper.params.send">¶</a> – The ASGI send function.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>An ASGI send function.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1033,8 +1061,26 @@ the server</p></li>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="litestar.connection.WebSocket.receive_data">
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">receive_data</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><span class="pre">Literal</span></a><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'text'</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></span><a class="reference internal" href="../_modules/litestar/connection/websocket.html#WebSocket.receive_data"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.WebSocket.receive_data" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py">
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">receive_data</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><span class="pre">Literal</span></a><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'binary'</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><span class="pre">bytes</span></a></span></span></dt>
+<dd><p>Receive an ‘websocket.receive’ event and returns the data stored on it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="target" id="litestar.connection.WebSocket.receive_data.params.mode"></span><strong>mode</strong><a class="paramlink headerlink reference internal" href="#litestar.connection.WebSocket.receive_data.params.mode">¶</a> – The respective event key to use.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The event’s data.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="litestar.connection.WebSocket.iter_data">
-<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">iter_data</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">WebSocketMode</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'text'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">AsyncGenerator</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><span class="pre">bytes</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/litestar/connection/websocket.html#WebSocket.iter_data"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.WebSocket.iter_data" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">iter_data</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><span class="pre">Literal</span></a><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'text'</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">AsyncGenerator</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/litestar/connection/websocket.html#WebSocket.iter_data"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.WebSocket.iter_data" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py">
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">iter_data</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><span class="pre">Literal</span></a><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'binary'</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">AsyncGenerator</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><span class="pre">bytes</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span></span></span></dt>
 <dd><p>Continuously receive data and yield it</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1044,23 +1090,14 @@ the server</p></li>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="litestar.connection.WebSocket.iter_json">
-<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">iter_json</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">WebSocketMode</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'text'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">AsyncGenerator</span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/litestar/connection/websocket.html#WebSocket.iter_json"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.WebSocket.iter_json" title="Link to this definition">¶</a></dt>
-<dd><p>Continuously receive data and yield it, decoding it as JSON in the process.</p>
+<dt class="sig sig-object py" id="litestar.connection.WebSocket.receive_text">
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">receive_text</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></span><a class="reference internal" href="../_modules/litestar/connection/websocket.html#WebSocket.receive_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.WebSocket.receive_text" title="Link to this definition">¶</a></dt>
+<dd><p>Receive data as text.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="target" id="litestar.connection.WebSocket.iter_json.params.mode"></span><strong>mode</strong><a class="paramlink headerlink reference internal" href="#litestar.connection.WebSocket.iter_json.params.mode">¶</a> – Socket mode to use. Either <code class="docutils literal notranslate"><span class="pre">text</span></code> or <code class="docutils literal notranslate"><span class="pre">binary</span></code></p>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A string.</p>
 </dd>
 </dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="litestar.connection.WebSocket.iter_msgpack">
-<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">iter_msgpack</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">AsyncGenerator</span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/litestar/connection/websocket.html#WebSocket.iter_msgpack"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.WebSocket.iter_msgpack" title="Link to this definition">¶</a></dt>
-<dd><p>Continuously receive data and yield it, decoding it as MessagePack in the
-process.</p>
-<p>Note that since MessagePack is a binary format, this method will always receive
-data in <code class="docutils literal notranslate"><span class="pre">binary</span></code> mode.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1070,20 +1107,6 @@ data in <code class="docutils literal notranslate"><span class="pre">binary</spa
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>A byte-string.</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="litestar.connection.WebSocket.receive_data">
-<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">receive_data</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">WebSocketMode</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><span class="pre">bytes</span></a></span></span><a class="reference internal" href="../_modules/litestar/connection/websocket.html#WebSocket.receive_data"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.WebSocket.receive_data" title="Link to this definition">¶</a></dt>
-<dd><p>Receive an ‘websocket.receive’ event and returns the data stored on it.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="target" id="litestar.connection.WebSocket.receive_data.params.mode"></span><strong>mode</strong><a class="paramlink headerlink reference internal" href="#litestar.connection.WebSocket.receive_data.params.mode">¶</a> – The respective event key to use.</p>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The event’s data.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1116,45 +1139,23 @@ data in <code class="docutils literal notranslate"><span class="pre">binary</spa
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="litestar.connection.WebSocket.receive_text">
-<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">receive_text</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></span><a class="reference internal" href="../_modules/litestar/connection/websocket.html#WebSocket.receive_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.WebSocket.receive_text" title="Link to this definition">¶</a></dt>
-<dd><p>Receive data as text.</p>
+<dt class="sig sig-object py" id="litestar.connection.WebSocket.iter_json">
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">iter_json</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">WebSocketMode</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'text'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">AsyncGenerator</span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/litestar/connection/websocket.html#WebSocket.iter_json"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.WebSocket.iter_json" title="Link to this definition">¶</a></dt>
+<dd><p>Continuously receive data and yield it, decoding it as JSON in the process.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>A string.</p>
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="target" id="litestar.connection.WebSocket.iter_json.params.mode"></span><strong>mode</strong><a class="paramlink headerlink reference internal" href="#litestar.connection.WebSocket.iter_json.params.mode">¶</a> – Socket mode to use. Either <code class="docutils literal notranslate"><span class="pre">text</span></code> or <code class="docutils literal notranslate"><span class="pre">binary</span></code></p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="litestar.connection.WebSocket.receive_wrapper">
-<span class="sig-name descname"><span class="pre">receive_wrapper</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">receive</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="types.html#litestar.types.Receive" title="litestar.types.Receive"><span class="pre">Receive</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="types.html#litestar.types.Receive" title="litestar.types.Receive"><span class="pre">Receive</span></a></span></span><a class="reference internal" href="../_modules/litestar/connection/websocket.html#WebSocket.receive_wrapper"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.WebSocket.receive_wrapper" title="Link to this definition">¶</a></dt>
-<dd><p>Wrap <code class="docutils literal notranslate"><span class="pre">receive</span></code> to set ‘self.connection_state’ and validate events.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="target" id="litestar.connection.WebSocket.receive_wrapper.params.receive"></span><strong>receive</strong><a class="paramlink headerlink reference internal" href="#litestar.connection.WebSocket.receive_wrapper.params.receive">¶</a> – The ASGI receive function.</p>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>An ASGI receive function.</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="litestar.connection.WebSocket.send_bytes">
-<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">send_bytes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><span class="pre">bytes</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">encoding</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'utf-8'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/litestar/connection/websocket.html#WebSocket.send_bytes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.WebSocket.send_bytes" title="Link to this definition">¶</a></dt>
-<dd><p>Send data using the <code class="docutils literal notranslate"><span class="pre">bytes</span></code> key of the send event.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><span class="target" id="litestar.connection.WebSocket.send_bytes.params.data"></span><strong>data</strong><a class="paramlink headerlink reference internal" href="#litestar.connection.WebSocket.send_bytes.params.data">¶</a> – Data to send</p></li>
-<li><p><span class="target" id="litestar.connection.WebSocket.send_bytes.params.encoding"></span><strong>encoding</strong><a class="paramlink headerlink reference internal" href="#litestar.connection.WebSocket.send_bytes.params.encoding">¶</a> – Encoding to use for binary data.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
+<dt class="sig sig-object py" id="litestar.connection.WebSocket.iter_msgpack">
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">iter_msgpack</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">AsyncGenerator</span><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/litestar/connection/websocket.html#WebSocket.iter_msgpack"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.WebSocket.iter_msgpack" title="Link to this definition">¶</a></dt>
+<dd><p>Continuously receive data and yield it, decoding it as MessagePack in the
+process.</p>
+<p>Note that since MessagePack is a binary format, this method will always receive
+data in <code class="docutils literal notranslate"><span class="pre">binary</span></code> mode.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1167,6 +1168,44 @@ data in <code class="docutils literal notranslate"><span class="pre">binary</spa
 <li><p><span class="target" id="litestar.connection.WebSocket.send_data.params.data"></span><strong>data</strong><a class="paramlink headerlink reference internal" href="#litestar.connection.WebSocket.send_data.params.data">¶</a> – Data to send.</p></li>
 <li><p><span class="target" id="litestar.connection.WebSocket.send_data.params.mode"></span><strong>mode</strong><a class="paramlink headerlink reference internal" href="#litestar.connection.WebSocket.send_data.params.mode">¶</a> – The respective event key to use.</p></li>
 <li><p><span class="target" id="litestar.connection.WebSocket.send_data.params.encoding"></span><strong>encoding</strong><a class="paramlink headerlink reference internal" href="#litestar.connection.WebSocket.send_data.params.encoding">¶</a> – Encoding to use when converting bytes / str.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="litestar.connection.WebSocket.send_text">
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">send_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><span class="pre">bytes</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">encoding</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'utf-8'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/litestar/connection/websocket.html#WebSocket.send_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.WebSocket.send_text" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py">
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">send_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span></dt>
+<dd><p>Send data using the <code class="docutils literal notranslate"><span class="pre">text</span></code> key of the send event.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><span class="target" id="litestar.connection.WebSocket.send_text.params.data"></span><strong>data</strong><a class="paramlink headerlink reference internal" href="#litestar.connection.WebSocket.send_text.params.data">¶</a> – Data to send</p></li>
+<li><p><span class="target" id="litestar.connection.WebSocket.send_text.params.encoding"></span><strong>encoding</strong><a class="paramlink headerlink reference internal" href="#litestar.connection.WebSocket.send_text.params.encoding">¶</a> – Encoding to use for binary data.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="litestar.connection.WebSocket.send_bytes">
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">send_bytes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><span class="pre">bytes</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/litestar/connection/websocket.html#WebSocket.send_bytes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.WebSocket.send_bytes" title="Link to this definition">¶</a></dt>
+<dt class="sig sig-object py">
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">send_bytes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">encoding</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'utf-8'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span></dt>
+<dd><p>Send data using the <code class="docutils literal notranslate"><span class="pre">bytes</span></code> key of the send event.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><span class="target" id="litestar.connection.WebSocket.send_bytes.params.data"></span><strong>data</strong><a class="paramlink headerlink reference internal" href="#litestar.connection.WebSocket.send_bytes.params.data">¶</a> – Data to send</p></li>
+<li><p><span class="target" id="litestar.connection.WebSocket.send_bytes.params.encoding"></span><strong>encoding</strong><a class="paramlink headerlink reference internal" href="#litestar.connection.WebSocket.send_bytes.params.encoding">¶</a> – Encoding to use for binary data.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -1210,37 +1249,6 @@ data in <code class="docutils literal notranslate"><span class="pre">binary</spa
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>None</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="litestar.connection.WebSocket.send_text">
-<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">send_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><span class="pre">bytes</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">encoding</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'utf-8'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/litestar/connection/websocket.html#WebSocket.send_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.WebSocket.send_text" title="Link to this definition">¶</a></dt>
-<dd><p>Send data using the <code class="docutils literal notranslate"><span class="pre">text</span></code> key of the send event.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><span class="target" id="litestar.connection.WebSocket.send_text.params.data"></span><strong>data</strong><a class="paramlink headerlink reference internal" href="#litestar.connection.WebSocket.send_text.params.data">¶</a> – Data to send</p></li>
-<li><p><span class="target" id="litestar.connection.WebSocket.send_text.params.encoding"></span><strong>encoding</strong><a class="paramlink headerlink reference internal" href="#litestar.connection.WebSocket.send_text.params.encoding">¶</a> – Encoding to use for binary data.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="litestar.connection.WebSocket.send_wrapper">
-<span class="sig-name descname"><span class="pre">send_wrapper</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">send</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="types.html#litestar.types.Send" title="litestar.types.Send"><span class="pre">Send</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="types.html#litestar.types.Send" title="litestar.types.Send"><span class="pre">Send</span></a></span></span><a class="reference internal" href="../_modules/litestar/connection/websocket.html#WebSocket.send_wrapper"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.WebSocket.send_wrapper" title="Link to this definition">¶</a></dt>
-<dd><p>Wrap <code class="docutils literal notranslate"><span class="pre">send</span></code> to ensure that state is not disconnected.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="target" id="litestar.connection.WebSocket.send_wrapper.params.send"></span><strong>send</strong><a class="paramlink headerlink reference internal" href="#litestar.connection.WebSocket.send_wrapper.params.send">¶</a> – The ASGI send function.</p>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>An ASGI send function.</p>
 </dd>
 </dl>
 </dd></dl>
