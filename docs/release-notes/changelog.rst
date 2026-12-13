@@ -17,7 +17,7 @@
         handlers and ``request_max_body_size`` was not set on any layer.
         :attr:`AppConfig.request_max_body_size <litestar.config.app.AppConfig.request_max_body_size>`
         now defaults to 10MB, the same default as :class:`~litestar.app.Litestar`.
-        
+
     .. change:: Validation error ``key`` keeps paths starting with an index and formats indices with brackets
         :type: bugfix
         :breaking:
@@ -34,6 +34,7 @@
         Indices in paths reported by Pydantic models are now formatted the same way, in
         brackets and without a leading dot: a ``key`` that was ``other_child.val.1`` is
         now ``other_child.val[1]``.
+
     .. change:: Allow weak references to ``Litestar`` instances
         :type: feature
         :pr: 5339
