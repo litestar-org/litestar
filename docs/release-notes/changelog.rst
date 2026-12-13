@@ -6,6 +6,48 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Fix ``AppConfig.request_max_body_size`` having no default
+        :type: bugfix
+        :pr: 5344
+        :issue: 4296
+
+        Fix a bug where an application created with
+        :meth:`Litestar.from_config <litestar.app.Litestar.from_config>` raised an
+        :exc:`~litestar.exceptions.ImproperlyConfiguredException` if it had HTTP route
+        handlers and ``request_max_body_size`` was not set on any layer.
+        :attr:`AppConfig.request_max_body_size <litestar.config.app.AppConfig.request_max_body_size>`
+        now defaults to 10MB, the same default as :class:`~litestar.app.Litestar`.
+
+    .. change:: Infer the ``text/plain`` media type for a ``Literal`` of strings return annotation
+        :type: bugfix
+        :pr: 5343
+        :issue: 4473
+
+        Fix a bug where a route handler annotated as returning a :obj:`~typing.Literal`
+        of strings, such as ``-> Literal["enabled", "disabled"]``, was inferred to have
+        the ``application/json`` media type, while the returned string was sent as is,
+        resulting in an invalid JSON response. Such a handler is now treated like one
+        annotated with ``-> str`` and its media type is inferred as ``text/plain``, in the
+        response and in the OpenAPI schema. An explicitly set ``media_type`` is not
+        affected.
+
+    .. change:: Validation error ``key`` keeps paths starting with an index and formats indices with brackets
+        :type: bugfix
+        :breaking:
+        :pr: 5353
+        :issue: 4215
+
+        The ``key`` of a validation error message lost the location of the invalid value
+        if its path started with an index or a dictionary key: an invalid item in a
+        ``list[int]`` body was reported as ``data``, and in a ``list[int]`` query parameter
+        as the name of the parameter. The index is now included, as ``[2]`` and
+        ``dataList[2]``. A single invalid value of a list parameter is therefore reported
+        as ``dataList[0]``.
+
+        Indices in paths reported by Pydantic models are now formatted the same way, in
+        brackets and without a leading dot: a ``key`` that was ``other_child.val.1`` is
+        now ``other_child.val[1]``.
+
     .. change:: Allow weak references to ``Litestar`` instances
         :type: feature
         :pr: 5339

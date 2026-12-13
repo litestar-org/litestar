@@ -63,7 +63,7 @@ class ErrorMessage(TypedDict):
     source: NotRequired[Literal["body"] | ParamType]
 
 
-ERR_RE = re.compile(r"`\$\.(.+)`$")
+ERR_RE = re.compile(r".* - at (?:`key` in )?`\$(.*)`$", re.DOTALL)
 
 DEFAULT_TYPE_DECODERS = [
     (lambda x: is_class_and_subclass(x, (Path, PurePath, ImmutableState, UUID)), lambda t, v: t(v)),
@@ -238,12 +238,11 @@ class RequestParameterValidator:
                 )
             except ExtendedMsgSpecValidationError as exc:
                 messages.extend(
-                    _message(definition, [str(location) for location in error["loc"]], error["msg"])
-                    for error in exc.errors
+                    _message(definition, _format_location(error["loc"]), error["msg"]) for error in exc.errors
                 )
             except ValidationError as exc:
-                match = ERR_RE.search(str(exc))
-                messages.append(_message(definition, [match.group(1)] if match else [], str(exc)))
+                match = ERR_RE.match(str(exc))
+                messages.append(_message(definition, match.group(1) if match else "", str(exc)))
         raise RequestParameterValidationError(messages)
 
 
@@ -257,11 +256,15 @@ def _missing_message(definition: RequestParameterDefinition) -> ErrorMessage:
     }
 
 
-def _message(definition: RequestParameterDefinition, path: list[str], message: str) -> ErrorMessage:
+def _format_location(location: Iterable[Any]) -> str:
+    return "".join(f"[{part}]" if isinstance(part, int) else f".{part}" for part in location)
+
+
+def _message(definition: RequestParameterDefinition, path: str, message: str) -> ErrorMessage:
     text = message.split(" - ", maxsplit=1)[0]
     if definition.param_type is None:
-        return {"message": text, "key": ".".join(path) if path else "data", "source": "body"}
-    return {"message": text, "key": ".".join([definition.name, *path]), "source": definition.param_type}
+        return {"message": text, "key": path.removeprefix(".") or "data", "source": "body"}
+    return {"message": text, "key": f"{definition.name}{path}", "source": definition.param_type}
 
 
 def create_request_param_validaton_fn(
