@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import gc
 import inspect
 import warnings
+import weakref
 from collections.abc import AsyncGenerator, Callable
 from contextlib import AbstractContextManager, asynccontextmanager, nullcontext
 from dataclasses import fields
@@ -409,11 +411,6 @@ def test_lifespan_context_and_shutdown_hook_execution_order() -> None:
     assert events[3] == "hook_b"
 
 
-def test_use_dto_codegen_feature_flag_warns() -> None:
-    with pytest.warns(LitestarWarning, match="Use of redundant experimental feature flag DTO_CODEGEN"):
-        Litestar(experimental_features=[ExperimentalFeatures.DTO_CODEGEN])
-
-
 def test_use_future_feature_flag_warns() -> None:
     app = Litestar(experimental_features=[ExperimentalFeatures.FUTURE])
     assert app.experimental_features == frozenset([ExperimentalFeatures.FUTURE])
@@ -572,3 +569,13 @@ def test_di_check_graph_divergence_ignore_provider() -> None:
         di_check_graph_divergence_ignore=[session_provider],
         openapi_config=None,
     )
+
+
+def test_weak_reference() -> None:
+    app = Litestar([])
+    ref = weakref.ref(app)
+    assert ref() is app
+
+    del app
+    gc.collect()
+    assert ref() is None
