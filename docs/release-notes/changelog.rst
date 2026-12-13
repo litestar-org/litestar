@@ -20,6 +20,32 @@
         "Plain guards" (i.e. ones that aren't instances of
         :class:`~litestar.security.guards.ComposableGuard`) keep working unchanged.
 
+    .. change:: Allow weak references to ``Litestar`` instances
+        :type: feature
+        :pr: 5339
+        :issue: 4186
+
+        :class:`~litestar.app.Litestar` no longer defines ``__slots__``, so its instances
+        can be weakly referenced, for example as keys of a
+        :class:`weakref.WeakKeyDictionary`.
+    .. change:: Channels: Remove channels and subscribers that are no longer subscribed
+        :type: bugfix
+        :pr: 5281
+
+        With ``arbitrary_channels_allowed=True``, the
+        :class:`~litestar.channels.plugin.ChannelsPlugin` kept an entry for every channel
+        name ever subscribed to, and every unsubscribe iterated over all of them. A
+        channel that was not passed to ``channels`` is now removed once its last
+        subscriber unsubscribes.
+
+        If subscribing failed, because the backend raised, the history could not be
+        fetched or one of several channels was unknown, the new subscriber stayed
+        registered and the channel was never subscribed to on the backend again. The
+        subscriber is now removed and the error is raised as before; subscribers of the
+        same channel that were subscribing at the same time are not affected.
+
+        Unsubscribing from a channel that is not known no longer raises a ``KeyError``.
+
     .. change:: Keep the definition order of the route handlers of a ``Controller``
         :type: bugfix
         :breaking:
@@ -34,6 +60,21 @@
         registered on a router or the application. An overridden handler keeps the
         position of the handler it overrides. Generated schemas and the output of
         ``litestar routes`` change order accordingly; routing is not affected.
+
+    .. change:: Channels: Redis streams backend can keep streams without a TTL
+        :type: feature
+        :breaking:
+        :pr: 5352
+        :issue: 3609
+
+        :class:`~litestar.channels.backends.redis.RedisChannelsStreamBackend` accepts
+        ``stream_ttl=None`` to not set a TTL on its streams, which are then kept until
+        they are deleted. Their length stays limited by ``history``.
+
+        A ``stream_ttl`` of ``0`` or less now raises an
+        :exc:`~litestar.exceptions.ImproperlyConfiguredException` when the backend is
+        created. Such a value was passed to ``PEXPIRE`` as is, which made Redis delete
+        the stream on every publish.
 
     .. change:: Show option names in full in the CLI ``--help`` output
         :type: bugfix
@@ -56,6 +97,19 @@
         carried the configured ``Max-Age``. As ``Max-Age`` takes precedence over
         ``Expires``, browsers kept the ``null`` cookie and sent it with every request.
         The cookie is now set with ``Max-Age=0``, so it is removed.
+
+    .. change:: Events: Allow emitting an event that has no listeners
+        :type: feature
+        :breaking:
+        :pr: 5338
+        :issue: 4263
+
+        :meth:`SimpleEventEmitter.emit <litestar.events.SimpleEventEmitter.emit>`, and
+        with it :meth:`Litestar.emit <litestar.app.Litestar.emit>`, no longer raises an
+        :exc:`~litestar.exceptions.ImproperlyConfiguredException` if no listener is
+        registered for the emitted event ID. Such an event is now ignored, so the code
+        emitting an event does not need to know whether anything listens to it.
+        As a consequence, a misspelled event ID is no longer reported.
 
     .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
         :type: bugfix
@@ -144,6 +198,29 @@
         .. seealso::
             :ref:`usage/cli:Loading environment variables from a file`
 
+    .. change:: Fix ``MutableScopeHeaders.__setitem__`` with more than two duplicate headers
+        :type: bugfix
+        :pr: 5312
+        :issue: 5147
+
+        Fix a bug where setting a header that was present more than twice raised an
+        :exc:`IndexError`, or removed an unrelated header and left a stale duplicate
+        in place.
+    .. change:: Accept any sequence for the ``CORSConfig`` collections and treat a string as one value
+        :type: bugfix
+        :pr: 5315
+        :issue: 4143
+
+        Annotate ``allow_origins``, ``allow_methods``, ``allow_headers`` and
+        ``expose_headers`` of :class:`~litestar.config.cors.CORSConfig` as
+        :class:`~collections.abc.Sequence` instead of :class:`list`. Since ``list`` is
+        invariant, a ``list[Method]`` passed as ``allow_methods`` was rejected by type
+        checkers.
+
+        A single string is now treated as one value, so ``allow_methods="*"`` is
+        equivalent to ``allow_methods=["*"]``. Previously, a string was iterated
+        character by character, and an ``allow_origins`` string containing a ``*``
+        allowed every origin.
     .. change:: Fix the type of ``headers`` on ``ASGIStreamingResponse``
         :type: bugfix
         :pr: 5314
