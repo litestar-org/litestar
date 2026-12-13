@@ -760,3 +760,21 @@ To get the previous behaviour, remove the limit:
 .. seealso::
 
     :doc:`/usage/channels`
+
+
+Emitting an event without listeners is ignored
+----------------------------------------------
+
+:meth:`Litestar.emit <litestar.app.Litestar.emit>` and
+:meth:`SimpleEventEmitter.emit <litestar.events.SimpleEventEmitter.emit>` no longer raise
+an :exc:`~litestar.exceptions.ImproperlyConfiguredException` if no listener is registered
+for the event ID; the event is dropped. In 2.x, code emitting an optional event, such as
+a plugin, had to know whether the application listened to it.
+
+A misspelled event ID is no longer reported, and a ``try``/``except
+ImproperlyConfiguredException`` around ``emit()`` is now dead code. Define event IDs once,
+for example as constants, to catch typos before runtime.
+
+.. seealso::
+
+    :doc:`/usage/events`

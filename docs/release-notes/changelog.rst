@@ -14,6 +14,57 @@
         if the field type was not a number, string, or a date, e.g.
         ``limit: Annotated[Any, QueryParameter(gt=3)]`` was documented as
         ``{"type": "array", "exclusiveMinimum": 3}``.
+
+    .. change:: Fix ``AppConfig.request_max_body_size`` having no default
+        :type: bugfix
+        :pr: 5344
+        :issue: 4296
+
+        Fix a bug where an application created with
+        :meth:`Litestar.from_config <litestar.app.Litestar.from_config>` raised an
+        :exc:`~litestar.exceptions.ImproperlyConfiguredException` if it had HTTP route
+        handlers and ``request_max_body_size`` was not set on any layer.
+        :attr:`AppConfig.request_max_body_size <litestar.config.app.AppConfig.request_max_body_size>`
+        now defaults to 10MB, the same default as :class:`~litestar.app.Litestar`.
+
+    .. change:: Infer the ``text/plain`` media type for a ``Literal`` of strings return annotation
+        :type: bugfix
+        :pr: 5343
+        :issue: 4473
+
+        Fix a bug where a route handler annotated as returning a :obj:`~typing.Literal`
+        of strings, such as ``-> Literal["enabled", "disabled"]``, was inferred to have
+        the ``application/json`` media type, while the returned string was sent as is,
+        resulting in an invalid JSON response. Such a handler is now treated like one
+        annotated with ``-> str`` and its media type is inferred as ``text/plain``, in the
+        response and in the OpenAPI schema. An explicitly set ``media_type`` is not
+        affected.
+
+    .. change:: Validation error ``key`` keeps paths starting with an index and formats indices with brackets
+        :type: bugfix
+        :breaking:
+        :pr: 5353
+        :issue: 4215
+
+        The ``key`` of a validation error message lost the location of the invalid value
+        if its path started with an index or a dictionary key: an invalid item in a
+        ``list[int]`` body was reported as ``data``, and in a ``list[int]`` query parameter
+        as the name of the parameter. The index is now included, as ``[2]`` and
+        ``dataList[2]``. A single invalid value of a list parameter is therefore reported
+        as ``dataList[0]``.
+
+        Indices in paths reported by Pydantic models are now formatted the same way, in
+        brackets and without a leading dot: a ``key`` that was ``other_child.val.1`` is
+        now ``other_child.val[1]``.
+
+    .. change:: Allow weak references to ``Litestar`` instances
+        :type: feature
+        :pr: 5339
+        :issue: 4186
+
+        :class:`~litestar.app.Litestar` no longer defines ``__slots__``, so its instances
+        can be weakly referenced, for example as keys of a
+        :class:`weakref.WeakKeyDictionary`.
     .. change:: Channels: Remove channels and subscribers that are no longer subscribed
         :type: bugfix
         :pr: 5281
@@ -83,6 +134,19 @@
         carried the configured ``Max-Age``. As ``Max-Age`` takes precedence over
         ``Expires``, browsers kept the ``null`` cookie and sent it with every request.
         The cookie is now set with ``Max-Age=0``, so it is removed.
+
+    .. change:: Events: Allow emitting an event that has no listeners
+        :type: feature
+        :breaking:
+        :pr: 5338
+        :issue: 4263
+
+        :meth:`SimpleEventEmitter.emit <litestar.events.SimpleEventEmitter.emit>`, and
+        with it :meth:`Litestar.emit <litestar.app.Litestar.emit>`, no longer raises an
+        :exc:`~litestar.exceptions.ImproperlyConfiguredException` if no listener is
+        registered for the emitted event ID. Such an event is now ignored, so the code
+        emitting an event does not need to know whether anything listens to it.
+        As a consequence, a misspelled event ID is no longer reported.
 
     .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
         :type: bugfix
@@ -171,6 +235,29 @@
         .. seealso::
             :ref:`usage/cli:Loading environment variables from a file`
 
+    .. change:: Fix ``MutableScopeHeaders.__setitem__`` with more than two duplicate headers
+        :type: bugfix
+        :pr: 5312
+        :issue: 5147
+
+        Fix a bug where setting a header that was present more than twice raised an
+        :exc:`IndexError`, or removed an unrelated header and left a stale duplicate
+        in place.
+    .. change:: Accept any sequence for the ``CORSConfig`` collections and treat a string as one value
+        :type: bugfix
+        :pr: 5315
+        :issue: 4143
+
+        Annotate ``allow_origins``, ``allow_methods``, ``allow_headers`` and
+        ``expose_headers`` of :class:`~litestar.config.cors.CORSConfig` as
+        :class:`~collections.abc.Sequence` instead of :class:`list`. Since ``list`` is
+        invariant, a ``list[Method]`` passed as ``allow_methods`` was rejected by type
+        checkers.
+
+        A single string is now treated as one value, so ``allow_methods="*"`` is
+        equivalent to ``allow_methods=["*"]``. Previously, a string was iterated
+        character by character, and an ``allow_origins`` string containing a ``*``
+        allowed every origin.
     .. change:: Fix the type of ``headers`` on ``ASGIStreamingResponse``
         :type: bugfix
         :pr: 5314
