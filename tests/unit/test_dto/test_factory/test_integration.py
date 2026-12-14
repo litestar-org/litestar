@@ -138,8 +138,7 @@ _SERIALIZATION_NAME_MODELS = {
 from dataclasses import dataclass, field
 from typing import Annotated
 
-from litestar.dto import DTOField
-from litestar.dto.field import DTO_FIELD_META_KEY
+from litestar.dto import DTOField, dto_field
 
 @dataclass
 class Inner:
@@ -150,7 +149,7 @@ class Outer:
     id: str
     first_name: Annotated[str, DTOField(serialization_name="firstName")]
     inner: Inner
-    last_name: str = field(metadata={DTO_FIELD_META_KEY: DTOField(serialization_name="surname")})
+    last_name: str = field(metadata=dto_field(serialization_name="surname"))
 """,
     MsgspecDTO: """
 from typing import Annotated
@@ -213,8 +212,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from advanced_alchemy.extensions.litestar import SQLAlchemyDTO
 from litestar import Litestar, post
-from litestar.dto import DTOConfig, DTOField
-from litestar.dto.field import DTO_FIELD_META_KEY
+from litestar.dto import DTOConfig, dto_field
 from litestar.params import JSONBody
 
 class Base(DeclarativeBase): ...
@@ -222,8 +220,8 @@ class Base(DeclarativeBase): ...
 class User(Base):
     __tablename__ = "user"
     id: Mapped[int] = mapped_column(primary_key=True)
-    first_name: Mapped[str] = mapped_column(info={DTO_FIELD_META_KEY: DTOField(serialization_name="firstName")})
-    last_name: Mapped[str] = mapped_column(info={DTO_FIELD_META_KEY: DTOField(serialization_name="surname")})
+    first_name: Mapped[str] = mapped_column(info=dto_field(serialization_name="firstName"))
+    last_name: Mapped[str] = mapped_column(info=dto_field(serialization_name="surname"))
 
 config = DTOConfig(rename_fields={"last_name": "family_name"}, rename_strategy="upper")
 

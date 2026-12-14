@@ -53,11 +53,19 @@ class DTOField:
     """
 
 
-def dto_field(mark: Literal["read-only", "write-only", "private"] | Mark) -> dict[str, DTOField]:
+def dto_field(
+    mark: Literal["read-only", "write-only", "private"] | Mark | None = None,
+    *,
+    serialization_name: str | None = None,
+) -> dict[str, DTOField]:
     """Create a field metadata mapping.
 
     Args:
         mark: A DTO mark for the field, e.g., "read-only".
+        serialization_name: Name of the field in the transferred data and in the OpenAPI schema, see
+            :attr:`DTOField.serialization_name`.
+
+            .. versionadded:: 3.0
 
     Returns:
         A dict for setting as field metadata, such as the dataclass "metadata" field key, or the SQLAlchemy "info"
@@ -65,7 +73,12 @@ def dto_field(mark: Literal["read-only", "write-only", "private"] | Mark) -> dic
 
         Marking a field automates its inclusion/exclusion from DTO field definitions, depending on the DTO's purpose.
     """
-    return {DTO_FIELD_META_KEY: DTOField(mark=Mark(mark))}
+    return {
+        DTO_FIELD_META_KEY: DTOField(
+            mark=Mark(mark) if mark is not None else None,
+            serialization_name=serialization_name,
+        )
+    }
 
 
 def extract_dto_field(field_definition: FieldDefinition, field_info_mapping: Mapping[str, Any]) -> DTOField:
