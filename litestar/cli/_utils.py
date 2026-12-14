@@ -30,6 +30,7 @@ from importlib.metadata import entry_points
 from typing import get_type_hints
 
 from click import ClickException, Context, pass_context
+from click.core import ParameterSource
 from rich import get_console
 from rich.table import Table
 from typing_extensions import ParamSpec
@@ -245,6 +246,8 @@ class LitestarExtensionGroup(LitestarGroup):
             self.add_command(command, entry_point.name)
 
     def _export_run_flags(self, ctx: Context, args: Sequence[str]) -> None:
+        if not ctx.args:
+            return
         command_index = len(args) - len(ctx.args) - 1
         run_command = self.commands.get("run")
         if run_command is None or command_index < 0 or args[command_index] != "run":
@@ -258,10 +261,10 @@ class LitestarExtensionGroup(LitestarGroup):
             ignore_unknown_options=True,
             allow_extra_args=True,
         )
-        if run_ctx.params.get("debug"):
-            os.environ["LITESTAR_DEBUG"] = "1"
-        if run_ctx.params.get("pdb"):
-            os.environ["LITESTAR_PDB"] = "1"
+        if run_ctx.params.get("debug") and run_ctx.get_parameter_source("debug") is ParameterSource.COMMANDLINE:
+            os.environ["LITESTAR_FORCE_DEBUG"] = "1"
+        if run_ctx.params.get("pdb") and run_ctx.get_parameter_source("pdb") is ParameterSource.COMMANDLINE:
+            os.environ["LITESTAR_FORCE_PDB"] = "1"
 
     def _prepare(self, ctx: Context, args: Sequence[str] = ()) -> None:
         if self._prepare_done:

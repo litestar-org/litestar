@@ -78,11 +78,10 @@
         ``AttributeError: property 'debug' of 'Litestar' object has no setter``.
 
         ``--debug`` and ``--pdb`` are now applied before the application is loaded,
-        so that it is created in debug mode, instead of being set on the application
-        afterwards.
-        An application created with an explicit ``debug=False`` or
-        ``pdb_on_exception=False`` is no longer overridden by these options; a
-        warning is printed instead.
+        through the new ``LITESTAR_FORCE_DEBUG`` and ``LITESTAR_FORCE_PDB`` environment
+        variables, instead of being set on the application afterwards. These variables
+        take precedence over the ``debug`` and ``pdb_on_exception`` arguments of
+        :class:`~litestar.app.Litestar`.
 
     .. change:: Fix ``RedisStore.get`` and ``ValkeyStore.get`` with a ``renew_for`` of a day or longer
         :type: bugfix

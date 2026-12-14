@@ -16,6 +16,7 @@ try:
     import rich_click as click
 except ImportError:
     import click  # type: ignore[no-redef]
+from click.core import ParameterSource
 from rich.tree import Tree
 
 from litestar.app import DEFAULT_OPENAPI_CONFIG
@@ -334,16 +335,11 @@ def run_command(
     env: LitestarEnv = ctx.obj
     app = env.app
 
-    if debug and not app.debug:
-        console.print(
-            "[yellow]'--debug' has no effect: the application was created with debug mode disabled. "
-            "Remove 'debug=False' from the application, or set LITESTAR_DEBUG before it is created[/]"
-        )
-    if pdb and not app.pdb_on_exception:
-        console.print(
-            "[yellow]'--pdb' has no effect: the application was created with 'pdb_on_exception' disabled. "
-            "Remove 'pdb_on_exception=False' from the application, or set LITESTAR_PDB before it is created[/]"
-        )
+    for option, param, enabled in (("--debug", "debug", app.debug), ("--pdb", "pdb", app.pdb_on_exception)):
+        if not enabled and ctx.get_parameter_source(param) is ParameterSource.COMMANDLINE:
+            console.print(
+                f"[yellow]'{option}' has no effect: the application was created before it could be applied[/]"
+            )
 
     reload = reload or bool(reload_dir) or bool(reload_include) or bool(reload_exclude)
     workers = wc
