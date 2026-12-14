@@ -547,6 +547,16 @@ data-aria-dark="Switch to auto color mode">
 <strong>Released: </strong>2364-01-27<section id="3.0.0-feature">
 <h3>Features<a class="headerlink" href="#3.0.0-feature" title="Link to this heading">¶</a></h3>
 <dl>
+<dt>Add a <code class="docutils literal notranslate"><span class="pre">--format</span></code> option to the <code class="docutils literal notranslate"><span class="pre">litestar</span> <span class="pre">routes</span></code> command<a class="headerlink reference internal" href="#3.0.0-add a" id="3.0.0-add a">#</a></dt><dd><div class="changelog-change docutils container">
+<p>The <code class="docutils literal notranslate"><span class="pre">litestar</span> <span class="pre">routes</span></code> CLI command accepts a new <code class="docutils literal notranslate"><span class="pre">--format</span></code> option. With
+<code class="docutils literal notranslate"><span class="pre">--format</span> <span class="pre">json</span></code> the routes are printed as a JSON array with one object per
+route path and handler, containing the keys <code class="docutils literal notranslate"><span class="pre">path</span></code>, <code class="docutils literal notranslate"><span class="pre">methods</span></code>, <code class="docutils literal notranslate"><span class="pre">handler</span></code>
+(the name of the handler function), <code class="docutils literal notranslate"><span class="pre">name</span></code> (the name given to the handler, or
+<code class="docutils literal notranslate"><span class="pre">null</span></code>) and <code class="docutils literal notranslate"><span class="pre">type</span></code> (<code class="docutils literal notranslate"><span class="pre">http</span></code>, <code class="docutils literal notranslate"><span class="pre">websocket</span></code> or <code class="docutils literal notranslate"><span class="pre">asgi</span></code>), which can be
+consumed by other tools. The default, <code class="docutils literal notranslate"><span class="pre">--format</span> <span class="pre">tree</span></code>, is the existing output.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/4417">https://github.com/litestar-org/litestar/issues/4417</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5348">https://github.com/litestar-org/litestar/pull/5348</a></span></p>
+</div>
+</dd>
 <dt>Allow weak references to <code class="docutils literal notranslate"><span class="pre">Litestar</span></code> instances<a class="headerlink reference internal" href="#3.0.0-allow weak references to" id="3.0.0-allow weak references to">#</a></dt><dd><div class="changelog-change docutils container">
 <p><a class="reference internal" href="../reference/app.html#litestar.app.Litestar" title="litestar.app.Litestar"><code class="xref py py-class docutils literal notranslate"><span class="pre">Litestar</span></code></a> no longer defines <code class="docutils literal notranslate"><span class="pre">__slots__</span></code>, so its instances
 can be weakly referenced, for example as keys of a
