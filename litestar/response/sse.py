@@ -12,7 +12,7 @@ import anyio
 from litestar.concurrency import sync_to_thread
 from litestar.enums import MediaType
 from litestar.exceptions import ImproperlyConfiguredException
-from litestar.response.streaming import ASGIStreamingResponse, Stream
+from litestar.response.streaming import ASGIStreamingResponse, Stream, _close_iterators
 from litestar.utils import AsyncIteratorWrapper
 from litestar.utils.helpers import get_enum_string_value
 
@@ -30,7 +30,14 @@ DEFAULT_SEPARATOR = "\r\n"
 
 
 class _ServerSentEventIterator(AsyncIteratorWrapper[bytes]):
-    __slots__ = ("comment_message", "content_async_iterator", "event_id", "event_type", "retry_duration")
+    __slots__ = (
+        "_content_iterator",
+        "comment_message",
+        "content_async_iterator",
+        "event_id",
+        "event_type",
+        "retry_duration",
+    )
 
     content_async_iterator: AsyncIterable[SSEData]
 
@@ -42,6 +49,7 @@ class _ServerSentEventIterator(AsyncIteratorWrapper[bytes]):
         retry_duration: int | None = None,
         comment_message: str | None = None,
     ) -> None:
+        self._content_iterator: AsyncIterator[SSEData] | None = None
         self.comment_message = comment_message
         self.event_id = event_id
         self.event_type = event_type
@@ -96,22 +104,15 @@ class _ServerSentEventIterator(AsyncIteratorWrapper[bytes]):
             try:
                 yield await sync_to_thread(self._call_next)
             except ValueError:
-                content_iterator = aiter(self.content_async_iterator)
-                try:
-                    async for value in content_iterator:
-                        yield self.ensure_bytes(value, DEFAULT_SEPARATOR)
-                finally:
-                    if aclose := getattr(content_iterator, "aclose", None):
-                        await aclose()
+                self._content_iterator = aiter(self.content_async_iterator)
+                async for value in self._content_iterator:
+                    yield self.ensure_bytes(value, DEFAULT_SEPARATOR)
                 break
 
     async def aclose(self) -> None:
         """Close the wrapped content, if it can be closed."""
-        try:
-            await self.generator.aclose()
-        finally:
-            if aclose := getattr(self.content_async_iterator, "aclose", None):
-                await aclose()
+        await self.generator.aclose()
+        await _close_iterators(self._content_iterator, self.content_async_iterator)
 
 
 @dataclass
@@ -184,17 +185,17 @@ class ASGIStreamingSSEResponse(ASGIStreamingResponse):
 
         If sending a ping fails, the stream is cancelled and the error of the ping is raised.
         """
+        iterator = aiter(self.iterator)
         stop_event = anyio.Event()
         stream_task = asyncio.current_task()
         ping_task = asyncio.create_task(self._ping(send, stop_event))
 
         def cancel_stream_if_ping_failed(task: asyncio.Task[None]) -> None:
-            if stream_task and not task.cancelled() and task.exception():
+            if stream_task and not stop_event.is_set() and not task.cancelled() and task.exception():
                 stream_task.cancel()
 
         ping_task.add_done_callback(cancel_stream_if_ping_failed)
 
-        iterator = aiter(self.iterator)
         try:
             async for chunk in iterator:
                 if self._disconnected:
@@ -209,7 +210,7 @@ class ASGIStreamingSSEResponse(ASGIStreamingResponse):
             stop_event.set()
             ping_task.cancel()
             await asyncio.gather(ping_task, return_exceptions=True)
-            await self._close_iterator(iterator)
+            await _close_iterators(iterator, self.iterator)
 
         if not ping_task.cancelled() and (ping_error := ping_task.exception()):
             raise ping_error

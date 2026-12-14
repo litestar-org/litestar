@@ -23,6 +23,25 @@ __all__ = (
 )
 
 
+async def _close_iterators(*iterators: object) -> None:
+    """Close each distinct iterator that has an ``aclose()`` method, even if closing a previous one raised.
+
+    Args:
+        *iterators: The iterators to close.
+
+    Returns:
+        None
+    """
+    if not iterators:
+        return
+    first, *rest = iterators
+    try:
+        if aclose := getattr(first, "aclose", None):
+            await aclose()
+    finally:
+        await _close_iterators(*(iterator for iterator in rest if iterator is not first))
+
+
 class ASGIStreamingResponse(ASGIResponse):
     """A streaming response."""
 
@@ -86,12 +105,6 @@ class ASGIStreamingResponse(ASGIResponse):
             if message["type"] == "http.disconnect":
                 break
 
-    @staticmethod
-    async def _close_iterator(iterator: AsyncIterator[Any]) -> None:
-        """Close the iterator, if it can be closed, so that its cleanup runs before the response is finished."""
-        if aclose := getattr(iterator, "aclose", None):
-            await aclose()
-
     async def _stream(self, send: Send) -> None:
         """Send the chunks from the iterator as a stream of ASGI 'http.response.body' events.
 
@@ -113,7 +126,7 @@ class ASGIStreamingResponse(ASGIResponse):
                 }
                 await send(stream_event)
         finally:
-            await self._close_iterator(iterator)
+            await _close_iterators(iterator, self.iterator)
         if not self._disconnected:
             terminus_event: HTTPResponseBodyEvent = {"type": "http.response.body", "body": b"", "more_body": False}
             await send(terminus_event)
@@ -139,7 +152,8 @@ class ASGIStreamingResponse(ASGIResponse):
         finally:
             self._disconnected = not stream_task.done()
             disconnect_task.cancel()
-            stream_task.cancel()
+            if not stream_task.cancelling():
+                stream_task.cancel()
             await asyncio.gather(stream_task, disconnect_task, return_exceptions=True)
         for task in (disconnect_task, stream_task):
             if not task.cancelled():
