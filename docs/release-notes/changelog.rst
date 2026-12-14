@@ -23,9 +23,19 @@
         A subclass of a generic :class:`~litestar.controller.Controller`, such as
         ``class UserController(BaseController[User])``, now resolves the type variables
         in the annotations of the inherited route handlers to the types the base class
-        is parametrised with. Previously they were treated as :data:`~typing.Any` unless
-        they were mapped by hand in the controller's ``signature_namespace``, which
-        still takes precedence.
+        is parametrised with. Previously they were resolved to their bound, or to
+        :data:`~typing.Any`, unless they were mapped by hand in the controller's
+        ``signature_namespace``, which still takes precedence.
+
+        The resolved types are exposed as
+        :attr:`Controller.resolved_type_vars <litestar.controller.Controller.resolved_type_vars>`,
+        so a route handler declared on the generic base can access the type it is bound
+        to at runtime.
+
+        On Python 3.11, a controller with a generic base listed before
+        :class:`~litestar.controller.Controller`, such as
+        ``class BaseController(Generic[T], Controller)``, can now be registered; it
+        raised an :exc:`AttributeError`.
 
     .. change:: Fix ``AppConfig.request_max_body_size`` having no default
         :type: bugfix

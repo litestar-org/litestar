@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from collections import abc, defaultdict, deque
 from typing import (
     AbstractSet,
@@ -14,6 +15,7 @@ from typing import (
     DefaultDict,
     Deque,
     Dict,
+    ForwardRef,
     FrozenSet,
     Generator,
     ItemsView,
@@ -21,6 +23,7 @@ from typing import (
     Iterator,
     KeysView,
     List,
+    Literal,
     Mapping,
     MappingView,
     MutableMapping,
@@ -46,8 +49,16 @@ from typing_extensions import (
     get_origin,
     get_type_hints,
 )
+from typing_extensions import TypeAliasType as TeTypeAliasType
 
 from litestar.types.builtin_types import NoneType, UnionTypes
+
+if sys.version_info >= (3, 12):
+    from typing import TypeAliasType
+
+    TypeAliasTypes: tuple[type, ...] = (TypeAliasType, TeTypeAliasType)
+else:
+    TypeAliasTypes: tuple[type, ...] = (TeTypeAliasType,)
 
 __all__ = (
     "get_instantiable_origin",
@@ -308,3 +319,63 @@ def _substitute_typevars(obj: Any, typevar_map: Mapping[Any, Any]) -> Any:
         if obj.__constraints__:
             return Union[obj.__constraints__]
     return obj
+
+
+def _is_unresolvable(arg: Any) -> bool:
+    if isinstance(arg, (str, ForwardRef)):
+        return True
+    origin = get_origin(arg)
+    if isinstance(origin, TypeAliasTypes):
+        return True
+    if origin is Literal:
+        return False
+    if origin is Annotated:
+        return _is_unresolvable(get_args(arg)[0])
+    return any(_is_unresolvable(inner) for inner in get_args(arg))
+
+
+def get_type_var_map(cls: type) -> dict[TypeVar, Any]:
+    """Map the type variables of the generic bases of ``cls`` to the types they are bound to.
+
+    Unlike :func:`get_type_hints_with_generics_resolved`, the whole class hierarchy is followed and a type variable is
+    never replaced by its bound or constraints. A type variable that is left unbound, bound to different types within
+    the hierarchy, or bound to a type containing a forward reference, another type variable or a subscripted type alias
+    is not included.
+
+    Args:
+        cls: A class.
+
+    Returns:
+        A mapping of type variables to types.
+    """
+    type_var_map: dict[TypeVar, Any] = {}
+    ambiguous: set[Any] = {
+        parameter
+        for base in cls.__dict__.get("__orig_bases__", ())
+        for parameter in getattr(base, "__parameters__", ())
+    }
+
+    def collect(cls: type, bindings: dict[Any, Any]) -> None:
+        for base in cls.__dict__.get("__orig_bases__", cls.__bases__):
+            origin = get_origin(base) or base
+            parameters = getattr(origin, "__parameters__", ())
+            args = get_args(base)
+            base_bindings: dict[Any, Any] = {}
+            if len(parameters) == len(args) and all(isinstance(parameter, TypeVar) for parameter in parameters):
+                for parameter, arg in zip(parameters, args, strict=True):
+                    if isinstance(arg, TypeVar):
+                        arg = bindings.get(arg, arg)
+                    elif get_origin(arg) is not None and (arg_parameters := getattr(arg, "__parameters__", ())):
+                        arg = arg[tuple(bindings.get(p, p) for p in arg_parameters)]
+                    if not (
+                        isinstance(arg, TypeVar) or _is_unresolvable(arg) or bool(getattr(arg, "__parameters__", ()))
+                    ):
+                        base_bindings[parameter] = arg
+            ambiguous.update(parameter for parameter in parameters if parameter not in base_bindings)
+            for type_var, arg in base_bindings.items():
+                if type_var_map.setdefault(type_var, arg) != arg:
+                    ambiguous.add(type_var)
+            collect(origin, base_bindings)
+
+    collect(cls, {})
+    return {type_var: arg for type_var, arg in type_var_map.items() if type_var not in ambiguous}

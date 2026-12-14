@@ -1,3 +1,4 @@
+import sys
 from dataclasses import dataclass
 from typing import Annotated, Any, Generic, Literal, TypeVar, cast
 
@@ -161,6 +162,10 @@ class _ListController(_GenericController[list[U]], Generic[U]):
     pass
 
 
+class _Mixin(Generic[T]):
+    pass
+
+
 class _PairController(Controller, Generic[T, U]):
     @post()
     async def create(self, data: JSONBody[T]) -> U:
@@ -310,6 +315,128 @@ def test_non_generic_controller_signature_namespace_is_unchanged() -> None:
         signature_types = [_Item]
 
     assert MyController().signature_namespace == {"_Item": _Item}
+    assert MyController.resolved_type_vars == {}
+
+
+def test_generic_controller_exposes_resolved_type_vars() -> None:
+    class ItemController(_GenericController[_Item]):
+        path = "/item"
+
+        @get()
+        async def kind(self) -> str:
+            model: type = self.resolved_type_vars[T]
+            return model.__name__
+
+    class PairController(_PairController[_Item, _Other]):
+        pass
+
+    assert ItemController.resolved_type_vars == {T: _Item}
+    assert PairController.resolved_type_vars == {T: _Item, U: _Other}
+    assert _GenericController.resolved_type_vars == {}
+    with pytest.raises(TypeError):
+        ItemController.resolved_type_vars[T] = _Other  # type: ignore[index]
+
+    with create_test_client([ItemController]) as client:
+        assert client.get("/item").text == "_Item"
+
+
+def test_generic_controller_type_var_renamed_by_intermediate_base() -> None:
+    V = TypeVar("V")
+
+    class RenamedController(_GenericController[V], Generic[V]):
+        pass
+
+    class ItemController(RenamedController[_Item]):
+        path = "/item"
+
+    assert ItemController.resolved_type_vars == {T: _Item, V: _Item}
+
+    with create_test_client([ItemController]) as client:
+        assert client.post("/item", json={"name": "a"}).json() == {"name": "a"}
+        assert client.post("/item", json={"count": 1}).status_code == HTTP_400_BAD_REQUEST
+
+
+def test_generic_controller_unresolved_type_vars_are_absent() -> None:
+    class UnboundController(_GenericController[T]):
+        pass
+
+    class MixedController(_GenericController[_Item], _Mixin[_Other]):
+        pass
+
+    class ForwardRefController(_GenericController["_Item"]):
+        pass
+
+    assert UnboundController.resolved_type_vars == {}
+    assert MixedController.resolved_type_vars == {}
+    assert ForwardRefController.resolved_type_vars == {}
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="PEP 695 syntax not available before 3.12")
+def test_generic_controller_pep_695_syntax() -> None:
+    namespace: dict[str, Any] = {
+        "__name__": __name__,
+        "Controller": Controller,
+        "post": post,
+        "JSONBody": JSONBody,
+        "_Item": _Item,
+    }
+    exec(
+        "class CreateController[X](Controller):\n"
+        "    @post()\n"
+        "    async def create(self, data: JSONBody[X]) -> X:\n"
+        "        return data\n"
+        "class ItemController(CreateController[_Item]):\n"
+        "    path = '/item'\n",
+        namespace,
+    )
+    item_controller = namespace["ItemController"]
+    (type_var,) = namespace["CreateController"].__type_params__
+    assert item_controller.resolved_type_vars == {type_var: _Item}
+
+    with create_test_client([item_controller]) as client:
+        assert client.post("/item", json={"name": "a"}).json() == {"name": "a"}
+        assert client.post("/item", json={"count": 1}).status_code == HTTP_400_BAD_REQUEST
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="PEP 695 syntax not available before 3.12")
+def test_generic_controller_subscripted_type_alias_is_not_inferred() -> None:
+    namespace: dict[str, Any] = {"__name__": __name__, "_GenericController": _GenericController, "_Item": _Item}
+    exec(
+        "type Items[V] = list[V]\nclass ItemsController(_GenericController[Items[_Item]]):\n    path = '/items'\n",
+        namespace,
+    )
+    items_controller = namespace["ItemsController"]
+    assert items_controller.resolved_type_vars == {}
+
+    with create_test_client([items_controller]) as client:
+        assert client.post("/items", json=[{"count": 1}]).status_code == HTTP_201_CREATED
+
+
+class _MixinFirstController(_Mixin[T], Controller):
+    @post()
+    async def create(self, data: JSONBody[T]) -> T:
+        return data
+
+
+class _GenericFirstController(Generic[T], Controller):
+    @post()
+    async def create(self, data: JSONBody[T]) -> T:
+        return data
+
+
+def test_generic_controller_generic_base_before_controller() -> None:
+    class MixinFirstController(_MixinFirstController[_Item]):
+        path = "/mixin-first"
+
+    class GenericFirstController(_GenericFirstController[_Item]):
+        path = "/generic-first"
+
+    assert MixinFirstController.resolved_type_vars == {T: _Item}
+    assert GenericFirstController.resolved_type_vars == {T: _Item}
+
+    with create_test_client([MixinFirstController, GenericFirstController]) as client:
+        assert client.post("/mixin-first", json={"count": 1}).status_code == HTTP_400_BAD_REQUEST
+        assert client.post("/generic-first", json={"count": 1}).status_code == HTTP_400_BAD_REQUEST
 
 
 def test_controller_route_handlers_keep_definition_order() -> None:

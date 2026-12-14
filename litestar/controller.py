@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import types
 from collections import defaultdict
-from typing import TYPE_CHECKING, Annotated, Any, ForwardRef, Literal, TypeVar, cast, get_args, get_origin
+from typing import TYPE_CHECKING, Any, ClassVar, TypeVar, cast
 
 from litestar._layers.utils import narrow_response_cookies, narrow_response_headers
 from litestar.exceptions import ImproperlyConfiguredException
@@ -12,6 +12,7 @@ from litestar.handlers.websocket_handlers import WebsocketRouteHandler
 from litestar.types.empty import Empty
 from litestar.utils import normalize_path
 from litestar.utils.signature import add_types_to_signature_namespace
+from litestar.utils.typing import get_type_var_map
 
 __all__ = ("Controller",)
 
@@ -39,47 +40,6 @@ if TYPE_CHECKING:
     )
     from litestar.types.composite_types import ResponseHeaders, TypeDecodersSequence
     from litestar.types.empty import EmptyType
-
-
-def _has_forward_ref(arg: Any) -> bool:
-    if isinstance(arg, (str, ForwardRef)):
-        return True
-    origin = get_origin(arg)
-    if origin is Literal:
-        return False
-    if origin is Annotated:
-        return _has_forward_ref(get_args(arg)[0])
-    return any(_has_forward_ref(inner) for inner in get_args(arg))
-
-
-def _get_type_var_map(controller: type) -> dict[Any, Any]:
-    type_var_map: dict[Any, Any] = {}
-    ambiguous: set[Any] = set(getattr(controller, "__parameters__", ()))
-
-    def collect(cls: type, bindings: dict[Any, Any]) -> None:
-        for base in cls.__dict__.get("__orig_bases__", cls.__bases__):
-            origin = get_origin(base) or base
-            parameters = getattr(origin, "__parameters__", ())
-            args = get_args(base)
-            base_bindings: dict[Any, Any] = {}
-            if len(parameters) == len(args) and all(isinstance(parameter, TypeVar) for parameter in parameters):
-                for parameter, arg in zip(parameters, args, strict=True):
-                    if isinstance(arg, TypeVar):
-                        arg = bindings.get(arg, arg)
-                    elif get_origin(arg) is not None and (arg_parameters := getattr(arg, "__parameters__", ())):
-                        arg = arg[tuple(bindings.get(p, p) for p in arg_parameters)]
-                    if not (
-                        isinstance(arg, TypeVar) or _has_forward_ref(arg) or bool(getattr(arg, "__parameters__", ()))
-                    ):
-                        base_bindings[parameter] = arg
-            ambiguous.update(parameter for parameter in parameters if parameter not in base_bindings)
-            for type_var, arg in base_bindings.items():
-                if type_var_map.setdefault(type_var, arg) != arg:
-                    ambiguous.add(type_var)
-            collect(origin, base_bindings)
-
-    collect(controller, {})
-    return {type_var: arg for type_var, arg in type_var_map.items() if type_var not in ambiguous}
 
 
 class Controller:
@@ -195,6 +155,12 @@ class Controller:
     """A sequence of string tags that will be appended to the schema of all route handlers under the controller."""
     security: Sequence[SecurityRequirement] | None
     """A sequence of dictionaries that to the schema of all route handlers under the controller."""
+    resolved_type_vars: ClassVar[Mapping[TypeVar, Any]] = types.MappingProxyType({})
+    """A read-only mapping of the type variables of a generic controller's bases to the types they are bound to.
+
+    For ``class UserController(BaseController[User])``, where ``BaseController`` is generic in ``T``, this is
+    ``{T: User}``. Set when the class is created; do not assign it.
+    """
     signature_namespace: dict[str, Any]
     """A mapping of names to types for use in forward reference resolution during signature modelling."""
     signature_types: Sequence[Any]
@@ -210,6 +176,10 @@ class Controller:
     """A custom subclass of :class:`WebSocket <.connection.WebSocket>` to be used as the default websocket for all route
     handlers under the controller.
     """
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        cls.resolved_type_vars = types.MappingProxyType(get_type_var_map(cls))
 
     def __init__(self) -> None:
         """Initialize a controller.
@@ -235,13 +205,13 @@ class Controller:
             self.request_max_body_size = Empty
 
         self.signature_namespace = {
-            **_get_type_var_map(type(self)),
+            **cast("Mapping[str, Any]", self.resolved_type_vars),
             **add_types_to_signature_namespace(
                 getattr(self, "signature_types", []), getattr(self, "signature_namespace", {})
             ),
         }
 
-        for key in self.__slots__:
+        for key in Controller.__slots__:
             if not hasattr(self, key):
                 setattr(self, key, None)
 

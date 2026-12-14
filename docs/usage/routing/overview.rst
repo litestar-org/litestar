@@ -186,7 +186,7 @@ defined for the route handlers declared on it. Thus, in the above example, ``cre
 Generic controllers
 ^^^^^^^^^^^^^^^^^^^
 
-A controller can be generic, which allows to declare route handlers once on a base class and reuse them for
+A controller can be generic, which lets you declare route handlers once on a base class and reuse them for
 different types. The type variables used in the annotations of the route handlers are replaced with the types the
 base class is parametrised with, for validation as well as for the OpenAPI schema:
 
@@ -228,11 +228,35 @@ base class is parametrised with, for validation as well as for the OpenAPI schem
 
     app = Litestar([UserController, OrderController])
 
-A type variable that is not bound to a type by any class in the hierarchy is not resolved, and neither is one that
-the hierarchy binds to different types, for example when a class reuses the type variable of its base with another
-meaning. To set or override the type for a type variable explicitly, map the type variable to the type in the
-controller's ``signature_namespace``, for example ``signature_namespace = {T: User}``. An inferred type takes
-precedence over an entry for the type variable in the ``signature_namespace`` of a router or the application.
+The resolved types are available at runtime in
+:attr:`~.controller.Controller.resolved_type_vars`, a mapping of each type variable to its type, for example to query
+the model a controller is parametrised with:
+
+.. code-block:: python
+
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from litestar import get
+
+
+    class ReadController(Controller, Generic[T]):
+        @get()
+        async def list_items(self, session: AsyncSession) -> list[T]:
+            model = self.resolved_type_vars[T]
+            return list(await session.scalars(select(model)))
+
+A type variable is not resolved, and is absent from ``resolved_type_vars``, if no class in the hierarchy binds it to a
+type, if it is bound with a forward reference such as ``CreateController["User"]``, or if the hierarchy binds it to
+different types. The latter happens when a class reuses the type variable of its base with another meaning, or when a
+controller inherits from two generic bases that share a type variable, such as ``CreateController[User]`` and
+``AuditMixin[Order]`` both declared with ``T``.
+
+To set or override the type for a type variable explicitly, map the type variable to the type in the controller's
+``signature_namespace``, for example ``signature_namespace = {T: User}``. An inferred type takes precedence over an
+entry for the type variable in the ``signature_namespace`` of a router or the application; registering such a
+controller emits a warning about the conflicting entries. ``resolved_type_vars`` only holds the inferred types and does
+not reflect entries of ``signature_namespace``.
 
 .. note:: Only the annotations of the route handlers are resolved this way. Values set on the controller, such as
     ``dto`` and ``return_dto``, are not: ``return_dto = DataclassDTO[T]`` is not supported on a generic controller.
