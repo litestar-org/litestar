@@ -3,6 +3,95 @@
 Litestar 2 Changelog
 ====================
 
+.. changelog:: 2.26.0
+    :date: 2026-12-14
+
+    .. change:: Load Redoc 2 on the Redoc page by default
+        :type: bugfix
+        :pr: 5311
+        :issue: 5309
+
+        The Redoc page was blank because the default Redoc version, ``"latest"``, now
+        resolves to Redoc 3, which the page cannot load. The default of
+        :class:`~litestar.openapi.plugins.RedocRenderPlugin` and
+        ``OpenAPIController.redoc_version``
+        is now ``"v2.x"``. Redoc 3 and newer are not supported.
+
+    .. change:: Clean up generator dependencies when a later dependency fails
+        :type: bugfix
+        :pr: 5220
+
+        Generator dependencies were only closed on garbage collection when a dependency
+        resolved after them raised, or when a websocket handler's parameters failed
+        validation. The exception is now thrown into them, as for handler exceptions.
+
+    .. change:: Parse every ``cookie`` header of a request
+        :type: bugfix
+        :pr: 5188
+
+        Only the first ``cookie`` header was parsed, so cookies sent in separate headers,
+        as browsers do over HTTP/2 and HTTP/3, were missing from
+        :attr:`ASGIConnection.cookies <litestar.connection.ASGIConnection.cookies>`. All
+        ``cookie`` headers are now joined with ``"; "``, as :rfc:`9113` and :rfc:`9114`
+        specify. A cookie sent more than once keeps its last value.
+
+        The test client now also sends repeated headers separately instead of merging
+        them, and uses port ``443`` instead of ``433`` for ``https`` and ``wss``.
+
+    .. change:: Use the layer parameter's declaration in OpenAPI for marker-only parameters
+        :type: bugfix
+        :pr: 5196
+
+        A handler parameter declared with only a marker, e.g. ``token: FromHeader[float]``,
+        and named like a layer parameter, was resolved from the layer parameter but
+        documented from its own empty declaration. The OpenAPI schema now uses the layer
+        parameter's declaration, including its alias and constraints.
+
+    .. change:: Reject symlinks in every component of a served static file path
+        :type: bugfix
+        :pr: 5180
+
+        With ``resolve_symlinks=False``, a path containing a symlink below the configured
+        directory now returns ``404 - Not Found``. A configured directory that is itself
+        a symlink is still served.
+
+    .. change:: Declare ``socket`` in the original signature of a ``websocket_stream`` handler
+        :type: bugfix
+        :pr: 5161
+
+        A ``websocket_stream`` handler without a ``socket`` parameter had one added to its
+        parsed parameters but not to its original signature. It is now added to both.
+
+    .. change:: Deprecate ``MiddlewareProtocol``
+        :type: feature
+        :pr: 5304
+
+        Subclassing :class:`~litestar.middleware.base.MiddlewareProtocol` now raises a
+        :exc:`DeprecationWarning`. ``MiddlewareProtocol`` will be removed in Litestar
+        3.0; use :class:`~litestar.middleware.ASGIMiddleware` instead. Middleware classes
+        that take the next ASGI app in their constructor and implement ``__call__`` keep
+        working without subclassing it.
+
+    .. change:: Deprecate ``DTOConfig.experimental_codegen_backend``
+        :type: feature
+        :pr: 5276
+
+        Setting :attr:`DTOConfig.experimental_codegen_backend <litestar.dto.config.DTOConfig.experimental_codegen_backend>`
+        now raises a :exc:`DeprecationWarning`. The codegen backend is the only DTO
+        backend in Litestar 3.0, where the option is removed.
+
+    .. change:: Deprecate unmarked parameters named like a layer parameter
+        :type: feature
+        :pr: 5196
+
+        A handler parameter without a marker named like a layer parameter, e.g.
+        ``def handler(limit: int)`` with a ``limit`` query parameter declared on the
+        application, now raises a :exc:`DeprecationWarning` and will stop working in
+        Litestar 3.0. Use the marker of the layer parameter's type instead, e.g.
+        ``limit: FromQuery[int]``.
+
+
+
 .. changelog:: 2.25.0
     :date: 2026-10-18
 
