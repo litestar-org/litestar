@@ -29,7 +29,7 @@ except ImportError:
 from importlib.metadata import entry_points
 from typing import get_type_hints
 
-from click import ClickException, Context, pass_context
+from click import ClickException, Context, echo, pass_context
 from rich import get_console
 from rich.table import Table
 from typing_extensions import ParamSpec
@@ -596,7 +596,7 @@ def remove_routes_with_patterns(
             check_pattern = re.compile(pattern)
             valid_patterns.append(check_pattern)
         except re.error as e:
-            console.print(f"Error: {e}. Invalid regex pattern supplied: '{pattern}'. Omitting from querying results.")
+            echo(f"Error: {e}. Invalid regex pattern supplied: '{pattern}'. Omitting from querying results.", err=True)
 
     for route in routes:
         checked_pattern_route_matches = []
