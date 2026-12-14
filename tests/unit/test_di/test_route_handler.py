@@ -803,12 +803,15 @@ def test_fn_injection_target_of_partial_omits_bound_marked_parameter(
     )
 
 
-def test_unmarked_parameter_bound_by_partial_raises() -> None:
-    async def handler(x: int, page: FromQuery[int]) -> None: ...
+@pytest.mark.parametrize(
+    ("args", "kwargs"), [pytest.param((1,), {}, id="positional"), pytest.param((), {"x": 1}, id="keyword")]
+)
+def test_partial_bound_parameter_needs_no_declaration(args: tuple[Any, ...], kwargs: dict[str, Any]) -> None:
+    async def handler(x: int, page: FromQuery[int]) -> list[int]:
+        return [x, page]
 
-    with pytest.raises(ImproperlyConfiguredException) as exc_info:
-        Litestar([get("/")(partial(handler, x=1))], openapi_config=None)
-    assert exc_info.value.detail == "[paths='/', handler='handler'] Missing declaration for parameter 'x'"
+    with create_test_client([get("/")(partial(handler, *args, **kwargs))], openapi_config=None) as client:
+        assert client.get("/", params={"page": 2}).json() == [1, 2]
 
 
 def test_marked_var_positional_parameter_raises() -> None:

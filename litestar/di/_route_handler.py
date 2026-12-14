@@ -18,7 +18,7 @@ from litestar.di._helpers import _describe_provider, _format_key
 from litestar.di._provide import Provide
 from litestar.di.context import PreparedDIContext
 from litestar.di.exceptions import DIRegistrationError, MissingProviderError
-from litestar.di.provider import InjectionTarget, Provider, _CallableForm, _marked_dependency
+from litestar.di.provider import InjectionTarget, Provider, _bound_keywords_of_partial, _CallableForm
 from litestar.di.registry import DIRegistry
 from litestar.exceptions import ImproperlyConfiguredException, LitestarDeprecationWarning
 from litestar.params import QueryParams, RawBody, RequestCookies
@@ -78,7 +78,8 @@ class HandlerInjectionTargets:
             kind: What the callable is, used with its name in error messages, e.g. ``"hook"``
 
         Raises:
-            ImproperlyConfiguredException: If a parameter of ``fn`` declares no dependency.
+            ImproperlyConfiguredException: If a parameter of ``fn`` that no :func:`functools.partial` binds
+                declares no dependency.
             DIRegistrationError: If the signature of ``fn`` cannot be read.
         """
         error_prefix, target = self._create_target(fn, kind)
@@ -92,7 +93,8 @@ class HandlerInjectionTargets:
         :attr:`HandlerInjectionSetup.guard_request_parameters`.
 
         Raises:
-            ImproperlyConfiguredException: If a parameter of the callable declares no dependency.
+            ImproperlyConfiguredException: If a parameter of the callable that no :func:`functools.partial`
+                binds declares no dependency.
             DIRegistrationError: If the signature of the callable cannot be read.
         """
         with self._error_prefix.wrap_config_exception():
@@ -109,7 +111,8 @@ class HandlerInjectionTargets:
         registry holds their providers of every scope but ``"handler"``, with the ones they name in turn.
 
         Raises:
-            ImproperlyConfiguredException: If a parameter of the function declares no dependency.
+            ImproperlyConfiguredException: If a parameter of the function that no :func:`functools.partial`
+                binds declares no dependency.
             DIRegistrationError: If an injection target cannot be created from the function.
         """
         handler = self._handler
@@ -496,15 +499,16 @@ def _has_handler_scope(declaration: Provider | Provide | AnyCallable) -> bool:
 
 
 def _check_parameters_declared(target: InjectionTarget, signature: ParsedSignature) -> None:
-    """Raise if a parameter of ``signature``, the signature ``target`` was created with, declares no dependency.
+    """Raise if a parameter of ``signature``, the signature ``target`` was created with, neither declares a
+    dependency nor is bound by a :func:`functools.partial`.
 
     Raises:
-        ImproperlyConfiguredException: If a parameter declares no dependency.
+        ImproperlyConfiguredException: If such a parameter exists.
     """
     declared = {dependency.parameter_name for dependency in target.dependencies}
-    for name, field in signature.parameters.items():
-        # a parameter a partial binds is no dependency of the target, marked or not
-        if name not in declared and _marked_dependency(target.fn, name, field) is None:
+    bound_by_partial = _bound_keywords_of_partial(target.fn)
+    for name in signature.parameters:
+        if name not in declared and name not in bound_by_partial:
             raise ImproperlyConfiguredException(f"Missing declaration for parameter {name!r}")
 
 

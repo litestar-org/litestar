@@ -1,6 +1,7 @@
 # pyright: reportUnnecessaryTypeIgnoreComment=false
 import threading
 from collections.abc import AsyncGenerator
+from functools import partial
 from typing import Annotated, Any
 
 import pytest
@@ -391,6 +392,26 @@ def test_guard_parameter_without_declaration_raises(fn: Any) -> None:
     assert exc_info.value.detail == (
         f"[paths='/', handler='handler', guard='{fn.__name__}'] Missing declaration for parameter 'role'"
     )
+
+
+@pytest.mark.parametrize(
+    ("args", "kwargs"),
+    [pytest.param(("admin",), {}, id="positional"), pytest.param((), {"role": "admin"}, id="keyword")],
+)
+def test_guard_partial_bound_parameter_needs_no_declaration(args: tuple[Any, ...], kwargs: dict[str, Any]) -> None:
+    received: list[tuple[str, str]] = []
+
+    async def check(role: str, key: FromHeader[str]) -> None:
+        received.append((role, key))
+
+    @get("/", guards=[guard()(partial(check, *args, **kwargs))])
+    async def handler() -> str:
+        return "ok"
+
+    with TestClient(Litestar([handler], openapi_config=None)) as client:
+        assert client.get("/", headers={"key": "secret"}).text == "ok"
+
+    assert received == [("admin", "secret")]
 
 
 async def check_without_annotation(connection, handler) -> None:  # type: ignore[no-untyped-def]

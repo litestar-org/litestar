@@ -92,7 +92,7 @@ class BaseRouteHandler:
     """What injecting the handler's callables takes. Set on registration"""
 
     _instrumented_guards: tuple[AsyncGuard, ...]
-    """The handler's guards as they are called with the connection and the handler, in 
+    """The handler's guards as they are called with the connection and the handler, in
     the same order as 'BaseRouteHandler.guards'. Set on registration
     """
 
