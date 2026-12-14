@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import types
 from collections import defaultdict
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, ClassVar, TypeVar, cast
 
 from litestar._layers.utils import narrow_response_cookies, narrow_response_headers
 from litestar.exceptions import ImproperlyConfiguredException
@@ -12,6 +12,7 @@ from litestar.handlers.websocket_handlers import WebsocketRouteHandler
 from litestar.types.empty import Empty
 from litestar.utils import normalize_path
 from litestar.utils.signature import add_types_to_signature_namespace
+from litestar.utils.typing import get_type_var_map
 
 __all__ = ("Controller",)
 
@@ -154,6 +155,12 @@ class Controller:
     """A sequence of string tags that will be appended to the schema of all route handlers under the controller."""
     security: Sequence[SecurityRequirement] | None
     """A sequence of dictionaries that to the schema of all route handlers under the controller."""
+    resolved_type_vars: ClassVar[Mapping[TypeVar, Any]] = types.MappingProxyType({})
+    """A read-only mapping of the type variables of a generic controller's bases to the types they are bound to.
+
+    For ``class UserController(BaseController[User])``, where ``BaseController`` is generic in ``T``, this is
+    ``{T: User}``. Set when the class is created; do not assign it.
+    """
     signature_namespace: dict[str, Any]
     """A mapping of names to types for use in forward reference resolution during signature modelling."""
     signature_types: Sequence[Any]
@@ -169,6 +176,10 @@ class Controller:
     """A custom subclass of :class:`WebSocket <.connection.WebSocket>` to be used as the default websocket for all route
     handlers under the controller.
     """
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        cls.resolved_type_vars = types.MappingProxyType(get_type_var_map(cls))
 
     def __init__(self) -> None:
         """Initialize a controller.
@@ -193,11 +204,14 @@ class Controller:
         if not hasattr(self, "request_max_body_size"):
             self.request_max_body_size = Empty
 
-        self.signature_namespace = add_types_to_signature_namespace(
-            getattr(self, "signature_types", []), getattr(self, "signature_namespace", {})
-        )
+        self.signature_namespace = {
+            **cast("Mapping[str, Any]", self.resolved_type_vars),
+            **add_types_to_signature_namespace(
+                getattr(self, "signature_types", []), getattr(self, "signature_namespace", {})
+            ),
+        }
 
-        for key in self.__slots__:
+        for key in Controller.__slots__:
             if not hasattr(self, key):
                 setattr(self, key, None)
 
