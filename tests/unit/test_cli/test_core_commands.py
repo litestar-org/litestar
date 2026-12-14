@@ -910,6 +910,7 @@ def test_routes_command_format_tree_is_default(runner: CliRunner, create_app_fil
     assert tree_result.exception is None
     assert "/ws (WS)" in tree_result.output
     assert "root sync GET" in tree_result.output
+    assert tree_result.output.count("multi async GET, POST") == 1
     assert tree_result.output == default_result.output
 
 

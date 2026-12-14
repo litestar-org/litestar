@@ -20,6 +20,14 @@
         "Plain guards" (i.e. ones that aren't instances of
         :class:`~litestar.security.guards.ComposableGuard`) keep working unchanged.
 
+    .. change:: CLI: List a handler serving several HTTP methods once in ``HTTPRoute.route_handlers``
+        :type: bugfix
+        :pr: 5369
+
+        Fix a bug where ``route_handlers`` of :class:`~litestar.routes.HTTPRoute`
+        contained a route handler serving several HTTP methods once per method, which
+        also made ``litestar routes`` print such a handler several times.
+
     .. change:: Channels: Redis streams backend no longer replays earlier events to new subscriptions
         :type: bugfix
         :pr: 5282
