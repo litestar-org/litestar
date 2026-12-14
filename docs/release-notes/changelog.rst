@@ -6,6 +6,19 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Channels: Redis streams backend no longer replays earlier events to new subscriptions
+        :type: bugfix
+        :pr: 5282
+
+        :class:`~litestar.channels.backends.redis.RedisChannelsStreamBackend` read a
+        stream from its beginning the first time a channel was subscribed to, and again
+        every time the channels plugin started reading events, for example after a
+        restart of the application or of its subscriber worker, so subscribers received
+        the events still stored in the stream as new events. A subscription now starts
+        at the last event of the stream; earlier events are available through the
+        history only. A channel subscribed to again after being unsubscribed from also
+        no longer receives the events published in between.
+
     .. change:: OpenAPI: Fix fields with constraints not matching their type documented as array
         :type: bugfix
         :pr: 5367
