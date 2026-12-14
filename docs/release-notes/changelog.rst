@@ -6,6 +6,14 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: List a handler serving several HTTP methods once in ``HTTPRoute.route_handlers``
+        :type: bugfix
+        :pr: 5369
+
+        Fix a bug where ``route_handlers`` of :class:`~litestar.routes.HTTPRoute`
+        contained a route handler serving several HTTP methods once per method, which
+        also made ``litestar routes`` print such a handler several times.
+
     .. change:: OpenAPI: Fix fields with constraints not matching their type documented as array
         :type: bugfix
         :pr: 5367
