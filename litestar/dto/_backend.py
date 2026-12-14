@@ -163,7 +163,9 @@ class DTOBackend:
                 )
 
             if _should_mark_private(field_definition, self.dto_factory.config.underscore_fields_private):
-                field_definition.dto_field.mark = Mark.PRIVATE
+                field_definition = replace(
+                    field_definition, dto_field=replace(field_definition.dto_field, mark=Mark.PRIVATE)
+                )
 
             try:
                 transfer_type = self._create_transfer_type(

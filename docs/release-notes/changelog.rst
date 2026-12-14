@@ -172,6 +172,10 @@
         takes precedence over it, and it takes precedence over
         :attr:`DTOConfig.rename_strategy <litestar.dto.config.DTOConfig.rename_strategy>`.
 
+        :class:`~litestar.dto.field.DTOField` is now a frozen dataclass, so an ``Annotated``
+        type holding one is hashable, e.g. SQLAlchemy's
+        ``Mapped[Annotated[str, DTOField(...)]]``.
+
     .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
         :type: bugfix
         :pr: 5332

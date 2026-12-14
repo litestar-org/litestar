@@ -36,7 +36,7 @@ class Mark(StrEnum):
     """To mark a field that can neither be read or updated by clients."""
 
 
-@dataclass
+@dataclass(frozen=True)
 class DTOField:
     """For configuring DTO behavior on model fields."""
 

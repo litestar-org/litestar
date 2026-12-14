@@ -15,7 +15,7 @@ from msgspec import Struct
 from litestar import Controller, Response, get, patch, post
 from litestar.connection.request import Request
 from litestar.datastructures import UploadFile
-from litestar.dto import DataclassDTO, DTOConfig, DTOData, MsgspecDTO, dto_field
+from litestar.dto import DataclassDTO, DTOConfig, DTOData, DTOField, MsgspecDTO, dto_field
 from litestar.dto.types import RenameStrategy
 from litestar.enums import MediaType
 from litestar.params import JSONBody, MultipartBody, URLEncodedBody
@@ -243,6 +243,39 @@ app = Litestar(route_handlers=[create_user])
         schemas = not_none(not_none(client.app.openapi_schema.components).schemas)
         assert not_none(schemas["CreateUserUserRequestBody"].properties).keys() == expected.keys()
         assert not_none(schemas["CreateUserUserResponseBody"].properties).keys() == expected.keys()
+
+
+def test_dto_field_is_hashable() -> None:
+    assert hash(Annotated[str, DTOField(mark="read-only", serialization_name="firstName")])
+
+
+def test_underscore_fields_private_does_not_leak_to_other_dtos(create_module: Callable[[str], ModuleType]) -> None:
+    module = create_module(
+        """
+from dataclasses import dataclass
+from typing import Annotated
+
+from litestar.dto import DTOField
+
+@dataclass
+class Model:
+    id: int
+    _secret: Annotated[str, DTOField(serialization_name="secret")]
+"""
+    )
+    Model = module.Model
+
+    @get("/private", return_dto=DataclassDTO[Annotated[Model, DTOConfig(underscore_fields_private=True)]])
+    def private_handler() -> Model:  # type: ignore[valid-type]
+        return Model(id=1, _secret="s")
+
+    @get("/public", return_dto=DataclassDTO[Annotated[Model, DTOConfig(underscore_fields_private=False)]])
+    def public_handler() -> Model:  # type: ignore[valid-type]
+        return Model(id=1, _secret="s")
+
+    with create_test_client(route_handlers=[private_handler, public_handler], signature_types=[Model]) as client:
+        assert client.get("/private").json() == {"id": 1}
+        assert client.get("/public").json() == {"id": 1, "secret": "s"}
 
 
 @dataclass
