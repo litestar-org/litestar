@@ -6,6 +6,17 @@ Litestar 2 Changelog
 .. changelog:: 2.26.0
     :date: 2026-12-14
 
+    .. change:: Load Redoc 2 on the Redoc page by default
+        :type: bugfix
+        :pr: 5311
+        :issue: 5309
+
+        The Redoc page was blank because the default Redoc version, ``"latest"``, now
+        resolves to Redoc 3, which the page cannot load. The default of
+        :class:`~litestar.openapi.plugins.RedocRenderPlugin` and
+        :attr:`OpenAPIController.redoc_version <litestar.openapi.controller.OpenAPIController.redoc_version>`
+        is now ``"v2.x"``. Redoc 3 and newer are not supported.
+
     .. change:: Clean up generator dependencies when a later dependency fails
         :type: bugfix
         :pr: 5220
