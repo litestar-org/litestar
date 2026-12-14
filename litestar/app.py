@@ -138,45 +138,6 @@ class Litestar(Router):
     and Route Handlers should be registered on it.
     """
 
-    __slots__ = (
-        "_builtin_provider_factory",
-        "_debug",
-        "_dependency_scopes",
-        "_is_using_litestar_test_client",
-        "_lifespan_managers",
-        "_logger_shutdown",
-        "_openapi_schema",
-        "_provide_converter",
-        "_server_lifespan_managers",
-        "after_exception",
-        "allowed_hosts",
-        "asgi_handler",
-        "asgi_router",
-        "before_send",
-        "compression_config",
-        "cors_config",
-        "csrf_config",
-        "debugger_module",
-        "dependency_context",
-        "dependency_registry",
-        "event_emitter",
-        "experimental_features",
-        "multipart_form_allowed_charsets",
-        "multipart_form_part_limit",
-        "on_shutdown",
-        "on_startup",
-        "openapi_config",
-        "pdb_on_exception",
-        "plugins",
-        "response_cache_config",
-        "route_handler_method_map",
-        "route_map",
-        "routes",
-        "state",
-        "stores",
-        "template_engine",
-    )
-
     def __init__(
         self,
         route_handlers: Sequence[ControllerRouterHandler] | None = None,
@@ -262,7 +223,8 @@ class Litestar(Router):
                 defined Compression middleware.
             cors_config: If set, configures CORS handling for the application.
             csrf_config: If set, enables CSRF protection.
-            debug: If ``True``, app errors rendered as HTML with a stack trace.
+            debug: If ``True``, app errors rendered as HTML with a stack trace. Defaults to the
+                ``LITESTAR_DEBUG`` environment variable. ``LITESTAR_FORCE_DEBUG`` overrides this argument.
             dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
             dependency_scopes: The scopes of the app's dependencies, outermost first. Defaults to
                 ``("app", "request", "handler")``. Without ``"app"``, HTTP and websocket requests are handled
@@ -301,7 +263,8 @@ class Litestar(Router):
                 with the application instance.
 
                 .. versionadded:: 2.8.0
-            pdb_on_exception: Drop into the PDB when an exception occurs.
+            pdb_on_exception: Drop into the PDB when an exception occurs. Defaults to the ``LITESTAR_PDB``
+                environment variable. ``LITESTAR_FORCE_PDB`` overrides this argument.
             debugger_module: A `pdb`-like debugger module that supports the `post_mortem()` protocol.
                 This module will be used when `pdb_on_exception` is set to True.
             plugins: Sequence of plugins.
@@ -345,11 +308,10 @@ class Litestar(Router):
                 divergence check.
         """
 
-        if debug is None:
-            debug = envflag("LITESTAR_DEBUG")
-
-        if pdb_on_exception is None:
-            pdb_on_exception = envflag("LITESTAR_PDB")
+        debug = envflag("LITESTAR_FORCE_DEBUG") or (envflag("LITESTAR_DEBUG") if debug is None else debug)
+        pdb_on_exception = envflag("LITESTAR_FORCE_PDB") or (
+            envflag("LITESTAR_PDB") if pdb_on_exception is None else pdb_on_exception
+        )
 
         config = AppConfig(
             after_exception=list(after_exception or []),
