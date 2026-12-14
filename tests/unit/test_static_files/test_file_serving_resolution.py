@@ -527,3 +527,16 @@ def test_path_with_dot_segments_returns_404(tmp_path: Path, path: str, html_mode
         assert client.get("/static/.well-known/..foo").status_code == HTTP_200_OK
         assert client.get(path).status_code == HTTP_404_NOT_FOUND
         assert client.head(path).status_code == HTTP_404_NOT_FOUND
+
+
+def test_path_with_dot_segments_serves_404_html_in_html_mode(tmp_path: Path) -> None:
+    (tmp_path / "public").mkdir()
+    (tmp_path / "private.txt").write_text("private")
+    (tmp_path / "404.html").write_text("not found")
+
+    with create_test_client(
+        [create_static_files_router(path="/static", directories=[tmp_path], html_mode=True)]
+    ) as client:
+        response = client.get("/static/public%2F..%2Fprivate.txt")
+        assert response.status_code == HTTP_404_NOT_FOUND
+        assert response.text == "not found"

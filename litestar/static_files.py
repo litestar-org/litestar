@@ -189,21 +189,21 @@ async def _handler(
     allow_symlinks_outside_directory: bool,
     request: Request,
 ) -> ASGIFileResponse:
-    if not {".", ".."}.isdisjoint(request.scope["path"].replace("\\", "/").split("/")):
-        raise NotFoundException
-
     split_path = path.split("/")
     filename = split_path[-1]
     joined_path = Path(*split_path)
 
     fs = _get_file_system(fs, request)
 
-    resolved_path, fs_info = await _get_fs_info(
-        directories=directories,
-        file_path=joined_path,
-        fs=fs,
-        allow_symlinks_outside_directory=allow_symlinks_outside_directory,
-    )
+    if {".", ".."}.isdisjoint(request.scope["path"].replace("\\", "/").split("/")):
+        resolved_path, fs_info = await _get_fs_info(
+            directories=directories,
+            file_path=joined_path,
+            fs=fs,
+            allow_symlinks_outside_directory=allow_symlinks_outside_directory,
+        )
+    else:
+        resolved_path, fs_info = None, None
     content_disposition_type: Literal["inline", "attachment"] = "attachment" if send_as_attachment else "inline"
 
     if is_html_mode and fs_info and fs_info["type"] == "directory":
