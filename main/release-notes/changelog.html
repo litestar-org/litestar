@@ -1826,6 +1826,18 @@ installed in is no longer loaded.</p>
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5324">https://github.com/litestar-org/litestar/pull/5324</a></span></p>
 </div>
 </dd>
+<dt>Fix <code class="docutils literal notranslate"><span class="pre">litestar</span> <span class="pre">run</span> <span class="pre">--debug</span></code> raising an <code class="docutils literal notranslate"><span class="pre">AttributeError</span></code><a class="headerlink reference internal" href="#3.0.0-fix" id="3.0.0-fix">#</a></dt><dd><div class="changelog-change docutils container">
+<p>Fix a bug where <code class="docutils literal notranslate"><span class="pre">litestar</span> <span class="pre">run</span> <span class="pre">--debug</span></code>, or <code class="docutils literal notranslate"><span class="pre">litestar</span> <span class="pre">run</span></code> with
+<code class="docutils literal notranslate"><span class="pre">LITESTAR_DEBUG</span></code> set, failed with
+<code class="docutils literal notranslate"><span class="pre">AttributeError:</span> <span class="pre">property</span> <span class="pre">'debug'</span> <span class="pre">of</span> <span class="pre">'Litestar'</span> <span class="pre">object</span> <span class="pre">has</span> <span class="pre">no</span> <span class="pre">setter</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">--debug</span></code> and <code class="docutils literal notranslate"><span class="pre">--pdb</span></code> are now applied before the application is loaded,
+through the new <code class="docutils literal notranslate"><span class="pre">LITESTAR_FORCE_DEBUG</span></code> and <code class="docutils literal notranslate"><span class="pre">LITESTAR_FORCE_PDB</span></code> environment
+variables, instead of being set on the application afterwards. These variables
+take precedence over the <code class="docutils literal notranslate"><span class="pre">debug</span></code> and <code class="docutils literal notranslate"><span class="pre">pdb_on_exception</span></code> arguments of
+<a class="reference internal" href="../reference/app.html#litestar.app.Litestar" title="litestar.app.Litestar"><code class="xref py py-class docutils literal notranslate"><span class="pre">Litestar</span></code></a>.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5321">https://github.com/litestar-org/litestar/pull/5321</a></span></p>
+</div>
+</dd>
 <dt>Fix <code class="docutils literal notranslate"><span class="pre">RedisStore.get</span></code> and <code class="docutils literal notranslate"><span class="pre">ValkeyStore.get</span></code> with a <code class="docutils literal notranslate"><span class="pre">renew_for</span></code> of a day or longer<a class="headerlink reference internal" href="#3.0.0-fix" id="3.0.0-fix">#</a></dt><dd><div class="changelog-change docutils container">
 <p>Fix a bug where <a class="reference internal" href="../reference/stores/redis.html#litestar.stores.redis.RedisStore.get" title="litestar.stores.redis.RedisStore.get"><code class="xref py py-meth docutils literal notranslate"><span class="pre">RedisStore.get</span></code></a> and
 <a class="reference internal" href="../reference/stores/valkey.html#litestar.stores.valkey.ValkeyStore.get" title="litestar.stores.valkey.ValkeyStore.get"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ValkeyStore.get</span></code></a> converted a
