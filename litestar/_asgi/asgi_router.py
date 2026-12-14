@@ -120,7 +120,13 @@ class ASGIRouter:
             scope: The ASGI connection scope.
 
         Returns:
-            The ASGI app, route handler, resolved path, path parameters and route template.
+            The ASGI app, route handler, resolved path, path parameters, route template, and whether the route is an
+            ASGI route.
+
+        Raises:
+            ClientException: If the host header is invalid.
+            NotFoundException: If no route matches the path.
+            MethodNotAllowedException: If the matched route does not support the method.
         """
         path = scope["path"]
         root_path = scope.get("root_path", "").rstrip("/")

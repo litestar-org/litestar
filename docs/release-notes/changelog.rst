@@ -15,7 +15,8 @@
         OpenTelemetry HTTP server span names now use ``{method} {route_template}``,
         e.g. ``GET /articles/{article_id}``, instead of the raw request path. The
         ``http.route`` attribute contains only the matched template, without the HTTP
-        method, and the HTTP server metrics use it too, instead of one series per URL.
+        method. The stable HTTP server metrics, enabled with
+        ``OTEL_SEMCONV_STABILITY_OPT_IN=http``, use it too.
         When routing fails (404 or 405), the span name falls back to the method and
         ``http.route`` is omitted. Methods unknown to OpenTelemetry are reported as
         ``HTTP``. WebSocket spans use the matched template or ``websocket`` if no
