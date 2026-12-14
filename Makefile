@@ -154,13 +154,13 @@ docs-linkcheck-full: 									## Run the full link check on the docs
 # =============================================================================
 
 .PHONY: release-preview
-release-preview: 									## Preview a release (no writes). Usage: make release-preview BUMP=stable [BASE=v2.23.0]
-	@bash tools/release_preview.sh "$(or $(VERSION),$(BUMP),patch)" "$(BASE)"
+release-preview: 									## Preview a release (no writes). Usage: make release-preview BUMP=stable
+	@uv run python -m tools.prepare_release preview "$(or $(VERSION),$(BUMP),patch)"
 
 .PHONY: release-prepare
 release-prepare: 									## Prepare a release locally (branch+bump+changelog+commit, no push). Usage: make release-prepare BUMP=minor | VERSION=4.0.0b1
-	@bash tools/release_prepare.sh "$(or $(VERSION),$(BUMP),patch)"
+	@uv run python -m tools.prepare_release prepare "$(or $(VERSION),$(BUMP),patch)"
 
 .PHONY: release-draft
 release-draft: 										## Create the draft GitHub release for the version on main (after the release PR is merged)
-	@bash tools/release_draft.sh
+	@uv run python -m tools.prepare_release draft

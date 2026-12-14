@@ -25,15 +25,9 @@ on:
         type: string
         required: false
         default: ""
-      base:
-        description: "Previous release tag (optional; needed for the first 3.x release)"
-        type: string
-        required: false
-        default: ""
 
 permissions:
   contents: read
-  pull-requests: read
 
 jobs:
   preview:
@@ -62,5 +56,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BUMP: ${{ inputs.bump }}
           EXPLICIT_VERSION: ${{ inputs.version }}
-          BASE: ${{ inputs.base }}
-        run: bash tools/release_preview.sh "${EXPLICIT_VERSION:-$BUMP}" "$BASE"
+        run: uv run python -m tools.prepare_release preview "${EXPLICIT_VERSION:-$BUMP}"

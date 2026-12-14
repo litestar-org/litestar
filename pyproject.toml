@@ -488,6 +488,7 @@ known-first-party = ["litestar", "tests", "examples"]
 "tests/unit/test_openapi/test_typescript_converter/test_converter.py" = ["W293"]
 "tests/unit/test_typing.py" = ["UP006", "UP035"]
 "tools/**/*.*" = ["D", "ARG", "EM", "TRY", "G", "FBT"]
+"tools/changelog_fragments.py" = ["S603", "S607", "T201"]
 "tools/prepare_release.py" = ["S603", "S607"]
 "tests/*" = ["PLC0415", "UP045"]
 
@@ -505,16 +506,3 @@ ruff_fix = true
 [tool.unasyncd.per_file_add_replacements."litestar/repository/abc/_async.py"]
 "AbstractAsyncRepository" = "AbstractSyncRepository"
 "AsyncRepoT" = "SyncRepoT"
-
-[tool.towncrier]
-directory = "docs/release-notes/fragments"
-filename = "docs/release-notes/changelog.rst"
-template = "docs/release-notes/_template.jinja"
-start_string = ".. towncrier release notes start\n"
-title_format = false
-wrap = false
-all_bullets = false
-
-[[tool.towncrier.type]]
-directory = "change"
-name = "Changes"

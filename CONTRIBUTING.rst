@@ -86,41 +86,36 @@ Workflow
 Changelog fragments
 +++++++++++++++++++
 
-Changelog entries are assembled from *news fragments* with
-`towncrier <https://towncrier.readthedocs.io>`_. Every PR that adds a feature or fixes a
-bug (conventional-commit ``feat`` / ``fix`` / ``perf`` / ``refactor``) should include a
-fragment under ``docs/release-notes/fragments/``.
+Changelog entries are assembled from *news fragments* at release. Every PR that adds a
+feature or fixes a bug (conventional-commit ``feat`` / ``fix`` / ``perf`` / ``refactor``)
+should include a fragment under ``docs/release-notes/fragments/``.
 
-Create ``docs/release-notes/fragments/<PR_NUMBER>.change.rst`` with a single
-``.. change::`` directive:
+Create ``docs/release-notes/fragments/<PR_NUMBER>.<TYPE>.rst``, where ``<TYPE>`` is one of
+``feature``, ``bugfix`` or ``misc``, with a single ``.. change::`` directive:
 
 .. code-block:: rst
 
     .. change:: Short, imperative summary of the change
-        :type: bugfix
-        :pr: 1234
         :issue: 567
 
         A longer description in reStructuredText.
 
-``:type:`` is one of ``feature``, ``bugfix`` or ``misc``. ``:issue:`` is optional and takes
-several numbers separated by spaces. For a breaking change, add a ``:breaking:`` line under
-``:type:`` and explain how to migrate.
+The entry's ``:type:`` and ``:pr:`` are taken from the file name, so the directive has
+neither. CI fails if it has one, or if the number in the name of a fragment the PR adds is
+not the PR's number. ``:issue:`` is optional and takes several numbers separated by spaces.
+For a breaking change, add a ``:breaking:`` line under the first line and explain how to
+migrate.
 
-If a single PR introduces several distinct entries, add ``<PR_NUMBER>-2.change.rst``,
-``<PR_NUMBER>-3.change.rst``, and so on.
-
-Optionally scaffold the file::
-
-    uvx --from 'towncrier>=24,<26' towncrier create --edit 1234.change.rst
+If a single PR introduces several entries of the same type, add
+``<PR_NUMBER>.<TYPE>.1.rst``, ``<PR_NUMBER>.<TYPE>.2.rst``, and so on.
 
 Preview the assembled changelog without writing anything::
 
-    uvx --from 'towncrier>=24,<26' towncrier build --draft --version 3.0.0
+    python tools/changelog_fragments.py draft 3.0.0
 
 Docs-only, chore, CI, or other non-user-facing PRs don't need a fragment — apply the
-``no changelog`` label to bypass the check. The check is currently *advisory* (warn-only)
-and will become required at the 3.0 final release.
+``no changelog`` label to bypass the check for a missing fragment. That check is currently
+*advisory* (warn-only) and will become required at the 3.0 final release.
 
 Guidelines for writing code
 ----------------------------
@@ -343,24 +338,24 @@ to the repository. ``BUMP`` is one of ``patch``, ``minor``, ``major``, ``stable`
 
 #. Run ``make release-preview BUMP=minor``, or the read-only `Release preview workflow
    <https://github.com/litestar-org/litestar/actions/workflows/release.yml>`_ from the
-   Actions tab. Nothing is written — it reports readiness, previews the changelog entry and
-   prints the GitHub release notes. Read the notes, especially the *Other changes* section:
-   not every entry belongs in the final notes.
+   Actions tab. Nothing is written — it reports readiness and previews the changelog entry
+   and the GitHub release notes.
 #. On an up-to-date ``main``, run ``make release-prepare BUMP=minor``. It bumps the version
    and assembles the changelog in a single commit on a new ``vX.Y.Z`` branch. Each
    pre-release keeps its own changelog section.
 #. Push that branch and open a pull request against ``main``; the command prints the exact
    ``git push`` and ``gh pr create`` lines. Review and merge it.
-#. Pull ``main`` and run ``make release-draft``. It creates a **draft** GitHub release with
-   the generated notes, using your GitHub CLI login or ``GH_TOKEN``. The release points at
-   the commit that set the version, so anything merged after the release PR is left out.
+#. Pull ``main`` and run ``make release-draft``. It creates a **draft** GitHub release whose
+   notes link to the version's changelog in the docs, using your GitHub CLI login or
+   ``GH_TOKEN``. The release points at the commit that set the version, so anything merged
+   after the release PR is left out.
 #. Open the draft release, edit the notes if needed, and click "Publish release". That
    triggers ``publish.yml``; approve it if prompted and check that it succeeds.
 
 To open the release notes with a hand-written section (news, highlights, upgrade notes),
 add ``docs/release-notes/highlights/<version>.md``, for example ``3.0.0.md``, before cutting
-the release. Its Markdown content is placed above the generated notes, and the preview shows
-it. The file is read for that exact version only, so a pre-release needs its own file.
+the release. Its Markdown content is placed above the link to the changelog, and the preview
+shows it. The file is read for that exact version only, so a pre-release needs its own file.
 
 While a pre-release is pending, a bump may only continue that line (``alpha`` / ``beta`` /
 ``rc``) or finish it (``stable``). Pass an explicit ``version`` to override. Versions follow

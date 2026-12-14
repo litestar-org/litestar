@@ -6,7 +6,7 @@ on:
 
 jobs:
   check-fragment:
-    name: Require changelog fragment
+    name: Check changelog fragment
     runs-on: ubuntu-latest
     steps:
       - name: Decide whether a fragment is required
@@ -31,52 +31,41 @@ jobs:
             core.setOutput("change_type", changeType);
 
       - name: Check out repository
-        if: steps.gate.outputs.required == 'true'
         uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
 
       - name: Ensure base ref is available
-        if: steps.gate.outputs.required == 'true'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
 
-      - name: Install uv
-        if: steps.gate.outputs.required == 'true'
-        uses: astral-sh/setup-uv@v10.4.0
-        with:
-          enable-cache: true
-
-      - name: Check for news fragment (warn-only)
-        if: steps.gate.outputs.required == 'true'
+      - name: Check changelog fragments
         env:
           BASE_REF: ${{ github.base_ref }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          REQUIRED: ${{ steps.gate.outputs.required }}
           CHANGE_TYPE: ${{ steps.gate.outputs.change_type }}
           SUMMARY: ${{ steps.gate.outputs.summary }}
         run: |
-          # shellcheck source=tools/release_lib.sh
-          source tools/release_lib.sh
-          if towncrier check --compare-with "origin/${BASE_REF}"; then
-            echo "✅ Changelog fragment present."
+          ADDED="$(python3 tools/changelog_fragments.py check "origin/${BASE_REF}" "${PR_NUMBER}")"
+          if [ "${ADDED}" -gt 0 ] || [ "${REQUIRED}" != true ]; then
             exit 0
           fi
-          echo "::warning title=Missing changelog fragment::Add docs/release-notes/fragments/${PR_NUMBER}.change.rst (skeleton in the job summary), or apply the 'no changelog' label. WARN-ONLY now; becomes REQUIRED at 3.0 final."
+          echo "::warning title=Missing changelog fragment::Add docs/release-notes/fragments/${PR_NUMBER}.${CHANGE_TYPE}.rst (skeleton in the job summary), or apply the 'no changelog' label. WARN-ONLY now; becomes REQUIRED at 3.0 final."
           {
             echo "### ⚠️ No changelog fragment found"
             echo ""
             echo "This PR looks changelog-worthy but adds no news fragment. Create"
-            echo "**\`docs/release-notes/fragments/${PR_NUMBER}.change.rst\`** with the entry below"
-            echo "(edit the body), or apply the **no changelog** label."
+            echo "**\`docs/release-notes/fragments/${PR_NUMBER}.${CHANGE_TYPE}.rst\`** with the entry below"
+            echo "(edit the body), or apply the **no changelog** label. The file name gives the entry"
+            echo "its type (\`feature\`, \`bugfix\` or \`misc\`) and its pull request."
             echo ""
             echo '```rst'
             echo ".. change:: ${SUMMARY}"
-            echo "    :type: ${CHANGE_TYPE}"
-            echo "    :pr: ${PR_NUMBER}"
             echo ""
-            echo "    Describe the change here. For breaking changes add a ':breaking:' line"
-            echo "    under ':type:' and explain how to migrate."
+            echo "    Describe the change here. For a breaking change add a ':breaking:' line"
+            echo "    under the first line and explain how to migrate."
             echo '```'
             echo ""
             echo "_Warn-only for now — becomes a required check at 3.0 final. See CONTRIBUTING → Changelog fragments._"
