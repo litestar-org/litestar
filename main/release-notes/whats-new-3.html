@@ -986,7 +986,9 @@ callable as its only argument and returns another ASGI callable:</p>
 <code class="docutils literal notranslate"><span class="pre">MiddlewareProtocol</span></code> bases onto <a class="reference internal" href="../reference/middleware/index.html#litestar.middleware.ASGIMiddleware" title="litestar.middleware.ASGIMiddleware"><code class="xref py py-class docutils literal notranslate"><span class="pre">ASGIMiddleware</span></code></a>.
 <code class="docutils literal notranslate"><span class="pre">CORSMiddleware</span></code>, <code class="docutils literal notranslate"><span class="pre">ResponseCacheMiddleware</span></code>, <code class="docutils literal notranslate"><span class="pre">CSRFMiddleware</span></code>,
 <code class="docutils literal notranslate"><span class="pre">CompressionMiddleware</span></code>, <code class="docutils literal notranslate"><span class="pre">AllowedHostsMiddleware</span></code>, <code class="docutils literal notranslate"><span class="pre">RateLimitMiddleware</span></code>,
-<code class="docutils literal notranslate"><span class="pre">PrometheusMiddleware</span></code> and <code class="docutils literal notranslate"><span class="pre">SessionMiddleware</span></code> have made this move.
+<code class="docutils literal notranslate"><span class="pre">PrometheusMiddleware</span></code>, <code class="docutils literal notranslate"><span class="pre">SessionMiddleware</span></code> and
+<a class="reference internal" href="../reference/middleware/authentication.html#litestar.middleware.authentication.AbstractAuthenticationMiddleware" title="litestar.middleware.authentication.AbstractAuthenticationMiddleware"><code class="xref py py-class docutils literal notranslate"><span class="pre">AbstractAuthenticationMiddleware</span></code></a> with its
+JWT and session subclasses have made this move.
 <code class="docutils literal notranslate"><span class="pre">ResponseCacheMiddleware</span></code> and <code class="docutils literal notranslate"><span class="pre">CSRFMiddleware</span></code> have also been moved into
 <code class="docutils literal notranslate"><span class="pre">litestar.middleware._internal</span></code>, removing them from the public API; for CSRF this
 includes the <code class="docutils literal notranslate"><span class="pre">litestar.middleware.csrf</span></code> module and its <code class="docutils literal notranslate"><span class="pre">generate_csrf_token</span></code> /
@@ -1020,6 +1022,25 @@ returns a <code class="docutils literal notranslate"><span class="pre">SessionMi
 configurations are still matched against the request path; the new
 <code class="docutils literal notranslate"><span class="pre">exclude_path_pattern</span></code> option matches against the handler’s path (e.g.
 <code class="docutils literal notranslate"><span class="pre">/user/{user_id:int}</span></code>) at startup.</p>
+<p>Custom authentication middleware built on <code class="docutils literal notranslate"><span class="pre">AbstractAuthenticationMiddleware</span></code> keeps
+implementing <code class="docutils literal notranslate"><span class="pre">authenticate_request</span></code>, but is now registered as an instance instead of
+through <code class="docutils literal notranslate"><span class="pre">DefineMiddleware</span></code>, and the <code class="docutils literal notranslate"><span class="pre">app</span></code> argument is gone from the constructor:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="c1"># before</span>
+</span><span data-line="2"><span class="n">middleware</span> <span class="o">=</span> <span class="n">DefineMiddleware</span><span class="p">(</span><span class="n">MyAuthenticationMiddleware</span><span class="p">,</span> <span class="n">exclude</span><span class="o">=</span><span class="s2">&quot;schema&quot;</span><span class="p">)</span>
+</span><span data-line="3">
+</span><span data-line="4"><span class="c1"># after</span>
+</span><span data-line="5"><span class="n">middleware</span> <span class="o">=</span> <span class="n">MyAuthenticationMiddleware</span><span class="p">(</span><span class="n">exclude</span><span class="o">=</span><span class="s2">&quot;schema&quot;</span><span class="p">)</span>
+</span></pre></div>
+</div>
+<p>The <code class="docutils literal notranslate"><span class="pre">middleware</span></code> property of <a class="reference internal" href="../reference/security/jwt.html#litestar.security.jwt.JWTAuth" title="litestar.security.jwt.JWTAuth"><code class="xref py py-class docutils literal notranslate"><span class="pre">JWTAuth</span></code></a>,
+<a class="reference internal" href="../reference/security/jwt.html#litestar.security.jwt.JWTCookieAuth" title="litestar.security.jwt.JWTCookieAuth"><code class="xref py py-class docutils literal notranslate"><span class="pre">JWTCookieAuth</span></code></a>,
+<a class="reference internal" href="../reference/security/jwt.html#litestar.security.jwt.OAuth2PasswordBearerAuth" title="litestar.security.jwt.OAuth2PasswordBearerAuth"><code class="xref py py-class docutils literal notranslate"><span class="pre">OAuth2PasswordBearerAuth</span></code></a> and
+<a class="reference internal" href="../reference/security/session_auth.html#litestar.security.session_auth.SessionAuth" title="litestar.security.session_auth.SessionAuth"><code class="xref py py-class docutils literal notranslate"><span class="pre">SessionAuth</span></code></a> returns a middleware instance.
+<code class="docutils literal notranslate"><span class="pre">SessionAuth.on_app_init</span></code> now installs the session middleware and the authentication
+middleware as two application-level middleware; <code class="docutils literal notranslate"><span class="pre">SessionAuth.middleware</span></code> returns the
+authentication middleware only. The <code class="docutils literal notranslate"><span class="pre">exclude</span></code> patterns of these configurations are
+still matched against the request path; the new <code class="docutils literal notranslate"><span class="pre">exclude_path_pattern</span></code> option matches
+against the handler’s path (e.g. <code class="docutils literal notranslate"><span class="pre">/user/{user_id:int}</span></code>) at startup.</p>
 <p>Code that composed one of the others directly into an ASGI stack must drop the <code class="docutils literal notranslate"><span class="pre">app</span></code>
 argument, pass the settings as keyword arguments rather than a configuration object, and
 apply the instance to the next ASGI app:</p>

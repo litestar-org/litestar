@@ -881,6 +881,65 @@ parameters must now be explicitly marked (e.g. with
 <p>References: </p>
 </div>
 </dd>
+<dt>Migrate <code class="docutils literal notranslate"><span class="pre">AbstractAuthenticationMiddleware</span></code> to <code class="docutils literal notranslate"><span class="pre">ASGIMiddleware</span></code><a class="headerlink reference internal" href="#3.0.0-migrate" id="3.0.0-migrate">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
+<p><a class="reference internal" href="../reference/middleware/authentication.html#litestar.middleware.authentication.AbstractAuthenticationMiddleware" title="litestar.middleware.authentication.AbstractAuthenticationMiddleware"><code class="xref py py-class docutils literal notranslate"><span class="pre">AbstractAuthenticationMiddleware</span></code></a>, and
+with it <code class="docutils literal notranslate"><span class="pre">JWTAuthenticationMiddleware</span></code>, <code class="docutils literal notranslate"><span class="pre">JWTCookieAuthenticationMiddleware</span></code> and
+<code class="docutils literal notranslate"><span class="pre">SessionAuthMiddleware</span></code>, have been moved from the legacy <code class="docutils literal notranslate"><span class="pre">__call__</span></code> based
+middleware shape to <a class="reference internal" href="../reference/middleware/index.html#litestar.middleware.ASGIMiddleware" title="litestar.middleware.ASGIMiddleware"><code class="xref py py-class docutils literal notranslate"><span class="pre">ASGIMiddleware</span></code></a>, as part of
+migrating all built-in middleware off the legacy bases.</p>
+<p>Applications that configure authentication through
+<a class="reference internal" href="../reference/security/jwt.html#litestar.security.jwt.JWTAuth" title="litestar.security.jwt.JWTAuth"><code class="xref py py-class docutils literal notranslate"><span class="pre">JWTAuth</span></code></a>, <a class="reference internal" href="../reference/security/jwt.html#litestar.security.jwt.JWTCookieAuth" title="litestar.security.jwt.JWTCookieAuth"><code class="xref py py-class docutils literal notranslate"><span class="pre">JWTCookieAuth</span></code></a>,
+<a class="reference internal" href="../reference/security/jwt.html#litestar.security.jwt.OAuth2PasswordBearerAuth" title="litestar.security.jwt.OAuth2PasswordBearerAuth"><code class="xref py py-class docutils literal notranslate"><span class="pre">OAuth2PasswordBearerAuth</span></code></a> or
+<a class="reference internal" href="../reference/security/session_auth.html#litestar.security.session_auth.SessionAuth" title="litestar.security.session_auth.SessionAuth"><code class="xref py py-class docutils literal notranslate"><span class="pre">SessionAuth</span></code></a> are unaffected. Their
+<code class="docutils literal notranslate"><span class="pre">middleware</span></code> property now returns a middleware instance instead of a
+<code class="docutils literal notranslate"><span class="pre">DefineMiddleware</span></code>.</p>
+<p>Subclasses of <code class="docutils literal notranslate"><span class="pre">AbstractAuthenticationMiddleware</span></code> keep implementing
+<code class="docutils literal notranslate"><span class="pre">authenticate_request</span></code>, but the <code class="docutils literal notranslate"><span class="pre">app</span></code> argument is gone from the constructor,
+the remaining arguments are keyword-only, and the middleware is registered as an
+instance:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="c1"># before</span>
+</span><span data-line="2"><span class="n">middleware</span> <span class="o">=</span> <span class="n">DefineMiddleware</span><span class="p">(</span><span class="n">MyAuthenticationMiddleware</span><span class="p">,</span> <span class="n">exclude</span><span class="o">=</span><span class="s2">&quot;schema&quot;</span><span class="p">)</span>
+</span><span data-line="3">
+</span><span data-line="4"><span class="c1"># after</span>
+</span><span data-line="5"><span class="n">middleware</span> <span class="o">=</span> <span class="n">MyAuthenticationMiddleware</span><span class="p">(</span><span class="n">exclude</span><span class="o">=</span><span class="s2">&quot;schema&quot;</span><span class="p">)</span>
+</span></pre></div>
+</div>
+<p>Changes for excluded routes:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">exclude</span></code> patterns are still matched against the request path. The new
+<code class="docutils literal notranslate"><span class="pre">exclude_path_pattern</span></code> argument, also available on the security
+configurations, matches against the handler’s path (e.g.
+<code class="docutils literal notranslate"><span class="pre">/user/{user_id:int}</span></code>) instead.</p></li>
+<li><p>Handlers excluded via <code class="docutils literal notranslate"><span class="pre">exclude_path_pattern</span></code> or the exclude opt key now
+bypass the middleware entirely at startup rather than per request.</p></li>
+<li><p>An empty <code class="docutils literal notranslate"><span class="pre">exclude</span></code> (<code class="docutils literal notranslate"><span class="pre">[]</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>) now excludes nothing, where it
+previously matched every path and disabled authentication entirely.</p></li>
+</ul>
+<p>Registering a subclass by passing the class itself in <code class="docutils literal notranslate"><span class="pre">middleware=[...]</span></code> is no
+longer supported; pass an instance.</p>
+<p><code class="docutils literal notranslate"><span class="pre">SessionAuth</span></code> no longer wraps the session middleware inside its authentication
+middleware. <code class="docutils literal notranslate"><span class="pre">SessionAuth.on_app_init</span></code> registers the session middleware and the
+authentication middleware as two application-level middleware, and
+<code class="docutils literal notranslate"><span class="pre">SessionAuth.middleware</span></code> returns the authentication middleware only, so using it
+on a handler or router requires the session middleware to be installed on the
+application. As a side effect, the <code class="docutils literal notranslate"><span class="pre">litestar</span> <span class="pre">sessions</span></code> CLI commands now also work
+for applications configured through <code class="docutils literal notranslate"><span class="pre">SessionAuth</span></code>.</p>
+<p>The <a class="reference internal" href="../reference/plugins/flash_messages.html#litestar.plugins.flash.FlashPlugin" title="litestar.plugins.flash.FlashPlugin"><code class="xref py py-class docutils literal notranslate"><span class="pre">FlashPlugin</span></code></a> requires a session middleware on
+the application and no longer accepts <code class="docutils literal notranslate"><span class="pre">SessionAuth.middleware</span></code> in its place.</p>
+<p>Since the authentication middleware is now registered as an instance,
+<a class="reference internal" href="../reference/middleware/constraints.html#litestar.middleware.constraints.MiddlewareConstraints" title="litestar.middleware.constraints.MiddlewareConstraints"><code class="xref py py-class docutils literal notranslate"><span class="pre">MiddlewareConstraints</span></code></a> referencing
+<code class="docutils literal notranslate"><span class="pre">AbstractAuthenticationMiddleware</span></code> now also apply to the middleware created by
+these configurations, where they were previously not matched. Note that
+<code class="docutils literal notranslate"><span class="pre">on_app_init</span></code> registers the authentication middleware first, so a constraint
+requiring another middleware to run before it can only be satisfied by registering
+the middleware manually.</p>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<p><a class="reference internal" href="../usage/middleware/creating-middleware.html#asgi-middleware-migration"><span class="std std-ref">Migrating from MiddlewareProtocol / AbstractMiddleware</span></a></p>
+</div>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/4009">https://github.com/litestar-org/litestar/issues/4009</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5061">https://github.com/litestar-org/litestar/pull/5061</a></span></p>
+</div>
+</dd>
 <dt>Migrate <code class="docutils literal notranslate"><span class="pre">SessionMiddleware</span></code> to <code class="docutils literal notranslate"><span class="pre">ASGIMiddleware</span></code><a class="headerlink reference internal" href="#3.0.0-migrate" id="3.0.0-migrate">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
 <p><a class="reference internal" href="../reference/middleware/session/base.html#litestar.middleware.session.base.SessionMiddleware" title="litestar.middleware.session.base.SessionMiddleware"><code class="xref py py-class docutils literal notranslate"><span class="pre">SessionMiddleware</span></code></a> has been moved from the
 legacy <code class="docutils literal notranslate"><span class="pre">AbstractMiddleware</span></code> base to <a class="reference internal" href="../reference/middleware/index.html#litestar.middleware.ASGIMiddleware" title="litestar.middleware.ASGIMiddleware"><code class="xref py py-class docutils literal notranslate"><span class="pre">ASGIMiddleware</span></code></a>,

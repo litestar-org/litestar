@@ -450,6 +450,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#litestar.security.AbstractSecurityConfig.authentication_middleware_class"><code class="docutils literal notranslate">authentication_middleware_class</span></code></a></li>
 <li><a class="reference internal" href="#litestar.security.AbstractSecurityConfig.guards"><code class="docutils literal notranslate">guards</span></code></a></li>
 <li><a class="reference internal" href="#litestar.security.AbstractSecurityConfig.exclude"><code class="docutils literal notranslate">exclude</span></code></a></li>
+<li><a class="reference internal" href="#litestar.security.AbstractSecurityConfig.exclude_path_pattern"><code class="docutils literal notranslate">exclude_path_pattern</span></code></a></li>
 <li><a class="reference internal" href="#litestar.security.AbstractSecurityConfig.exclude_opt_key"><code class="docutils literal notranslate">exclude_opt_key</span></code></a></li>
 <li><a class="reference internal" href="#litestar.security.AbstractSecurityConfig.exclude_http_methods"><code class="docutils literal notranslate">exclude_http_methods</span></code></a></li>
 <li><a class="reference internal" href="#litestar.security.AbstractSecurityConfig.scopes"><code class="docutils literal notranslate">scopes</span></code></a></li>
@@ -581,7 +582,15 @@ or be manually configured on the router / controller level to provide auth.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="litestar.security.AbstractSecurityConfig.exclude">
 <span class="sig-name descname"><span class="pre">exclude</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#litestar.security.AbstractSecurityConfig.exclude" title="Link to this definition">¶</a></dt>
-<dd><p>A pattern or list of patterns to skip in the authentication middleware.</p>
+<dd><p>A pattern or list of patterns to skip in the authentication middleware, matched against the request path.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.security.AbstractSecurityConfig.exclude_path_pattern">
+<span class="sig-name descname"><span class="pre">exclude_path_pattern</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#litestar.security.AbstractSecurityConfig.exclude_path_pattern" title="Link to this definition">¶</a></dt>
+<dd><p>A pattern or list of patterns to skip in the authentication middleware, matched against the handler path at
+startup.</p>
+<p>See <a class="reference internal" href="../middleware/index.html#litestar.middleware.ASGIMiddleware.exclude_path_pattern" title="litestar.middleware.ASGIMiddleware.exclude_path_pattern"><code class="xref py py-attr docutils literal notranslate"><span class="pre">exclude_path_pattern</span></code></a>.</p>
 </dd></dl>
 
 <dl class="py attribute">
@@ -699,12 +708,11 @@ backend.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="litestar.security.AbstractSecurityConfig.middleware">
-<span class="property"><span class="k"><span class="pre">abstract</span></span><span class="w"> </span><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">middleware</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="../middleware/index.html#litestar.middleware.DefineMiddleware" title="litestar.middleware.DefineMiddleware"><span class="pre">DefineMiddleware</span></a></span><a class="headerlink" href="#litestar.security.AbstractSecurityConfig.middleware" title="Link to this definition">¶</a></dt>
-<dd><p>Create an instance of the config’s <code class="docutils literal notranslate"><span class="pre">authentication_middleware_class</span></code> attribute and any required kwargs,
-wrapping it in Litestar’s <code class="docutils literal notranslate"><span class="pre">DefineMiddleware</span></code>.</p>
+<span class="property"><span class="k"><span class="pre">abstract</span></span><span class="w"> </span><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">middleware</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="../middleware/authentication.html#litestar.middleware.authentication.AbstractAuthenticationMiddleware" title="litestar.middleware.authentication.AbstractAuthenticationMiddleware"><span class="pre">AbstractAuthenticationMiddleware</span></a></span><a class="headerlink" href="#litestar.security.AbstractSecurityConfig.middleware" title="Link to this definition">¶</a></dt>
+<dd><p>Create an instance of the config’s <code class="docutils literal notranslate"><span class="pre">authentication_middleware_class</span></code> attribute with any required kwargs.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>An instance of <a class="reference internal" href="../middleware/index.html#litestar.middleware.DefineMiddleware" title="litestar.middleware.base.DefineMiddleware"><code class="xref py py-class docutils literal notranslate"><span class="pre">DefineMiddleware</span></code></a>.</p>
+<dd class="field-odd"><p>An instance of the config’s <code class="docutils literal notranslate"><span class="pre">authentication_middleware_class</span></code>.</p>
 </dd>
 </dl>
 </dd></dl>

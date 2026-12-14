@@ -566,6 +566,8 @@ Thus, one does not have to exclude <code class="docutils literal notranslate"><s
 <p>Passing <code class="docutils literal notranslate"><span class="pre">/</span></code> will disable authentication for all routes, since, as a regex, it
 matches <em>every</em> path.</p>
 </div>
+<p>To match against the handler’s path (e.g. <code class="docutils literal notranslate"><span class="pre">/user/{user_id:int}</span></code>) instead of the request path, use
+<code class="docutils literal notranslate"><span class="pre">exclude_path_pattern</span></code>. Handlers excluded this way are skipped at startup and incur no cost per request.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">session_auth</span> <span class="o">=</span> <span class="n">SessionAuth</span><span class="p">[</span><span class="n">User</span><span class="p">,</span> <span class="n">ServerSideSessionBackend</span><span class="p">](</span>
 </span><span data-line="2">    <span class="n">retrieve_user_handler</span><span class="o">=</span><span class="n">retrieve_user_handler</span><span class="p">,</span>
 </span><span data-line="3">    <span class="c1"># we must pass a config for a session backend.</span>

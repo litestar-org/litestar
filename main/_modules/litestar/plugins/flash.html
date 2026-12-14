@@ -510,88 +510,83 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="8">
 </span><span data-line="9"><span class="kn">import</span><span class="w"> </span><span class="nn">litestar.exceptions</span>
 </span><span data-line="10"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">MissingDependencyException</span>
-</span><span data-line="11"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.middleware</span><span class="w"> </span><span class="kn">import</span> <span class="n">DefineMiddleware</span>
-</span><span data-line="12"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.middleware.session</span><span class="w"> </span><span class="kn">import</span> <span class="n">SessionMiddleware</span>
-</span><span data-line="13"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.plugins</span><span class="w"> </span><span class="kn">import</span> <span class="n">InitPlugin</span>
-</span><span data-line="14"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.security.session_auth.middleware</span><span class="w"> </span><span class="kn">import</span> <span class="n">MiddlewareWrapper</span>
-</span><span data-line="15"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.template.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">_get_request_from_context</span>
-</span><span data-line="16"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.utils.predicates</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_class_and_subclass</span>
+</span><span data-line="11"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.middleware.session</span><span class="w"> </span><span class="kn">import</span> <span class="n">SessionMiddleware</span>
+</span><span data-line="12"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.plugins</span><span class="w"> </span><span class="kn">import</span> <span class="n">InitPlugin</span>
+</span><span data-line="13"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.template.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">_get_request_from_context</span>
+</span><span data-line="14">
+</span><span data-line="15"><span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+</span><span data-line="16">    <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
 </span><span data-line="17">
-</span><span data-line="18"><span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-</span><span data-line="19">    <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
-</span><span data-line="20">
-</span><span data-line="21">    <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.config.app</span><span class="w"> </span><span class="kn">import</span> <span class="n">AppConfig</span>
-</span><span data-line="22">    <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.connection.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">ASGIConnection</span>
-</span><span data-line="23">    <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.template</span><span class="w"> </span><span class="kn">import</span> <span class="n">TemplateConfig</span>
-</span><span data-line="24">
-</span><span data-line="25">
+</span><span data-line="18">    <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.config.app</span><span class="w"> </span><span class="kn">import</span> <span class="n">AppConfig</span>
+</span><span data-line="19">    <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.connection.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">ASGIConnection</span>
+</span><span data-line="20">    <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.template</span><span class="w"> </span><span class="kn">import</span> <span class="n">TemplateConfig</span>
+</span><span data-line="21">
+</span><span data-line="22">
 <div class="viewcode-block" id="FlashConfig">
 <a class="viewcode-back" href="../../../reference/plugins/flash_messages.html#litestar.plugins.flash.FlashConfig">[docs]</a>
-</span><span data-line="26"><span class="nd">@dataclass</span>
-</span><span data-line="27"><span class="k">class</span><span class="w"> </span><span class="nc">FlashConfig</span><span class="p">:</span>
-</span><span data-line="28"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Configuration for Flash messages.&quot;&quot;&quot;</span>
-</span><span data-line="29">
-</span><span data-line="30">    <span class="n">template_config</span><span class="p">:</span> <span class="n">TemplateConfig</span></div>
+</span><span data-line="23"><span class="nd">@dataclass</span>
+</span><span data-line="24"><span class="k">class</span><span class="w"> </span><span class="nc">FlashConfig</span><span class="p">:</span>
+</span><span data-line="25"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Configuration for Flash messages.&quot;&quot;&quot;</span>
+</span><span data-line="26">
+</span><span data-line="27">    <span class="n">template_config</span><span class="p">:</span> <span class="n">TemplateConfig</span></div>
 
-</span><span data-line="31">
-</span><span data-line="32">
+</span><span data-line="28">
+</span><span data-line="29">
 <div class="viewcode-block" id="FlashPlugin">
 <a class="viewcode-back" href="../../../reference/plugins/flash_messages.html#litestar.plugins.flash.FlashPlugin">[docs]</a>
-</span><span data-line="33"><span class="k">class</span><span class="w"> </span><span class="nc">FlashPlugin</span><span class="p">(</span><span class="n">InitPlugin</span><span class="p">):</span>
-</span><span data-line="34"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Flash messages Plugin.&quot;&quot;&quot;</span>
-</span><span data-line="35">
+</span><span data-line="30"><span class="k">class</span><span class="w"> </span><span class="nc">FlashPlugin</span><span class="p">(</span><span class="n">InitPlugin</span><span class="p">):</span>
+</span><span data-line="31"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Flash messages Plugin.&quot;&quot;&quot;</span>
+</span><span data-line="32">
 <div class="viewcode-block" id="FlashPlugin.__init__">
 <a class="viewcode-back" href="../../../reference/plugins/flash_messages.html#litestar.plugins.flash.FlashPlugin.__init__">[docs]</a>
-</span><span data-line="36">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="n">FlashConfig</span><span class="p">):</span>
-</span><span data-line="37"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Initialize the plugin.</span>
-</span><span data-line="38">
-</span><span data-line="39"><span class="sd">        Args:</span>
-</span><span data-line="40"><span class="sd">            config: Configuration for flash messages, including the template engine instance.</span>
-</span><span data-line="41"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="42">        <span class="bp">self</span><span class="o">.</span><span class="n">config</span> <span class="o">=</span> <span class="n">config</span></div>
+</span><span data-line="33">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="n">FlashConfig</span><span class="p">):</span>
+</span><span data-line="34"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Initialize the plugin.</span>
+</span><span data-line="35">
+</span><span data-line="36"><span class="sd">        Args:</span>
+</span><span data-line="37"><span class="sd">            config: Configuration for flash messages, including the template engine instance.</span>
+</span><span data-line="38"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="39">        <span class="bp">self</span><span class="o">.</span><span class="n">config</span> <span class="o">=</span> <span class="n">config</span></div>
 
-</span><span data-line="43">
+</span><span data-line="40">
 <div class="viewcode-block" id="FlashPlugin.on_app_init">
 <a class="viewcode-back" href="../../../reference/plugins/flash_messages.html#litestar.plugins.flash.FlashPlugin.on_app_init">[docs]</a>
-</span><span data-line="44">    <span class="k">def</span><span class="w"> </span><span class="nf">on_app_init</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">app_config</span><span class="p">:</span> <span class="n">AppConfig</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AppConfig</span><span class="p">:</span>
-</span><span data-line="45"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Register the message callable on the template engine instance.</span>
+</span><span data-line="41">    <span class="k">def</span><span class="w"> </span><span class="nf">on_app_init</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">app_config</span><span class="p">:</span> <span class="n">AppConfig</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AppConfig</span><span class="p">:</span>
+</span><span data-line="42"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Register the message callable on the template engine instance.</span>
+</span><span data-line="43">
+</span><span data-line="44"><span class="sd">        Args:</span>
+</span><span data-line="45"><span class="sd">            app_config: The application configuration.</span>
 </span><span data-line="46">
-</span><span data-line="47"><span class="sd">        Args:</span>
-</span><span data-line="48"><span class="sd">            app_config: The application configuration.</span>
-</span><span data-line="49">
-</span><span data-line="50"><span class="sd">        Returns:</span>
-</span><span data-line="51"><span class="sd">            The application configuration with the message callable registered.</span>
-</span><span data-line="52"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="53">        <span class="k">for</span> <span class="n">mw</span> <span class="ow">in</span> <span class="n">app_config</span><span class="o">.</span><span class="n">middleware</span><span class="p">:</span>
-</span><span data-line="54">            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mw</span><span class="p">,</span> <span class="n">SessionMiddleware</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span>
-</span><span data-line="55">                <span class="nb">isinstance</span><span class="p">(</span><span class="n">mw</span><span class="p">,</span> <span class="n">DefineMiddleware</span><span class="p">)</span> <span class="ow">and</span> <span class="n">is_class_and_subclass</span><span class="p">(</span><span class="n">mw</span><span class="o">.</span><span class="n">middleware</span><span class="p">,</span> <span class="n">MiddlewareWrapper</span><span class="p">)</span>
-</span><span data-line="56">            <span class="p">):</span>
-</span><span data-line="57">                <span class="k">break</span>
-</span><span data-line="58">        <span class="k">else</span><span class="p">:</span>
-</span><span data-line="59">            <span class="k">raise</span> <span class="n">litestar</span><span class="o">.</span><span class="n">exceptions</span><span class="o">.</span><span class="n">ImproperlyConfiguredException</span><span class="p">(</span><span class="s2">&quot;Flash messages require a session middleware.&quot;</span><span class="p">)</span>
-</span><span data-line="60">        <span class="n">template_callable</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Any</span><span class="p">],</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">get_flashes</span>
-</span><span data-line="61">        <span class="k">with</span> <span class="n">suppress</span><span class="p">(</span><span class="n">MissingDependencyException</span><span class="p">):</span>
-</span><span data-line="62">            <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.plugins.minijinja</span><span class="w"> </span><span class="kn">import</span> <span class="n">MiniJinjaTemplateEngine</span><span class="p">,</span> <span class="n">_transform_state</span>
-</span><span data-line="63">
-</span><span data-line="64">            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">template_config</span><span class="o">.</span><span class="n">engine_instance</span><span class="p">,</span> <span class="n">MiniJinjaTemplateEngine</span><span class="p">):</span>
-</span><span data-line="65">                <span class="n">template_callable</span> <span class="o">=</span> <span class="n">_transform_state</span><span class="p">(</span><span class="n">get_flashes</span><span class="p">)</span>
-</span><span data-line="66">
-</span><span data-line="67">        <span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">template_config</span><span class="o">.</span><span class="n">engine_instance</span><span class="o">.</span><span class="n">register_template_callable</span><span class="p">(</span><span class="s2">&quot;get_flashes&quot;</span><span class="p">,</span> <span class="n">template_callable</span><span class="p">)</span>
-</span><span data-line="68">        <span class="k">return</span> <span class="n">app_config</span></div>
+</span><span data-line="47"><span class="sd">        Returns:</span>
+</span><span data-line="48"><span class="sd">            The application configuration with the message callable registered.</span>
+</span><span data-line="49"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="50">        <span class="k">for</span> <span class="n">mw</span> <span class="ow">in</span> <span class="n">app_config</span><span class="o">.</span><span class="n">middleware</span><span class="p">:</span>
+</span><span data-line="51">            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mw</span><span class="p">,</span> <span class="n">SessionMiddleware</span><span class="p">):</span>
+</span><span data-line="52">                <span class="k">break</span>
+</span><span data-line="53">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="54">            <span class="k">raise</span> <span class="n">litestar</span><span class="o">.</span><span class="n">exceptions</span><span class="o">.</span><span class="n">ImproperlyConfiguredException</span><span class="p">(</span><span class="s2">&quot;Flash messages require a session middleware.&quot;</span><span class="p">)</span>
+</span><span data-line="55">        <span class="n">template_callable</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Any</span><span class="p">],</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">get_flashes</span>
+</span><span data-line="56">        <span class="k">with</span> <span class="n">suppress</span><span class="p">(</span><span class="n">MissingDependencyException</span><span class="p">):</span>
+</span><span data-line="57">            <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.plugins.minijinja</span><span class="w"> </span><span class="kn">import</span> <span class="n">MiniJinjaTemplateEngine</span><span class="p">,</span> <span class="n">_transform_state</span>
+</span><span data-line="58">
+</span><span data-line="59">            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">template_config</span><span class="o">.</span><span class="n">engine_instance</span><span class="p">,</span> <span class="n">MiniJinjaTemplateEngine</span><span class="p">):</span>
+</span><span data-line="60">                <span class="n">template_callable</span> <span class="o">=</span> <span class="n">_transform_state</span><span class="p">(</span><span class="n">get_flashes</span><span class="p">)</span>
+</span><span data-line="61">
+</span><span data-line="62">        <span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">template_config</span><span class="o">.</span><span class="n">engine_instance</span><span class="o">.</span><span class="n">register_template_callable</span><span class="p">(</span><span class="s2">&quot;get_flashes&quot;</span><span class="p">,</span> <span class="n">template_callable</span><span class="p">)</span>
+</span><span data-line="63">        <span class="k">return</span> <span class="n">app_config</span></div>
 </div>
 
-</span><span data-line="69">
-</span><span data-line="70">
-</span><span data-line="71"><span class="k">def</span><span class="w"> </span><span class="nf">flash</span><span class="p">(</span>
-</span><span data-line="72">    <span class="n">request</span><span class="p">:</span> <span class="n">ASGIConnection</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
-</span><span data-line="73">    <span class="n">message</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
-</span><span data-line="74">    <span class="n">category</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="75"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="76">    <span class="n">request</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">&quot;_messages&quot;</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">&quot;message&quot;</span><span class="p">:</span> <span class="n">message</span><span class="p">,</span> <span class="s2">&quot;category&quot;</span><span class="p">:</span> <span class="n">category</span><span class="p">})</span>
-</span><span data-line="77">
-</span><span data-line="78">
-</span><span data-line="79"><span class="k">def</span><span class="w"> </span><span class="nf">get_flashes</span><span class="p">(</span><span class="n">context</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-</span><span data-line="80">    <span class="k">return</span> <span class="n">_get_request_from_context</span><span class="p">(</span><span class="n">context</span><span class="p">)</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;_messages&quot;</span><span class="p">,</span> <span class="p">[])</span>
+</span><span data-line="64">
+</span><span data-line="65">
+</span><span data-line="66"><span class="k">def</span><span class="w"> </span><span class="nf">flash</span><span class="p">(</span>
+</span><span data-line="67">    <span class="n">request</span><span class="p">:</span> <span class="n">ASGIConnection</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+</span><span data-line="68">    <span class="n">message</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+</span><span data-line="69">    <span class="n">category</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="70"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="71">    <span class="n">request</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">&quot;_messages&quot;</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">&quot;message&quot;</span><span class="p">:</span> <span class="n">message</span><span class="p">,</span> <span class="s2">&quot;category&quot;</span><span class="p">:</span> <span class="n">category</span><span class="p">})</span>
+</span><span data-line="72">
+</span><span data-line="73">
+</span><span data-line="74"><span class="k">def</span><span class="w"> </span><span class="nf">get_flashes</span><span class="p">(</span><span class="n">context</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+</span><span data-line="75">    <span class="k">return</span> <span class="n">_get_request_from_context</span><span class="p">(</span><span class="n">context</span><span class="p">)</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;_messages&quot;</span><span class="p">,</span> <span class="p">[])</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">

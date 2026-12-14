@@ -691,19 +691,17 @@ data-aria-dark="Switch to auto color mode">
 </li>
         <li><a href="reference/events.html#litestar.events.EventListener.__call__">(litestar.events.EventListener method)</a>
 </li>
-        <li><a href="reference/middleware/index.html#litestar.middleware.AbstractAuthenticationMiddleware.__call__">(litestar.middleware.AbstractAuthenticationMiddleware method)</a>
-</li>
         <li><a href="reference/middleware/index.html#litestar.middleware.AbstractMiddleware.__call__">(litestar.middleware.AbstractMiddleware method)</a>
 </li>
         <li><a href="reference/middleware/index.html#litestar.middleware.ASGIMiddleware.__call__">(litestar.middleware.ASGIMiddleware method)</a>
-</li>
-        <li><a href="reference/middleware/authentication.html#litestar.middleware.authentication.AbstractAuthenticationMiddleware.__call__">(litestar.middleware.authentication.AbstractAuthenticationMiddleware method)</a>
 </li>
         <li><a href="reference/middleware/index.html#litestar.middleware.DefineMiddleware.__call__">(litestar.middleware.DefineMiddleware method)</a>
 </li>
         <li><a href="reference/middleware/index.html#litestar.middleware.MiddlewareProtocol.__call__">(litestar.middleware.MiddlewareProtocol method)</a>
 </li>
         <li><a href="reference/response/base.html#litestar.response.base.ASGIResponse.__call__">(litestar.response.base.ASGIResponse method)</a>
+</li>
+        <li><a href="reference/security/session_auth.html#litestar.security.session_auth.middleware.SessionAuthMiddleware.__call__">(litestar.security.session_auth.middleware.SessionAuthMiddleware method)</a>
 </li>
       </ul></li>
       <li><a href="reference/datastructures/index.html#litestar.datastructures.ImmutableState.__copy__">__copy__() (litestar.datastructures.ImmutableState method)</a>
@@ -1484,6 +1482,8 @@ data-aria-dark="Switch to auto color mode">
 </li>
       <li><a href="reference/middleware/allowed_hosts.html#litestar.middleware.allowed_hosts.AllowedHostsMiddleware">AllowedHostsMiddleware (class in litestar.middleware.allowed_hosts)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/params.html#litestar.params.ParameterKwarg.annotation">annotation (litestar.params.ParameterKwarg attribute)</a>
 
       <ul>
@@ -1496,8 +1496,6 @@ data-aria-dark="Switch to auto color mode">
         <li><a href="reference/typing.html#litestar.typing.FieldDefinition.from_kwarg.params.annotation">(litestar.typing.FieldDefinition.from_kwarg parameter)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/openapi/spec.html#litestar.openapi.spec.Schema.any_of">any_of (litestar.openapi.spec.Schema attribute)</a>
 </li>
       <li><a href="reference/types.html#litestar.types.AnyCallable">AnyCallable (in module litestar.types)</a>
@@ -1513,21 +1511,13 @@ data-aria-dark="Switch to auto color mode">
 </li>
         <li><a href="reference/handlers.html#litestar.handlers.WebsocketRouteHandler.on_registration.params.app">(litestar.handlers.WebsocketRouteHandler.on_registration parameter)</a>
 </li>
-        <li><a href="reference/middleware/index.html#litestar.middleware.AbstractAuthenticationMiddleware.params.app">(litestar.middleware.AbstractAuthenticationMiddleware parameter)</a>
-</li>
         <li><a href="reference/middleware/index.html#litestar.middleware.AbstractMiddleware.params.app">(litestar.middleware.AbstractMiddleware parameter)</a>
-</li>
-        <li><a href="reference/middleware/authentication.html#litestar.middleware.authentication.AbstractAuthenticationMiddleware.params.app">(litestar.middleware.authentication.AbstractAuthenticationMiddleware parameter)</a>
 </li>
         <li><a href="reference/middleware/index.html#litestar.middleware.DefineMiddleware.__call__.params.app">(litestar.middleware.DefineMiddleware.__call__ parameter)</a>
 </li>
         <li><a href="reference/plugins/opentelemetry.html#litestar.plugins.opentelemetry.OpenTelemetryInstrumentationMiddleware.params.app">(litestar.plugins.opentelemetry.OpenTelemetryInstrumentationMiddleware parameter)</a>
 </li>
-        <li><a href="reference/security/jwt.html#litestar.security.jwt.JWTAuthenticationMiddleware.params.app">(litestar.security.jwt.JWTAuthenticationMiddleware parameter)</a>
-</li>
-        <li><a href="reference/security/jwt.html#litestar.security.jwt.JWTCookieAuthenticationMiddleware.params.app">(litestar.security.jwt.JWTCookieAuthenticationMiddleware parameter)</a>
-</li>
-        <li><a href="reference/security/session_auth.html#litestar.security.session_auth.middleware.SessionAuthMiddleware.params.app">(litestar.security.session_auth.middleware.SessionAuthMiddleware parameter)</a>
+        <li><a href="reference/security/session_auth.html#litestar.security.session_auth.middleware.SessionAuthMiddleware.__call__.params.app">(litestar.security.session_auth.middleware.SessionAuthMiddleware.__call__ parameter)</a>
 </li>
         <li><a href="reference/testing.html#litestar.testing.AsyncTestClient.params.app">(litestar.testing.AsyncTestClient parameter)</a>
 </li>
@@ -1560,6 +1550,8 @@ data-aria-dark="Switch to auto color mode">
         <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.on_app_init.params.app_config">(litestar.plugins.pydantic.PydanticPlugin.on_app_init parameter)</a>
 </li>
         <li><a href="reference/security/index.html#litestar.security.AbstractSecurityConfig.on_app_init.params.app_config">(litestar.security.AbstractSecurityConfig.on_app_init parameter)</a>
+</li>
+        <li><a href="reference/security/session_auth.html#litestar.security.session_auth.SessionAuth.on_app_init.params.app_config">(litestar.security.session_auth.SessionAuth.on_app_init parameter)</a>
 </li>
       </ul></li>
       <li><a href="reference/plugins/prometheus.html#litestar.plugins.prometheus.PrometheusConfig.app_name">app_name (litestar.plugins.prometheus.PrometheusConfig attribute)</a>
@@ -3740,9 +3732,13 @@ data-aria-dark="Switch to auto color mode">
       </ul></li>
       <li><a href="reference/config.html#litestar.config.csrf.CSRFConfig.exclude_from_csrf_key">exclude_from_csrf_key (litestar.config.csrf.CSRFConfig attribute)</a>
 </li>
-      <li><a href="reference/middleware/index.html#litestar.middleware.AbstractAuthenticationMiddleware.params.exclude_http_methods">exclude_http_methods (litestar.middleware.AbstractAuthenticationMiddleware parameter)</a>
+      <li><a href="reference/middleware/index.html#litestar.middleware.AbstractAuthenticationMiddleware.exclude_http_methods">exclude_http_methods (litestar.middleware.AbstractAuthenticationMiddleware attribute)</a>
 
       <ul>
+        <li><a href="reference/middleware/index.html#litestar.middleware.AbstractAuthenticationMiddleware.params.exclude_http_methods">(litestar.middleware.AbstractAuthenticationMiddleware parameter)</a>
+</li>
+        <li><a href="reference/middleware/authentication.html#litestar.middleware.authentication.AbstractAuthenticationMiddleware.exclude_http_methods">(litestar.middleware.authentication.AbstractAuthenticationMiddleware attribute)</a>
+</li>
         <li><a href="reference/middleware/authentication.html#litestar.middleware.authentication.AbstractAuthenticationMiddleware.params.exclude_http_methods">(litestar.middleware.authentication.AbstractAuthenticationMiddleware parameter)</a>
 </li>
         <li><a href="reference/security/index.html#litestar.security.AbstractSecurityConfig.exclude_http_methods">(litestar.security.AbstractSecurityConfig attribute)</a>
@@ -3765,11 +3761,15 @@ data-aria-dark="Switch to auto color mode">
       <ul>
         <li><a href="reference/config.html#litestar.config.compression.CompressionConfig.exclude_opt_key">(litestar.config.compression.CompressionConfig attribute)</a>
 </li>
+        <li><a href="reference/middleware/index.html#litestar.middleware.AbstractAuthenticationMiddleware.exclude_opt_key">(litestar.middleware.AbstractAuthenticationMiddleware attribute)</a>
+</li>
         <li><a href="reference/middleware/index.html#litestar.middleware.AbstractMiddleware.params.exclude_opt_key">(litestar.middleware.AbstractMiddleware parameter)</a>
 </li>
         <li><a href="reference/middleware/allowed_hosts.html#litestar.middleware.allowed_hosts.AllowedHostsMiddleware.params.exclude_opt_key">(litestar.middleware.allowed_hosts.AllowedHostsMiddleware parameter)</a>
 </li>
         <li><a href="reference/middleware/index.html#litestar.middleware.ASGIMiddleware.exclude_opt_key">(litestar.middleware.ASGIMiddleware attribute)</a>
+</li>
+        <li><a href="reference/middleware/authentication.html#litestar.middleware.authentication.AbstractAuthenticationMiddleware.exclude_opt_key">(litestar.middleware.authentication.AbstractAuthenticationMiddleware attribute)</a>
 </li>
         <li><a href="reference/middleware/rate_limit.html#litestar.middleware.rate_limit.RateLimitConfig.exclude_opt_key">(litestar.middleware.rate_limit.RateLimitConfig attribute)</a>
 </li>
@@ -3813,9 +3813,13 @@ data-aria-dark="Switch to auto color mode">
 </li>
         <li><a href="reference/config.html#litestar.config.csrf.CSRFConfig.exclude_path_pattern">(litestar.config.csrf.CSRFConfig attribute)</a>
 </li>
+        <li><a href="reference/middleware/index.html#litestar.middleware.AbstractAuthenticationMiddleware.params.exclude_path_pattern">(litestar.middleware.AbstractAuthenticationMiddleware parameter)</a>
+</li>
         <li><a href="reference/middleware/allowed_hosts.html#litestar.middleware.allowed_hosts.AllowedHostsMiddleware.params.exclude_path_pattern">(litestar.middleware.allowed_hosts.AllowedHostsMiddleware parameter)</a>
 </li>
         <li><a href="reference/middleware/index.html#litestar.middleware.ASGIMiddleware.exclude_path_pattern">(litestar.middleware.ASGIMiddleware attribute)</a>
+</li>
+        <li><a href="reference/middleware/authentication.html#litestar.middleware.authentication.AbstractAuthenticationMiddleware.params.exclude_path_pattern">(litestar.middleware.authentication.AbstractAuthenticationMiddleware parameter)</a>
 </li>
         <li><a href="reference/middleware/rate_limit.html#litestar.middleware.rate_limit.RateLimitConfig.exclude_path_pattern">(litestar.middleware.rate_limit.RateLimitConfig attribute)</a>
 </li>
@@ -3830,6 +3834,22 @@ data-aria-dark="Switch to auto color mode">
         <li><a href="reference/plugins/prometheus.html#litestar.plugins.prometheus.PrometheusConfig.exclude_path_pattern">(litestar.plugins.prometheus.PrometheusConfig attribute)</a>
 </li>
         <li><a href="reference/plugins/prometheus.html#litestar.plugins.prometheus.PrometheusMiddleware.params.exclude_path_pattern">(litestar.plugins.prometheus.PrometheusMiddleware parameter)</a>
+</li>
+        <li><a href="reference/security/index.html#litestar.security.AbstractSecurityConfig.exclude_path_pattern">(litestar.security.AbstractSecurityConfig attribute)</a>
+</li>
+        <li><a href="reference/security/jwt.html#litestar.security.jwt.JWTAuth.exclude_path_pattern">(litestar.security.jwt.JWTAuth attribute)</a>
+</li>
+        <li><a href="reference/security/jwt.html#litestar.security.jwt.JWTAuthenticationMiddleware.params.exclude_path_pattern">(litestar.security.jwt.JWTAuthenticationMiddleware parameter)</a>
+</li>
+        <li><a href="reference/security/jwt.html#litestar.security.jwt.JWTCookieAuth.exclude_path_pattern">(litestar.security.jwt.JWTCookieAuth attribute)</a>
+</li>
+        <li><a href="reference/security/jwt.html#litestar.security.jwt.JWTCookieAuthenticationMiddleware.params.exclude_path_pattern">(litestar.security.jwt.JWTCookieAuthenticationMiddleware parameter)</a>
+</li>
+        <li><a href="reference/security/jwt.html#litestar.security.jwt.OAuth2PasswordBearerAuth.exclude_path_pattern">(litestar.security.jwt.OAuth2PasswordBearerAuth attribute)</a>
+</li>
+        <li><a href="reference/security/session_auth.html#litestar.security.session_auth.middleware.SessionAuthMiddleware.params.exclude_path_pattern">(litestar.security.session_auth.middleware.SessionAuthMiddleware parameter)</a>
+</li>
+        <li><a href="reference/security/session_auth.html#litestar.security.session_auth.SessionAuth.exclude_path_pattern">(litestar.security.session_auth.SessionAuth attribute)</a>
 </li>
       </ul></li>
       <li><a href="reference/plugins/opentelemetry.html#litestar.plugins.opentelemetry.config.OpenTelemetryConfig.exclude_spans">exclude_spans (litestar.plugins.opentelemetry.config.OpenTelemetryConfig attribute)</a>
@@ -4603,9 +4623,13 @@ data-aria-dark="Switch to auto color mode">
 </li>
         <li><a href="reference/handlers.html#litestar.handlers.WebsocketRouteHandler.handle">(litestar.handlers.WebsocketRouteHandler method)</a>
 </li>
+        <li><a href="reference/middleware/index.html#litestar.middleware.AbstractAuthenticationMiddleware.handle">(litestar.middleware.AbstractAuthenticationMiddleware method)</a>
+</li>
         <li><a href="reference/middleware/allowed_hosts.html#litestar.middleware.allowed_hosts.AllowedHostsMiddleware.handle">(litestar.middleware.allowed_hosts.AllowedHostsMiddleware method)</a>
 </li>
         <li><a href="reference/middleware/index.html#litestar.middleware.ASGIMiddleware.handle">(litestar.middleware.ASGIMiddleware method)</a>
+</li>
+        <li><a href="reference/middleware/authentication.html#litestar.middleware.authentication.AbstractAuthenticationMiddleware.handle">(litestar.middleware.authentication.AbstractAuthenticationMiddleware method)</a>
 </li>
         <li><a href="reference/middleware/compression.html#litestar.middleware.compression.CompressionMiddleware.handle">(litestar.middleware.compression.CompressionMiddleware method)</a>
 </li>
@@ -4814,10 +4838,10 @@ data-aria-dark="Switch to auto color mode">
 </li>
       <li><a href="reference/datastructures/index.html#litestar.datastructures.URL.hostname">hostname (litestar.datastructures.URL attribute)</a>
 </li>
-      <li><a href="reference/static_files.html#litestar.static_files.create_static_files_router.params.html_mode">html_mode (litestar.static_files.create_static_files_router parameter)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/static_files.html#litestar.static_files.create_static_files_router.params.html_mode">html_mode (litestar.static_files.create_static_files_router parameter)</a>
+</li>
       <li><a href="reference/plugins/htmx.html#litestar.plugins.htmx.HTMXConfig">HTMXConfig (class in litestar.plugins.htmx)</a>
 </li>
       <li><a href="reference/plugins/htmx.html#litestar.plugins.htmx.HTMXDetails">HTMXDetails (class in litestar.plugins.htmx)</a>
@@ -7242,10 +7266,14 @@ data-aria-dark="Switch to auto color mode">
       </ul></li>
       <li><a href="reference/stores/base.html#litestar.stores.base.StorageObject.new">new() (litestar.stores.base.StorageObject class method)</a>
 </li>
-      <li><a href="reference/middleware/allowed_hosts.html#litestar.middleware.allowed_hosts.AllowedHostsMiddleware.handle.params.next_app">next_app (litestar.middleware.allowed_hosts.AllowedHostsMiddleware.handle parameter)</a>
+      <li><a href="reference/middleware/index.html#litestar.middleware.AbstractAuthenticationMiddleware.handle.params.next_app">next_app (litestar.middleware.AbstractAuthenticationMiddleware.handle parameter)</a>
 
       <ul>
+        <li><a href="reference/middleware/allowed_hosts.html#litestar.middleware.allowed_hosts.AllowedHostsMiddleware.handle.params.next_app">(litestar.middleware.allowed_hosts.AllowedHostsMiddleware.handle parameter)</a>
+</li>
         <li><a href="reference/middleware/index.html#litestar.middleware.ASGIMiddleware.handle.params.next_app">(litestar.middleware.ASGIMiddleware.handle parameter)</a>
+</li>
+        <li><a href="reference/middleware/authentication.html#litestar.middleware.authentication.AbstractAuthenticationMiddleware.handle.params.next_app">(litestar.middleware.authentication.AbstractAuthenticationMiddleware.handle parameter)</a>
 </li>
         <li><a href="reference/middleware/compression.html#litestar.middleware.compression.CompressionMiddleware.handle.params.next_app">(litestar.middleware.compression.CompressionMiddleware.handle parameter)</a>
 </li>
@@ -7348,6 +7376,8 @@ data-aria-dark="Switch to auto color mode">
         <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.on_app_init">(litestar.plugins.pydantic.PydanticPlugin method)</a>
 </li>
         <li><a href="reference/security/index.html#litestar.security.AbstractSecurityConfig.on_app_init">(litestar.security.AbstractSecurityConfig method)</a>
+</li>
+        <li><a href="reference/security/session_auth.html#litestar.security.session_auth.SessionAuth.on_app_init">(litestar.security.session_auth.SessionAuth method)</a>
 </li>
       </ul></li>
       <li><a href="reference/plugins/index.html#litestar.plugins.CLIPlugin.on_cli_init">on_cli_init() (litestar.plugins.CLIPlugin method)</a>
@@ -8297,7 +8327,7 @@ data-aria-dark="Switch to auto color mode">
 </li>
         <li><a href="reference/connection.html#litestar.connection.WebSocket.receive_wrapper.params.receive">(litestar.connection.WebSocket.receive_wrapper parameter)</a>
 </li>
-        <li><a href="reference/middleware/index.html#litestar.middleware.AbstractAuthenticationMiddleware.__call__.params.receive">(litestar.middleware.AbstractAuthenticationMiddleware.__call__ parameter)</a>
+        <li><a href="reference/middleware/index.html#litestar.middleware.AbstractAuthenticationMiddleware.handle.params.receive">(litestar.middleware.AbstractAuthenticationMiddleware.handle parameter)</a>
 </li>
         <li><a href="reference/middleware/index.html#litestar.middleware.AbstractMiddleware.__call__.params.receive">(litestar.middleware.AbstractMiddleware.__call__ parameter)</a>
 </li>
@@ -8305,7 +8335,7 @@ data-aria-dark="Switch to auto color mode">
 </li>
         <li><a href="reference/middleware/index.html#litestar.middleware.ASGIMiddleware.handle.params.receive">(litestar.middleware.ASGIMiddleware.handle parameter)</a>
 </li>
-        <li><a href="reference/middleware/authentication.html#litestar.middleware.authentication.AbstractAuthenticationMiddleware.__call__.params.receive">(litestar.middleware.authentication.AbstractAuthenticationMiddleware.__call__ parameter)</a>
+        <li><a href="reference/middleware/authentication.html#litestar.middleware.authentication.AbstractAuthenticationMiddleware.handle.params.receive">(litestar.middleware.authentication.AbstractAuthenticationMiddleware.handle parameter)</a>
 </li>
         <li><a href="reference/middleware/compression.html#litestar.middleware.compression.CompressionMiddleware.handle.params.receive">(litestar.middleware.compression.CompressionMiddleware.handle parameter)</a>
 </li>
@@ -9282,7 +9312,7 @@ data-aria-dark="Switch to auto color mode">
 </li>
         <li><a href="reference/di.html#litestar.di.Provider.params.scope">(litestar.di.Provider parameter)</a>
 </li>
-        <li><a href="reference/middleware/index.html#litestar.middleware.AbstractAuthenticationMiddleware.__call__.params.scope">(litestar.middleware.AbstractAuthenticationMiddleware.__call__ parameter)</a>
+        <li><a href="reference/middleware/index.html#litestar.middleware.AbstractAuthenticationMiddleware.handle.params.scope">(litestar.middleware.AbstractAuthenticationMiddleware.handle parameter)</a>
 </li>
         <li><a href="reference/middleware/index.html#litestar.middleware.AbstractMiddleware.__call__.params.scope">(litestar.middleware.AbstractMiddleware.__call__ parameter)</a>
 </li>
@@ -9290,7 +9320,7 @@ data-aria-dark="Switch to auto color mode">
 </li>
         <li><a href="reference/middleware/index.html#litestar.middleware.ASGIMiddleware.handle.params.scope">(litestar.middleware.ASGIMiddleware.handle parameter)</a>
 </li>
-        <li><a href="reference/middleware/authentication.html#litestar.middleware.authentication.AbstractAuthenticationMiddleware.__call__.params.scope">(litestar.middleware.authentication.AbstractAuthenticationMiddleware.__call__ parameter)</a>
+        <li><a href="reference/middleware/authentication.html#litestar.middleware.authentication.AbstractAuthenticationMiddleware.handle.params.scope">(litestar.middleware.authentication.AbstractAuthenticationMiddleware.handle parameter)</a>
 </li>
         <li><a href="reference/middleware/compression.html#litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper.params.scope">(litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper parameter)</a>
 </li>
@@ -9536,7 +9566,7 @@ data-aria-dark="Switch to auto color mode">
 </li>
         <li><a href="reference/connection.html#litestar.connection.WebSocket.send_wrapper.params.send">(litestar.connection.WebSocket.send_wrapper parameter)</a>
 </li>
-        <li><a href="reference/middleware/index.html#litestar.middleware.AbstractAuthenticationMiddleware.__call__.params.send">(litestar.middleware.AbstractAuthenticationMiddleware.__call__ parameter)</a>
+        <li><a href="reference/middleware/index.html#litestar.middleware.AbstractAuthenticationMiddleware.handle.params.send">(litestar.middleware.AbstractAuthenticationMiddleware.handle parameter)</a>
 </li>
         <li><a href="reference/middleware/index.html#litestar.middleware.AbstractMiddleware.__call__.params.send">(litestar.middleware.AbstractMiddleware.__call__ parameter)</a>
 </li>
@@ -9544,7 +9574,7 @@ data-aria-dark="Switch to auto color mode">
 </li>
         <li><a href="reference/middleware/index.html#litestar.middleware.ASGIMiddleware.handle.params.send">(litestar.middleware.ASGIMiddleware.handle parameter)</a>
 </li>
-        <li><a href="reference/middleware/authentication.html#litestar.middleware.authentication.AbstractAuthenticationMiddleware.__call__.params.send">(litestar.middleware.authentication.AbstractAuthenticationMiddleware.__call__ parameter)</a>
+        <li><a href="reference/middleware/authentication.html#litestar.middleware.authentication.AbstractAuthenticationMiddleware.handle.params.send">(litestar.middleware.authentication.AbstractAuthenticationMiddleware.handle parameter)</a>
 </li>
         <li><a href="reference/middleware/compression.html#litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper.params.send">(litestar.middleware.compression.CompressionMiddleware.create_compression_send_wrapper parameter)</a>
 </li>
