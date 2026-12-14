@@ -280,7 +280,7 @@ class RedocRenderPlugin(OpenAPIRenderPlugin):
     def __init__(
         self,
         *,
-        version: str = "latest",
+        version: str = "v2.x",
         js_url: str | None = None,
         google_fonts: bool = True,
         path: str | Sequence[str] = "/redoc",
@@ -289,7 +289,8 @@ class RedocRenderPlugin(OpenAPIRenderPlugin):
         """Initialize the OpenAPI UI render plugin.
 
         Args:
-            version: Redoc version to download from the CDN. If js_url is provided, this is ignored.
+            version: Redoc version to download from the CDN. Redoc 3 and newer are not supported. If js_url is
+                provided, this is ignored.
             js_url: Download url for the Redoc JS bundle. If not provided, the version will be used to construct the url.
             google_fonts: Download google fonts via CDN. Should be set to False when not using a CDN.
             path: Path to serve the OpenAPI UI at.

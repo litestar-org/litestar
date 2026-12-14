@@ -34,7 +34,7 @@ class OpenAPIController(Controller):
     """Base path for the OpenAPI documentation endpoints."""
     style: str = "body { margin: 0; padding: 0 }"
     """Base styling of the html body."""
-    redoc_version: str = "latest"
+    redoc_version: str = "v2.x"
     """Redoc version to download from the CDN."""
     swagger_ui_version: str = "5.18.2"
     """SwaggerUI version to download from the CDN."""
