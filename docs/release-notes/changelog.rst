@@ -6,6 +6,15 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: OpenAPI: Fix fields with constraints not matching their type documented as array
+        :type: bugfix
+        :pr: 5367
+
+        Fix a bug where the schema of a constrained was set as ``type: array``
+        if the field type was not a number, string, or a date, e.g.
+        ``limit: Annotated[Any, QueryParameter(gt=3)]`` was documented as
+        ``{"type": "array", "exclusiveMinimum": 3}``.
+
     .. change:: Add a ``--format`` option to the ``litestar routes`` command
         :type: feature
         :pr: 5348
@@ -17,7 +26,32 @@
         (the name of the handler function), ``name`` (the name given to the handler, or
         ``null``) and ``type`` (``http``, ``websocket`` or ``asgi``), which can be
         consumed by other tools. The default, ``--format tree``, is the existing output.
-        
+
+    .. change:: Fix ``AppConfig.request_max_body_size`` having no default
+        :type: bugfix
+        :pr: 5344
+        :issue: 4296
+
+        Fix a bug where an application created with
+        :meth:`Litestar.from_config <litestar.app.Litestar.from_config>` raised an
+        :exc:`~litestar.exceptions.ImproperlyConfiguredException` if it had HTTP route
+        handlers and ``request_max_body_size`` was not set on any layer.
+        :attr:`AppConfig.request_max_body_size <litestar.config.app.AppConfig.request_max_body_size>`
+        now defaults to 10MB, the same default as :class:`~litestar.app.Litestar`.
+
+    .. change:: Infer the ``text/plain`` media type for a ``Literal`` of strings return annotation
+        :type: bugfix
+        :pr: 5343
+        :issue: 4473
+
+        Fix a bug where a route handler annotated as returning a :obj:`~typing.Literal`
+        of strings, such as ``-> Literal["enabled", "disabled"]``, was inferred to have
+        the ``application/json`` media type, while the returned string was sent as is,
+        resulting in an invalid JSON response. Such a handler is now treated like one
+        annotated with ``-> str`` and its media type is inferred as ``text/plain``, in the
+        response and in the OpenAPI schema. An explicitly set ``media_type`` is not
+        affected.
+
     .. change:: Validation error ``key`` keeps paths starting with an index and formats indices with brackets
         :type: bugfix
         :breaking:
@@ -34,6 +68,7 @@
         Indices in paths reported by Pydantic models are now formatted the same way, in
         brackets and without a leading dot: a ``key`` that was ``other_child.val.1`` is
         now ``other_child.val[1]``.
+
     .. change:: Allow weak references to ``Litestar`` instances
         :type: feature
         :pr: 5339
