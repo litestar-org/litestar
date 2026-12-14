@@ -86,9 +86,10 @@ class ASGIStreamingResponse(ASGIResponse):
             if message["type"] == "http.disconnect":
                 break
 
-    async def _close_iterator(self) -> None:
+    @staticmethod
+    async def _close_iterator(iterator: AsyncIterator[Any]) -> None:
         """Close the iterator, if it can be closed, so that its cleanup runs before the response is finished."""
-        if aclose := getattr(self.iterator, "aclose", None):
+        if aclose := getattr(iterator, "aclose", None):
             await aclose()
 
     async def _stream(self, send: Send) -> None:
@@ -100,8 +101,9 @@ class ASGIStreamingResponse(ASGIResponse):
         Returns:
             None
         """
+        iterator = aiter(self.iterator)
         try:
-            async for chunk in self.iterator:
+            async for chunk in iterator:
                 if self._disconnected:
                     break
                 stream_event: HTTPResponseBodyEvent = {
@@ -111,7 +113,7 @@ class ASGIStreamingResponse(ASGIResponse):
                 }
                 await send(stream_event)
         finally:
-            await self._close_iterator()
+            await self._close_iterator(iterator)
         if not self._disconnected:
             terminus_event: HTTPResponseBodyEvent = {"type": "http.response.body", "body": b"", "more_body": False}
             await send(terminus_event)

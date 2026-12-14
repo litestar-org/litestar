@@ -96,15 +96,22 @@ class _ServerSentEventIterator(AsyncIteratorWrapper[bytes]):
             try:
                 yield await sync_to_thread(self._call_next)
             except ValueError:
-                async for value in self.content_async_iterator:
-                    yield self.ensure_bytes(value, DEFAULT_SEPARATOR)
+                content_iterator = aiter(self.content_async_iterator)
+                try:
+                    async for value in content_iterator:
+                        yield self.ensure_bytes(value, DEFAULT_SEPARATOR)
+                finally:
+                    if aclose := getattr(content_iterator, "aclose", None):
+                        await aclose()
                 break
 
     async def aclose(self) -> None:
         """Close the wrapped content, if it can be closed."""
-        await self.generator.aclose()
-        if aclose := getattr(self.content_async_iterator, "aclose", None):
-            await aclose()
+        try:
+            await self.generator.aclose()
+        finally:
+            if aclose := getattr(self.content_async_iterator, "aclose", None):
+                await aclose()
 
 
 @dataclass
@@ -187,8 +194,9 @@ class ASGIStreamingSSEResponse(ASGIStreamingResponse):
 
         ping_task.add_done_callback(cancel_stream_if_ping_failed)
 
+        iterator = aiter(self.iterator)
         try:
-            async for chunk in self.iterator:
+            async for chunk in iterator:
                 if self._disconnected:
                     break
                 data = chunk if isinstance(chunk, bytes) else chunk.encode(self.encoding)
@@ -201,7 +209,10 @@ class ASGIStreamingSSEResponse(ASGIStreamingResponse):
             stop_event.set()
             ping_task.cancel()
             await asyncio.gather(ping_task, return_exceptions=True)
-            await self._close_iterator()
+            await self._close_iterator(iterator)
+
+        if not ping_task.cancelled() and (ping_error := ping_task.exception()):
+            raise ping_error
 
         if not self._disconnected:
             await send({"type": "http.response.body", "body": b"", "more_body": False})

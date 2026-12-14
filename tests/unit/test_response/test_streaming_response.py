@@ -134,6 +134,37 @@ async def test_streaming_response_closes_async_generator_suspended_at_yield_on_h
     assert cleaned_up
 
 
+async def test_streaming_response_closes_async_iterable_suspended_at_yield_on_http_disconnect() -> None:
+    sending = anyio.Event()
+    cleaned_up = False
+
+    async def receive_disconnect() -> dict:
+        await sending.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: "Message") -> None:
+        if message["type"] == "http.response.body":
+            sending.set()
+            await anyio.sleep_forever()
+
+    class Content:
+        async def __aiter__(self) -> AsyncIterator[bytes]:
+            nonlocal cleaned_up
+            try:
+                yield b"chunk"
+            finally:
+                await anyio.sleep(0.01)
+                cleaned_up = True
+
+    response = ASGIStreamingResponse(iterator=Content())
+
+    with anyio.move_on_after(1) as cancel_scope:
+        await response({}, receive_disconnect, send)  # type: ignore[arg-type]
+
+    assert not cancel_scope.cancel_called, "Content streaming should stop itself."
+    assert cleaned_up
+
+
 async def test_streaming_response_raises_error_of_iterator() -> None:
     async def receive() -> dict:
         await anyio.sleep_forever()
