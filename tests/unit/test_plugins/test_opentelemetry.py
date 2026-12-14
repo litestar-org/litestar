@@ -1,5 +1,6 @@
 # pyright: reportUnnecessaryTypeIgnoreComment=false
 
+from datetime import date
 from typing import Any, cast
 from unittest.mock import AsyncMock
 
@@ -628,6 +629,18 @@ def test_http_metrics_use_route_templates(
     assert routes == {"/articles/{article_id}", None}
 
 
+def test_route_resolution_error_is_handled_by_the_app(app_config: AppConfig, exporter: InMemorySpanExporter) -> None:
+    @get("/on/{day:date}")
+    async def handler(day: FromPath[date]) -> str:
+        return day.isoformat()
+
+    with create_test_client(handler, middleware=app_config.middleware, plugins=app_config.plugins) as client:
+        assert client.get("/on/tomorrow").status_code == 500
+
+    server_span = next(span for span in exporter.get_finished_spans() if span.kind == SpanKind.SERVER)
+    assert server_span.name == "GET"
+
+
 @pytest.mark.parametrize(
     "child_path, child_template", [("/articles/9041", "/articles/{article_id}"), ("/missing", None)]
 )
@@ -647,12 +660,10 @@ def test_mounted_litestar_app(
 
     child_app = Litestar([handler], plugins=[OpenTelemetryPlugin(config)])
 
-    @asgi("/mount", is_mount=True)
-    async def mount(scope: Scope, receive: Receive, send: Send) -> None:
-        await child_app(scope, receive, send)
+    mount = asgi("/mount", is_mount=True, lifespan=True)(child_app)
 
     with create_test_client(mount, middleware=app_config.middleware, plugins=app_config.plugins) as client:
-        client.get(f"/mount{child_path}")
+        assert client.get(f"/mount{child_path}").status_code == (200 if child_template else 404)
 
     assert templates == [(client.app, "/mount"), (child_app, child_template)]
 

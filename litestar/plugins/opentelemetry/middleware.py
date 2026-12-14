@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING, Any, cast
 
 from litestar.enums import ScopeType
-from litestar.exceptions import ClientException, MissingDependencyException
+from litestar.exceptions import MissingDependencyException
 from litestar.middleware._utils import build_exclude_path_pattern, should_bypass_middleware
 from litestar.middleware.base import ASGIMiddleware
 
@@ -80,7 +80,7 @@ class OpenTelemetryInstrumentationMiddleware(ASGIMiddleware):
                 if (litestar_app := scope.get("litestar_app")) is not None and litestar_app.asgi_handler is middleware:
                     try:
                         *_, scope["path_template"], _ = litestar_app.asgi_router.resolve_route(scope)
-                    except ClientException:
+                    except Exception:  # noqa: BLE001
                         cast("dict[str, Any]", scope).pop("path_template", None)
                 await handle(scope=scope, receive=receive, send=send, next_app=instrumented)
 
