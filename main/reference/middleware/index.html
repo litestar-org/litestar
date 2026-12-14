@@ -464,11 +464,6 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#litestar.middleware.AbstractAuthenticationMiddleware.authenticate_request"><code class="docutils literal notranslate">authenticate_request()</span></code></a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#litestar.middleware.AbstractMiddleware"><code class="docutils literal notranslate"><span class="pre">AbstractMiddleware</span></code></a><ul>
-<li><a class="reference internal" href="#litestar.middleware.AbstractMiddleware.__init__"><code class="docutils literal notranslate">__init__()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.middleware.AbstractMiddleware.__call__"><code class="docutils literal notranslate">__call__()</span></code></a></li>
-</ul>
-</li>
 <li><a class="reference internal" href="#litestar.middleware.AuthenticationResult"><code class="docutils literal notranslate"><span class="pre">AuthenticationResult</span></code></a><ul>
 <li><a class="reference internal" href="#litestar.middleware.AuthenticationResult.user"><code class="docutils literal notranslate">user</span></code></a></li>
 <li><a class="reference internal" href="#litestar.middleware.AuthenticationResult.auth"><code class="docutils literal notranslate">auth</span></code></a></li>
@@ -478,11 +473,6 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#litestar.middleware.DefineMiddleware"><code class="docutils literal notranslate"><span class="pre">DefineMiddleware</span></code></a><ul>
 <li><a class="reference internal" href="#litestar.middleware.DefineMiddleware.__init__"><code class="docutils literal notranslate">__init__()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.middleware.DefineMiddleware.__call__"><code class="docutils literal notranslate">__call__()</span></code></a></li>
-</ul>
-</li>
-<li><a class="reference internal" href="#litestar.middleware.MiddlewareProtocol"><code class="docutils literal notranslate"><span class="pre">MiddlewareProtocol</span></code></a><ul>
-<li><a class="reference internal" href="#litestar.middleware.MiddlewareProtocol.__call__"><code class="docutils literal notranslate">__call__()</span></code></a></li>
-<li><a class="reference internal" href="#litestar.middleware.MiddlewareProtocol.__init__"><code class="docutils literal notranslate">__init__()</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -816,55 +806,6 @@ against the handler path at startup. See
 </dd></dl>
 
 <dl class="py class">
-<dt class="sig sig-object py" id="litestar.middleware.AbstractMiddleware">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">litestar.middleware.</span></span><span class="sig-name descname"><span class="pre">AbstractMiddleware</span></span><a class="reference internal" href="../../_modules/litestar/middleware/base.html#AbstractMiddleware"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.middleware.AbstractMiddleware" title="Link to this definition">¶</a></dt>
-<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
-<p>Abstract middleware providing base functionality common to all middlewares, for dynamically engaging/bypassing
-the middleware based on paths, <code class="docutils literal notranslate"><span class="pre">opt</span></code>-keys and scope types.</p>
-<p>When implementing new middleware, this class should be used as a base.</p>
-<dl class="py method">
-<dt class="sig sig-object py" id="litestar.middleware.AbstractMiddleware.__init__">
-<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">app</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../types.html#litestar.types.ASGIApp" title="litestar.types.ASGIApp"><span class="pre">ASGIApp</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude_opt_key</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scopes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../types.html#litestar.types.Scopes" title="litestar.types.Scopes"><span class="pre">Scopes</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../../_modules/litestar/middleware/base.html#AbstractMiddleware.__init__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.middleware.AbstractMiddleware.__init__" title="Link to this definition">¶</a></dt>
-<dd><p>Initialize the middleware.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><span class="target" id="litestar.middleware.AbstractMiddleware.params.app"></span><strong>app</strong><a class="paramlink headerlink reference internal" href="#litestar.middleware.AbstractMiddleware.params.app">¶</a> – The <code class="docutils literal notranslate"><span class="pre">next</span></code> ASGI app to call.</p></li>
-<li><p><span class="target" id="litestar.middleware.AbstractMiddleware.params.exclude"></span><strong>exclude</strong><a class="paramlink headerlink reference internal" href="#litestar.middleware.AbstractMiddleware.params.exclude">¶</a> – A pattern or list of patterns to match against a request’s path.
-If a match is found, the middleware will be skipped.</p></li>
-<li><p><span class="target" id="litestar.middleware.AbstractMiddleware.params.exclude_opt_key"></span><strong>exclude_opt_key</strong><a class="paramlink headerlink reference internal" href="#litestar.middleware.AbstractMiddleware.params.exclude_opt_key">¶</a> – An identifier that is set in the route handler
-<code class="docutils literal notranslate"><span class="pre">opt</span></code> key which allows skipping the middleware.</p></li>
-<li><p><span class="target" id="litestar.middleware.AbstractMiddleware.params.scopes"></span><strong>scopes</strong><a class="paramlink headerlink reference internal" href="#litestar.middleware.AbstractMiddleware.params.scopes">¶</a> – ASGI scope types, should be a set including
-either or both ‘ScopeType.HTTP’ and ‘ScopeType.WEBSOCKET’.</p></li>
-</ul>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="litestar.middleware.AbstractMiddleware.__call__">
-<span class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">__call__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">scope</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../types.html#litestar.types.Scope" title="litestar.types.Scope"><span class="pre">Scope</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">receive</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../types.html#litestar.types.Receive" title="litestar.types.Receive"><span class="pre">Receive</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">send</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../types.html#litestar.types.Send" title="litestar.types.Send"><span class="pre">Send</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../../_modules/litestar/middleware/base.html#AbstractMiddleware.__call__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.middleware.AbstractMiddleware.__call__" title="Link to this definition">¶</a></dt>
-<dd><p>Execute the ASGI middleware.</p>
-<p>Called by the previous middleware in the stack if a response is not awaited prior.</p>
-<p>Upon completion, middleware should call the next ASGI handler and await it - or await a response created in its
-closure.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><span class="target" id="litestar.middleware.AbstractMiddleware.__call__.params.scope"></span><strong>scope</strong><a class="paramlink headerlink reference internal" href="#litestar.middleware.AbstractMiddleware.__call__.params.scope">¶</a> – The ASGI connection scope.</p></li>
-<li><p><span class="target" id="litestar.middleware.AbstractMiddleware.__call__.params.receive"></span><strong>receive</strong><a class="paramlink headerlink reference internal" href="#litestar.middleware.AbstractMiddleware.__call__.params.receive">¶</a> – The ASGI receive function.</p></li>
-<li><p><span class="target" id="litestar.middleware.AbstractMiddleware.__call__.params.send"></span><strong>send</strong><a class="paramlink headerlink reference internal" href="#litestar.middleware.AbstractMiddleware.__call__.params.send">¶</a> – The ASGI send function.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
-</dd></dl>
-
-</dd></dl>
-
-<dl class="py class">
 <dt class="sig sig-object py" id="litestar.middleware.AuthenticationResult">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">litestar.middleware.</span></span><span class="sig-name descname"><span class="pre">AuthenticationResult</span></span><a class="reference internal" href="../../_modules/litestar/middleware/authentication.html#AuthenticationResult"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.middleware.AuthenticationResult" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
@@ -926,39 +867,6 @@ It therefore must define such a kwarg.</p>
 </dd>
 </dl>
 </dd></dl>
-
-</dd></dl>
-
-<dl class="py class">
-<dt class="sig sig-object py" id="litestar.middleware.MiddlewareProtocol">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">litestar.middleware.</span></span><span class="sig-name descname"><span class="pre">MiddlewareProtocol</span></span><a class="reference internal" href="../../_modules/litestar/middleware/base.html#MiddlewareProtocol"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.middleware.MiddlewareProtocol" title="Link to this definition">¶</a></dt>
-<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Protocol" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Protocol</span></code></a></p>
-<p>Abstract middleware protocol.</p>
-<dl class="py method">
-<dt class="sig sig-object py" id="litestar.middleware.MiddlewareProtocol.__call__">
-<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">__call__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">scope</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../types.html#litestar.types.Scope" title="litestar.types.Scope"><span class="pre">Scope</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">receive</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../types.html#litestar.types.Receive" title="litestar.types.Receive"><span class="pre">Receive</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">send</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../types.html#litestar.types.Send" title="litestar.types.Send"><span class="pre">Send</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../../_modules/litestar/middleware/base.html#MiddlewareProtocol.__call__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.middleware.MiddlewareProtocol.__call__" title="Link to this definition">¶</a></dt>
-<dd><p>Execute the ASGI middleware.</p>
-<p>Called by the previous middleware in the stack if a response is not awaited prior.</p>
-<p>Upon completion, middleware should call the next ASGI handler and await it - or await a response created in its
-closure.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><span class="target" id="litestar.middleware.MiddlewareProtocol.__call__.params.scope"></span><strong>scope</strong><a class="paramlink headerlink reference internal" href="#litestar.middleware.MiddlewareProtocol.__call__.params.scope">¶</a> – The ASGI connection scope.</p></li>
-<li><p><span class="target" id="litestar.middleware.MiddlewareProtocol.__call__.params.receive"></span><strong>receive</strong><a class="paramlink headerlink reference internal" href="#litestar.middleware.MiddlewareProtocol.__call__.params.receive">¶</a> – The ASGI receive function.</p></li>
-<li><p><span class="target" id="litestar.middleware.MiddlewareProtocol.__call__.params.send"></span><strong>send</strong><a class="paramlink headerlink reference internal" href="#litestar.middleware.MiddlewareProtocol.__call__.params.send">¶</a> – The ASGI send function.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="litestar.middleware.MiddlewareProtocol.__init__">
-<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#litestar.middleware.MiddlewareProtocol.__init__" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
 
 </dd></dl>
 

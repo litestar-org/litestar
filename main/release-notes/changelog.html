@@ -669,6 +669,16 @@ applied by default.</p>
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5280">https://github.com/litestar-org/litestar/pull/5280</a></span></p>
 </div>
 </dd>
+<dt>Remove <code class="docutils literal notranslate"><span class="pre">AbstractMiddleware</span></code> and <code class="docutils literal notranslate"><span class="pre">MiddlewareProtocol</span></code><a class="headerlink reference internal" href="#3.0.0-remove" id="3.0.0-remove">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
+<p>Remove <code class="docutils literal notranslate"><span class="pre">AbstractMiddleware</span></code> and <code class="docutils literal notranslate"><span class="pre">MiddlewareProtocol</span></code>. Use
+<a class="reference internal" href="../reference/middleware/index.html#litestar.middleware.ASGIMiddleware" title="litestar.middleware.ASGIMiddleware"><code class="xref py py-class docutils literal notranslate"><span class="pre">ASGIMiddleware</span></code></a> instead.</p>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<p><a class="reference internal" href="whats-new-3.html#asgi-middleware-migration"><span class="std std-ref">Removal of AbstractMiddleware and MiddlewareProtocol</span></a></p>
+</div>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/4009">https://github.com/litestar-org/litestar/issues/4009</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5245">https://github.com/litestar-org/litestar/pull/5245</a></span></p>
+</div>
+</dd>
 <dt>Migrate <code class="docutils literal notranslate"><span class="pre">OpenTelemetryInstrumentationMiddleware</span></code> to <code class="docutils literal notranslate"><span class="pre">ASGIMiddleware</span></code><a class="headerlink reference internal" href="#3.0.0-migrate" id="3.0.0-migrate">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
 <p><a class="reference internal" href="../reference/plugins/opentelemetry.html#litestar.plugins.opentelemetry.OpenTelemetryInstrumentationMiddleware" title="litestar.plugins.opentelemetry.OpenTelemetryInstrumentationMiddleware"><code class="xref py py-class docutils literal notranslate"><span class="pre">OpenTelemetryInstrumentationMiddleware</span></code></a>
 has been moved from the legacy <code class="docutils literal notranslate"><span class="pre">AbstractMiddleware</span></code> base to
@@ -970,7 +980,7 @@ requiring another middleware to run before it can only be satisfied by registeri
 the middleware manually.</p>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
-<p><a class="reference internal" href="../usage/middleware/creating-middleware.html#asgi-middleware-migration"><span class="std std-ref">Migrating from MiddlewareProtocol / AbstractMiddleware</span></a></p>
+<p><a class="reference internal" href="whats-new-3.html#asgi-middleware-migration"><span class="std std-ref">Removal of AbstractMiddleware and MiddlewareProtocol</span></a></p>
 </div>
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/4009">https://github.com/litestar-org/litestar/issues/4009</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5061">https://github.com/litestar-org/litestar/pull/5061</a></span></p>
 </div>
@@ -1006,7 +1016,7 @@ instance, a middleware stack can no longer be introspected by walking the <code 
 attribute of each layer.</p>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
-<p><a class="reference internal" href="../usage/middleware/creating-middleware.html#asgi-middleware-migration"><span class="std std-ref">Migrating from MiddlewareProtocol / AbstractMiddleware</span></a></p>
+<p><a class="reference internal" href="whats-new-3.html#asgi-middleware-migration"><span class="std std-ref">Removal of AbstractMiddleware and MiddlewareProtocol</span></a></p>
 </div>
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/4009">https://github.com/litestar-org/litestar/issues/4009</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5060">https://github.com/litestar-org/litestar/pull/5060</a></span></p>
 </div>
@@ -1212,7 +1222,7 @@ instance, a middleware stack can no longer be introspected by walking the <code 
 attribute of each layer.</p>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
-<p><a class="reference internal" href="../usage/middleware/creating-middleware.html#asgi-middleware-migration"><span class="std std-ref">Migrating from MiddlewareProtocol / AbstractMiddleware</span></a></p>
+<p><a class="reference internal" href="whats-new-3.html#asgi-middleware-migration"><span class="std std-ref">Removal of AbstractMiddleware and MiddlewareProtocol</span></a></p>
 </div>
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/4009">https://github.com/litestar-org/litestar/issues/4009</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/4953">https://github.com/litestar-org/litestar/pull/4953</a></span></p>
 </div>
@@ -1242,7 +1252,7 @@ instance, a middleware stack can no longer be introspected by walking the <code 
 attribute of each layer.</p>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
-<p><a class="reference internal" href="../usage/middleware/creating-middleware.html#asgi-middleware-migration"><span class="std std-ref">Migrating from MiddlewareProtocol / AbstractMiddleware</span></a></p>
+<p><a class="reference internal" href="whats-new-3.html#asgi-middleware-migration"><span class="std std-ref">Removal of AbstractMiddleware and MiddlewareProtocol</span></a></p>
 </div>
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/4009">https://github.com/litestar-org/litestar/issues/4009</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/4952">https://github.com/litestar-org/litestar/pull/4952</a></span></p>
 </div>
@@ -1648,10 +1658,6 @@ evaluating the exclusion criteria, and then calling the user defined middleware
 functions. If a middleware had defined <code class="docutils literal notranslate"><span class="pre">scopes</span> <span class="pre">=</span> <span class="pre">(ScopeType.HTTP,)</span></code>, it would
 still be called for <em>every</em> request, regardless of the scope type. Only for
 requests with the type <code class="docutils literal notranslate"><span class="pre">HTTP</span></code>, it would then call the user’s function.</p>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>This behaviour is still true for the legacy <code class="docutils literal notranslate"><span class="pre">AbstractMiddleware</span></code></p>
-</div>
 <p>With <em>zero cost exclusion</em>, the exclusion is being evaluated statically. At app
 creation time, when route handlers are registered and their middleware stacks
 are being built, a middleware that is to be excluded will simply not be included
