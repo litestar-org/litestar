@@ -145,7 +145,7 @@ class TestPrepare:
             monkeypatch.setenv(name, value)
 
     def test_one_commit_on_new_branch(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        self._repo(tmp_path, monkeypatch, "12.feature.rst")
+        self._repo(tmp_path, monkeypatch, "12.rst")
 
         result = CliRunner().invoke(cli, ["prepare", "minor"])
 
@@ -155,7 +155,7 @@ class TestPrepare:
         )
         assert _git(tmp_path, "show", "--name-status", "--format=", "HEAD").splitlines() == [
             "M\tdocs/release-notes/changelog.rst",
-            "D\tdocs/release-notes/fragments/12.feature.rst",
+            "D\tdocs/release-notes/fragments/12.rst",
             "M\tpyproject.toml",
         ]
         assert _git(tmp_path, "status", "--short") == ""
@@ -172,7 +172,7 @@ class TestPrepare:
         assert 'version = "1.0.0"' in (tmp_path / "pyproject.toml").read_text()
 
     def test_other_branch_without_terminal_raises(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        self._repo(tmp_path, monkeypatch, "12.feature.rst")
+        self._repo(tmp_path, monkeypatch, "12.rst")
         _git(tmp_path, "switch", "-q", "-c", "feature")
 
         result = CliRunner().invoke(cli, ["prepare", "minor"])

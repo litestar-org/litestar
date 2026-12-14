@@ -90,24 +90,25 @@ Changelog entries are assembled from *news fragments* at release. Every PR that 
 feature or fixes a bug (conventional-commit ``feat`` / ``fix`` / ``perf`` / ``refactor``)
 should include a fragment under ``docs/release-notes/fragments/``.
 
-Create ``docs/release-notes/fragments/<PR_NUMBER>.<TYPE>.rst``, where ``<TYPE>`` is one of
-``feature``, ``bugfix`` or ``misc``, with a single ``.. change::`` directive:
+Create ``docs/release-notes/fragments/<PR_NUMBER>.rst`` with a single ``.. change::``
+directive:
 
 .. code-block:: rst
 
     .. change:: Short, imperative summary of the change
+        :type: bugfix
         :issue: 567
 
         A longer description in reStructuredText.
 
-The entry's ``:type:`` and ``:pr:`` are taken from the file name, so the directive has
-neither. CI fails if it has one, or if the number in the name of a fragment the PR adds is
-not the PR's number. ``:issue:`` is optional and takes several numbers separated by spaces.
-For a breaking change, add a ``:breaking:`` line under the first line and explain how to
-migrate.
+``:type:`` is one of ``feature``, ``bugfix`` or ``misc``. The entry's ``:pr:`` is taken from
+the file name, so the directive has none. CI fails if it has one, or if the number in the
+name of a fragment the PR adds is not the PR's number. ``:issue:`` is optional and takes
+several numbers separated by spaces. For a breaking change, add a ``:breaking:`` line under
+``:type:`` and explain how to migrate.
 
-If a single PR introduces several entries of the same type, add
-``<PR_NUMBER>.<TYPE>.1.rst``, ``<PR_NUMBER>.<TYPE>.2.rst``, and so on.
+If a single PR introduces several entries, add ``<PR_NUMBER>.1.rst``, ``<PR_NUMBER>.2.rst``,
+and so on.
 
 Preview the assembled changelog without writing anything::
 

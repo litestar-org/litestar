@@ -52,20 +52,21 @@ jobs:
           if [ "${ADDED}" -gt 0 ] || [ "${REQUIRED}" != true ]; then
             exit 0
           fi
-          echo "::warning title=Missing changelog fragment::Add docs/release-notes/fragments/${PR_NUMBER}.${CHANGE_TYPE}.rst (skeleton in the job summary), or apply the 'no changelog' label. WARN-ONLY now; becomes REQUIRED at 3.0 final."
+          echo "::warning title=Missing changelog fragment::Add docs/release-notes/fragments/${PR_NUMBER}.rst (skeleton in the job summary), or apply the 'no changelog' label. WARN-ONLY now; becomes REQUIRED at 3.0 final."
           {
             echo "### ⚠️ No changelog fragment found"
             echo ""
             echo "This PR looks changelog-worthy but adds no news fragment. Create"
-            echo "**\`docs/release-notes/fragments/${PR_NUMBER}.${CHANGE_TYPE}.rst\`** with the entry below"
+            echo "**\`docs/release-notes/fragments/${PR_NUMBER}.rst\`** with the entry below"
             echo "(edit the body), or apply the **no changelog** label. The file name gives the entry"
-            echo "its type (\`feature\`, \`bugfix\` or \`misc\`) and its pull request."
+            echo "its pull request."
             echo ""
             echo '```rst'
             echo ".. change:: ${SUMMARY}"
+            echo "    :type: ${CHANGE_TYPE}"
             echo ""
             echo "    Describe the change here. For a breaking change add a ':breaking:' line"
-            echo "    under the first line and explain how to migrate."
+            echo "    under ':type:' and explain how to migrate."
             echo '```'
             echo ""
             echo "_Warn-only for now — becomes a required check at 3.0 final. See CONTRIBUTING → Changelog fragments._"

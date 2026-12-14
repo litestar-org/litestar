@@ -1,4 +1,4 @@
-"""Changelog fragments: ``docs/release-notes/fragments/<pull request>.<type>.rst``.
+"""Changelog fragments: ``docs/release-notes/fragments/<pull request>.rst``.
 
 python tools/changelog_fragments.py build <version>
     Write the fragments as a section of the changelog and delete them.
@@ -23,7 +23,7 @@ FRAGMENTS = Path("docs/release-notes/fragments")
 CHANGELOG = Path("docs/release-notes/changelog.rst")
 TYPES = ("feature", "bugfix", "misc")
 # "+<name>" in place of the number: a change that had no pull request
-_NAME = re.compile(rf"(?:(?P<pr>\d+)|\+[^.]+)\.(?P<type>{'|'.join(TYPES)})(?:\.\d+)?\.rst")
+_NAME = re.compile(r"(?:(?P<pr>\d+)|\+[^.]+)(?:\.\d+)?\.rst")
 
 
 class FragmentError(Exception):
@@ -31,24 +31,26 @@ class FragmentError(Exception):
 
 
 class Fragment(NamedTuple):
-    type_index: int
     pull_request: int
     name: str
     change: str
 
 
 def read_fragment(path: Path) -> Fragment:
-    """Return the fragment with the ``:type:`` and ``:pr:`` of its file name in its directive."""
+    """Return the fragment with the ``:pr:`` of its file name in its directive."""
     match = _NAME.fullmatch(path.name)
     if not match:
-        raise FragmentError(f"{path}: the name is not <pull request>.<{'|'.join(TYPES)}>.rst")
+        raise FragmentError(f"{path}: the name is not <pull request>.rst or <pull request>.<n>.rst")
     directive, _, rest = path.read_text(encoding="utf-8").strip().partition("\n")
     if not directive.startswith(".. change:: "):
         raise FragmentError(f"{path}: the first line is not '.. change:: <title>'")
-    if given := re.search(r"^\s*:(type|pr):", rest.partition("\n\n")[0], re.MULTILINE):
-        raise FragmentError(f"{path}: has :{given[1]}:, which is taken from the file name")
-    options = f"    :type: {match['type']}\n" + (f"    :pr: {match['pr']}\n" if match["pr"] else "")
-    return Fragment(TYPES.index(match["type"]), int(match["pr"] or 0), path.name, f"{directive}\n{options}{rest}")
+    options = rest.partition("\n\n")[0]
+    if re.search(r"^\s*:pr:", options, re.MULTILINE):
+        raise FragmentError(f"{path}: has :pr:, which is taken from the file name")
+    if (given := re.search(r"^\s*:type:(.*)$", options, re.MULTILINE)) and given[1].strip() not in TYPES:
+        raise FragmentError(f"{path}: :type: is not one of {', '.join(TYPES)}")
+    pull_request = f"    :pr: {match['pr']}\n" if match["pr"] else ""
+    return Fragment(int(match["pr"] or 0), path.name, f"{directive}\n{pull_request}{rest}")
 
 
 def render_section(version: str, paths: list[Path]) -> str:
