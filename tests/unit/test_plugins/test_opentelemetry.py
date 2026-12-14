@@ -629,15 +629,15 @@ def test_http_metrics_use_route_templates(
 
 
 @pytest.mark.parametrize(
-    "child_path, child_template", [("/articles/9041", "/articles/{article_id}"), ("/missing", "/mount")]
+    "child_path, child_template", [("/articles/9041", "/articles/{article_id}"), ("/missing", None)]
 )
 def test_mounted_litestar_app(
-    config: OpenTelemetryConfig, app_config: AppConfig, child_path: str, child_template: str
+    config: OpenTelemetryConfig, app_config: AppConfig, child_path: str, child_template: str | None
 ) -> None:
-    templates: list[tuple[Litestar, str]] = []
+    templates: list[tuple[Litestar, str | None]] = []
 
     def request_hook(span: Span, scope: dict[str, Any]) -> None:
-        templates.append((scope["litestar_app"], scope["path_template"]))
+        templates.append((scope["litestar_app"], scope.get("path_template")))
 
     config.server_request_hook_handler = request_hook
 
