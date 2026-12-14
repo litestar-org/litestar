@@ -273,7 +273,7 @@ def test_layered_parameters() -> None:
         ),
         path="/router/controller/{local}",
     )
-    controller1, controller3, router1, router3, app4, app2, app3, local, controller2 = tuple(parameters)
+    controller1, router1, router3, app4, app2, app3, local, controller2 = tuple(parameters)
 
     assert app4.param_in == ParamType.COOKIE
     assert app4.schema.type == OpenAPIType.STRING  # type: ignore[union-attr]
@@ -314,15 +314,33 @@ def test_layered_parameters() -> None:
     assert controller2.schema.minimum == 5.0  # type: ignore[union-attr]
     assert controller2.schema.examples  # type: ignore[union-attr]
 
-    assert controller3.param_in == ParamType.QUERY
-    assert controller3.schema.type == OpenAPIType.STRING  # type: ignore[union-attr]
-    assert controller3.required
-    assert controller3.schema.examples  # type: ignore[union-attr]
-
     assert local.param_in == ParamType.PATH
     assert local.schema.type == OpenAPIType.INTEGER  # type: ignore[union-attr]
     assert local.required
     assert local.schema.examples  # type: ignore[union-attr]
+
+
+def test_sequence_layer_parameters() -> None:
+    @get("/")
+    def handler(limit: FromQuery[int], size: Annotated[int, QueryParameter(name="page-size", le=10)]) -> None:
+        return None
+
+    router = Router(
+        "/",
+        route_handlers=[handler],
+        parameters=[
+            QueryParameter(name="limit", annotation=int, ge=1),
+            QueryParameter(name="page-size", annotation=int, ge=1, le=100),
+            HeaderParameter(name="X-Token", annotation=str),
+        ],
+    )
+    parameters = Litestar([router]).openapi_schema.to_schema()["paths"]["/"]["get"]["parameters"]
+
+    assert {(parameter["in"], parameter["name"]): parameter["schema"] for parameter in parameters} == {
+        ("query", "limit"): {"type": "integer", "minimum": 1.0},
+        ("query", "page-size"): {"type": "integer", "maximum": 10.0},
+        ("header", "X-Token"): {"type": "string"},
+    }
 
 
 def test_layer_parameter_bound_by_marker_documents_handler_default() -> None:
@@ -336,6 +354,25 @@ def test_layer_parameter_bound_by_marker_documents_handler_default() -> None:
     assert parameter["name"] == "layer_param"
     assert parameter["required"] is False
     assert parameter["schema"]["default"] == 5
+
+
+@pytest.mark.parametrize(
+    "layer_parameter",
+    [
+        pytest.param(QueryParameter(lt=100, description="Limit"), id="layer-description"),
+        pytest.param(QueryParameter(annotation=int, lt=100), id="no-layer-description"),
+    ],
+)
+def test_handler_marker_setting_documentation_field_replaces_layer_parameter(layer_parameter: Any) -> None:
+    @get("/")
+    def handler(limit: Annotated[int, QueryParameter(description="Page size")]) -> None:
+        return None
+
+    router = Router("/", route_handlers=[handler], parameters={"limit": layer_parameter})
+    (parameter,) = Litestar([router]).openapi_schema.to_schema()["paths"]["/"]["get"]["parameters"]
+
+    assert parameter["description"] == "Page size"
+    assert "exclusiveMaximum" not in parameter["schema"]
 
 
 def test_documentation_only_parameter_documents_constraint() -> None:

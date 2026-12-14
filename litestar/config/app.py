@@ -43,7 +43,7 @@ if TYPE_CHECKING:
         ExceptionHandlersMap,
         Guard,
         Middleware,
-        ParametersMap,
+        Parameters,
         ResponseCookies,
         ResponseHeaders,
         TypeEncodersMap,
@@ -153,8 +153,10 @@ class AppConfig:
 
     Can be overridden by routers and router handlers.
     """
-    parameters: ParametersMap = field(default_factory=dict)
-    """A mapping of :class:`Parameter <.params.ParameterKwarg>` definitions available to all application paths."""
+    parameters: Parameters = field(default_factory=dict)
+    """A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``, available to all
+    application paths. A mapping of them is deprecated.
+    """
     path: str = field(default="")
     """A base path that prefixed to all route handlers, controllers and routers associated with the
     application instance.
@@ -170,7 +172,7 @@ class AppConfig:
     """List of plugins"""
     request_class: type[Request] | None = field(default=None)
     """An optional subclass of :class:`Request <.connection.Request>` to use for http connections."""
-    request_max_body_size: int | None | EmptyType = Empty
+    request_max_body_size: int | None = 10_000_000
     """Maximum allowed size of the request body in bytes. If this size is exceeded, a '413 - Request Entity Too Large'
     error response is returned."""
     response_class: type[Response] | None = field(default=None)
@@ -245,7 +247,5 @@ class AppConfig:
 
 
 class ExperimentalFeatures(enum.StrEnum):
-    DTO_CODEGEN = "DTO_CODEGEN"
-    """Enable DTO codegen."""
     FUTURE = "FUTURE"
     """Enable future features that may be considered breaking or changing."""

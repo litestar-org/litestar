@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import sys
 from collections.abc import Callable, Generator
 from pathlib import Path
@@ -32,6 +33,13 @@ if TYPE_CHECKING:
 @pytest.fixture(autouse=True)
 def reset_litestar_app_env(monkeypatch: MonkeyPatch) -> None:
     monkeypatch.delenv("LITESTAR_APP", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def unset_uvicorn_env(monkeypatch: MonkeyPatch) -> None:
+    for name in os.environ:
+        if name.startswith("UVICORN_"):
+            monkeypatch.delenv(name)
 
 
 @pytest.fixture()

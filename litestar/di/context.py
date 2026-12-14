@@ -106,6 +106,7 @@ class DIContext:
         "_cleanup_stack",
         "_entered",
         "_entered_at",
+        "_missing_seed_count",
         "_seed_values",
         "_slots",
         "closed",
@@ -126,6 +127,8 @@ class DIContext:
         parent: DIContext | None = None,
         seeds: Mapping[DependencyKey, Any] | None = None,
         prepared: PreparedDIContext | None = None,
+        *,
+        allow_lazy_seeds: bool = False,
     ) -> None:
         """A DI context to resolve dependencies.
 
@@ -138,9 +141,13 @@ class DIContext:
             scope: The scope this context owns
             parent: The context before this
             seeds: Values for the seed keys of this scope. If ``registry`` declares seeds,
-                values for all seeds must be given
+                values for all seeds must be given, unless ``allow_lazy_seeds=True``
             prepared: The :class:`PreparedDIContext` of ``registry``, ``scope`` and ``parent``,
                 which has checked them. If not given, it is created
+            allow_lazy_seeds: Allowing passing seeds via :meth:`seed` after the context has been created
+
+        Raises:
+            MissingSeedError: If ``parent`` has a seed without a value
         """
         if prepared is None:
             prepared = PreparedDIContext(registry, scope, parent)
@@ -159,20 +166,59 @@ class DIContext:
         # dependency state. keyed by node of the value graph, provider, predecessors
         self._slots: dict[tuple[Provider, _Predecessors], _ProviderSlot] = {}
 
+        # the number of seeds of this scope without a value
+        self._missing_seed_count = 0
         # the values of the seeds given to this context and to the contexts before it, by
         # their declaration. a seed has no slot
-        self._seed_values: dict[Provider, Any] = parent._seed_values if parent is not None else {}
+        if parent is None:
+            self._seed_values: dict[Provider, Any] = {}
+        elif parent._missing_seed_count:
+            parent_seeds = parent.registry._seeds_by_scope[parent.scope].values()
+            raise parent._missing_seed_error(
+                next(seed for seed in parent_seeds if seed not in parent._seed_values), parent
+            )
+        else:
+            self._seed_values = parent._seed_values
         declared = registry._seeds_by_scope[scope]
         if seeds or declared:
             seeds = seeds or {}
             seed_values = self._seed_values = self._seed_values.copy()
             try:
-                for key, declaration in declared.items():
-                    seed_values[declaration] = seeds[key]
+                if allow_lazy_seeds:
+                    for key, value in seeds.items():
+                        seed_values[declared[key]] = value
+                    self._missing_seed_count = len(declared) - len(seeds)
+                else:
+                    for key, declaration in declared.items():
+                        seed_values[declaration] = seeds[key]
             except KeyError:
                 raise self._seed_error(seeds, declared) from None
-            if len(seeds) != len(declared):
+            if not allow_lazy_seeds and len(seeds) != len(declared):
                 raise self._seed_error(seeds, declared)
+
+    def seed(self, seeds: Mapping[DependencyKey, Any]) -> None:
+        """Pass ``seeds`` for seed providers without value.
+
+        Args:
+            seeds: Values for seed keys of this context's scope
+
+        Raises:
+            DIContextClosedError: If this context is closed
+            DIRegistrationError: If the registry does not declare a key of ``seeds`` as a seed at
+                this context's scope, or this context has a value for it. No value is set then
+        """
+        self._raise_if_closed()
+        declared = self.registry._seeds_by_scope[self.scope]
+        try:
+            values = {declared[key]: value for key, value in seeds.items()}
+        except KeyError:
+            raise self._seed_error(seeds, declared) from None
+        seed_values = self._seed_values
+        if not seed_values.keys().isdisjoint(values):
+            seeded = ", ".join(_format_key(key) for key in seeds if declared[key] in seed_values)
+            raise DIRegistrationError(f"Cannot seed {self!r}: it has a value for {seeded}")
+        seed_values.update(values)
+        self._missing_seed_count -= len(values)
 
     @property
     def _entered_scopes(self) -> tuple[str, ...]:
@@ -458,6 +504,8 @@ class DIContext:
         registry: DIRegistry | None = None,
         scope: str | None = None,
         seeds: Mapping[DependencyKey, Any] | None = None,
+        *,
+        allow_lazy_seeds: bool = False,
     ) -> DIContext:
         """A new :class:`DIContext`, with this instance set as its parent.
 
@@ -470,8 +518,18 @@ class DIContext:
             registry: The registry the child resolves through. Defaults to this context's
             scope: The scope to enter. Defaults to the one immediately following this context's
             seeds: Values for the seed keys of the nested scope
+            allow_lazy_seeds: Allowing passing seeds via :meth:`seed` after the context has been created
+
+        Raises:
+            MissingSeedError: If this context has a seed without a value
         """
-        return DIContext(self.registry if registry is None else registry, scope=scope, parent=self, seeds=seeds)
+        return DIContext(
+            self.registry if registry is None else registry,
+            scope=scope,
+            parent=self,
+            seeds=seeds,
+            allow_lazy_seeds=allow_lazy_seeds,
+        )
 
     def _raise_if_registry_created_after_context_entered(self, registry: DIRegistry) -> None:
         outermost = self
@@ -600,6 +658,8 @@ class DIContext:
         # the value lives at 'owning_context' and dies with it, so 'owner' is what has
         # to be open
         owning_context._raise_if_closed()
+        if provider.is_seed:
+            raise self._missing_seed_error(provider, owning_context)
         slot = owning_context._get_or_create_slot_for(provider, self.registry._predecessors[provider])
 
         if slot.done:
@@ -660,6 +720,17 @@ class DIContext:
                 slot.running = False
             return slot.value
 
+    def _missing_seed_error(self, seed: Provider, owner: DIContext) -> MissingSeedError:
+        """Return the error of ``owner``, the context of the scope of ``seed``, having no value for it"""
+        declared = self.registry._seeds_by_scope[seed.scope]
+        return MissingSeedError(
+            seed.key,
+            provider=seed,
+            seeded=[key for key, declaration in declared.items() if declaration in owner._seed_values],
+            owner=owner,
+            registry_name=self.registry.name,
+        )
+
     async def _resolve_arguments(
         self,
         dependencies: tuple[InjectionParameter, ...],
@@ -686,7 +757,7 @@ class DIContext:
                     continue
                 raise self._lookup_error(dependency.key)
             if provider in seed_values:
-                # a seed's value is there since the context was built: nothing to await
+                # a seed's value is given, not produced: nothing to await
                 kwargs[dependency.parameter_name] = seed_values[provider]
             else:
                 kwargs[dependency.parameter_name] = await self._resolve_provider(provider)
@@ -786,7 +857,13 @@ class PreparedDIContext:
     def __repr__(self) -> str:
         return f"<{type(self).__name__} scope={self.scope!r} registry={self.registry.name!r}>"
 
-    def create(self, parent: DIContext | None = None, seeds: Mapping[DependencyKey, Any] | None = None) -> DIContext:
+    def create(
+        self,
+        parent: DIContext | None = None,
+        seeds: Mapping[DependencyKey, Any] | None = None,
+        *,
+        allow_lazy_seeds: bool = False,
+    ) -> DIContext:
         """Return a new :class:`DIContext` of the registry at the scope.
 
         Args:
@@ -794,9 +871,14 @@ class PreparedDIContext:
                 ``parent`` given to this prepared context, with the outermost context entered
                 after the registry was created
             seeds: Values for the seed keys of the scope. If the registry declares seeds,
-                values for all seeds must be given
+                values for all seeds must be given, unless ``allow_lazy_seeds`` is set
+            allow_lazy_seeds: Whether seed keys of the scope may get their value after the context
+                is created, with :meth:`DIContext.seed`, instead of in ``seeds``
+
+        Raises:
+            MissingSeedError: If ``parent`` has a seed without a value
         """
-        return DIContext(self.registry, self.scope, parent, seeds, self)
+        return DIContext(self.registry, self.scope, parent, seeds, self, allow_lazy_seeds=allow_lazy_seeds)
 
 
 class _CleanupStack:

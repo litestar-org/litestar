@@ -1,6 +1,7 @@
 # pyright: reportUnnecessaryTypeIgnoreComment=false
 
 import io
+import json
 import os
 import re
 import sys
@@ -437,6 +438,60 @@ def test_run_command_debug(
     assert os.getenv("LITESTAR_DEBUG") == "1"
 
 
+@pytest.mark.usefixtures("unset_env")
+def test_run_command_passes_uvicorn_env_options(
+    app_file: Path, runner: CliRunner, monkeypatch: MonkeyPatch, mock_uvicorn_run: MagicMock
+) -> None:
+    monkeypatch.setenv("UVICORN_LOOP", "asyncio")
+    monkeypatch.setenv("UVICORN_HEADERS", "x-foo:bar")
+    monkeypatch.setenv("UVICORN_SSL_KEYFILE", "key.pem")
+    monkeypatch.setenv("UVICORN_HOST", "0.0.0.0")
+    monkeypatch.setenv("UVICORN_PORT", "not-a-number")
+    monkeypatch.setenv("UVICORN_WORKERS", "4")
+    monkeypatch.setenv("UVICORN_RELOAD", "1")
+    monkeypatch.setenv("UVICORN_VERSION", "1")
+
+    result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run", "--uds", "/tmp/litestar.sock"])
+
+    assert result.exit_code == 0, result.output
+    mock_uvicorn_run.assert_called_once_with(
+        app=f"{app_file.stem}:app",
+        host="127.0.0.1",
+        port=8000,
+        fd=None,
+        uds="/tmp/litestar.sock",
+        factory=False,
+        ssl_certfile=None,
+        ssl_keyfile="key.pem",
+        loop="asyncio",
+        headers=[["x-foo", "bar"]],
+    )
+
+
+@pytest.mark.usefixtures("unset_env")
+def test_run_command_option_takes_precedence_over_uvicorn_env(
+    app_file: Path, runner: CliRunner, monkeypatch: MonkeyPatch, mock_uvicorn_run: MagicMock
+) -> None:
+    monkeypatch.setenv("UVICORN_UDS", "/tmp/uvicorn.sock")
+
+    result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run", "--uds", "/tmp/litestar.sock"])
+
+    assert result.exit_code == 0, result.output
+    assert mock_uvicorn_run.call_args.kwargs["uds"] == "/tmp/litestar.sock"
+
+
+@pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")
+def test_run_command_with_invalid_uvicorn_env_option(
+    app_file: Path, runner: CliRunner, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.setenv("UVICORN_LIMIT_CONCURRENCY", "not-a-number")
+
+    result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run"])
+
+    assert result.exit_code == 1
+    assert "UVICORN_LIMIT_CONCURRENCY" in result.output
+
+
 @pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")
 def test_run_command_quiet_console(
     app_file: Path,
@@ -625,6 +680,83 @@ def test_routes_command_options(
     assert expected_result_routes_count == len(result_routes)
 
 
+APP_FILE_CONTENT_ROUTES_FORMAT = """
+from litestar import Litestar, WebSocket, asgi, get, route, websocket
+from litestar.types import Receive, Scope, Send
+
+
+@get("/", name="root", sync_to_thread=False)
+def hello_world() -> str:
+    return ""
+
+
+@route("/multi", http_method=["POST", "GET"])
+async def multi() -> str:
+    return ""
+
+
+@websocket("/ws")
+async def ws_handler(socket: WebSocket) -> None: ...
+
+
+@asgi("/asgi")
+async def asgi_handler(scope: Scope, receive: Receive, send: Send) -> None: ...
+
+
+app = Litestar(route_handlers=[hello_world, multi, ws_handler, asgi_handler])
+"""
+
+
+@pytest.mark.xdist_group("cli_autodiscovery")
+def test_routes_command_format_json(runner: CliRunner, create_app_file: CreateAppFileFixture) -> None:
+    create_app_file("app.py", content=APP_FILE_CONTENT_ROUTES_FORMAT)
+
+    result = runner.invoke(cli_command, "routes --format json")
+
+    assert result.exception is None
+    assert json.loads(result.output) == [
+        {"path": "/", "methods": ["GET"], "handler": "hello_world", "name": "root", "type": "http"},
+        {"path": "/", "methods": ["OPTIONS"], "handler": "options_handler", "name": None, "type": "http"},
+        {"path": "/asgi", "methods": [], "handler": "asgi_handler", "name": None, "type": "asgi"},
+        {"path": "/multi", "methods": ["GET", "POST"], "handler": "multi", "name": None, "type": "http"},
+        {"path": "/multi", "methods": ["OPTIONS"], "handler": "options_handler", "name": None, "type": "http"},
+        {"path": "/ws", "methods": [], "handler": "ws_handler", "name": None, "type": "websocket"},
+    ]
+
+
+@pytest.mark.parametrize(
+    "options, expected_paths",
+    [
+        ("", {"/", "/foo", "/schema/all/foo/bar/schema"}),
+        ("--exclude=/foo --exclude=/schema/.*", {"/"}),
+        ("--schema --exclude=/api-docs/.+", {"/", "/foo", "/schema/all/foo/bar/schema", "/api-docs"}),
+    ],
+)
+@pytest.mark.xdist_group("cli_autodiscovery")
+def test_routes_command_format_json_options(
+    runner: CliRunner, create_app_file: CreateAppFileFixture, options: str, expected_paths: set[str]
+) -> None:
+    create_app_file("app.py", content=APP_FILE_CONTENT_ROUTES_EXAMPLE)
+
+    result = runner.invoke(cli_command, f"routes --format json {options}")
+
+    assert result.exception is None
+    assert {route["path"] for route in json.loads(result.output)} == expected_paths
+
+
+@pytest.mark.xdist_group("cli_autodiscovery")
+def test_routes_command_format_tree_is_default(runner: CliRunner, create_app_file: CreateAppFileFixture) -> None:
+    create_app_file("app.py", content=APP_FILE_CONTENT_ROUTES_FORMAT)
+
+    default_result = runner.invoke(cli_command, "routes")
+    tree_result = runner.invoke(cli_command, "routes --format tree")
+
+    assert tree_result.exception is None
+    assert "/ws (WS)" in tree_result.output
+    assert "root sync GET" in tree_result.output
+    assert tree_result.output == default_result.output
+
+
 def test_remove_default_schema_routes() -> None:
     routes = [
         "/",
@@ -669,3 +801,16 @@ def test_remove_routes_with_patterns() -> None:
     assert len(paths) == 2
     for route in ["/", "/foo"]:
         assert route in paths
+
+
+@pytest.mark.xdist_group("cli_autodiscovery")
+def test_routes_command_format_json_with_invalid_exclude_pattern(
+    runner: CliRunner, create_app_file: CreateAppFileFixture
+) -> None:
+    create_app_file("app.py", content=APP_FILE_CONTENT_ROUTES_FORMAT)
+
+    result = runner.invoke(cli_command, ["routes", "--format", "json", "--exclude", "("])
+
+    assert result.exception is None
+    assert "Invalid regex pattern supplied" in result.stderr
+    assert len(json.loads(result.stdout)) == 6

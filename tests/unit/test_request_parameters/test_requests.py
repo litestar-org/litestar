@@ -188,15 +188,82 @@ def test_only_bare_marker_of_layer_parameter_type_binds_it() -> None:
 
     layer_parameters = {"limit": QueryParameter(annotation=int, gt=0), "header": QueryParameter(annotation=str)}
     with TestClient(Litestar([handler], parameters=layer_parameters, openapi_config=None)) as client:
-        complete = client.get("/?limit=1&header=q", headers={"header": "h"})
-        without_query_header = client.get("/?limit=1", headers={"header": "h"})
-        limit_violated = client.get("/?limit=0&header=q", headers={"header": "h"})
+        response = client.get("/?limit=1", headers={"header": "h"})
+        limit_violated = client.get("/?limit=0", headers={"header": "h"})
 
-    assert complete.json() == {"limit": 1, "header": "h"}
-    assert without_query_header.json()["extra"] == [
-        {"message": "Missing required query parameter", "key": "header", "source": "query"}
-    ]
+    assert response.json() == {"limit": 1, "header": "h"}
     assert limit_violated.json()["extra"] == [{"message": "Expected `int` >= 1", "key": "limit", "source": "query"}]
+
+
+def test_handler_marker_setting_field_replaces_layer_parameter() -> None:
+    @get("/")
+    async def handler(limit: Annotated[int, QueryParameter(lt=5)]) -> int:
+        return limit
+
+    layer_parameters = {"limit": QueryParameter(annotation=int, gt=0)}
+    with TestClient(Litestar([handler], parameters=layer_parameters, openapi_config=None)) as client:
+        assert client.get("/?limit=0").json() == 0
+        violated = client.get("/?limit=5")
+
+    assert violated.json()["extra"] == [{"message": "Expected `int` <= 4", "key": "limit", "source": "query"}]
+
+
+def test_handler_marker_naming_other_request_parameter_replaces_layer_parameter_of_key() -> None:
+    @get("/")
+    async def handler(limit: Annotated[int, QueryParameter(name="page-size")]) -> int:
+        return limit
+
+    layer_parameters = {"limit": QueryParameter(annotation=int, gt=0)}
+    with TestClient(Litestar([handler], parameters=layer_parameters, openapi_config=None)) as client:
+        assert client.get("/?page-size=0").json() == 0
+
+
+def test_body_parameter_under_key_does_not_replace_layer_parameter() -> None:
+    @post("/")
+    async def handler(data: JSONBody[dict[str, int]]) -> dict[str, int]:
+        return data
+
+    layer_parameters = {"data": QueryParameter(annotation=str)}
+    with TestClient(Litestar([handler], parameters=layer_parameters, openapi_config=None)) as client:
+        assert client.post("/?data=q", json={"a": 1}).json() == {"a": 1}
+        without_layer_parameter = client.post("/", json={"a": 1})
+
+    assert without_layer_parameter.json()["extra"] == [
+        {"message": "Missing required query parameter", "key": "data", "source": "query"}
+    ]
+
+
+def test_layer_parameter_replaced_for_declaring_handler_only() -> None:
+    @get("/replaced")
+    async def replacing(limit: Annotated[int, QueryParameter(lt=5)]) -> int:
+        return limit
+
+    @get("/bound")
+    async def binding(limit: FromQuery[int]) -> int:
+        return limit
+
+    layer_parameters = {"limit": QueryParameter(annotation=int, gt=0)}
+    with TestClient(Litestar([replacing, binding], parameters=layer_parameters, openapi_config=None)) as client:
+        assert client.get("/replaced?limit=0").json() == 0
+        violated = client.get("/bound?limit=0")
+
+    assert violated.json()["extra"] == [{"message": "Expected `int` >= 1", "key": "limit", "source": "query"}]
+
+
+def test_provider_marker_setting_field_replaces_layer_parameter() -> None:
+    async def provide_limit(limit: Annotated[int, QueryParameter(lt=5)]) -> int:
+        return limit
+
+    @get("/", dependencies={"provided": Provide(provide_limit)})
+    async def handler(provided: NamedDependency[int]) -> int:
+        return provided
+
+    layer_parameters = {"limit": QueryParameter(annotation=int, gt=0)}
+    with TestClient(Litestar([handler], parameters=layer_parameters, openapi_config=None)) as client:
+        assert client.get("/?limit=0").json() == 0
+        violated = client.get("/?limit=5")
+
+    assert violated.json()["extra"] == [{"message": "Expected `int` <= 4", "key": "limit", "source": "query"}]
 
 
 def test_provider_bare_marker_merged_with_layer_parameter() -> None:

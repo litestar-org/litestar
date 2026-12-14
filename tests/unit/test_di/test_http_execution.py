@@ -17,7 +17,7 @@ from litestar.exceptions import (
     InvalidAnnotationException,
     ValidationException,
 )
-from litestar.params import Body, FromQuery, JSONBody, MultipartBody, QueryParameter
+from litestar.params import Body, FromQuery, HeaderParameter, JSONBody, MultipartBody, QueryParameter
 from litestar.plugins import SerializationPlugin
 from litestar.status_codes import HTTP_400_BAD_REQUEST, HTTP_422_UNPROCESSABLE_ENTITY, HTTP_500_INTERNAL_SERVER_ERROR
 from litestar.testing import AsyncTestClient, TestClient, create_test_client
@@ -153,6 +153,22 @@ def test_layer_parameter_nothing_declares_validated_for_handler_with_dependency(
     with TestClient(app) as client:
         assert client.get("/?page-limit=5").text == "1"
         assert client.get("/?page-limit=notanint").status_code == 400
+
+
+def test_optional_layer_parameter_nothing_declares_absent_from_request() -> None:
+    async def provide_value() -> int:
+        return 1
+
+    @get("/", dependencies={"value": provide_value})
+    async def handler(value: NamedDependency[int]) -> int:
+        return value
+
+    app = Litestar(
+        [handler], parameters=[HeaderParameter(name="X-Trace", annotation=str, required=False)], openapi_config=None
+    )
+    with TestClient(app) as client:
+        assert client.get("/").text == "1"
+        assert client.get("/", headers={"X-Trace": "abc"}).text == "1"
 
 
 def test_generator_dependency_torn_down_with_failure_of_later_dependency_thrown_in() -> None:

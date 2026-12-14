@@ -174,7 +174,7 @@ class DivergenceWarning(LitestarWarning):
 
 
 class MissingSeedError(DIResolutionError):
-    """A context was built without a value for a seed key its registry declares at its scope"""
+    """A context has no value for a seed key a registry declares at its scope"""
 
     def __init__(
         self, key: Any, *, provider: Provider, seeded: Iterable[Any], owner: DIContext, registry_name: str

@@ -87,6 +87,15 @@ def test_resolve_parameters() -> None:
     assert handler.resolve_layered_parameters() == handler.parameter_field_definitions
 
 
+def test_parameter_field_definitions_of_sequence_by_request_parameter_key() -> None:
+    @get("/")
+    def handler() -> None:
+        pass
+
+    handler = handler.merge(Router("/", parameters=[QueryParameter(name="limit", annotation=int)], route_handlers=[]))
+    assert list(handler.parameter_field_definitions) == ["query:limit"]
+
+
 def test_resolve_guards() -> None:
     guard = AsyncMock()
 
