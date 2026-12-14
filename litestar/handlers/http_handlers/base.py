@@ -597,7 +597,11 @@ class HTTPRouteHandler(BaseRouteHandler):
             )
 
         if not self.media_type:
-            if return_type.is_subclass_of((str, bytes)) or return_type.annotation is AnyStr:
+            if (
+                return_type.is_subclass_of((str, bytes))
+                or return_type.annotation is AnyStr
+                or (return_type.is_literal and all(isinstance(arg, str) for arg in return_type.args))
+            ):
                 self.media_type = MediaType.TEXT
             elif not return_type.is_subclass_of(Response):
                 self.media_type = MediaType.JSON
