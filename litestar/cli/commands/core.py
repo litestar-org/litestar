@@ -442,7 +442,7 @@ def _routes_to_json(routes: list[HTTPRoute | ASGIRoute | WebSocketRoute]) -> str
                     "name": handler.name,
                     "type": "http",
                 }
-                for handler in dict.fromkeys(route.route_handlers)
+                for handler in route.route_handlers
             )
         else:
             result.append(
