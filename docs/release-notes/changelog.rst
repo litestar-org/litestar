@@ -6,7 +6,7 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
-    .. change:: List a handler serving several HTTP methods once in ``HTTPRoute.route_handlers``
+    .. change:: CLI: List a handler serving several HTTP methods once in ``HTTPRoute.route_handlers``
         :type: bugfix
         :pr: 5369
 
