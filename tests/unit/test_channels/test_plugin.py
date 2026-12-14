@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncGenerator, Iterable
 from secrets import token_hex
-from typing import cast
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -492,7 +492,7 @@ async def test_subscribe_history_error_removes_subscriber(
     memory_backend_with_history: MemoryChannelsBackend, mocker: MockerFixture
 ) -> None:
     plugin = ChannelsPlugin(backend=memory_backend_with_history, arbitrary_channels_allowed=True)
-    mocker.patch.object(memory_backend_with_history, "get_history", side_effect=ValueError("backend down"))
+    mocker.patch.object(memory_backend_with_history, "get_history_with_ids", side_effect=ValueError("backend down"))
 
     with pytest.raises(ValueError, match="backend down"):
         await plugin.subscribe("foo", history=1)
@@ -634,9 +634,90 @@ async def test_set_subscriber_history(
         await memory_backend_with_history.publish(b"something", channels if isinstance(channels, list) else [channels])
 
         await plugin.put_subscriber_history(subscriber, channels)
+        await memory_backend_with_history.publish(b"next", channels if isinstance(channels, list) else [channels])
 
-        assert subscriber.qsize == expected_entry_count
-        assert await get_from_stream(subscriber, 2) == [b"something", b"something"]
+        assert (
+            await get_from_stream(subscriber, expected_entry_count * 2)
+            == [b"something"] * expected_entry_count + [b"next"] * expected_entry_count
+        )
+
+
+async def test_subscribe_with_history_skips_live_events_in_history(
+    channels_backend_with_history: ChannelsBackend, mocker: MockerFixture
+) -> None:
+    backend = channels_backend_with_history
+    async with ChannelsPlugin(backend=backend, arbitrary_channels_allowed=True) as plugin:
+        first_subscriber = await plugin.subscribe("foo")
+        await backend.publish(b"old", ["foo"])
+        assert await get_from_stream(first_subscriber, 1) == [b"old"]
+        get_history_with_ids = backend.get_history_with_ids
+
+        async def publish_then_get_history(channel: str, limit: int | None = None) -> list[tuple[Any, bytes]]:
+            await backend.publish(b"during", [channel])
+            return await get_history_with_ids(channel, limit)
+
+        mocker.patch.object(backend, "get_history_with_ids", side_effect=publish_then_get_history)
+        subscriber = await plugin.subscribe("foo", history=10)
+        await backend.publish(b"after", ["foo"])
+
+        assert await get_from_stream(subscriber, 3) == [b"old", b"during", b"after"]
+
+
+@pytest.mark.parametrize("history_has_ids", [True, False])
+async def test_put_subscriber_history_puts_events_received_meanwhile_after_history(
+    memory_backend_with_history: MemoryChannelsBackend, mocker: MockerFixture, history_has_ids: bool
+) -> None:
+    backend = memory_backend_with_history
+    async with ChannelsPlugin(backend=backend, arbitrary_channels_allowed=True) as plugin:
+        subscriber = await plugin.subscribe("foo")
+        await backend.publish(b"old", ["foo"])
+        assert await get_from_stream(subscriber, 1) == [b"old"]
+        get_history_with_ids = backend.get_history_with_ids
+
+        async def get_history_then_publish(channel: str, limit: int | None = None) -> list[tuple[Any, bytes]]:
+            history: list[tuple[Any, bytes]] = await get_history_with_ids(channel, limit)
+            await backend.publish(b"during", [channel])
+            await asyncio.sleep(0.01)
+            return history if history_has_ids else [(None, data) for _, data in history]
+
+        mocker.patch.object(backend, "get_history_with_ids", side_effect=get_history_then_publish)
+        await plugin.put_subscriber_history(subscriber, "foo")
+
+        assert await get_from_stream(subscriber, 2) == [b"old", b"during"]
+
+
+async def test_unsubscribe_forgets_history_position(memory_backend_with_history: MemoryChannelsBackend) -> None:
+    async with ChannelsPlugin(backend=memory_backend_with_history, arbitrary_channels_allowed=True) as plugin:
+        await plugin.subscribe("bar")
+        await memory_backend_with_history.publish(b"old", ["foo"])
+        subscriber = await plugin.subscribe("foo", history=1)
+        assert plugin._last_history_ids
+
+        await plugin.unsubscribe(subscriber)
+
+        assert plugin._held_events == {}
+        assert plugin._last_history_ids == {}
+
+
+async def test_unsubscribe_while_history_is_fetched_forgets_history_position(
+    memory_backend_with_history: MemoryChannelsBackend, mocker: MockerFixture
+) -> None:
+    backend = memory_backend_with_history
+    async with ChannelsPlugin(backend=backend, arbitrary_channels_allowed=True) as plugin:
+        await plugin.subscribe("foo")
+        subscriber = await plugin.subscribe("foo")
+        await backend.publish(b"old", ["foo"])
+        get_history_with_ids = backend.get_history_with_ids
+
+        async def unsubscribe_then_get_history(channel: str, limit: int | None = None) -> list[tuple[Any, bytes]]:
+            await plugin.unsubscribe(subscriber, channel)
+            return await get_history_with_ids(channel, limit)
+
+        mocker.patch.object(backend, "get_history_with_ids", side_effect=unsubscribe_then_get_history)
+        await plugin.put_subscriber_history(subscriber, "foo")
+
+        assert plugin._held_events == {}
+        assert plugin._last_history_ids == {}
 
 
 @pytest.mark.parametrize("backlog_strategy", ["backoff", "dropleft"])
@@ -777,10 +858,10 @@ async def test_pub_worker_survives_backend_error(
 async def test_sub_worker_survives_backend_error(
     memory_backend: MemoryChannelsBackend, mocker: MockerFixture, caplog: pytest.LogCaptureFixture
 ) -> None:
-    stream_events = memory_backend.stream_events
+    stream_events = memory_backend.stream_events_with_ids
     calls = 0
 
-    async def failing_stream_events() -> AsyncGenerator[tuple[str, bytes], None]:
+    async def failing_stream_events() -> AsyncGenerator[tuple[str, bytes, int], None]:
         nonlocal calls
         calls += 1
         if calls == 1:
@@ -788,7 +869,7 @@ async def test_sub_worker_survives_backend_error(
         async for event in stream_events():
             yield event
 
-    mocker.patch.object(memory_backend, "stream_events", side_effect=failing_stream_events)
+    mocker.patch.object(memory_backend, "stream_events_with_ids", side_effect=failing_stream_events)
     plugin = ChannelsPlugin(backend=memory_backend, channels=["something"], backend_retry_delay=0)
     await plugin._on_startup()
     subscriber = await plugin.subscribe("something")
@@ -803,10 +884,10 @@ async def test_sub_worker_survives_backend_error(
 async def test_sub_worker_logs_traceback_of_first_backend_error_only(
     memory_backend: MemoryChannelsBackend, mocker: MockerFixture, caplog: pytest.LogCaptureFixture
 ) -> None:
-    stream_events = memory_backend.stream_events
+    stream_events = memory_backend.stream_events_with_ids
     calls = 0
 
-    async def failing_stream_events() -> AsyncGenerator[tuple[str, bytes], None]:
+    async def failing_stream_events() -> AsyncGenerator[tuple[str, bytes, int], None]:
         nonlocal calls
         calls += 1
         if calls <= 3:
@@ -814,7 +895,7 @@ async def test_sub_worker_logs_traceback_of_first_backend_error_only(
         async for event in stream_events():
             yield event
 
-    mocker.patch.object(memory_backend, "stream_events", side_effect=failing_stream_events)
+    mocker.patch.object(memory_backend, "stream_events_with_ids", side_effect=failing_stream_events)
     plugin = ChannelsPlugin(backend=memory_backend, channels=["something"], backend_retry_delay=0)
 
     async with plugin:
@@ -829,16 +910,16 @@ async def test_sub_worker_logs_traceback_of_first_backend_error_only(
 async def test_sub_worker_logs_traceback_of_a_different_backend_error(
     memory_backend: MemoryChannelsBackend, mocker: MockerFixture, caplog: pytest.LogCaptureFixture
 ) -> None:
-    stream_events = memory_backend.stream_events
+    stream_events = memory_backend.stream_events_with_ids
     errors: list[Exception] = [RuntimeError("boom"), RuntimeError("boom"), ValueError("bang")]
 
-    async def failing_stream_events() -> AsyncGenerator[tuple[str, bytes], None]:
+    async def failing_stream_events() -> AsyncGenerator[tuple[str, bytes, int], None]:
         if errors:
             raise errors.pop(0)
         async for event in stream_events():
             yield event
 
-    mocker.patch.object(memory_backend, "stream_events", side_effect=failing_stream_events)
+    mocker.patch.object(memory_backend, "stream_events_with_ids", side_effect=failing_stream_events)
     plugin = ChannelsPlugin(backend=memory_backend, channels=["something"], backend_retry_delay=0)
 
     async with plugin:
@@ -853,7 +934,7 @@ async def test_sub_worker_logs_traceback_of_a_different_backend_error(
 async def test_sub_worker_waits_backend_retry_delay_before_streaming_again(
     memory_backend: MemoryChannelsBackend, mocker: MockerFixture
 ) -> None:
-    stream_events = mocker.patch.object(memory_backend, "stream_events", side_effect=RuntimeError("boom"))
+    stream_events = mocker.patch.object(memory_backend, "stream_events_with_ids", side_effect=RuntimeError("boom"))
     sleep = mocker.patch("litestar.channels.plugin.asyncio.sleep", side_effect=asyncio.CancelledError)
     plugin = ChannelsPlugin(backend=memory_backend, channels=["something"], backend_retry_delay=2.5)
 
@@ -867,11 +948,11 @@ async def test_sub_worker_waits_backend_retry_delay_before_streaming_again(
 async def test_sub_worker_stops_when_backend_stream_ends(
     memory_backend: MemoryChannelsBackend, mocker: MockerFixture
 ) -> None:
-    async def ending_stream_events() -> AsyncGenerator[tuple[str, bytes], None]:
+    async def ending_stream_events() -> AsyncGenerator[tuple[str, bytes, int], None]:
         return
         yield
 
-    mocker.patch.object(memory_backend, "stream_events", side_effect=ending_stream_events)
+    mocker.patch.object(memory_backend, "stream_events_with_ids", side_effect=ending_stream_events)
     plugin = ChannelsPlugin(backend=memory_backend, channels=["something"])
 
     async with plugin:

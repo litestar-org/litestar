@@ -6,6 +6,20 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Channels: subscribers no longer receive history events a second time
+        :type: bugfix
+        :pr: 5370
+
+        A :class:`~litestar.channels.subscriber.Subscriber` given the history of a channel could
+        receive an event published shortly before as part of the history and again as a new event,
+        and the events published while the history was fetched were put before it. They are now
+        put after the history, and an event already received as part of the history is skipped
+        if the backend provides event IDs through the new optional methods
+        :meth:`~litestar.channels.backends.base.ChannelsBackend.stream_events_with_ids` and
+        :meth:`~litestar.channels.backends.base.ChannelsBackend.get_history_with_ids`, as
+        :class:`~litestar.channels.backends.memory.MemoryChannelsBackend` and
+        :class:`~litestar.channels.backends.redis.RedisChannelsStreamBackend` do.
+
     .. change:: Channels: Redis streams backend no longer replays earlier events to new subscriptions
         :type: bugfix
         :pr: 5282
