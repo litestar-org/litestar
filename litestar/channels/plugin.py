@@ -5,12 +5,14 @@ from __future__ import annotations
 import asyncio
 import logging
 from asyncio import CancelledError, Queue, Task, create_task
+from collections import deque
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
 from functools import partial
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypeVar
 
 import msgspec.json
 
+from litestar.channels.backends.base import ChannelsBackend
 from litestar.di import Provider
 from litestar.exceptions import ImproperlyConfiguredException, LitestarException
 from litestar.handlers import WebsocketRouteHandler
@@ -23,7 +25,6 @@ if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Awaitable, Callable, Iterable
     from types import TracebackType
 
-    from litestar.channels.backends.base import ChannelsBackend
     from litestar.config.app import AppConfig
     from litestar.connection import WebSocket
     from litestar.params import FromPath
@@ -31,6 +32,31 @@ if TYPE_CHECKING:
     from litestar.types.asgi_types import WebSocketMode
 
 logger = logging.getLogger(__name__)
+
+_T = TypeVar("_T")
+
+
+def _pop_subscriber_state(states: dict[str, dict[Subscriber, _T]], channel: str, subscriber: Subscriber) -> _T | None:
+    channel_states = states.get(channel)
+    if channel_states is None:
+        return None
+    state = channel_states.pop(subscriber, None)
+    if not channel_states:
+        del states[channel]
+    return state
+
+
+def _overrides(backend: ChannelsBackend, method: str, method_with_ids: str) -> bool:
+    """Whether ``method`` of ``backend`` is overridden below the implementation of ``method_with_ids``."""
+    instance_attributes = getattr(backend, "__dict__", {})
+    if method_with_ids in instance_attributes:
+        return False
+    if method in instance_attributes:
+        return True
+    mro = type(backend).__mro__
+    return next(i for i, cls in enumerate(mro) if method in vars(cls)) < next(
+        i for i, cls in enumerate(mro) if method_with_ids in vars(cls)
+    )
 
 
 class ChannelsException(LitestarException):
@@ -113,8 +139,8 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         self._declared_channels = frozenset(channels or [])
         self._channels: dict[str, set[Subscriber]] = {channel: set() for channel in self._declared_channels}
         self._backend_channels: set[str] = set()
-        self._held_events: dict[tuple[Subscriber, str], list[tuple[Any, bytes]]] = {}
-        self._last_history_ids: dict[tuple[Subscriber, str], Any] = {}
+        self._held_events: dict[str, dict[Subscriber, deque[tuple[Any, bytes]]]] = {}
+        self._last_history_ids: dict[str, dict[Subscriber, Any]] = {}
 
     def encode_data(self, data: LitestarEncodableType) -> bytes:
         """Encode data before storing it in the backend"""
@@ -195,11 +221,6 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
             ChannelsException: If a channel in ``channels`` has not been declared on this backend and
                 ``arbitrary_channels_allowed`` has not been set to ``True``
         """
-        return await self._subscribe(channels, send_history=bool(history), history_limit=history)
-
-    async def _subscribe(
-        self, channels: str | Iterable[str], *, send_history: bool, history_limit: int | None
-    ) -> Subscriber:
         channels = [channels] if isinstance(channels, str) else list(channels)
 
         if not self._arbitrary_channels_allowed:
@@ -217,8 +238,8 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         )
         for channel in channels:
             self._channels.setdefault(channel, set()).add(subscriber)
-            if send_history:
-                self._held_events[(subscriber, channel)] = []
+            if history:
+                self._hold_events(subscriber, channel)
 
         if channels_to_subscribe := set(channels) - self._backend_channels:
             try:
@@ -229,9 +250,9 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
                 raise
             self._backend_channels.update(channels_to_subscribe)
 
-        if send_history:
+        if history:
             try:
-                await self.put_subscriber_history(subscriber=subscriber, limit=history_limit, channels=channels)
+                await self.put_subscriber_history(subscriber=subscriber, limit=history, channels=channels)
             except BaseException:
                 await self.unsubscribe(subscriber, channels)
                 raise
@@ -272,8 +293,8 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
             return False
 
         channel_subscribers.remove(subscriber)
-        self._held_events.pop((subscriber, channel), None)
-        self._last_history_ids.pop((subscriber, channel), None)
+        _pop_subscriber_state(self._held_events, channel, subscriber)
+        _pop_subscriber_state(self._last_history_ids, channel, subscriber)
         if not channel_subscribers and channel not in self._declared_channels:
             del self._channels[channel]
         return True
@@ -318,19 +339,26 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
             limit = min(limit, self._max_backlog) if limit else self._max_backlog
 
         for channel in channels:
-            self._held_events.setdefault((subscriber, channel), [])
+            self._hold_events(subscriber, channel)
         try:
             for channel in channels:
-                history = await self._backend.get_history_with_ids(channel, limit)
+                history = await self._get_history_with_ids(channel, limit)
                 self._put_history(subscriber, channel, history)
         finally:
             for channel in channels:
-                for _, payload in self._held_events.pop((subscriber, channel), ()):
+                for _, payload in _pop_subscriber_state(self._held_events, channel, subscriber) or ():
                     subscriber.put_nowait(payload)
 
+    def _hold_events(self, subscriber: Subscriber, channel: str) -> None:
+        self._held_events.setdefault(channel, {}).setdefault(subscriber, deque(maxlen=self._max_backlog or None))
+
+    async def _get_history_with_ids(self, channel: str, limit: int | None) -> list[tuple[Any, bytes]]:
+        if _overrides(self._backend, "get_history", "get_history_with_ids"):
+            return await ChannelsBackend.get_history_with_ids(self._backend, channel, limit)
+        return await self._backend.get_history_with_ids(channel, limit)
+
     def _put_history(self, subscriber: Subscriber, channel: str, history: list[tuple[Any, bytes]]) -> None:
-        key = (subscriber, channel)
-        held = self._held_events.pop(key, [])
+        held = _pop_subscriber_state(self._held_events, channel, subscriber) or ()
         for _, entry in history:
             subscriber.put_nowait(entry)
 
@@ -341,24 +369,23 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
             last_history_id = None
             subscriber.put_nowait(payload)
 
-        if last_history_id is None or subscriber not in self._channels.get(channel, ()):
-            self._last_history_ids.pop(key, None)
-        else:
-            self._last_history_ids[key] = last_history_id
+        _pop_subscriber_state(self._last_history_ids, channel, subscriber)
+        if last_history_id is not None and subscriber in self._channels.get(channel, ()):
+            self._last_history_ids.setdefault(channel, {})[subscriber] = last_history_id
 
     def _takes_live_event(self, subscriber: Subscriber, channel: str, payload: bytes, event_id: Any) -> bool:
-        key = (subscriber, channel)
-        held = self._held_events.get(key)
+        held = self._held_events.get(channel, {}).get(subscriber)
         if held is not None:
-            held.append((event_id, payload))
+            if held.maxlen is None or len(held) < held.maxlen or self._backlog_strategy == "dropleft":
+                held.append((event_id, payload))
             return False
 
-        last_history_id = self._last_history_ids.get(key)
+        last_history_id = self._last_history_ids.get(channel, {}).get(subscriber)
         if last_history_id is None:
             return True
         if event_id is not None and event_id <= last_history_id:
             return False
-        del self._last_history_ids[key]
+        _pop_subscriber_state(self._last_history_ids, channel, subscriber)
         return True
 
     async def _ws_handler_func(self, channel_name: FromPath[str], socket: WebSocket) -> None:
@@ -374,16 +401,14 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
 
         on_event: EventCallback = send_text if self._socket_send_mode == "text" else socket.send_bytes
 
-        subscriber = await self._subscribe(
-            channel_name, send_history=self._handler_should_send_history, history_limit=self._history_limit
-        )
-        try:
+        async with self.start_subscription(channel_name) as subscriber:
+            if self._handler_should_send_history:
+                await self.put_subscriber_history(subscriber, channels=channel_name, limit=self._history_limit)
+
             # use the background task, so we can block on receive(), breaking the loop when a connection closes
             async with subscriber.run_in_background(on_event, join=False):
                 while (await socket.receive())["type"] != "websocket.disconnect":
                     continue
-        finally:
-            await self.unsubscribe(subscriber, channel_name)
 
     def _create_ws_handler_func(self, channel_name: str) -> Callable[[WebSocket], Awaitable[None]]:
         async def ws_handler_func(socket: WebSocket) -> None:
@@ -404,9 +429,13 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
     async def _sub_worker(self) -> None:
         yield_every = self._max_backlog
         events_since_yield = 0
-        async for channel, payload, event_id in self._backend.stream_events_with_ids():
+        if _overrides(self._backend, "stream_events", "stream_events_with_ids"):
+            events = ChannelsBackend.stream_events_with_ids(self._backend)
+        else:
+            events = self._backend.stream_events_with_ids()
+        async for channel, payload, event_id in events:
             subscribers: Iterable[Subscriber] = self._channels.get(channel, ())
-            if self._held_events or self._last_history_ids:
+            if channel in self._held_events or channel in self._last_history_ids:
                 subscribers = [s for s in subscribers if self._takes_live_event(s, channel, payload, event_id)]
             for subscriber in subscribers:
                 subscriber.put_nowait(payload)

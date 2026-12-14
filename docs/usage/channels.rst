@@ -275,10 +275,10 @@ be used to fetch this :term:`history` and put it into a subscriber's :term:`even
     The :term:`events <event>` a :term:`subscriber` receives while the :term:`history` is fetched
     are put into its :term:`event stream` after the :term:`history`. If the backend provides event IDs,
     as :class:`MemoryChannelsBackend <.memory.MemoryChannelsBackend>` and
-    :class:`RedisChannelsStreamBackend <.redis.RedisChannelsStreamBackend>` do, an :term:`event`
-    received as part of the :term:`history` is not put into the :term:`event stream` a second time, and
-    neither is an older one left out of the :term:`history` by its limit. A custom backend provides event IDs
-    by implementing :meth:`~.backends.base.ChannelsBackend.stream_events_with_ids` and
+    :class:`RedisChannelsStreamBackend <.redis.RedisChannelsStreamBackend>` do, the :term:`events <event>`
+    with an ID up to the one of the last :term:`history` entry are not put into the :term:`event stream`
+    again. A custom backend provides event IDs by implementing
+    :meth:`~.backends.base.ChannelsBackend.stream_events_with_ids` and
     :meth:`~.backends.base.ChannelsBackend.get_history_with_ids`.
 
 The :class:`Subscriber`

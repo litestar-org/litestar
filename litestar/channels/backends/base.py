@@ -46,9 +46,10 @@ class ChannelsBackend(ABC):
     async def stream_events_with_ids(self) -> AsyncGenerator[tuple[str, bytes, Any], None]:
         """Like :meth:`stream_events`, also yielding the ID of each event.
 
-        The IDs of the events of a channel must increase in the order the events were published, and match the ones
-        returned by :meth:`get_history_with_ids`. They let the plugin skip the events a subscriber already received as
-        history. The default implementation yields ``None`` as ID, for backends that cannot provide one.
+        The IDs of the events of a channel must be of the same type, increase in the order the events were published,
+        and match the ones returned by :meth:`get_history_with_ids`. They let the plugin skip the events a subscriber
+        already received as history. The default implementation yields ``None`` as ID, for backends that cannot provide
+        one.
         """
         async for channel, data in self.stream_events():
             yield channel, data, None
