@@ -11,6 +11,7 @@ from litestar._request_parameters.validation import create_request_param_validat
 from litestar._response_cache import (
     create_cache_entry,
     get_cache_entry,
+    get_cache_key,
     is_cacheable,
     response_from_cache_entry,
     store_cache_entry,
@@ -708,6 +709,7 @@ class HTTPRouteHandler(BaseRouteHandler):
         it tries to pass it to an appropriate exception handler - if defined.
         """
         response_data: Any = None
+        cache_key = ""
 
         if before_request_handler := self._resolved_before_request:
             response_data = await before_request_handler(request)
@@ -725,8 +727,10 @@ class HTTPRouteHandler(BaseRouteHandler):
         kwargs = {name: seeds[key] for name, key in setup.fn_seed_parameters}
         if not setup.fn_has_dependencies_to_resolve:
             # nothing is resolved in a handler context: the function takes seeds only
-            if self.cache and (cached_response := await self._get_cached_response(request)) is not None:
-                return cached_response
+            if self.cache:
+                cache_key = get_cache_key(self, request)
+                if (cached_response := await self._get_cached_response(request, cache_key)) is not None:
+                    return cached_response
             response_data = self.fn(**kwargs) if self.has_sync_callable else await self.fn(**kwargs)
             if not self.cache:
                 return await self.to_response(data=response_data, request=request)
@@ -734,20 +738,22 @@ class HTTPRouteHandler(BaseRouteHandler):
         else:
             async with self._create_di_handler_context(request, seeds) as handler_context:
                 kwargs.update(await handler_context.solve_arguments(setup.target, supplied=kwargs.keys()))
-                if self.cache and (cached_response := await self._get_cached_response(request)) is not None:
-                    return cached_response
+                if self.cache:
+                    cache_key = get_cache_key(self, request)
+                    if (cached_response := await self._get_cached_response(request, cache_key)) is not None:
+                        return cached_response
                 response_data = self.fn(**kwargs) if self.has_sync_callable else await self.fn(**kwargs)
                 if not self.cache:
                     return await self.to_response(data=response_data, request=request)
                 response, cache_entry = await self._to_response_and_cache_entry(data=response_data, request=request)
 
         if cache_entry is not None:
-            await store_cache_entry(self, request, cache_entry)
+            await store_cache_entry(self, request, cache_key, cache_entry)
         return response
 
-    async def _get_cached_response(self, request: Request) -> ASGIApp | None:
-        """Return the response rebuilt from the cache entry stored for ``request``, if there is one."""
-        if (cache_entry := await get_cache_entry(self, request)) is None:
+    async def _get_cached_response(self, request: Request, cache_key: str) -> ASGIApp | None:
+        """Return the response rebuilt from the cache entry stored under ``cache_key``, if there is one."""
+        if (cache_entry := await get_cache_entry(request, cache_key)) is None:
             return None
 
         response_handler = cast("Callable[..., Awaitable[ASGIApp]]", self._response_type_handler)
@@ -801,20 +807,16 @@ class HTTPRouteHandler(BaseRouteHandler):
         )
         response_handler = cast("Callable[..., Awaitable[ASGIApp]]", self._response_type_handler)
 
-        cache_entry = None
         if is_cacheable(response):
-            cache_entry = create_cache_entry(
-                response,
-                response.to_asgi_response(
-                    request=request,
-                    media_type=media_type,
-                    status_code=self.status_code,
-                    type_encoders=self.type_encoders,
-                ),
+            asgi_response = response.to_asgi_response(
+                request=request,
+                media_type=media_type,
+                status_code=self.status_code,
+                type_encoders=self.type_encoders,
             )
-        if cache_entry is None:
-            return await response_handler(data=response, request=request), None
+            if (cache_entry := create_cache_entry(response, asgi_response)) is not None:
+                return await response_handler(
+                    data=response_from_cache_entry(cache_entry, asgi_response.background), request=request
+                ), cache_entry
 
-        return await response_handler(
-            data=response_from_cache_entry(cache_entry, response.background), request=request
-        ), cache_entry
+        return await response_handler(data=response, request=request), None

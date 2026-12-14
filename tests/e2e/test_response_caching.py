@@ -474,10 +474,13 @@ def test_headers_set_in_to_asgi_response_are_cached(mock: MagicMock) -> None:
     assert first.headers["content-length"] == second.headers["content-length"] == "7"
 
 
-def test_template_is_cached_as_rendered(mock: MagicMock, tmp_path: Path) -> None:
+def test_template_subclass_with_is_cacheable_is_cached_as_rendered(mock: MagicMock, tmp_path: Path) -> None:
+    class CacheableTemplate(Template):
+        is_cacheable = True
+
     @get("/", cache=True, sync_to_thread=False)
-    def handler() -> Template:
-        return Template(template_str="hello {{ value }}", context={"value": mock()})
+    def handler() -> CacheableTemplate:
+        return CacheableTemplate(template_str="hello {{ value }}", context={"value": mock()})
 
     with create_test_client(
         [handler], template_config=TemplateConfig(directory=tmp_path, engine=JinjaTemplateEngine)
@@ -498,14 +501,73 @@ def test_response_subclass_is_not_cacheable_unless_it_says_so(base: type[Respons
     class Declared(base):  # type: ignore[valid-type, misc]
         is_cacheable = True
 
-    assert base.is_cacheable
     assert not Undeclared.is_cacheable
     assert Declared.is_cacheable
 
 
-@pytest.mark.parametrize("response_class", [Stream, File, ServerSentEvent])
-def test_streamed_response_classes_are_not_cacheable(response_class: type[Response]) -> None:
+@pytest.mark.parametrize("response_class", [Response, Redirect])
+def test_cacheable_response_classes(response_class: type[Response]) -> None:
+    assert response_class.is_cacheable
+
+
+@pytest.mark.parametrize("response_class", [Stream, File, ServerSentEvent, Template])
+def test_response_classes_not_cacheable_by_default(response_class: type[Response]) -> None:
     assert not response_class.is_cacheable
+
+
+def test_template_with_csrf_input_not_cached(tmp_path: Path) -> None:
+    @get("/", cache=True, sync_to_thread=False)
+    def handler() -> Template:
+        return Template(template_str="{{ csrf_input }}")
+
+    app = Litestar(
+        [handler],
+        csrf_config=CSRFConfig(secret="x" * 32),
+        template_config=TemplateConfig(directory=tmp_path, engine=JinjaTemplateEngine),
+    )
+
+    with TestClient(app) as client:
+        first = client.get("/")
+        client.cookies.clear()
+        second = client.get("/")
+
+    assert first.cookies["csrftoken"] in first.text
+    assert second.cookies["csrftoken"] in second.text
+    assert first.text != second.text
+
+
+def test_cache_key_builder_called_once_per_request(mock: MagicMock) -> None:
+    def key_builder(request: Request[Any, Any, State]) -> str:
+        mock()
+        return request.url.path
+
+    @get("/", cache=True, cache_key_builder=key_builder, sync_to_thread=False)
+    def handler() -> str:
+        return "x"
+
+    with create_test_client([handler]) as client:
+        client.get("/")
+        assert mock.call_count == 1
+        client.get("/")
+        assert mock.call_count == 2
+
+
+def test_background_set_in_to_asgi_response_runs_on_miss(mock: MagicMock) -> None:
+    class BackgroundResponse(Response[Any]):
+        is_cacheable = True
+
+        def to_asgi_response(self, request: Request, **kwargs: Any) -> ASGIResponse:
+            return super().to_asgi_response(request, **{**kwargs, "background": BackgroundTask(mock)})
+
+    @get("/", cache=True, sync_to_thread=False, response_class=BackgroundResponse)
+    def handler() -> str:
+        return "x"
+
+    with create_test_client([handler]) as client:
+        client.get("/")
+        client.get("/")
+
+    assert mock.call_count == 1
 
 
 def test_custom_response_class_without_is_cacheable_not_cached(mock: MagicMock) -> None:
@@ -649,6 +711,9 @@ def test_asgi_response_not_cached(mock: MagicMock) -> None:
     [
         (lambda: Redirect("/elsewhere", status_code=HTTP_301_MOVED_PERMANENTLY), {}),
         (lambda: Response("é", media_type="text/plain", encoding="latin-1"), {}),
+        (lambda: Response({"a": 1}, media_type='application/vnd.api+json; profile="https://example.com"'), {}),
+        (lambda: Response("x", media_type="text/plain; format=flowed"), {}),
+        (lambda: Response({"a": 1}, media_type="application/json; charset=utf-8"), {}),
         (lambda: "x", {"media_type": MediaType.TEXT}),
         (lambda: [_Point()], {"type_encoders": {_Point: lambda _: "point"}}),
     ],

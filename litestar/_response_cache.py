@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 __all__ = (
     "create_cache_entry",
     "get_cache_entry",
+    "get_cache_key",
     "is_cacheable",
     "response_from_cache_entry",
     "store_cache_entry",
@@ -35,7 +36,8 @@ class CacheEntry(NamedTuple):
 _cache_entry_decoder: Decoder[CacheEntry] = Decoder(CacheEntry)
 
 
-def _cache_key(handler: "HTTPRouteHandler", request: "Request") -> str:
+def get_cache_key(handler: "HTTPRouteHandler", request: "Request") -> str:
+    """Return the key ``request`` is cached under."""
     return (handler.cache_key_builder or request.app.response_cache_config.key_builder)(request)
 
 
@@ -66,7 +68,9 @@ def create_cache_entry(response: Response, asgi_response: "ASGIApp") -> CacheEnt
         if name not in own_header_names and name not in ("content-type", "content-length"):
             headers[name] = value
 
-    media_type = asgi_response.headers.get("content-type", "").partition(";")[0].strip()
+    media_type = asgi_response.headers.get("content-type", "")
+    if media_type.startswith("text/"):
+        media_type = media_type.removesuffix(f"; charset={asgi_response.encoding}")
     return CacheEntry(
         status_code=asgi_response.status_code,
         media_type=media_type,
@@ -90,10 +94,10 @@ def response_from_cache_entry(
     )
 
 
-async def get_cache_entry(handler: "HTTPRouteHandler", request: "Request") -> CacheEntry | None:
-    """Return the cache entry stored for ``request``, if a valid one exists."""
+async def get_cache_entry(request: "Request", cache_key: str) -> CacheEntry | None:
+    """Return the cache entry stored under ``cache_key``, if a valid one exists."""
     store = request.app.response_cache_config.get_store_from_app(request.app)
-    if not (cached := await store.get(_cache_key(handler, request))):
+    if not (cached := await store.get(cache_key)):
         return None
 
     try:
@@ -102,15 +106,17 @@ async def get_cache_entry(handler: "HTTPRouteHandler", request: "Request") -> Ca
         return None
 
 
-async def store_cache_entry(handler: "HTTPRouteHandler", request: "Request", cache_entry: CacheEntry) -> None:
-    """Store ``cache_entry`` for ``request`` if the ``cache_response_filter`` accepts its status code."""
+async def store_cache_entry(
+    handler: "HTTPRouteHandler", request: "Request", cache_key: str, cache_entry: CacheEntry
+) -> None:
+    """Store ``cache_entry`` under ``cache_key`` if the ``cache_response_filter`` accepts its status code."""
     cache_config = request.app.response_cache_config
     if not cache_config.cache_response_filter(request.scope, cache_entry.status_code):
         return
 
     cache = handler.cache
     await cache_config.get_store_from_app(request.app).set(
-        _cache_key(handler, request),
+        cache_key,
         encode(cache_entry),
         expires_in=cache_config.default_expiration if cache is True else cache if isinstance(cache, int) else None,
     )

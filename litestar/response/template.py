@@ -32,8 +32,6 @@ class Template(Response[bytes]):
         "template_str",
     )
 
-    is_cacheable = True
-
     def __init__(
         self,
         template_name: str | None = None,

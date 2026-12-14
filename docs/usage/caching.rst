@@ -23,9 +23,9 @@ dependencies run on every request; on a cache hit, the handler function is not c
 the :class:`~litestar.response.Response` it returned does not run.
 
 A response is cached if its class sets :attr:`~litestar.response.Response.is_cacheable` to ``True``, which
-:class:`~litestar.response.Response`, :class:`~litestar.response.Redirect` and :class:`~litestar.response.Template` do.
-The attribute is not inherited: a subclass of them, including a custom ``response_class``, is not cached unless it sets
-``is_cacheable = True`` itself.
+:class:`~litestar.response.Response` and :class:`~litestar.response.Redirect` do. The attribute is not inherited: a
+subclass of them, including :class:`~litestar.response.Template` and a custom ``response_class``, is not cached unless
+it sets ``is_cacheable = True`` itself.
 
 .. code-block:: python
 
