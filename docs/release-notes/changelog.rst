@@ -20,6 +20,82 @@
         "Plain guards" (i.e. ones that aren't instances of
         :class:`~litestar.security.guards.ComposableGuard`) keep working unchanged.
 
+    .. change:: Channels: Redis streams backend no longer replays earlier events to new subscriptions
+        :type: bugfix
+        :pr: 5282
+
+        :class:`~litestar.channels.backends.redis.RedisChannelsStreamBackend` read a
+        stream from its beginning the first time a channel was subscribed to, and again
+        every time the channels plugin started reading events, for example after a
+        restart of the application or of its subscriber worker, so subscribers received
+        the events still stored in the stream as new events. A subscription now starts
+        at the last event of the stream; earlier events are available through the
+        history only. A channel subscribed to again after being unsubscribed from also
+        no longer receives the events published in between.
+
+    .. change:: OpenAPI: Fix fields with constraints not matching their type documented as array
+        :type: bugfix
+        :pr: 5367
+
+        Fix a bug where the schema of a constrained was set as ``type: array``
+        if the field type was not a number, string, or a date, e.g.
+        ``limit: Annotated[Any, QueryParameter(gt=3)]`` was documented as
+        ``{"type": "array", "exclusiveMinimum": 3}``.
+
+    .. change:: Add a ``--format`` option to the ``litestar routes`` command
+        :type: feature
+        :pr: 5348
+        :issue: 4417
+
+        The ``litestar routes`` CLI command accepts a new ``--format`` option. With
+        ``--format json`` the routes are printed as a JSON array with one object per
+        route path and handler, containing the keys ``path``, ``methods``, ``handler``
+        (the name of the handler function), ``name`` (the name given to the handler, or
+        ``null``) and ``type`` (``http``, ``websocket`` or ``asgi``), which can be
+        consumed by other tools. The default, ``--format tree``, is the existing output.
+
+    .. change:: Fix ``AppConfig.request_max_body_size`` having no default
+        :type: bugfix
+        :pr: 5344
+        :issue: 4296
+
+        Fix a bug where an application created with
+        :meth:`Litestar.from_config <litestar.app.Litestar.from_config>` raised an
+        :exc:`~litestar.exceptions.ImproperlyConfiguredException` if it had HTTP route
+        handlers and ``request_max_body_size`` was not set on any layer.
+        :attr:`AppConfig.request_max_body_size <litestar.config.app.AppConfig.request_max_body_size>`
+        now defaults to 10MB, the same default as :class:`~litestar.app.Litestar`.
+
+    .. change:: Infer the ``text/plain`` media type for a ``Literal`` of strings return annotation
+        :type: bugfix
+        :pr: 5343
+        :issue: 4473
+
+        Fix a bug where a route handler annotated as returning a :obj:`~typing.Literal`
+        of strings, such as ``-> Literal["enabled", "disabled"]``, was inferred to have
+        the ``application/json`` media type, while the returned string was sent as is,
+        resulting in an invalid JSON response. Such a handler is now treated like one
+        annotated with ``-> str`` and its media type is inferred as ``text/plain``, in the
+        response and in the OpenAPI schema. An explicitly set ``media_type`` is not
+        affected.
+
+    .. change:: Validation error ``key`` keeps paths starting with an index and formats indices with brackets
+        :type: bugfix
+        :breaking:
+        :pr: 5353
+        :issue: 4215
+
+        The ``key`` of a validation error message lost the location of the invalid value
+        if its path started with an index or a dictionary key: an invalid item in a
+        ``list[int]`` body was reported as ``data``, and in a ``list[int]`` query parameter
+        as the name of the parameter. The index is now included, as ``[2]`` and
+        ``dataList[2]``. A single invalid value of a list parameter is therefore reported
+        as ``dataList[0]``.
+
+        Indices in paths reported by Pydantic models are now formatted the same way, in
+        brackets and without a leading dot: a ``key`` that was ``other_child.val.1`` is
+        now ``other_child.val[1]``.
+
     .. change:: Allow weak references to ``Litestar`` instances
         :type: feature
         :pr: 5339
@@ -490,6 +566,60 @@
         DTOs always transfer data through the codegen backend, the default since
         ``2.8.0``. The ``DTOConfig.experimental_codegen_backend`` option and the private
         ``DTOCodegenBackend`` class are removed.
+
+    .. change:: Remove ``AbstractMiddleware`` and ``MiddlewareProtocol``
+        :type: feature
+        :pr: 5245
+        :issue: 4009
+        :breaking:
+
+        Remove ``AbstractMiddleware`` and ``MiddlewareProtocol``. Use
+        :class:`~litestar.middleware.ASGIMiddleware` instead.
+
+        .. seealso::
+            :ref:`asgi-middleware-migration`
+
+    .. change:: Migrate ``OpenTelemetryInstrumentationMiddleware`` to ``ASGIMiddleware``
+        :type: feature
+        :pr: 5244
+        :issue: 4009
+        :breaking:
+
+        :class:`~litestar.plugins.opentelemetry.OpenTelemetryInstrumentationMiddleware`
+        has been moved from the legacy ``AbstractMiddleware`` base to
+        :class:`~litestar.middleware.ASGIMiddleware`, as part of migrating all built-in
+        middleware off the legacy bases.
+
+        The middleware keeps its
+        :class:`~litestar.plugins.opentelemetry.OpenTelemetryConfig`-based constructor,
+        but no longer takes an ``app`` argument, and ``config`` is now keyword-only. Code
+        that wrapped an ASGI app directly must apply the instance to it instead:
+
+        .. code-block:: python
+
+            # before
+            asgi_app = OpenTelemetryInstrumentationMiddleware(next_app, config)
+
+            # after
+            asgi_app = OpenTelemetryInstrumentationMiddleware(config=config)(next_app)
+
+        ``OpenTelemetryConfig.middleware`` and ``OpenTelemetryPlugin.middleware`` return a
+        middleware instance instead of a ``DefineMiddleware``, and wrapping the middleware
+        in ``DefineMiddleware`` raises a ``TypeError`` at startup.
+        ``OpenTelemetryPlugin.middleware`` now uses
+        :attr:`~litestar.plugins.opentelemetry.OpenTelemetryConfig.middleware_class`,
+        which was ignored when the middleware was registered through
+        ``plugins=[OpenTelemetryPlugin(config)]``.
+
+        Subclasses set via
+        :attr:`~litestar.plugins.opentelemetry.OpenTelemetryConfig.middleware_class` must
+        rename ``__call__`` to ``handle``, which receives the OpenTelemetry-wrapped next
+        ASGI app as an additional ``next_app`` argument, and drop the ``app`` parameter
+        from an overridden ``__init__``. Class-level ``exclude``, ``exclude_opt_key`` and
+        ``scopes`` overrides are no longer read; set them on the ``OpenTelemetryConfig``
+        instead. The ``app``, ``exclude_pattern`` and ``open_telemetry_middleware``
+        attributes have been removed, and ``scopes`` is now a tuple that also includes
+        ``ScopeType.ASGI``.
 
     .. change:: Add option to run the ASGI lifespan protocol for ``asgi`` handlers
         :type: feature
@@ -1101,6 +1231,74 @@
         A parameter named like a path segment that declares no location, the deprecated
         inferred path parameter style, now raises ``ImproperlyConfiguredException`` when
         the application is created. Declare it with ``FromPath``.
+
+    .. change:: Migrate ``AbstractAuthenticationMiddleware`` to ``ASGIMiddleware``
+        :type: feature
+        :pr: 5061
+        :issue: 4009
+        :breaking:
+
+        :class:`~litestar.middleware.authentication.AbstractAuthenticationMiddleware`, and
+        with it ``JWTAuthenticationMiddleware``, ``JWTCookieAuthenticationMiddleware`` and
+        ``SessionAuthMiddleware``, have been moved from the legacy ``__call__`` based
+        middleware shape to :class:`~litestar.middleware.ASGIMiddleware`, as part of
+        migrating all built-in middleware off the legacy bases.
+
+        Applications that configure authentication through
+        :class:`~litestar.security.jwt.JWTAuth`, :class:`~litestar.security.jwt.JWTCookieAuth`,
+        :class:`~litestar.security.jwt.OAuth2PasswordBearerAuth` or
+        :class:`~litestar.security.session_auth.SessionAuth` are unaffected. Their
+        ``middleware`` property now returns a middleware instance instead of a
+        ``DefineMiddleware``.
+
+        Subclasses of ``AbstractAuthenticationMiddleware`` keep implementing
+        ``authenticate_request``, but the ``app`` argument is gone from the constructor,
+        the remaining arguments are keyword-only, and the middleware is registered as an
+        instance:
+
+        .. code-block:: python
+
+            # before
+            middleware = DefineMiddleware(MyAuthenticationMiddleware, exclude="schema")
+
+            # after
+            middleware = MyAuthenticationMiddleware(exclude="schema")
+
+        Changes for excluded routes:
+
+        - ``exclude`` patterns are still matched against the request path. The new
+          ``exclude_path_pattern`` argument, also available on the security
+          configurations, matches against the handler's path (e.g.
+          ``/user/{user_id:int}``) instead.
+        - Handlers excluded via ``exclude_path_pattern`` or the exclude opt key now
+          bypass the middleware entirely at startup rather than per request.
+        - An empty ``exclude`` (``[]`` or ``""``) now excludes nothing, where it
+          previously matched every path and disabled authentication entirely.
+
+        Registering a subclass by passing the class itself in ``middleware=[...]`` is no
+        longer supported; pass an instance.
+
+        ``SessionAuth`` no longer wraps the session middleware inside its authentication
+        middleware. ``SessionAuth.on_app_init`` registers the session middleware and the
+        authentication middleware as two application-level middleware, and
+        ``SessionAuth.middleware`` returns the authentication middleware only, so using it
+        on a handler or router requires the session middleware to be installed on the
+        application. As a side effect, the ``litestar sessions`` CLI commands now also work
+        for applications configured through ``SessionAuth``.
+
+        The :class:`~litestar.plugins.flash.FlashPlugin` requires a session middleware on
+        the application and no longer accepts ``SessionAuth.middleware`` in its place.
+
+        Since the authentication middleware is now registered as an instance,
+        :class:`~litestar.middleware.constraints.MiddlewareConstraints` referencing
+        ``AbstractAuthenticationMiddleware`` now also apply to the middleware created by
+        these configurations, where they were previously not matched. Note that
+        ``on_app_init`` registers the authentication middleware first, so a constraint
+        requiring another middleware to run before it can only be satisfied by registering
+        the middleware manually.
+
+        .. seealso::
+            :ref:`asgi-middleware-migration`
 
     .. change:: Migrate ``SessionMiddleware`` to ``ASGIMiddleware``
         :type: feature
@@ -1991,9 +2189,6 @@
         functions. If a middleware had defined ``scopes = (ScopeType.HTTP,)``, it would
         still be called for *every* request, regardless of the scope type. Only for
         requests with the type ``HTTP``, it would then call the user's function.
-
-        .. note::
-            This behaviour is still true for the legacy ``AbstractMiddleware``
 
         With *zero cost exclusion*, the exclusion is being evaluated statically. At app
         creation time, when route handlers are registered and their middleware stacks
