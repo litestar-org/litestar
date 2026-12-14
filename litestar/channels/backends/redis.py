@@ -21,6 +21,11 @@ _FLUSHALL_STREAMS_SCRIPT = (_resource_path / "_redis_flushall_streams.lua").read
 _XADD_EXPIRE_SCRIPT = (_resource_path / "_redis_xadd_expire.lua").read_text()
 
 
+def _parse_stream_id(stream_id: bytes) -> tuple[int, int]:
+    milliseconds, _, sequence = stream_id.partition(b"-")
+    return int(milliseconds), int(sequence)
+
+
 class _LazyEvent:
     """A lazy proxy to asyncio.Event that only creates the event once it's accessed.
 
@@ -267,6 +272,11 @@ class RedisChannelsStreamBackend(RedisChannelsBackend):
         If no channels have been subscribed to yet via :meth:`subscribe`, sleep for ``stream_sleep_no_subscriptions``
         milliseconds.
         """
+        async for channel, data, _ in self.stream_events_with_ids():
+            yield channel, data
+
+    async def stream_events_with_ids(self) -> AsyncGenerator[tuple[str, Any, tuple[int, int]], None]:
+        """Like :meth:`stream_events`, also yielding the stream ID of each event"""
         while True:
             # We wait for subscribed channels, because we can't pass an empty dict to
             # xread and block for subscribers
@@ -288,17 +298,21 @@ class RedisChannelsStreamBackend(RedisChannelsBackend):
                     if self._stream_ids.get(key) != read_ids[key]:
                         break
                     self._stream_ids[key] = read_ids[key] = event_id
-                    yield event[b"channel"].decode(), event[b"data"]
+                    yield event[b"channel"].decode(), event[b"data"], _parse_stream_id(event_id)
 
     async def get_history(self, channel: str, limit: int | None = None) -> list[bytes]:
         """Return the history of ``channels``, returning at most ``limit`` messages"""
+        return [data for _, data in await self.get_history_with_ids(channel, limit)]
+
+    async def get_history_with_ids(self, channel: str, limit: int | None = None) -> list[tuple[tuple[int, int], bytes]]:
+        """Like :meth:`get_history`, returning each entry with its stream ID"""
         data: Iterable[tuple[bytes, dict[bytes, bytes]]]
         if limit:
             data = reversed(await self._redis.xrevrange(self._make_key(channel), count=limit))
         else:
             data = await self._redis.xrange(self._make_key(channel))
 
-        return [event[b"data"] for _, event in data]
+        return [(_parse_stream_id(event_id), event[b"data"]) for event_id, event in data]
 
     async def flush_all(self) -> int:
         """Delete all stream keys with the ``key_prefix``.

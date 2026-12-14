@@ -6,6 +6,20 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Channels: put the events received while fetching a subscriber's history after it
+        :type: bugfix
+        :pr: 5370
+
+        The events a :class:`~litestar.channels.subscriber.Subscriber` received while its history
+        was fetched could be put into its stream before the history, and an event could be received
+        both as part of the history and again as a live event. These events are now put after the
+        history. If the backend provides event IDs through the new optional methods
+        :meth:`~litestar.channels.backends.base.ChannelsBackend.stream_events_with_ids` and
+        :meth:`~litestar.channels.backends.base.ChannelsBackend.get_history_with_ids`, as
+        :class:`~litestar.channels.backends.memory.MemoryChannelsBackend` and
+        :class:`~litestar.channels.backends.redis.RedisChannelsStreamBackend` do, the events already
+        received as part of the history are skipped.
+
     .. change:: Channels: Redis streams backend no longer replays earlier events to new subscriptions
         :type: bugfix
         :pr: 5282

@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncGenerator, Iterable
 from secrets import token_hex
-from typing import cast
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -634,9 +634,168 @@ async def test_set_subscriber_history(
         await memory_backend_with_history.publish(b"something", channels if isinstance(channels, list) else [channels])
 
         await plugin.put_subscriber_history(subscriber, channels)
+        await memory_backend_with_history.publish(b"next", channels if isinstance(channels, list) else [channels])
 
-        assert subscriber.qsize == expected_entry_count
-        assert await get_from_stream(subscriber, 2) == [b"something", b"something"]
+        assert (
+            await get_from_stream(subscriber, expected_entry_count * 2)
+            == [b"something"] * expected_entry_count + [b"next"] * expected_entry_count
+        )
+
+
+async def test_subscribe_with_history_skips_live_events_in_history(
+    channels_backend_with_history: ChannelsBackend, mocker: MockerFixture
+) -> None:
+    backend = channels_backend_with_history
+    async with ChannelsPlugin(backend=backend, arbitrary_channels_allowed=True) as plugin:
+        first_subscriber = await plugin.subscribe("foo")
+        await backend.publish(b"old", ["foo"])
+        assert await get_from_stream(first_subscriber, 1) == [b"old"]
+        get_history_with_ids = backend.get_history_with_ids
+
+        async def publish_then_get_history(channel: str, limit: int | None = None) -> list[tuple[Any, bytes]]:
+            await backend.publish(b"during", [channel])
+            return await get_history_with_ids(channel, limit)
+
+        mocker.patch.object(backend, "get_history_with_ids", side_effect=publish_then_get_history)
+        subscriber = await plugin.subscribe("foo", history=10)
+        await backend.publish(b"after", ["foo"])
+
+        assert await get_from_stream(subscriber, 3) == [b"old", b"during", b"after"]
+
+
+async def test_subscribe_with_history_holds_events_received_while_subscribing(
+    memory_backend_with_history: MemoryChannelsBackend, mocker: MockerFixture
+) -> None:
+    backend = memory_backend_with_history
+    async with ChannelsPlugin(backend=backend, arbitrary_channels_allowed=True) as plugin:
+        observer = await plugin.subscribe("foo")
+        subscribe = backend.subscribe
+
+        async def publish_then_subscribe(channels: Iterable[str]) -> None:
+            await backend.publish(b"during", ["foo"])
+            assert await get_from_stream(observer, 1) == [b"during"]
+            await subscribe(channels)
+
+        mocker.patch.object(backend, "subscribe", side_effect=publish_then_subscribe)
+        subscriber = await plugin.subscribe(["foo", "bar"], history=10)
+        await backend.publish(b"after", ["foo"])
+
+        assert await get_from_stream(subscriber, 2) == [b"during", b"after"]
+
+
+@pytest.mark.parametrize("history_has_ids", [True, False])
+async def test_put_subscriber_history_puts_events_received_meanwhile_after_history(
+    memory_backend_with_history: MemoryChannelsBackend, mocker: MockerFixture, history_has_ids: bool
+) -> None:
+    backend = memory_backend_with_history
+    async with ChannelsPlugin(backend=backend, arbitrary_channels_allowed=True) as plugin:
+        observer = await plugin.subscribe("foo")
+        subscriber = await plugin.subscribe("foo")
+        await backend.publish(b"old", ["foo"])
+        assert await get_from_stream(subscriber, 1) == [b"old"]
+        assert await get_from_stream(observer, 1) == [b"old"]
+        get_history_with_ids = backend.get_history_with_ids
+
+        async def get_history_then_publish(channel: str, limit: int | None = None) -> list[tuple[Any, bytes]]:
+            history: list[tuple[Any, bytes]] = await get_history_with_ids(channel, limit)
+            await backend.publish(b"during", [channel])
+            assert await get_from_stream(observer, 1) == [b"during"]
+            return history if history_has_ids else [(None, data) for _, data in history]
+
+        mocker.patch.object(backend, "get_history_with_ids", side_effect=get_history_then_publish)
+        await plugin.put_subscriber_history(subscriber, "foo")
+
+        assert await get_from_stream(subscriber, 2) == [b"old", b"during"]
+
+
+@pytest.mark.parametrize(
+    "backlog_strategy,expected_held,expected_events",
+    [
+        ("backoff", [b"0", b"1"], [b"old", b"0"]),
+        ("dropleft", [b"8", b"9"], [b"8", b"9"]),
+    ],
+)
+async def test_put_subscriber_history_holds_at_most_max_backlog_events(
+    memory_backend_with_history: MemoryChannelsBackend,
+    mocker: MockerFixture,
+    backlog_strategy: BacklogStrategy,
+    expected_held: list[bytes],
+    expected_events: list[bytes],
+) -> None:
+    backend = memory_backend_with_history
+    plugin = ChannelsPlugin(
+        backend=backend,
+        arbitrary_channels_allowed=True,
+        subscriber_max_backlog=2,
+        subscriber_backlog_strategy=backlog_strategy,
+    )
+    async with plugin:
+        observer = await plugin.subscribe("foo")
+        subscriber = await plugin.subscribe("foo")
+        await backend.publish(b"old", ["foo"])
+        assert await get_from_stream(subscriber, 1) == [b"old"]
+        assert await get_from_stream(observer, 1) == [b"old"]
+        get_history_with_ids = backend.get_history_with_ids
+        held: list[bytes] = []
+
+        async def get_history_then_publish(channel: str, limit: int | None = None) -> list[tuple[Any, bytes]]:
+            history = await get_history_with_ids(channel, limit)
+            for i in range(10):
+                await backend.publish(str(i).encode(), [channel])
+                assert await get_from_stream(observer, 1) == [str(i).encode()]
+            held.extend(payload for _, payload in plugin._held_events[channel][subscriber])
+            return history
+
+        mocker.patch.object(backend, "get_history_with_ids", side_effect=get_history_then_publish)
+        await plugin.put_subscriber_history(subscriber, "foo")
+
+        assert held == expected_held
+        assert await get_from_stream(subscriber, 2) == expected_events
+
+
+async def test_backend_overriding_methods_without_ids_is_used() -> None:
+    class UpperCaseBackend(MemoryChannelsBackend):
+        async def stream_events(self) -> AsyncGenerator[tuple[str, Any], None]:
+            async for channel, data in super().stream_events():
+                yield channel, data.upper()
+
+        async def get_history(self, channel: str, limit: int | None = None) -> list[bytes]:
+            return [data.upper() for data in await super().get_history(channel, limit)]
+
+    backend = UpperCaseBackend(history=10)
+    async with ChannelsPlugin(backend=backend, arbitrary_channels_allowed=True) as plugin:
+        observer = await plugin.subscribe("foo")
+        await backend.publish(b"old", ["foo"])
+        assert await get_from_stream(observer, 1) == [b"OLD"]
+        subscriber = await plugin.subscribe("foo", history=10)
+        await backend.publish(b"new", ["foo"])
+
+        assert await get_from_stream(subscriber, 2) == [b"OLD", b"NEW"]
+
+
+async def test_unsubscribe_forgets_history_state(
+    memory_backend_with_history: MemoryChannelsBackend, mocker: MockerFixture
+) -> None:
+    backend = memory_backend_with_history
+    async with ChannelsPlugin(backend=backend, arbitrary_channels_allowed=True) as plugin:
+        await plugin.subscribe("foo")
+        await backend.publish(b"old", ["foo"])
+        subscriber = await plugin.subscribe("foo", history=1)
+        assert plugin._last_history_ids
+        await plugin.unsubscribe(subscriber)
+
+        subscriber = await plugin.subscribe("foo")
+        get_history_with_ids = backend.get_history_with_ids
+
+        async def unsubscribe_then_get_history(channel: str, limit: int | None = None) -> list[tuple[Any, bytes]]:
+            await plugin.unsubscribe(subscriber, channel)
+            return await get_history_with_ids(channel, limit)
+
+        mocker.patch.object(backend, "get_history_with_ids", side_effect=unsubscribe_then_get_history)
+        await plugin.put_subscriber_history(subscriber, "foo")
+
+        assert plugin._held_events == {}
+        assert plugin._last_history_ids == {}
 
 
 @pytest.mark.parametrize("backlog_strategy", ["backoff", "dropleft"])

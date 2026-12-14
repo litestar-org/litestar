@@ -5,12 +5,14 @@ from __future__ import annotations
 import asyncio
 import logging
 from asyncio import CancelledError, Queue, Task, create_task
+from collections import deque
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, TypeVar
 
 import msgspec.json
 
+from litestar.channels.backends.base import ChannelsBackend
 from litestar.di import Provider
 from litestar.exceptions import ImproperlyConfiguredException, LitestarException
 from litestar.handlers import WebsocketRouteHandler
@@ -23,7 +25,6 @@ if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Awaitable, Callable, Iterable
     from types import TracebackType
 
-    from litestar.channels.backends.base import ChannelsBackend
     from litestar.config.app import AppConfig
     from litestar.connection import WebSocket
     from litestar.params import FromPath
@@ -31,6 +32,31 @@ if TYPE_CHECKING:
     from litestar.types.asgi_types import WebSocketMode
 
 logger = logging.getLogger(__name__)
+
+_T = TypeVar("_T")
+
+
+def _pop_subscriber_state(states: dict[str, dict[Subscriber, _T]], channel: str, subscriber: Subscriber) -> _T | None:
+    channel_states = states.get(channel)
+    if channel_states is None:
+        return None
+    state = channel_states.pop(subscriber, None)
+    if not channel_states:
+        del states[channel]
+    return state
+
+
+def _overrides(backend: ChannelsBackend, method: str, method_with_ids: str) -> bool:
+    """Whether ``method`` of ``backend`` is overridden below the implementation of ``method_with_ids``."""
+    instance_attributes = getattr(backend, "__dict__", {})
+    if method_with_ids in instance_attributes:
+        return False
+    if method in instance_attributes:
+        return True
+    mro = type(backend).__mro__
+    return next(i for i, cls in enumerate(mro) if method in vars(cls)) < next(
+        i for i, cls in enumerate(mro) if method_with_ids in vars(cls)
+    )
 
 
 class ChannelsException(LitestarException):
@@ -113,6 +139,8 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         self._declared_channels = frozenset(channels or [])
         self._channels: dict[str, set[Subscriber]] = {channel: set() for channel in self._declared_channels}
         self._backend_channels: set[str] = set()
+        self._held_events: dict[str, dict[Subscriber, deque[tuple[Any, bytes]]]] = {}
+        self._last_history_ids: dict[str, dict[Subscriber, Any]] = {}
 
     def encode_data(self, data: LitestarEncodableType) -> bytes:
         """Encode data before storing it in the backend"""
@@ -210,6 +238,8 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         )
         for channel in channels:
             self._channels.setdefault(channel, set()).add(subscriber)
+            if history:
+                self._hold_events(subscriber, channel)
 
         if channels_to_subscribe := set(channels) - self._backend_channels:
             try:
@@ -263,6 +293,8 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
             return False
 
         channel_subscribers.remove(subscriber)
+        _pop_subscriber_state(self._held_events, channel, subscriber)
+        _pop_subscriber_state(self._last_history_ids, channel, subscriber)
         if not channel_subscribers and channel not in self._declared_channels:
             del self._channels[channel]
         return True
@@ -297,17 +329,64 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
     ) -> None:
         """Fetch the history of ``channels`` from the backend and put them in the
         subscriber's stream
+
+        The events of ``channels`` the subscriber receives while the history is fetched are put after it. If the backend
+        provides event IDs, the events the subscriber receives as history are not put in its stream a second time.
         """
-        if isinstance(channels, str):
-            channels = [channels]
+        channels = [channels] if isinstance(channels, str) else list(channels)
 
         if self._max_backlog:
             limit = min(limit, self._max_backlog) if limit else self._max_backlog
 
         for channel in channels:
-            history = await self._backend.get_history(channel, limit)
-            for entry in history:
-                subscriber.put_nowait(entry)
+            self._hold_events(subscriber, channel)
+        try:
+            for channel in channels:
+                history = await self._get_history_with_ids(channel, limit)
+                self._put_history(subscriber, channel, history)
+        finally:
+            for channel in channels:
+                for _, payload in _pop_subscriber_state(self._held_events, channel, subscriber) or ():
+                    subscriber.put_nowait(payload)
+
+    def _hold_events(self, subscriber: Subscriber, channel: str) -> None:
+        self._held_events.setdefault(channel, {}).setdefault(subscriber, deque(maxlen=self._max_backlog or None))
+
+    async def _get_history_with_ids(self, channel: str, limit: int | None) -> list[tuple[Any, bytes]]:
+        if _overrides(self._backend, "get_history", "get_history_with_ids"):
+            return await ChannelsBackend.get_history_with_ids(self._backend, channel, limit)
+        return await self._backend.get_history_with_ids(channel, limit)
+
+    def _put_history(self, subscriber: Subscriber, channel: str, history: list[tuple[Any, bytes]]) -> None:
+        held = _pop_subscriber_state(self._held_events, channel, subscriber) or ()
+        for _, entry in history:
+            subscriber.put_nowait(entry)
+
+        last_history_id = history[-1][0] if history else None
+        for event_id, payload in held:
+            if last_history_id is not None and event_id is not None and event_id <= last_history_id:
+                continue
+            last_history_id = None
+            subscriber.put_nowait(payload)
+
+        _pop_subscriber_state(self._last_history_ids, channel, subscriber)
+        if last_history_id is not None and subscriber in self._channels.get(channel, ()):
+            self._last_history_ids.setdefault(channel, {})[subscriber] = last_history_id
+
+    def _takes_live_event(self, subscriber: Subscriber, channel: str, payload: bytes, event_id: Any) -> bool:
+        held = self._held_events.get(channel, {}).get(subscriber)
+        if held is not None:
+            if held.maxlen is None or len(held) < held.maxlen or self._backlog_strategy == "dropleft":
+                held.append((event_id, payload))
+            return False
+
+        last_history_id = self._last_history_ids.get(channel, {}).get(subscriber)
+        if last_history_id is None:
+            return True
+        if event_id is not None and event_id <= last_history_id:
+            return False
+        _pop_subscriber_state(self._last_history_ids, channel, subscriber)
+        return True
 
     async def _ws_handler_func(self, channel_name: FromPath[str], socket: WebSocket) -> None:
         await socket.accept()
@@ -350,8 +429,15 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
     async def _sub_worker(self) -> None:
         yield_every = self._max_backlog
         events_since_yield = 0
-        async for channel, payload in self._backend.stream_events():
-            for subscriber in self._channels.get(channel, []):
+        if _overrides(self._backend, "stream_events", "stream_events_with_ids"):
+            events = ChannelsBackend.stream_events_with_ids(self._backend)
+        else:
+            events = self._backend.stream_events_with_ids()
+        async for channel, payload, event_id in events:
+            subscribers: Iterable[Subscriber] = self._channels.get(channel, ())
+            if channel in self._held_events or channel in self._last_history_ids:
+                subscribers = [s for s in subscribers if self._takes_live_event(s, channel, payload, event_id)]
+            for subscriber in subscribers:
                 subscriber.put_nowait(payload)
             if yield_every:
                 events_since_yield += 1
