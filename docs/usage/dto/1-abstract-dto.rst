@@ -137,6 +137,10 @@ A field can also declare its own name on the model, by setting ``serialization_n
     class User:
         first_name: Annotated[str, DTOField(serialization_name="firstName")]
 
+The same can be set through the field's metadata with :func:`dto_field <litestar.dto.field.dto_field>`, e.g.
+``dataclasses.field(metadata=dto_field(serialization_name="firstName"))``, or
+``mapped_column(info=dto_field(serialization_name="firstName"))`` for SQLAlchemy models.
+
 The name of a field is resolved in this order:
 
 1. the entry for the field in ``rename_fields``
