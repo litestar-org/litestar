@@ -91,15 +91,9 @@ class BaseRouteHandler:
     _injection_setup: HandlerInjectionSetup
     """What injecting the handler's callables takes. Set on registration"""
 
-    _guard_injection_targets: dict[ComposableGuard, InjectionTarget]
-    """The callable of each :class:`~litestar.security.guards.ComposableGuard` among the handler's guards as an
-    injection target. Set on registration
-    """
-
     _instrumented_guards: tuple[AsyncGuard, ...]
-    """The handler's guards as they are called with the connection and the handler, in their order: of a
-    :class:`~litestar.security.guards.ComposableGuard` its
-    :meth:`~litestar.security.guards.ComposableGuard.authorize_connection`. Set on registration
+    """The handler's guards as they are called with the connection and the handler, in 
+    the same order as 'BaseRouteHandler.guards'. Set on registration
     """
 
     _validate_guard_request_parameters: Callable[[ASGIConnection], Coroutine[Any, Any, dict[str, Any]]] | None
