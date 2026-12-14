@@ -36,7 +36,7 @@ class HTTPRoute(BaseRoute[HTTPScope]):
         """
         super().__init__(path=path)
         self.route_handler_map: dict[HttpMethodName, HTTPRouteHandler] = self.create_handler_map(route_handlers)
-        self.route_handlers = tuple(self.route_handler_map.values())
+        self.route_handlers = tuple(dict.fromkeys(self.route_handler_map.values()))
         self.methods = tuple(self.route_handler_map)
 
     async def handle(self, scope: HTTPScope, receive: Receive, send: Send) -> None:
