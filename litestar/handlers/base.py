@@ -486,7 +486,7 @@ class BaseRouteHandler:
         and seeded with ``seeds``.
         """
         request_ctx = cast("DIContext", ScopeState.from_scope(connection.scope).dependency_context)
-        return self._injection_setup.handler_context.create(request_ctx, seeds)
+        return self._injection_setup.handler_context.create(request_ctx, seeds, allow_lazy_seeds=True)
 
     async def authorize_connection(self, connection: ASGIConnection) -> None:
         """Ensure the connection is authorized by running all the route guards in scope."""

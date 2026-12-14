@@ -602,7 +602,11 @@ class HTTPRouteHandler(BaseRouteHandler):
             )
 
         if not self.media_type:
-            if return_type.is_subclass_of((str, bytes)) or return_type.annotation is AnyStr:
+            if (
+                return_type.is_subclass_of((str, bytes))
+                or return_type.annotation is AnyStr
+                or (return_type.is_literal and all(isinstance(arg, str) for arg in return_type.args))
+            ):
                 self.media_type = MediaType.TEXT
             elif not return_type.is_subclass_of(Response):
                 self.media_type = MediaType.JSON
@@ -679,10 +683,10 @@ class HTTPRouteHandler(BaseRouteHandler):
                 None
         """
 
-        if self.guards:
-            await self.authorize_connection(connection=connection)
-
         try:
+            if self.guards:
+                await self.authorize_connection(connection=connection)
+
             response = await self._call_handler_function(request=connection)
 
             await response(connection.scope, connection.receive, connection.send)
