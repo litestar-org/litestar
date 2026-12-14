@@ -250,6 +250,20 @@
         :class:`~litestar.plugins.prometheus.PrometheusConfig`. The option had no
         effect: requests that do not match a route are never recorded.
 
+    .. change:: Fix ``litestar run --debug`` raising an ``AttributeError``
+        :type: bugfix
+        :pr: 5321
+
+        Fix a bug where ``litestar run --debug``, or ``litestar run`` with
+        ``LITESTAR_DEBUG`` set, failed with
+        ``AttributeError: property 'debug' of 'Litestar' object has no setter``.
+
+        ``--debug`` and ``--pdb`` are now applied before the application is loaded,
+        through the new ``LITESTAR_FORCE_DEBUG`` and ``LITESTAR_FORCE_PDB`` environment
+        variables, instead of being set on the application afterwards. These variables
+        take precedence over the ``debug`` and ``pdb_on_exception`` arguments of
+        :class:`~litestar.app.Litestar`.
+
     .. change:: Fix ``RedisStore.get`` and ``ValkeyStore.get`` with a ``renew_for`` of a day or longer
         :type: bugfix
         :pr: 5320
