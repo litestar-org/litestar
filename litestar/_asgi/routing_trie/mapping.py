@@ -84,6 +84,7 @@ def add_route_to_trie(
         A RouteTrieNode instance.
     """
     current_node = root_node
+    path_type_nodes: list[RouteTrieNode] = []
 
     has_path_parameters = bool(route.path_parameters)
 
@@ -117,9 +118,11 @@ def add_route_to_trie(
             current_node = current_node.children[next_node_key]
 
             if isinstance(component, PathParameterDefinition) and component.type is Path:
-                current_node.is_path_type = True
+                path_type_nodes.append(current_node)
 
     configure_node(route=route, app=app, node=current_node)
+    for node in path_type_nodes:
+        node.is_path_type = True
     return current_node
 
 
@@ -228,14 +231,16 @@ def configure_node(
     from litestar.routes import HTTPRoute, WebSocketRoute
 
     route_handlers: dict[Method | Literal["websocket", "asgi"], RouteHandlerType] = {}
+    should_validate = True
     if isinstance(route, HTTPRoute):
         route_handlers.update(route.route_handler_map.items())
     elif isinstance(route, WebSocketRoute):
         route_handlers["websocket"] = route.route_handler
     else:
         route_handlers["asgi"] = route.route_handler
+        should_validate = not route.route_handler.is_mount
 
-    if not getattr(route_handlers.get("asgi"), "is_mount", False):
+    if should_validate:
         _validate_route_handlers(node=node, route=route, route_handlers=route_handlers)
 
     path_parameters = tuple(route.path_parameters.values())

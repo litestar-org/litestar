@@ -258,6 +258,26 @@ def test_register_validation_duplicate_handler_registered_on_app_instance() -> N
         app.register(third_route_handler)
 
 
+def test_register_validation_path_type_does_not_change_route() -> None:
+    @get(path="/files/{id:int}")
+    def get_handler(id: FromPath[int]) -> int:
+        return id
+
+    @post(path="/files/{file_path:path}")
+    def post_handler(file_path: FromPath[str]) -> None:
+        pass
+
+    app = Litestar(route_handlers=[get_handler])
+
+    with pytest.warns(LitestarWarning), pytest.raises(ImproperlyConfiguredException, match="type 'path'"):
+        app.register(post_handler)
+
+    with TestClient(app) as client:
+        response = client.get("/files/1")
+        assert response.status_code == HTTP_200_OK
+        assert response.json() == 1
+
+
 def test_construct_routing_trie_twice() -> None:
     @get(path="/{id:int}")
     def route_handler() -> None:
