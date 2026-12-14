@@ -669,6 +669,41 @@ applied by default.</p>
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5280">https://github.com/litestar-org/litestar/pull/5280</a></span></p>
 </div>
 </dd>
+<dt>Migrate <code class="docutils literal notranslate"><span class="pre">OpenTelemetryInstrumentationMiddleware</span></code> to <code class="docutils literal notranslate"><span class="pre">ASGIMiddleware</span></code><a class="headerlink reference internal" href="#3.0.0-migrate" id="3.0.0-migrate">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
+<p><a class="reference internal" href="../reference/plugins/opentelemetry.html#litestar.plugins.opentelemetry.OpenTelemetryInstrumentationMiddleware" title="litestar.plugins.opentelemetry.OpenTelemetryInstrumentationMiddleware"><code class="xref py py-class docutils literal notranslate"><span class="pre">OpenTelemetryInstrumentationMiddleware</span></code></a>
+has been moved from the legacy <code class="docutils literal notranslate"><span class="pre">AbstractMiddleware</span></code> base to
+<a class="reference internal" href="../reference/middleware/index.html#litestar.middleware.ASGIMiddleware" title="litestar.middleware.ASGIMiddleware"><code class="xref py py-class docutils literal notranslate"><span class="pre">ASGIMiddleware</span></code></a>, as part of migrating all built-in
+middleware off the legacy bases.</p>
+<p>The middleware keeps its
+<a class="reference internal" href="../reference/plugins/opentelemetry.html#litestar.plugins.opentelemetry.OpenTelemetryConfig" title="litestar.plugins.opentelemetry.OpenTelemetryConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">OpenTelemetryConfig</span></code></a>-based constructor,
+but no longer takes an <code class="docutils literal notranslate"><span class="pre">app</span></code> argument, and <code class="docutils literal notranslate"><span class="pre">config</span></code> is now keyword-only. Code
+that wrapped an ASGI app directly must apply the instance to it instead:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="c1"># before</span>
+</span><span data-line="2"><span class="n">asgi_app</span> <span class="o">=</span> <span class="n">OpenTelemetryInstrumentationMiddleware</span><span class="p">(</span><span class="n">next_app</span><span class="p">,</span> <span class="n">config</span><span class="p">)</span>
+</span><span data-line="3">
+</span><span data-line="4"><span class="c1"># after</span>
+</span><span data-line="5"><span class="n">asgi_app</span> <span class="o">=</span> <span class="n">OpenTelemetryInstrumentationMiddleware</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)(</span><span class="n">next_app</span><span class="p">)</span>
+</span></pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">OpenTelemetryConfig.middleware</span></code> and <code class="docutils literal notranslate"><span class="pre">OpenTelemetryPlugin.middleware</span></code> return a
+middleware instance instead of a <code class="docutils literal notranslate"><span class="pre">DefineMiddleware</span></code>, and wrapping the middleware
+in <code class="docutils literal notranslate"><span class="pre">DefineMiddleware</span></code> raises a <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> at startup.
+<code class="docutils literal notranslate"><span class="pre">OpenTelemetryPlugin.middleware</span></code> now uses
+<a class="reference internal" href="../reference/plugins/opentelemetry.html#litestar.plugins.opentelemetry.OpenTelemetryConfig.middleware_class" title="litestar.plugins.opentelemetry.OpenTelemetryConfig.middleware_class"><code class="xref py py-attr docutils literal notranslate"><span class="pre">middleware_class</span></code></a>,
+which was ignored when the middleware was registered through
+<code class="docutils literal notranslate"><span class="pre">plugins=[OpenTelemetryPlugin(config)]</span></code>.</p>
+<p>Subclasses set via
+<a class="reference internal" href="../reference/plugins/opentelemetry.html#litestar.plugins.opentelemetry.OpenTelemetryConfig.middleware_class" title="litestar.plugins.opentelemetry.OpenTelemetryConfig.middleware_class"><code class="xref py py-attr docutils literal notranslate"><span class="pre">middleware_class</span></code></a> must
+rename <code class="docutils literal notranslate"><span class="pre">__call__</span></code> to <code class="docutils literal notranslate"><span class="pre">handle</span></code>, which receives the OpenTelemetry-wrapped next
+ASGI app as an additional <code class="docutils literal notranslate"><span class="pre">next_app</span></code> argument, and drop the <code class="docutils literal notranslate"><span class="pre">app</span></code> parameter
+from an overridden <code class="docutils literal notranslate"><span class="pre">__init__</span></code>. Class-level <code class="docutils literal notranslate"><span class="pre">exclude</span></code>, <code class="docutils literal notranslate"><span class="pre">exclude_opt_key</span></code> and
+<code class="docutils literal notranslate"><span class="pre">scopes</span></code> overrides are no longer read; set them on the <code class="docutils literal notranslate"><span class="pre">OpenTelemetryConfig</span></code>
+instead. The <code class="docutils literal notranslate"><span class="pre">app</span></code>, <code class="docutils literal notranslate"><span class="pre">exclude_pattern</span></code> and <code class="docutils literal notranslate"><span class="pre">open_telemetry_middleware</span></code>
+attributes have been removed, and <code class="docutils literal notranslate"><span class="pre">scopes</span></code> is now a tuple that also includes
+<code class="docutils literal notranslate"><span class="pre">ScopeType.ASGI</span></code>.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/4009">https://github.com/litestar-org/litestar/issues/4009</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5244">https://github.com/litestar-org/litestar/pull/5244</a></span></p>
+</div>
+</dd>
 <dt>Add option to run the ASGI lifespan protocol for <code class="docutils literal notranslate"><span class="pre">asgi</span></code> handlers<a class="headerlink reference internal" href="#3.0.0-add option to run the asgi lifespan protocol for" id="3.0.0-add option to run the asgi lifespan protocol for">#</a></dt><dd><div class="changelog-change docutils container">
 <p>Add a flag <code class="docutils literal notranslate"><span class="pre">lifespan</span></code> to <a class="reference internal" href="../reference/handlers.html#litestar.handlers.asgi" title="litestar.handlers.asgi"><code class="xref py py-func docutils literal notranslate"><span class="pre">asgi()</span></code></a>, defaulting to
 <code class="docutils literal notranslate"><span class="pre">False</span></code>. When set to <code class="docutils literal notranslate"><span class="pre">True</span></code>, the ASGI lifespan protocol will be ran for the
