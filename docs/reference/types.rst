@@ -175,4 +175,6 @@ Composite Types
 
 .. autoclass:: litestar.types.TypeDecodersSequence
 
+.. autoclass:: litestar.types.Parameters
+
 .. autoclass:: litestar.types.ParametersMap

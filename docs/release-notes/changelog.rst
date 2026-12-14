@@ -30,6 +30,857 @@
         changes the ``path`` label of Prometheus metrics with ``group_path=True`` for
         these requests.
 
+    .. change:: Channels: Redis streams backend no longer replays earlier events to new subscriptions
+        :type: bugfix
+        :pr: 5282
+
+        :class:`~litestar.channels.backends.redis.RedisChannelsStreamBackend` read a
+        stream from its beginning the first time a channel was subscribed to, and again
+        every time the channels plugin started reading events, for example after a
+        restart of the application or of its subscriber worker, so subscribers received
+        the events still stored in the stream as new events. A subscription now starts
+        at the last event of the stream; earlier events are available through the
+        history only. A channel subscribed to again after being unsubscribed from also
+        no longer receives the events published in between.
+
+    .. change:: OpenAPI: Fix fields with constraints not matching their type documented as array
+        :type: bugfix
+        :pr: 5367
+
+        Fix a bug where the schema of a constrained was set as ``type: array``
+        if the field type was not a number, string, or a date, e.g.
+        ``limit: Annotated[Any, QueryParameter(gt=3)]`` was documented as
+        ``{"type": "array", "exclusiveMinimum": 3}``.
+
+    .. change:: Add a ``--format`` option to the ``litestar routes`` command
+        :type: feature
+        :pr: 5348
+        :issue: 4417
+
+        The ``litestar routes`` CLI command accepts a new ``--format`` option. With
+        ``--format json`` the routes are printed as a JSON array with one object per
+        route path and handler, containing the keys ``path``, ``methods``, ``handler``
+        (the name of the handler function), ``name`` (the name given to the handler, or
+        ``null``) and ``type`` (``http``, ``websocket`` or ``asgi``), which can be
+        consumed by other tools. The default, ``--format tree``, is the existing output.
+
+    .. change:: Fix ``AppConfig.request_max_body_size`` having no default
+        :type: bugfix
+        :pr: 5344
+        :issue: 4296
+
+        Fix a bug where an application created with
+        :meth:`Litestar.from_config <litestar.app.Litestar.from_config>` raised an
+        :exc:`~litestar.exceptions.ImproperlyConfiguredException` if it had HTTP route
+        handlers and ``request_max_body_size`` was not set on any layer.
+        :attr:`AppConfig.request_max_body_size <litestar.config.app.AppConfig.request_max_body_size>`
+        now defaults to 10MB, the same default as :class:`~litestar.app.Litestar`.
+
+    .. change:: Infer the ``text/plain`` media type for a ``Literal`` of strings return annotation
+        :type: bugfix
+        :pr: 5343
+        :issue: 4473
+
+        Fix a bug where a route handler annotated as returning a :obj:`~typing.Literal`
+        of strings, such as ``-> Literal["enabled", "disabled"]``, was inferred to have
+        the ``application/json`` media type, while the returned string was sent as is,
+        resulting in an invalid JSON response. Such a handler is now treated like one
+        annotated with ``-> str`` and its media type is inferred as ``text/plain``, in the
+        response and in the OpenAPI schema. An explicitly set ``media_type`` is not
+        affected.
+
+    .. change:: Validation error ``key`` keeps paths starting with an index and formats indices with brackets
+        :type: bugfix
+        :breaking:
+        :pr: 5353
+        :issue: 4215
+
+        The ``key`` of a validation error message lost the location of the invalid value
+        if its path started with an index or a dictionary key: an invalid item in a
+        ``list[int]`` body was reported as ``data``, and in a ``list[int]`` query parameter
+        as the name of the parameter. The index is now included, as ``[2]`` and
+        ``dataList[2]``. A single invalid value of a list parameter is therefore reported
+        as ``dataList[0]``.
+
+        Indices in paths reported by Pydantic models are now formatted the same way, in
+        brackets and without a leading dot: a ``key`` that was ``other_child.val.1`` is
+        now ``other_child.val[1]``.
+
+    .. change:: Allow weak references to ``Litestar`` instances
+        :type: feature
+        :pr: 5339
+        :issue: 4186
+
+        :class:`~litestar.app.Litestar` no longer defines ``__slots__``, so its instances
+        can be weakly referenced, for example as keys of a
+        :class:`weakref.WeakKeyDictionary`.
+    .. change:: Channels: Remove channels and subscribers that are no longer subscribed
+        :type: bugfix
+        :pr: 5281
+
+        With ``arbitrary_channels_allowed=True``, the
+        :class:`~litestar.channels.plugin.ChannelsPlugin` kept an entry for every channel
+        name ever subscribed to, and every unsubscribe iterated over all of them. A
+        channel that was not passed to ``channels`` is now removed once its last
+        subscriber unsubscribes.
+
+        If subscribing failed, because the backend raised, the history could not be
+        fetched or one of several channels was unknown, the new subscriber stayed
+        registered and the channel was never subscribed to on the backend again. The
+        subscriber is now removed and the error is raised as before; subscribers of the
+        same channel that were subscribing at the same time are not affected.
+
+        Unsubscribing from a channel that is not known no longer raises a ``KeyError``.
+
+    .. change:: Keep the definition order of the route handlers of a ``Controller``
+        :type: bugfix
+        :breaking:
+        :pr: 5354
+        :issue: 3130
+
+        :meth:`Controller.get_route_handlers() <litestar.controller.Controller.get_route_handlers>`
+        now returns the route handlers in the order they are defined on the class,
+        handlers inherited from a base class first, instead of sorting them
+        alphabetically by name. The paths of a controller are therefore listed in
+        definition order in the OpenAPI schema, as they already are for route handlers
+        registered on a router or the application. An overridden handler keeps the
+        position of the handler it overrides. Generated schemas and the output of
+        ``litestar routes`` change order accordingly; routing is not affected.
+
+    .. change:: Channels: Redis streams backend can keep streams without a TTL
+        :type: feature
+        :breaking:
+        :pr: 5352
+        :issue: 3609
+
+        :class:`~litestar.channels.backends.redis.RedisChannelsStreamBackend` accepts
+        ``stream_ttl=None`` to not set a TTL on its streams, which are then kept until
+        they are deleted. Their length stays limited by ``history``.
+
+        A ``stream_ttl`` of ``0`` or less now raises an
+        :exc:`~litestar.exceptions.ImproperlyConfiguredException` when the backend is
+        created. Such a value was passed to ``PEXPIRE`` as is, which made Redis delete
+        the stream on every publish.
+
+    .. change:: Show option names in full in the CLI ``--help`` output
+        :type: bugfix
+        :pr: 5346
+        :issue: 3822
+
+        With ``rich-click`` installed, the ``--help`` output of the CLI commands cut off
+        long option names such as ``--create-self-signed-cert`` on a terminal 80 columns
+        wide. The separate column for the type of an option is removed to make room for
+        the names; the type is still shown after the description of the option.
+
+    .. change:: Expire the session cookie when a server-side session is cleared
+        :type: bugfix
+        :pr: 5341
+        :issue: 5171
+
+        The cookie set by
+        :class:`~litestar.middleware.session.server_side.ServerSideSessionBackend` after
+        the session was cleared, for example with ``request.clear_session()``, still
+        carried the configured ``Max-Age``. As ``Max-Age`` takes precedence over
+        ``Expires``, browsers kept the ``null`` cookie and sent it with every request.
+        The cookie is now set with ``Max-Age=0``, so it is removed.
+
+    .. change:: Events: Allow emitting an event that has no listeners
+        :type: feature
+        :breaking:
+        :pr: 5338
+        :issue: 4263
+
+        :meth:`SimpleEventEmitter.emit <litestar.events.SimpleEventEmitter.emit>`, and
+        with it :meth:`Litestar.emit <litestar.app.Litestar.emit>`, no longer raises an
+        :exc:`~litestar.exceptions.ImproperlyConfiguredException` if no listener is
+        registered for the emitted event ID. Such an event is now ignored, so the code
+        emitting an event does not need to know whether anything listens to it.
+        As a consequence, a misspelled event ID is no longer reported.
+
+    .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
+        :type: bugfix
+        :pr: 5332
+
+        Fix a bug where a synchronous dependency declared with ``sync_to_thread=True``
+        always ran in the default executor of the event loop, ignoring the one set with
+        :func:`~litestar.concurrency.set_asyncio_executor`, which route handlers and
+        synchronous generator dependencies use.
+
+        Also fix a ``TypeError`` raised when a synchronous route handler run with
+        ``sync_to_thread=True`` had a parameter named ``fn``.
+
+    .. change:: Shorter ``repr`` of parameter declarations and OpenAPI spec objects
+        :type: misc
+        :pr: 5330
+        :issue: 3379
+
+        The ``repr`` of :class:`~litestar.params.KwargDefinition` and its subclasses, such
+        as :class:`~litestar.params.QueryParameter`, and of the classes in
+        :mod:`litestar.openapi.spec` no longer includes the fields that are set to their
+        default value: ``repr(QueryParameter(ge=3))`` is now ``QueryParameter(ge=3)``
+        instead of a listing of all of its fields. Fields declared with a
+        ``default_factory`` are always included.
+
+        This also fixes creating an :class:`~litestar.openapi.spec.open_api.OpenAPI`
+        without ``servers``, which raised a :exc:`TypeError`.
+
+    .. change:: Honour ``UVICORN_*`` environment variables in ``litestar run``
+        :type: bugfix
+        :pr: 5325
+        :issue: 4415
+
+        Fix a bug where ``litestar run`` ignored uvicorn's ``UVICORN_*`` environment
+        variables, such as ``UVICORN_LOOP``, unless ``--reload`` or more than one
+        worker was used. The application, host, port, reload and worker settings are
+        always controlled by ``litestar run``, and its other options take precedence
+        over the corresponding variable when given.
+
+    .. change:: CLI: Look for the ``.env`` file in the application and current working directory
+        :type: bugfix
+        :breaking:
+        :pr: 5324
+
+        Fix a bug where the ``litestar`` CLI looked for the ``.env`` file to load
+        starting from the directory Litestar is installed in, instead of the current
+        working directory. A ``.env`` file in the project directory was only found if
+        the virtual environment was located inside that directory.
+
+        The file is now taken from the directory given with ``--app-dir`` if it has
+        one, and otherwise from the current working directory or one of its parents.
+        A ``.env`` file that is only reachable from the directory Litestar is
+        installed in is no longer loaded.
+
+    .. change:: Remove the unused ``PrometheusConfig.exclude_unhandled_paths`` option
+        :type: misc
+        :breaking:
+        :pr: 5322
+        :issue: 3532
+
+        Remove ``exclude_unhandled_paths`` from
+        :class:`~litestar.plugins.prometheus.PrometheusConfig`. The option had no
+        effect: requests that do not match a route are never recorded.
+
+    .. change:: Fix ``litestar run --debug`` raising an ``AttributeError``
+        :type: bugfix
+        :pr: 5321
+
+        Fix a bug where ``litestar run --debug``, or ``litestar run`` with
+        ``LITESTAR_DEBUG`` set, failed with
+        ``AttributeError: property 'debug' of 'Litestar' object has no setter``.
+
+        ``--debug`` and ``--pdb`` are now applied before the application is loaded,
+        through the new ``LITESTAR_FORCE_DEBUG`` and ``LITESTAR_FORCE_PDB`` environment
+        variables, instead of being set on the application afterwards. These variables
+        take precedence over the ``debug`` and ``pdb_on_exception`` arguments of
+        :class:`~litestar.app.Litestar`.
+
+    .. change:: Fix ``RedisStore.get`` and ``ValkeyStore.get`` with a ``renew_for`` of a day or longer
+        :type: bugfix
+        :pr: 5320
+
+        Fix a bug where :meth:`RedisStore.get <litestar.stores.redis.RedisStore.get>` and
+        :meth:`ValkeyStore.get <litestar.stores.valkey.ValkeyStore.get>` converted a
+        :class:`~datetime.timedelta` passed as ``renew_for`` with ``timedelta.seconds``,
+        which drops whole days. ``timedelta(days=1)`` became ``0`` seconds and deleted
+        the key instead of renewing it.
+
+    .. change:: Add ``--env-file`` and ``--no-env-file`` options to the CLI
+        :type: feature
+        :pr: 5319
+        :issue: 4211, 3217
+
+        Add the ``--env-file`` option to the ``litestar`` command, to load environment
+        variables from one or more specific files instead of the default ``.env``
+        file, and the ``--no-env-file`` option, to not load the default ``.env`` file.
+        If several files are given, later ones take precedence. Variables already set
+        in the environment are never overridden.
+
+        .. seealso::
+            :ref:`usage/cli:Loading environment variables from a file`
+
+    .. change:: Fix ``MutableScopeHeaders.__setitem__`` with more than two duplicate headers
+        :type: bugfix
+        :pr: 5312
+        :issue: 5147
+
+        Fix a bug where setting a header that was present more than twice raised an
+        :exc:`IndexError`, or removed an unrelated header and left a stale duplicate
+        in place.
+    .. change:: Accept any sequence for the ``CORSConfig`` collections and treat a string as one value
+        :type: bugfix
+        :pr: 5315
+        :issue: 4143
+
+        Annotate ``allow_origins``, ``allow_methods``, ``allow_headers`` and
+        ``expose_headers`` of :class:`~litestar.config.cors.CORSConfig` as
+        :class:`~collections.abc.Sequence` instead of :class:`list`. Since ``list`` is
+        invariant, a ``list[Method]`` passed as ``allow_methods`` was rejected by type
+        checkers.
+
+        A single string is now treated as one value, so ``allow_methods="*"`` is
+        equivalent to ``allow_methods=["*"]``. Previously, a string was iterated
+        character by character, and an ``allow_origins`` string containing a ``*``
+        allowed every origin.
+    .. change:: Fix the type of ``headers`` on ``ASGIStreamingResponse``
+        :type: bugfix
+        :pr: 5314
+        :issue: 4780
+
+        Annotate the ``headers`` parameter of
+        :class:`~litestar.response.streaming.ASGIStreamingResponse` as accepting an
+        iterable of ``(name, value)`` tuples, as its base class
+        :class:`~litestar.response.base.ASGIResponse` already does.
+
+    .. change:: Fix ``MemoryStore`` and ``FileStore`` treating ``expires_in=0`` as no expiry
+        :type: bugfix
+        :pr: 5313
+        :issue: 5308
+
+        Fix a bug where a value set with ``expires_in=0`` or ``expires_in=timedelta(0)``
+        on a :class:`~litestar.stores.memory.MemoryStore` or
+        :class:`~litestar.stores.file.FileStore` never expired. Such a value now
+        expires immediately.
+
+        This also applies to a
+        :class:`~litestar.config.response_cache.ResponseCacheConfig` with
+        ``default_expiration=0``, which cached responses indefinitely with these
+        stores. Use ``default_expiration=None`` for that.
+
+    .. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
+        :type: bugfix
+        :pr: 5307
+
+        Escape the configured session cookie ``key`` with ``re.escape()`` when
+        compiling ``ClientSideSessionBackend.cookie_re`` so regex metacharacters
+        in cookie names match literally instead of acting as wildcards or raising
+        ``re.error``.
+
+    .. change:: Fix an error response for a request without an optional layer parameter
+        :type: bugfix
+        :pr: 5303
+
+        Fix a bug where a request returned a ``500`` (``4500`` for WebSocket handlers)
+        status code if a layer parameter was declared as ``required=False``, no route
+        handler or dependency declared that parameter, and the route handler declared
+        and requested a dependency.
+
+    .. change:: Always close file uploads when a guard raises an exception
+        :type: bugfix
+        :pr: 5302
+
+        Fix a bug where ``UploadFile`` instances were not closed, if a guard read
+        :meth:`~litestar.connection.Request.form`, and raised an exception
+        afterwards.
+
+    .. change:: DI: Lazy seeding
+        :type: feature
+        :pr: 5301
+
+        Allow passing seeds to a DI context after it has been created, if
+        ``allow_lazy_seeds=True``. :meth:`DIContext.seed <litestar.di.DIContext.seed>`,
+        can be used to supply seeds that have been left out during the context's
+        creation. Trying to resolve a missing seed, or to nest a context in one with a
+        missing seed, will raise :exc:`~litestar.di.exceptions.MissingSeedError`.
+
+    .. change:: Channels: Redis backends use ``key_prefix`` and the exact channel name
+        :type: bugfix
+        :breaking:
+        :pr: 5288
+
+        :class:`~litestar.channels.backends.redis.RedisChannelsStreamBackend` upper-cased
+        channel names to build its stream keys, so channels whose names differed only by
+        case shared one stream and one history. The stream key now contains the channel
+        name as given. The key of a channel whose name is not all upper case changes:
+        for such channels, instances running an earlier version do not exchange events
+        with upgraded ones, and the history stored before the upgrade is not returned.
+
+        :class:`~litestar.channels.backends.redis.RedisChannelsPubSubBackend` ignored
+        ``key_prefix`` and always used the channel name as the Redis channel, so
+        applications with different prefixes on the same Redis received each other's
+        events. ``key_prefix`` now defaults to ``None``, which keeps using the channel
+        name; if a prefix is given, the Redis channel is ``<key_prefix>_<channel>``.
+        Applications that already pass ``key_prefix`` to this backend therefore change
+        Redis channel: they no longer exchange events with instances running an earlier
+        version or with other clients using the channel name. Remove the argument to
+        keep the previous behaviour.
+
+    .. change:: Channels: Apply concurrent subscription changes together in the psycopg backend
+        :type: bugfix
+        :pr: 5287
+
+        :class:`~litestar.channels.backends.psycopg.PsycoPgChannelsBackend` stopped and
+        restarted its listener for every ``LISTEN`` and ``UNLISTEN``, one at a time,
+        each waiting up to 0.1 seconds. With many clients subscribing to and
+        unsubscribing from channels at the same time, a subscription could wait for
+        seconds. The listener now applies all pending changes together between two
+        polls, so a change waits for the current poll and the changes applied with it
+        instead of one poll for each change requested before it.
+
+    .. change:: Channels: Skip events that cannot be sent as text
+        :type: bugfix
+        :pr: 5286
+
+        With ``ws_send_mode="text"`` (the default), an event that was not valid UTF-8
+        stopped the WebSocket handlers created by
+        :class:`~litestar.channels.plugin.ChannelsPlugin` from sending any further event
+        to the clients subscribed to its channel, while their connections stayed open.
+        Such an event is now skipped and logged.
+
+    .. change:: Channels: Limit the subscriber backlog by default
+        :type: feature
+        :breaking:
+        :pr: 5285
+
+        The backlog of a channels :class:`~litestar.channels.subscriber.Subscriber` was
+        unlimited by default, so a recipient that did not consume its events, such as a
+        WebSocket client that stopped reading, made it grow without bound.
+
+        ``subscriber_max_backlog`` of :class:`~litestar.channels.plugin.ChannelsPlugin`
+        now defaults to ``1000`` events; with the default ``backoff`` strategy, new events
+        are dropped for a subscriber while its backlog is full. The ``dropleft`` strategy,
+        which had no effect without a limit, now drops the oldest event instead. Pass
+        ``subscriber_max_backlog=None`` to remove the limit.
+
+        Events are handed to the subscribers at most ``subscriber_max_backlog`` at a time,
+        so a subscriber that processes its backlog without waiting, such as one sending
+        to a WebSocket client that reads, still receives a burst of more events than the
+        limit. One that has to wait while processing an event receives about as many
+        events of such a burst as its backlog holds. Of a history of more entries than the
+        limit, the newest are kept.
+
+        .. seealso::
+            :doc:`/usage/channels`
+
+    .. change:: Channels: Reject channel names PostgreSQL would truncate
+        :type: bugfix
+        :pr: 5284
+
+        PostgreSQL truncates channel names to 63 bytes. With
+        :class:`~litestar.channels.backends.psycopg.PsycoPgChannelsBackend`, an event
+        published to a longer name was delivered to the subscribers of the truncated
+        name, and not to its own; with
+        :class:`~litestar.channels.backends.asyncpg.AsyncPgChannelsBackend`, the
+        subscribers of a longer name never received anything. Both backends now raise a
+        :exc:`~litestar.channels.plugin.ChannelsException` when subscribing or publishing
+        to a channel name that is longer than 63 bytes or contains a NUL character, at
+        which psycopg also cut the name. A channel passed to ``channels`` with such a
+        name raises on startup.
+
+    .. change:: Channels: Keep delivering events after a backend error
+        :type: bugfix
+        :pr: 5283
+
+        If streaming events from the backend raised, for example because the connection
+        to Redis was lost, the :class:`~litestar.channels.plugin.ChannelsPlugin` stopped
+        delivering events to its subscribers for good and raised the error again on
+        shutdown. The error is now logged and the stream is started again after one
+        second, so the Redis backends deliver events again once Redis is reachable. The
+        delay can be set with the new ``backend_retry_delay`` argument of the plugin.
+        The PostgreSQL backends do not reconnect their listener connection.
+
+    .. change:: Run dependencies and ``before_request`` hooks before serving a cached response
+        :type: bugfix
+        :pr: 5217
+
+        Fix a bug where a cached response was served before ``before_request`` hooks,
+        parameter parsing and dependencies ran, so access checks done there were
+        skipped on a cache hit. The cache is now checked just before the handler is
+        called, so hooks, parameter validation and dependencies run on every request.
+        Responses returned before the handler is called, such as a ``before_request``
+        result or a dependency error, are no longer cached.
+
+    .. change:: Layer parameters as a sequence
+        :type: feature
+
+        ``parameters`` on the application, routers, controllers, and route handlers can
+        now be declared as a sequence, e.g.
+        ``parameters=[QueryParameter(name="limit", annotation=int, gt=0)]``.
+
+        Compared to the old declaration, using the mapping's key to refer to both the
+        name of the parameter on the request, and to determine if any handler on the
+        layer refers to the same layer parameter via the handler's function parameter
+        name, the sequence declaration only matches via one canonical name: That
+        explicit passed to the parameter.
+
+        As a consequence:
+
+        - A parameter declared in a handler or dependency provider will match a
+          parameter with the same ``name``, either by explicitly declaring a ``name``
+          argument, or by using a marker on a function parameter with the same name.
+          For a layer parameter ``QueryParameter(name="limit"; annotation=int, gt=0)``,
+          both of these will match it: ``limit: FromQuery[int]``,
+          ``page_size: Annotated[int, QueryParameter(name="limit")]``
+        - A matching parameter declared in a handler or dependency provider will
+          override a layer parameter if it defines any constraints itself
+
+        That is to say, layer parameters defined in the new way now behave the same as
+        any other parameter declaration in Litestar, with the declaration on the lowest
+        layer always overriding that of layers above it.
+
+        Declaring layer parameters as a mapping is deprecated in 3.0, and will be
+        removed in 4.0.
+
+        .. seealso::
+            :ref:`usage/routing/parameters:layered parameters`
+
+    .. change:: Override a layer parameter with a parameter declared in a handler / DI provider of the same name
+        :type: bugfix
+        :breaking:
+
+        A handler or dependency parameter with a parameter marker, named like the key
+        of a layer parameter given in a mapping, replaces it for that handler, unless
+        its marker is of the layer parameter's kind and has no arguments (e.g.
+        ``limit: FromQuery[int]``), which uses the layer's declaration. Previously:
+
+        Fix a bug that would cause overrides and merging of layer parameter to not
+        always occur as expected. In particular:
+
+        - A marker that only set documentation field, (e.g.
+          ``limit: Annotated[int, QueryParameter(description="...")]``) was ignored in
+          the OpenAPI schema, which instead only documented the layer parameter
+        - A marker of another type, and without arguments declared after a layer
+          parameter received the value of the layer parameter (e.g.
+          ``limit: FromHeader[int]`` on a handler with
+          ``parameters={"limit": QueryParameter(annotation=int)}`` would make ``limit``
+          a query parameter)
+        - A dependency parameter with the same name as a layer parameter raised an
+          exception during OpenAPI schema generation
+
+    .. change:: Limit the size of the default response cache store
+        :type: bugfix
+        :breaking:
+        :pr: 5280
+
+        The :class:`~litestar.stores.memory.MemoryStore` created by default for the
+        response cache had no size limit. Since the cache key includes the query
+        string, requests with distinct query strings to a cached route made it grow
+        without bound.
+
+        This store is now limited to 100 MB of keys and values, and to 100,000 entries;
+        once it is full, the oldest entries are deleted. A store registered explicitly,
+        or created by a user-supplied
+        :class:`~litestar.stores.registry.StoreRegistry`, is not changed.
+
+    .. change:: ``MemoryStore``: Add ``max_size`` and ``max_entries``
+        :type: feature
+        :pr: 5280
+
+        :class:`~litestar.stores.memory.MemoryStore` can be limited with the new
+        ``max_size`` (total size of the keys and values in bytes) and ``max_entries``
+        parameters; when a limit is exceeded, the oldest values are deleted. No limit is
+        applied by default.
+
+    .. change:: DTO: Store DTO backends on the route handler
+        :type: misc
+        :breaking:
+        :pr: 5266
+
+        A route handler keeps the backends of its DTOs, instead of the DTO class keeping
+        them for every handler. This changes two methods that custom DTOs may override
+        or call:
+        :meth:`~litestar.dto.base_dto.AbstractDTO.create_for_field_definition` returns
+        the backend it builds, where it returned ``None``, and
+        :meth:`~litestar.dto.base_dto.AbstractDTO.create_openapi_schema` takes the
+        ``route_handler`` instead of a ``handler_id``.
+
+    .. change:: DTO: Remove the non-codegen DTO backend
+        :type: misc
+        :breaking:
+
+        DTOs always transfer data through the codegen backend, the default since
+        ``2.8.0``. The ``DTOConfig.experimental_codegen_backend`` option and the private
+        ``DTOCodegenBackend`` class are removed.
+
+    .. change:: Remove ``AbstractMiddleware`` and ``MiddlewareProtocol``
+        :type: feature
+        :pr: 5245
+        :issue: 4009
+        :breaking:
+
+        Remove ``AbstractMiddleware`` and ``MiddlewareProtocol``. Use
+        :class:`~litestar.middleware.ASGIMiddleware` instead.
+
+        .. seealso::
+            :ref:`asgi-middleware-migration`
+
+    .. change:: Migrate ``OpenTelemetryInstrumentationMiddleware`` to ``ASGIMiddleware``
+        :type: feature
+        :pr: 5244
+        :issue: 4009
+        :breaking:
+
+        :class:`~litestar.plugins.opentelemetry.OpenTelemetryInstrumentationMiddleware`
+        has been moved from the legacy ``AbstractMiddleware`` base to
+        :class:`~litestar.middleware.ASGIMiddleware`, as part of migrating all built-in
+        middleware off the legacy bases.
+
+        The middleware keeps its
+        :class:`~litestar.plugins.opentelemetry.OpenTelemetryConfig`-based constructor,
+        but no longer takes an ``app`` argument, and ``config`` is now keyword-only. Code
+        that wrapped an ASGI app directly must apply the instance to it instead:
+
+        .. code-block:: python
+
+            # before
+            asgi_app = OpenTelemetryInstrumentationMiddleware(next_app, config)
+
+            # after
+            asgi_app = OpenTelemetryInstrumentationMiddleware(config=config)(next_app)
+
+        ``OpenTelemetryConfig.middleware`` and ``OpenTelemetryPlugin.middleware`` return a
+        middleware instance instead of a ``DefineMiddleware``, and wrapping the middleware
+        in ``DefineMiddleware`` raises a ``TypeError`` at startup.
+        ``OpenTelemetryPlugin.middleware`` now uses
+        :attr:`~litestar.plugins.opentelemetry.OpenTelemetryConfig.middleware_class`,
+        which was ignored when the middleware was registered through
+        ``plugins=[OpenTelemetryPlugin(config)]``.
+
+        Subclasses set via
+        :attr:`~litestar.plugins.opentelemetry.OpenTelemetryConfig.middleware_class` must
+        rename ``__call__`` to ``handle``, which receives the OpenTelemetry-wrapped next
+        ASGI app as an additional ``next_app`` argument, and drop the ``app`` parameter
+        from an overridden ``__init__``. Class-level ``exclude``, ``exclude_opt_key`` and
+        ``scopes`` overrides are no longer read; set them on the ``OpenTelemetryConfig``
+        instead. The ``app``, ``exclude_pattern`` and ``open_telemetry_middleware``
+        attributes have been removed, and ``scopes`` is now a tuple that also includes
+        ``ScopeType.ASGI``.
+
+    .. change:: Add option to run the ASGI lifespan protocol for ``asgi`` handlers
+        :type: feature
+
+        Add a flag ``lifespan`` to :func:`~litestar.handlers.asgi`, defaulting to
+        ``False``. When set to ``True``, the ASGI lifespan protocol will be ran for the
+        handler, after the host app's ``on_startup`` hooks.
+
+    .. change:: Add ``copy_state`` option to ASGI route handlers
+        :type: feature
+
+        Add a ``copy_state`` flag to :func:`~litestar.handlers.asgi`, defaulting to
+        ``False``. It works similar to ``copy_scope``, and, if set, the mounted
+        application will receive a shallow copy of ``scope["state"]``, so values it sets
+        there are not seen by the outer application.
+
+    .. change:: Don't allow layer parameters without an associated type
+        :type: bugfix
+        :breaking:
+        :pr: 5247
+
+        Fix a bug that would cause the constraints of a layer parameter, e.g.
+        ``parameters={"limit": QueryParameter(gt=0)}``, to be silently ignored if no
+        type information was associated with it. That is, it was declared without an
+        explicit ``annotation=`` and did not correspond to any declared parameter in a
+        handler or dependency provider.
+
+        Since these cases are ambiguous (no type declared anywhere means there's no
+        type to provide in the OpenAPI schema, and no type to validate against), they
+        will now raise an :exc:`ImproperlyConfiguredException`.
+
+    .. change:: Add ``documentation_only`` to parameter declarations
+        :type: feature
+        :pr: 5247
+
+        Add :attr:`~litestar.params.ParameterKwarg.documentation_only`. If set, the
+        constraints of a parameter are included in the OpenAPI schema, but not applied
+        to the value of a request.
+
+    .. change:: DTO: Identify the data a handler receives through its body marker
+        :type: misc
+        :breaking:
+        :pr: 5242
+
+        Refactor :meth:`~litestar.dto.base_dto.AbstractDTO.create_for_field_definition`
+        and :meth:`~litestar.dto.base_dto.AbstractDTO.create_openapi_schema` to identify
+        request vs. response body by the markers on the parameter itself, instead of its
+        name (``data``).
+
+    .. change:: Apply the DTO of a handler to a request body declared only in a dependency provider
+        :type: bugfix
+        :breaking:
+        :pr: 5241
+
+        Fix a bug that occurred when a request body was only declared in a dependency
+        provider of a handler, with that handler setting a ``dto=``. The request body
+        would not be decoded by the DTO, and would receive the raw DTO data, e.g. a
+        ``dict``. The DTO will now always be taken into consideration, independent of
+        the point the request body is declared.
+
+    .. change:: Deprecate request parameters ``Headers``, ``QueryParams``, ``RequestCookies`` and ``Scope``
+        :type: feature
+        :pr: 5238
+
+        Deprecate
+        :class:`~litestar.datastructures.Headers`, :data:`~litestar.params.QueryParams`,
+        :data:`~litestar.params.RequestCookies`, and :data:`~litestar.types.Scope` as
+        request parameters.
+
+        :class:`~litestar.connection.ASGIConnection`\ 's ``headers``, ``query_params``,
+        ``cookies``, or ``scope`` attributes should be used instead.
+
+    .. change:: OpenAPI: Load Redoc 3 in the Redoc page
+        :type: bugfix
+        :breaking:
+        :pr: 5235
+
+        Fix the page of :class:`~litestar.openapi.plugins.RedocRenderPlugin`, which stayed blank since Redoc 3 was
+        released: the plugin loaded the ``latest`` Redoc bundle as a classic script and called ``Redoc.init``, while
+        the Redoc 3 bundle is an ES module. The page now imports ``init`` from the bundle as a module, and the
+        default ``version`` is ``"v3.1.0"`` instead of ``"latest"``. A ``version`` or ``js_url`` must now refer to a
+        Redoc 3 bundle.
+
+    .. change:: OpenAPI: Update the default versions of Swagger UI and Stoplight Elements
+        :type: misc
+        :pr: 5235
+
+        :class:`~litestar.openapi.plugins.SwaggerRenderPlugin` now loads Swagger UI 5.35.0 instead of 5.18.2, and
+        :class:`~litestar.openapi.plugins.StoplightRenderPlugin` loads Stoplight Elements 9.0.29 instead of 7.7.18.
+
+    .. change:: Apply the constraints of a layer parameter to corresponding handler / DI parameters
+        :type: bugfix
+        :breaking:
+        :pr: 5227
+
+        Fix a bug that would cause the constraints of a layer parameter, e.g.
+        ``parameters={"limit": QueryParameter(gt=0)}``, to not be applied for a
+        corresponding handler or dependency parameter.
+
+    .. change:: Apply the ``type_decoders`` of a handler to that handler only
+        :type: bugfix
+        :pr: 5227
+
+        Fix a bug that would leak the type decoder of a request parameter to other
+        handlers without that decoder.
+
+    .. change:: Run all parts of sync generator dependencies in a worker threads
+        :type: bugfix
+        :breaking:
+        :pr: 5227
+
+        Run all code of a synchronous generator dependency in threads. Previously, code
+        up until the first ``yield`` would run on the main thread.
+
+        All of the generator's code runs in a shared :class:`contextvars.Context`.
+
+    .. change:: Drop reserved keyword arguments in handlers and DI
+        :type: feature
+        :breaking:
+        :pr: 5227
+
+        Drop the special meaning of the "reserved keyword arguments" in handlers and DI
+        providers.
+
+        The parameter names can now freely be used and assigned, as their meaning is
+        derived from their respective annotation:
+
+        - ``data``
+        - ``body``
+        - ``request``
+        - ``socket``
+        - ``state``
+
+        ``litestar.constants.RESERVED_KWARGS``, ``litestar.constants.SKIP_VALIDATION_NAMES``,
+        ``FieldDefinition.is_non_marker_parameter_field`` and ``ParameterKwarg.is_marker``
+        are removed.
+
+    .. change:: Don't overwrite a handler parameter with a dependency of the same name
+        :type: bugfix
+        :breaking:
+        :pr: 5227
+
+        Fix a bug that would overwrite a request parameter in a handler with
+        dependency of the same name. Request parameters now follow the same rule as
+        dependencies: Last declared wins. Since a parameter in a handler is always
+        declared last, it will always win against a dependency of the same name.
+
+        The OpenAPI schema already documented this correctly.
+
+    .. change:: OpenAPI: Exclude a layer parameter with ``include_in_schema=False`` from the schema
+        :type: bugfix
+        :pr: 5227
+
+        Fix a bug that would cause a layer parameter declared with
+        ``include_in_schema=False`` to still be included in the OpenAPI schema, if it
+        was also consumed by a handler of a dependency of that handler.
+
+    .. change:: OpenAPI: Document header parameters case insensitively across handlers and dependencies
+        :type: bugfix
+        :pr: 5227
+
+        Fix a bug that would cause header parameters declared with different casings
+        (e.g. ``X-Token`` and ``x-token``) to be documented as two distinct parameters,
+        if one of them was declared in a dependency and one in a handler.
+
+    .. change:: OpenAPI: Fix schema generation for request body declared only in a dependency provider and a DTO set
+        :type: bugfix
+        :pr: 5227
+
+        Fix a bug that occurred when a request body was only declared in a dependency
+        provider of a handler, with that handler setting a ``dto=``. The schema would be
+        generated from the raw model, not the DTO transformed one. The schema now takes
+        the DTO into consideration, independent of the point the request body is
+        declared.
+
+    .. change:: OpenAPI: Document the default of a handler parameter that's also a layer parameter
+        :type: bugfix
+        :pr: 5227
+
+        Fix a bug that would document a handler / DI parameter declared with a default,
+        *and* corresponding to a layer parameter *without a default*, as required and
+        without a default.
+
+        The parameter is now correctly documented as not required, and with its default.
+
+    .. change:: Raise an exception at startup for variadic handler / DI parameters
+        :type: bugfix
+        :pr: 5227
+
+        Raise an exception at startup if a handler or DI provider declares variadic
+        parameters (``*args`` or ``**kwargs``).
+
+        Previously, ``*args`` would fail every request with a ``500`` error, and
+        ``**kwargs`` would implicitly declare a query parameter named ``kwargs``.
+
+    .. change:: Raise an exception if a generator dependency yields more than once
+        :type: bugfix
+        :breaking:
+        :pr: 5227
+
+        Raise an exception if a generator dependency ``yield``\ s more than once.
+        Previously, no exception was raised, and the code after the second ``yield``
+        never ran.
+
+    .. change:: Raise a startup exception if an unmarked handler parameter is named like a layer parameter
+        :type: bugfix
+        :breaking:
+        :pr: 5227
+
+        A handler parameter without a marker raises
+        :class:`~litestar.exceptions.ImproperlyConfiguredException` at startup. Ensure
+        this is also the case if it is named like a layer parameter.
+
+    .. change:: Raise a startup exception if a request body is declared in a ``GET`` or websocket handler, or any of its dependencies
+        :type: bugfix
+        :breaking:
+        :pr: 5227
+
+        Raise a startup exception if a ``GET`` HTTP or a WebSocket handler, or any of
+        their dependencies declare a request body.
+
+        Previously, declaring a body for such handlers in a dependency would work, and
+        the body would be passed as ``b""``, ignoring a possible default. Requests to
+        a WebSocket handler with such a declaration would fail.
+
+    .. change:: Fix channel subscriptions hanging after a send error or a full backlog
+        :type: bugfix
+        :pr: 5218
+
+        Fix a bug where a channel subscription could hang forever, keeping the
+        subscriber registered: after an error while sending an event (for example to a
+        disconnected WebSocket client), after a ``dropleft`` backlog had overflowed,
+        when unsubscribing or replaying history with a full ``backoff`` backlog, or when
+        a WebSocket client stopped reading before disconnecting. The send error is now
+        logged, a full backlog no longer blocks, and the WebSocket handler no longer
+        waits to send queued events after the client disconnects.
+
     .. change:: Keep publishing channel messages after a backend error
         :type: bugfix
         :pr: 5213
@@ -64,6 +915,14 @@
         ``litestar.constants.DEFAULT_MULTIPART_FORM_ALLOWED_CHARSETS``, accepts UTF-8,
         ASCII and ISO-8859-1, and any alias Python knows for them. Other charsets, such
         as ``windows-1252`` or ``shift_jis``, must now be added explicitly.
+
+    .. change:: Only strip ``root_path`` from the start of the request path
+        :type: bugfix
+        :pr: 5209
+
+        Fix a bug that removed the ``root_path`` from anywhere in the request path when
+        routing, instead of only from its start. With a ``root_path`` of ``/api``, a
+        request to ``/public/api/admin`` was routed to ``/admin``.
 
     .. change:: Fix the paths of the ``OPTIONS`` handler added under an app with a ``path``
         :type: bugfix
@@ -275,6 +1134,15 @@
         use ``Annotated[int, DTOField(mark="read-only")]`` instead; leaving it in place can
         make OpenAPI schema generation fail.
 
+    .. change:: Remove the deprecated ``ExperimentalFeatures.DTO_CODEGEN`` flag
+        :type: feature
+        :breaking:
+        :pr: 5162
+
+        The ``DTO_CODEGEN`` experimental feature flag has been removed. The DTO codegen
+        backend has been enabled by default since ``2.8.0``, so the flag was a no-op that
+        only emitted a warning. Drop it from ``Litestar(experimental_features=...)``.
+
     .. change:: Declare ``socket`` in the original signature of a ``websocket_stream`` handler
         :type: bugfix
         :pr: 5161
@@ -388,6 +1256,193 @@
         inferred path parameter style, now raises ``ImproperlyConfiguredException`` when
         the application is created. Declare it with ``FromPath``.
 
+    .. change:: Migrate ``AbstractAuthenticationMiddleware`` to ``ASGIMiddleware``
+        :type: feature
+        :pr: 5061
+        :issue: 4009
+        :breaking:
+
+        :class:`~litestar.middleware.authentication.AbstractAuthenticationMiddleware`, and
+        with it ``JWTAuthenticationMiddleware``, ``JWTCookieAuthenticationMiddleware`` and
+        ``SessionAuthMiddleware``, have been moved from the legacy ``__call__`` based
+        middleware shape to :class:`~litestar.middleware.ASGIMiddleware`, as part of
+        migrating all built-in middleware off the legacy bases.
+
+        Applications that configure authentication through
+        :class:`~litestar.security.jwt.JWTAuth`, :class:`~litestar.security.jwt.JWTCookieAuth`,
+        :class:`~litestar.security.jwt.OAuth2PasswordBearerAuth` or
+        :class:`~litestar.security.session_auth.SessionAuth` are unaffected. Their
+        ``middleware`` property now returns a middleware instance instead of a
+        ``DefineMiddleware``.
+
+        Subclasses of ``AbstractAuthenticationMiddleware`` keep implementing
+        ``authenticate_request``, but the ``app`` argument is gone from the constructor,
+        the remaining arguments are keyword-only, and the middleware is registered as an
+        instance:
+
+        .. code-block:: python
+
+            # before
+            middleware = DefineMiddleware(MyAuthenticationMiddleware, exclude="schema")
+
+            # after
+            middleware = MyAuthenticationMiddleware(exclude="schema")
+
+        Changes for excluded routes:
+
+        - ``exclude`` patterns are still matched against the request path. The new
+          ``exclude_path_pattern`` argument, also available on the security
+          configurations, matches against the handler's path (e.g.
+          ``/user/{user_id:int}``) instead.
+        - Handlers excluded via ``exclude_path_pattern`` or the exclude opt key now
+          bypass the middleware entirely at startup rather than per request.
+        - An empty ``exclude`` (``[]`` or ``""``) now excludes nothing, where it
+          previously matched every path and disabled authentication entirely.
+
+        Registering a subclass by passing the class itself in ``middleware=[...]`` is no
+        longer supported; pass an instance.
+
+        ``SessionAuth`` no longer wraps the session middleware inside its authentication
+        middleware. ``SessionAuth.on_app_init`` registers the session middleware and the
+        authentication middleware as two application-level middleware, and
+        ``SessionAuth.middleware`` returns the authentication middleware only, so using it
+        on a handler or router requires the session middleware to be installed on the
+        application. As a side effect, the ``litestar sessions`` CLI commands now also work
+        for applications configured through ``SessionAuth``.
+
+        The :class:`~litestar.plugins.flash.FlashPlugin` requires a session middleware on
+        the application and no longer accepts ``SessionAuth.middleware`` in its place.
+
+        Since the authentication middleware is now registered as an instance,
+        :class:`~litestar.middleware.constraints.MiddlewareConstraints` referencing
+        ``AbstractAuthenticationMiddleware`` now also apply to the middleware created by
+        these configurations, where they were previously not matched. Note that
+        ``on_app_init`` registers the authentication middleware first, so a constraint
+        requiring another middleware to run before it can only be satisfied by registering
+        the middleware manually.
+
+        .. seealso::
+            :ref:`asgi-middleware-migration`
+
+    .. change:: Migrate ``SessionMiddleware`` to ``ASGIMiddleware``
+        :type: feature
+        :pr: 5060
+        :issue: 4009
+        :breaking:
+
+        :class:`~litestar.middleware.session.base.SessionMiddleware` has been moved from the
+        legacy ``AbstractMiddleware`` base to :class:`~litestar.middleware.ASGIMiddleware`,
+        as part of migrating all built-in middleware off the legacy bases.
+
+        The middleware still takes a session backend, which keeps receiving its
+        configuration unchanged, but no longer wraps an ``app``. The ``middleware``
+        property of :class:`~litestar.middleware.session.server_side.ServerSideSessionConfig`
+        and :class:`~litestar.middleware.session.client_side.CookieBackendConfig` now returns
+        a ``SessionMiddleware`` instance instead of a ``DefineMiddleware`` wrapping it, so
+        applications using ``middleware=[session_config.middleware]`` are unaffected. Code
+        that constructed the middleware directly, or introspected the ``DefineMiddleware``,
+        must be updated:
+
+        .. code-block:: python
+
+            # before
+            middleware = SessionMiddleware(app=next_app, backend=backend)
+            backend = session_config.middleware.kwargs["backend"]
+
+            # after
+            middleware = SessionMiddleware(backend=backend)
+            asgi_app = middleware(next_app)
+            backend = session_config.middleware.backend
+
+        The new ``exclude_path_pattern`` option of the session configurations matches
+        against the handler's path (e.g. ``/user/{user_id:int}``); handlers excluded this
+        way, or via ``exclude_opt_key``, bypass the middleware entirely at startup rather
+        than per request.
+
+        Since ``ASGIMiddleware.__call__`` returns a closure rather than the middleware
+        instance, a middleware stack can no longer be introspected by walking the ``.app``
+        attribute of each layer.
+
+        .. seealso::
+            :ref:`asgi-middleware-migration`
+
+    .. change:: Migrate ``PrometheusMiddleware`` to ``ASGIMiddleware``
+        :type: feature
+        :pr: 5006
+        :issue: 4009
+        :breaking:
+
+        ``PrometheusMiddleware`` has been moved from the legacy ``AbstractMiddleware``
+        base to :class:`~litestar.middleware.ASGIMiddleware`, as part of migrating all
+        built-in middleware off the legacy bases.
+
+        Since the middleware is now directly constructible, the
+        :class:`~litestar.plugins.prometheus.PrometheusConfig` configuration object is
+        obsolete and its ``middleware`` property is deprecated; it will be removed in
+        ``4.0``. Pass a configured ``PrometheusMiddleware`` instance to the middleware
+        list instead:
+
+        .. code-block:: python
+
+            # before
+            config = PrometheusConfig(app_name="my-app", group_path=True)
+            app = Litestar(..., middleware=[config.middleware])
+
+            # after
+            app = Litestar(
+                ...,
+                middleware=[PrometheusMiddleware(app_name="my-app", group_path=True)],
+            )
+
+        Subclasses of ``PrometheusMiddleware`` must rename ``__call__`` to ``handle``,
+        which receives the next ASGI app as an additional ``next_app`` argument in place
+        of ``self.app``, and read settings from the corresponding instance attributes
+        instead of the removed private ``self._config``.
+
+        ``exclude`` patterns are still matched against the request path. The new
+        ``exclude_path_pattern`` argument matches against the handler's path (e.g.
+        ``/user/{user_id:int}``) instead; handlers excluded this way, or via
+        ``exclude_opt_key``, bypass the middleware entirely at startup rather than per
+        request.
+
+        Mounted ASGI apps stay wrapped regardless of the configured ``scopes``, with
+        their connections filtered by scope type at runtime, so restricting the
+        middleware to e.g. ``{"websocket"}`` also holds for connections through mounts.
+
+    .. change:: Migrate ``RateLimitMiddleware`` to ``ASGIMiddleware``
+        :type: feature
+        :pr: 5005
+        :issue: 4009
+        :breaking:
+
+        ``RateLimitMiddleware`` has been moved from the legacy ``AbstractMiddleware``
+        base to :class:`~litestar.middleware.ASGIMiddleware`, as part of migrating all
+        built-in middleware off the legacy bases.
+
+        Since the middleware is now directly constructible, the
+        :class:`~litestar.middleware.rate_limit.RateLimitConfig` configuration object is
+        obsolete and its ``middleware`` property is deprecated; it will be removed in
+        ``4.0``. Pass a configured ``RateLimitMiddleware`` instance to the middleware
+        list instead:
+
+        .. code-block:: python
+
+            # before
+            config = RateLimitConfig(rate_limit=("minute", 10), exclude=["/schema"])
+            app = Litestar(..., middleware=[config.middleware])
+
+            # after
+            app = Litestar(
+                ...,
+                middleware=[RateLimitMiddleware(rate_limit=("minute", 10), exclude=["/schema"])],
+            )
+
+        ``exclude`` patterns are still matched against the request path. The new
+        ``exclude_path_pattern`` argument matches against the handler's path (e.g.
+        ``/user/{user_id:int}``) instead; handlers excluded this way, or via
+        ``exclude_opt_key``, bypass the middleware entirely at startup rather than per
+        request.
+
     .. change:: Add support for ``leeway`` parameter in JWT security backends
         :type: feature
         :pr: 5037
@@ -400,6 +1455,14 @@
         ``Token.decode`` and ``Token.decode_payload`` now take a ``leeway`` argument.
         Custom token classes overriding either method must accept it and forward to
         ``super()``, otherwise decoding raises ``TypeError``.
+
+    .. change:: Build the CORS ``Access-Control-Allow-Headers`` and ``Access-Control-Allow-Methods`` values once
+        :type: misc
+        :pr: 5035
+
+        The CORS middleware builds the values of the ``Access-Control-Allow-Headers`` and
+        ``Access-Control-Allow-Methods`` response headers once, when it is created,
+        instead of sorting and joining the configured lists for every response.
 
     .. change:: Fix ``TypeError`` when generating a schema for a union of enums
         :type: bugfix
@@ -431,6 +1494,81 @@
         plugin, such as ``ScalarRenderPlugin`` (the default), ``SwaggerRenderPlugin``,
         ``RedocRenderPlugin`` or ``StoplightRenderPlugin``.
 
+    .. change:: Migrate ``AllowedHostsMiddleware`` to ``ASGIMiddleware``
+        :type: feature
+        :pr: 5001
+        :issue: 4009
+        :breaking:
+
+        ``AllowedHostsMiddleware`` has been moved from the legacy ``AbstractMiddleware``
+        base to :class:`~litestar.middleware.ASGIMiddleware`, as part of migrating all
+        built-in middleware off the legacy bases.
+
+        Applications that configure allowed hosts through
+        :class:`~litestar.config.allowed_hosts.AllowedHostsConfig` or the
+        ``allowed_hosts`` argument are unaffected, since Litestar constructs the
+        middleware itself. The constructor takes keyword arguments now instead of an
+        ``app`` and an ``AllowedHostsConfig``:
+
+        .. code-block:: python
+
+            # before
+            middleware = AllowedHostsMiddleware(app=next_app, config=config)
+
+            # after
+            middleware = AllowedHostsMiddleware(
+                allowed_hosts=config.allowed_hosts,
+                exclude=config.exclude,
+                exclude_opt_key=config.exclude_opt_key,
+                scopes=config.scopes,
+                www_redirect=config.www_redirect,
+            )
+            asgi_app = middleware(next_app)
+
+        :attr:`~litestar.config.allowed_hosts.AllowedHostsConfig.exclude` patterns are
+        still matched against the request path. The new
+        :attr:`~litestar.config.allowed_hosts.AllowedHostsConfig.exclude_path_pattern`
+        matches against the handler's path (e.g. ``/user/{user_id:int}``) instead;
+        handlers excluded this way, or via ``exclude_opt_key``, bypass the middleware
+        entirely at startup rather than per request.
+
+    .. change:: Migrate ``CompressionMiddleware`` to ``ASGIMiddleware``
+        :type: feature
+        :pr: 4999
+        :issue: 4009
+        :breaking:
+
+        ``CompressionMiddleware`` has been moved from the legacy ``AbstractMiddleware``
+        base to :class:`~litestar.middleware.ASGIMiddleware`, as part of migrating all
+        built-in middleware off the legacy bases.
+
+        Applications that configure compression through
+        :class:`~litestar.config.compression.CompressionConfig` are unaffected, since
+        Litestar constructs the middleware itself. The middleware still takes the
+        ``CompressionConfig`` - which the ``CompressionFacade`` protocol continues to
+        receive unchanged - but no longer wraps an ``app``:
+
+        .. code-block:: python
+
+            # before
+            middleware = CompressionMiddleware(app=next_app, config=config)
+
+            # after
+            middleware = CompressionMiddleware(config=config)
+            asgi_app = middleware(next_app)
+
+        Subclasses set via
+        :attr:`~litestar.config.compression.CompressionConfig.middleware_class` must
+        rename ``__call__`` to ``handle``, which receives the next ASGI app as an
+        additional ``next_app`` argument in place of ``self.app``.
+
+        :attr:`~litestar.config.compression.CompressionConfig.exclude` patterns are still
+        matched against the request path. The new
+        :attr:`~litestar.config.compression.CompressionConfig.exclude_path_pattern`
+        matches against the handler's path (e.g. ``/user/{user_id:int}``) instead;
+        handlers excluded this way, or via ``exclude_opt_key``, bypass the middleware
+        entirely at startup rather than per request.
+
     .. change:: Migrate ``CSRFMiddleware`` to ``ASGIMiddleware``
         :type: feature
         :pr: 4998
@@ -448,15 +1586,12 @@
         constructs the middleware itself, via a ``from_config`` classmethod on the
         middleware.
 
-        Two behavioural changes for excluded routes:
-
-        - :attr:`~litestar.config.csrf.CSRFConfig.exclude` patterns are now matched against
-          the **handler's path template** (e.g. ``/user/{user_id:int}``) at startup, instead
-          of the request path (e.g. ``/user/1``) at runtime. Patterns targeting literal
-          paths keep working; patterns written to match expanded path parameters must be
-          rewritten against the template.
-        - Handlers excluded via ``exclude`` or ``exclude_from_csrf`` now bypass the
-          middleware entirely at startup rather than per request.
+        :attr:`~litestar.config.csrf.CSRFConfig.exclude` patterns are still matched
+        against the request path. The new
+        :attr:`~litestar.config.csrf.CSRFConfig.exclude_path_pattern` matches against the
+        handler's path (e.g. ``/user/{user_id:int}``) instead; handlers excluded this way,
+        or via ``exclude_from_csrf``, bypass the middleware entirely at startup rather
+        than per request.
 
     .. change:: Migrate ``ResponseCacheMiddleware`` to ``ASGIMiddleware``
         :type: feature
@@ -1078,9 +2213,6 @@
         functions. If a middleware had defined ``scopes = (ScopeType.HTTP,)``, it would
         still be called for *every* request, regardless of the scope type. Only for
         requests with the type ``HTTP``, it would then call the user's function.
-
-        .. note::
-            This behaviour is still true for the legacy ``AbstractMiddleware``
 
         With *zero cost exclusion*, the exclusion is being evaluated statically. At app
         creation time, when route handlers are registered and their middleware stacks
