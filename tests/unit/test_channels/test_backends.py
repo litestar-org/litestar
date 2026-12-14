@@ -336,7 +336,6 @@ async def test_redis_stream_backend_cancelled_subscribe_subscribes_no_channel(
 
     assert backend._subscribed_channels == set()
     assert backend._stream_ids == {}
-    assert backend._stream_subscriptions == {}
     assert not backend._has_subscribed_channels._event.is_set()
 
 
@@ -380,7 +379,6 @@ async def test_redis_stream_backend_concurrent_subscribe_counts_channel_once(red
     await backend.unsubscribe(["foo"])
 
     assert backend._stream_ids == {}
-    assert backend._stream_subscriptions == {}
 
 
 @pytest.mark.xdist_group("redis")
@@ -420,7 +418,6 @@ async def test_redis_stream_backend_unsubscribe_forgets_channel(redis_client: Re
     await backend.unsubscribe(["foo", "baz"])
 
     assert list(backend._stream_ids) == [backend._make_key("bar")]
-    assert backend._stream_subscriptions == {backend._make_key("bar"): 1}
 
 
 @pytest.mark.xdist_group("redis")

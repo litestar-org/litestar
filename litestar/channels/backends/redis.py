@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import importlib.resources as importlib_resources
 from abc import ABC
-from collections import Counter
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, cast
 
@@ -206,7 +205,6 @@ class RedisChannelsStreamBackend(RedisChannelsBackend):
         self._history_limit = history
         self._subscribed_channels: set[str] = set()
         self._stream_ids: dict[str, bytes] = {}
-        self._stream_subscriptions: Counter[str] = Counter()
         self._cap_streams_approximate = cap_streams_approximate
         if stream_ttl is None:
             self._stream_ttl = 0
@@ -225,32 +223,20 @@ class RedisChannelsStreamBackend(RedisChannelsBackend):
         """Called on application shutdown"""
         self._subscribed_channels.clear()
         self._stream_ids.clear()
-        self._stream_subscriptions.clear()
         self._has_subscribed_channels.clear()
 
     async def subscribe(self, channels: Iterable[str]) -> None:
         """Subscribe to ``channels``, receiving the events published to them from now on"""
         keys = {channel: self._make_key(channel) for channel in set(channels) - self._subscribed_channels}
-        pending = {channel: key for channel, key in keys.items() if key not in self._stream_ids}
-        self._add_channels({channel: key for channel, key in keys.items() if channel not in pending})
-        if not pending:
-            return
+        if keys:
+            async with self._redis.pipeline(transaction=False) as pipe:
+                for key in keys.values():
+                    pipe.xrevrange(key, count=1)
+                last_events = await pipe.execute()
 
-        stream_keys = list(set(pending.values()))
-        async with self._redis.pipeline(transaction=False) as pipe:
-            for key in stream_keys:
-                pipe.xrevrange(key, count=1)
-            last_events = await pipe.execute()
-
-        for key, last_event in zip(stream_keys, last_events, strict=True):
-            self._stream_ids.setdefault(key, last_event[0][0] if last_event else b"0-0")
-        self._add_channels(pending)
-
-    def _add_channels(self, keys: dict[str, str]) -> None:
-        for channel, key in keys.items():
-            if channel not in self._subscribed_channels:
-                self._subscribed_channels.add(channel)
-                self._stream_subscriptions[key] += 1
+            for key, last_event in zip(keys.values(), last_events, strict=True):
+                self._stream_ids.setdefault(key, last_event[0][0] if last_event else b"0-0")
+            self._subscribed_channels.update(keys)
         if self._subscribed_channels:
             self._has_subscribed_channels.set()
 
@@ -258,11 +244,7 @@ class RedisChannelsStreamBackend(RedisChannelsBackend):
         """Unsubscribe from ``channels``"""
         for channel in set(channels) & self._subscribed_channels:
             self._subscribed_channels.remove(channel)
-            key = self._make_key(channel)
-            self._stream_subscriptions[key] -= 1
-            if not self._stream_subscriptions[key]:
-                del self._stream_subscriptions[key]
-                del self._stream_ids[key]
+            del self._stream_ids[self._make_key(channel)]
         if not len(self._subscribed_channels):
             self._has_subscribed_channels.clear()
 
