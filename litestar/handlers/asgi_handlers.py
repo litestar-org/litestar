@@ -19,7 +19,7 @@ if TYPE_CHECKING:
         AsyncAnyCallable,
         ExceptionHandlersMap,
         Guard,
-        ParametersMap,
+        Parameters,
     )
 
 
@@ -44,7 +44,7 @@ class ASGIRouteHandler(BaseRouteHandler):
         is_mount: bool = False,
         signature_namespace: Mapping[str, Any] | None = None,
         copy_scope: bool = True,
-        parameters: ParametersMap | None = None,
+        parameters: Parameters | None = None,
         lifespan: bool = False,
         copy_state: bool = False,
         **kwargs: Any,
@@ -72,7 +72,8 @@ class ASGIRouteHandler(BaseRouteHandler):
             copy_scope: Copy the ASGI 'scope' before calling the wrapped ASGI application. The copy is shallow, so
                 nested values such as 'scope["state"]' remain shared, unless 'copy_state' is set. Set to 'False' if
                 the wrapped application is meant to communicate with the outer application through the scope
-            parameters: A mapping of :func:`Parameter <.params.ParameterKwarg>` definitions
+            parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
+                A mapping of them is deprecated.
             lifespan: Run the ASGI lifespan of the wrapped ASGI application during the lifespan of the Litestar
                 application the handler is registered on
             copy_state: Copy 'scope["state"]' before calling the wrapped ASGI application. The copy is shallow.

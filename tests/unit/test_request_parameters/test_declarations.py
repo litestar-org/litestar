@@ -144,54 +144,30 @@ def test_app_layer_parameter_without_annotation_on_added_options_handler_raises(
     )
 
 
-def test_provider_constrained_marker_not_restating_layer_constraint_raises() -> None:
+def test_other_python_name_declaring_layer_parameter_differently_raises() -> None:
+    @get("/")
+    async def handler(size: Annotated[int, QueryParameter(name="limit", lt=5)]) -> None: ...
+
+    with pytest.raises(ImproperlyConfiguredException) as exc_info:
+        Litestar([handler], parameters={"limit": QueryParameter(annotation=int, gt=0)}, openapi_config=None)
+    assert exc_info.value.detail == (
+        "[paths='/', handler='handler'] layer parameter 'limit' and parameter 'size' of handler 'handler' declare "
+        "the query parameter 'limit' differently: gt 0 and gt None"
+    )
+
+
+def test_provider_replacing_layer_parameter_handler_binds_raises() -> None:
     async def provide_value(limit: Annotated[int, QueryParameter(lt=5)]) -> int:
         return limit
 
     @get("/", dependencies={"value": Provide(provide_value)})
-    async def handler(value: NamedDependency[int]) -> None: ...
+    async def handler(limit: FromQuery[int], value: NamedDependency[int]) -> None: ...
 
     with pytest.raises(ImproperlyConfiguredException) as exc_info:
-        Litestar([handler], parameters={"limit": QueryParameter(gt=0)}, openapi_config=None)
+        Litestar([handler], parameters={"limit": QueryParameter(annotation=int, gt=0)}, openapi_config=None)
     assert exc_info.value.detail == (
-        "[paths='/', handler='handler'] layer parameter 'limit' and parameter 'limit' of provider 'value' declare "
-        "the query parameter 'limit' differently: gt 0 and gt None"
-    )
-
-
-def test_handler_constrained_marker_not_restating_layer_constraint_raises() -> None:
-    @get("/")
-    async def handler(limit: Annotated[int, QueryParameter(lt=5)]) -> None: ...
-
-    with pytest.raises(ImproperlyConfiguredException) as exc_info:
-        Litestar([handler], parameters={"limit": QueryParameter(gt=0)}, openapi_config=None)
-    assert exc_info.value.detail == (
-        "[paths='/', handler='handler'] layer parameter 'limit' and parameter 'limit' of handler 'handler' declare "
-        "the query parameter 'limit' differently: gt 0 and gt None"
-    )
-
-
-def test_layer_parameter_documentation_field_set_differently_raises() -> None:
-    @get("/")
-    async def handler(limit: Annotated[int, QueryParameter(description="Page size")]) -> None: ...
-
-    with pytest.raises(ImproperlyConfiguredException) as exc_info:
-        Litestar([handler], parameters={"limit": QueryParameter(description="Limit")}, openapi_config=None)
-    assert exc_info.value.detail == (
-        "[paths='/', handler='handler'] layer parameter 'limit' and parameter 'limit' of handler 'handler' declare "
-        "the query parameter 'limit' differently: description 'Limit' and description 'Page size'"
-    )
-
-
-def test_handler_marker_setting_documentation_field_of_layer_parameter_raises() -> None:
-    @get("/")
-    async def handler(limit: Annotated[int, QueryParameter(description="Page size")]) -> None: ...
-
-    with pytest.raises(ImproperlyConfiguredException) as exc_info:
-        Litestar([handler], parameters={"limit": QueryParameter(annotation=int)}, openapi_config=None)
-    assert exc_info.value.detail == (
-        "[paths='/', handler='handler'] layer parameter 'limit' and parameter 'limit' of handler 'handler' declare "
-        "the query parameter 'limit' differently: description None and description 'Page size'"
+        "[paths='/', handler='handler'] parameter 'limit' of handler 'handler' and parameter 'limit' of provider "
+        "'value' declare the query parameter 'limit' differently: gt 0 and gt None"
     )
 
 

@@ -40,6 +40,34 @@ def test_resolve_type_encoders() -> None:
     assert encoders.get(app_type) == app_encoder
 
 
+def test_type_encoder_merge_order() -> None:
+    class Foo:
+        pass
+
+    class MyController(Controller):
+        path = "/controller"
+        type_encoders = {Foo: lambda _: "controller"}
+
+        @get("/handler", type_encoders={Foo: lambda _: "handler"})
+        async def handler_with_encoder(self) -> Any:
+            return Foo()
+
+        @get("/")
+        async def handler(self) -> Any:
+            return Foo()
+
+    @get("/")
+    async def router_handler() -> Any:
+        return Foo()
+
+    router = Router("/router", type_encoders={Foo: lambda _: "router"}, route_handlers=[MyController, router_handler])
+
+    with create_test_client([router], type_encoders={Foo: lambda _: "app"}) as client:
+        assert client.get("/router/controller/handler").json() == "handler"
+        assert client.get("/router/controller").json() == "controller"
+        assert client.get("/router").json() == "router"
+
+
 def test_type_encoders_response_override() -> None:
     class Foo:
         pass

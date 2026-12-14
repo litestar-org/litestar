@@ -577,7 +577,12 @@ class SchemaCreator:
             return create_string_constrained_field_schema(field.annotation, kwarg_definition)
         if any(is_class_and_subclass(field.annotation, t) for t in (date, datetime)):
             return create_date_constrained_field_schema(field.annotation, kwarg_definition)
-        return self.for_collection_constrained_field(field)
+        if field.is_non_string_iterable and not field.is_mapping:
+            return self.for_collection_constrained_field(field)
+        # any other type gets the schema it has without constraints
+        if field.inner_types and not field.is_generic:
+            return self.for_object_type(field)
+        return create_schema_for_annotation(field.annotation)
 
     def for_collection_constrained_field(self, field_definition: FieldDefinition) -> Schema:
         """Create Schema from Constrained List/Set field.

@@ -28,15 +28,15 @@ from litestar.utils.signature import ParsedSignature
 from litestar.utils.warnings import warn_implicit_sync_to_thread
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator, Iterable, Mapping
+    from collections.abc import Callable, Generator, Iterable
 
+    from litestar._layers.utils import LayerParameters
     from litestar.app import Litestar
     from litestar.connection import ASGIConnection
     from litestar.di.provider import DependencyKey
     from litestar.handlers import BaseRouteHandler
     from litestar.plugins import PluginRegistry
     from litestar.types import AnyCallable
-    from litestar.typing import FieldDefinition
 
 __all__ = ("HandlerInjectionSetup", "ProvideConverter", "create_handler_injection_setup")
 
@@ -179,7 +179,7 @@ def _has_handler_scope(declaration: Provider | Provide | AnyCallable) -> bool:
 
 
 def _create_fn_injection_target(handler: BaseRouteHandler) -> InjectionTarget:
-    signature = apply_layer_parameters(handler.parsed_fn_signature, handler.parameter_field_definitions)
+    signature = apply_layer_parameters(handler.parsed_fn_signature, handler.parameters)
     target = InjectionTarget(handler.fn, signature=signature)
     declared = {dependency.parameter_name for dependency in target.dependencies}
     for name, field in signature.parameters.items():
@@ -189,9 +189,7 @@ def _create_fn_injection_target(handler: BaseRouteHandler) -> InjectionTarget:
     return target
 
 
-def _apply_layer_parameters_to_provider(
-    provider: Provider, layer_parameters: Mapping[str, FieldDefinition]
-) -> Provider:
+def _apply_layer_parameters_to_provider(provider: Provider, layer_parameters: LayerParameters) -> Provider:
     """Return ``provider`` if none of its parameters binds one of ``layer_parameters``, otherwise a
     provider of the same callable, kind, key, scope and ``sync_to_thread`` whose parameters that
     bind a layer parameter carry that layer parameter's declaration, see
@@ -292,9 +290,11 @@ def create_handler_injection_setup(
 ) -> HandlerInjectionSetup:
     """Return what injecting ``handler``'s function takes.
 
-    A parameter of the function or of a provider with a bare marker named like a layer parameter
-    declares that layer parameter, see
-    :func:`~litestar._request_parameters.declarations.apply_layer_parameters`.
+    A parameter of the function or of a provider that binds a layer parameter takes on that layer
+    parameter's declaration, see
+    :func:`~litestar._request_parameters.declarations.apply_layer_parameters`. One that corresponds
+    to a layer parameter without binding it replaces that layer parameter, see
+    :func:`~litestar._request_parameters.declarations.merge_request_parameters`.
 
     The registry holds the app's seeds, the seeds of ``connection_class``, the providers of the
     reserved request values and of the state classes the providers and the function depend on,
@@ -336,7 +336,7 @@ def create_handler_injection_setup(
                 continue
             with replace(prefix, dependencies=chain).wrap_config_exception():
                 reached[key] = provider = _apply_layer_parameters_to_provider(
-                    app._provide_converter.convert(handler.dependencies[key], key), handler.parameter_field_definitions
+                    app._provide_converter.convert(handler.dependencies[key], key), handler.parameters
                 )
             pending.extend((*chain, dependency.key) for dependency in provider.dependencies)
 
@@ -355,7 +355,7 @@ def create_handler_injection_setup(
             _check_body_not_declared(callables, connection_class)
         definitions = merge_request_parameters(
             {owner: callable_.request_parameters for owner, callable_ in callables},
-            layer_parameters=handler.parameter_field_definitions,
+            layer_parameters=handler.parameters,
             paths={path: BaseRoute._parse_path(path)[3].keys() for path in handler.paths},
         )
 

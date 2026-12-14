@@ -171,9 +171,7 @@ def test_layered_parameters_defaults_and_overrides() -> None:
             "app1": QueryParameter(annotation=str),
         },
     ) as client:
-        # the controller's 'controller2' is a parameter of its own, 'controller3', that the handler's
-        # 'controller2' with a name of its own doesn't bind
-        query = {"controller4": "jeronimo", "controller3": "tuna"}
+        query = {"controller4": "jeronimo"}
 
         response = client.get("/router/controller/1", params=query)
         assert response.json() == {"message": "ok"}

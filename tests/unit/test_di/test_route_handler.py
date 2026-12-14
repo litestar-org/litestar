@@ -20,7 +20,16 @@ from litestar.di import (
 )
 from litestar.di.exceptions import DIRegistrationError, MissingProviderError
 from litestar.exceptions import ImproperlyConfiguredException, LitestarDeprecationWarning, LitestarWarning
-from litestar.params import FromPath, FromQuery, JSONBody, QueryParameter, QueryParams, RawBody, RequestCookies
+from litestar.params import (
+    FromPath,
+    FromQuery,
+    HeaderParameter,
+    JSONBody,
+    QueryParameter,
+    QueryParams,
+    RawBody,
+    RequestCookies,
+)
 from litestar.plugins import DIPlugin, InitPlugin
 from litestar.testing import create_test_client
 from litestar.types import Scope
@@ -420,6 +429,25 @@ def test_unused_provider_request_in_websocket_handler() -> None:
         assert client.get("/http").text == "/http"
         with client.websocket_connect("/ws") as socket:
             assert socket.receive_text() == "hello"
+
+
+def test_websocket_optional_layer_parameter_nothing_declares_absent_from_request() -> None:
+    async def provide_value() -> str:
+        return "provided"
+
+    @websocket("/", dependencies={"value": provide_value})
+    async def handler(socket: WebSocket, value: NamedDependency[str]) -> None:
+        await socket.accept()
+        await socket.send_text(value)
+        await socket.close()
+
+    with create_test_client(
+        [handler], parameters=[HeaderParameter(name="X-Trace", annotation=str, required=False)], openapi_config=None
+    ) as client:
+        with client.websocket_connect("/") as socket:
+            assert socket.receive_text() == "provided"
+        with client.websocket_connect("/", headers={"X-Trace": "abc"}) as socket:
+            assert socket.receive_text() == "provided"
 
 
 def test_unused_provider_path_parameter_not_in_path() -> None:
