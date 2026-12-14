@@ -6,6 +6,19 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Channels: Redis streams backend no longer replays earlier events to new subscriptions
+        :type: bugfix
+        :pr: 5282
+
+        :class:`~litestar.channels.backends.redis.RedisChannelsStreamBackend` read a
+        stream from its beginning the first time a channel was subscribed to, and again
+        every time the channels plugin started reading events, for example after a
+        restart of the application or of its subscriber worker, so subscribers received
+        the events still stored in the stream as new events. A subscription now starts
+        at the last event of the stream; earlier events are available through the
+        history only. A channel subscribed to again after being unsubscribed from also
+        no longer receives the events published in between.
+
     .. change:: OpenAPI: Fix fields with constraints not matching their type documented as array
         :type: bugfix
         :pr: 5367
@@ -553,6 +566,60 @@
         DTOs always transfer data through the codegen backend, the default since
         ``2.8.0``. The ``DTOConfig.experimental_codegen_backend`` option and the private
         ``DTOCodegenBackend`` class are removed.
+
+    .. change:: Remove ``AbstractMiddleware`` and ``MiddlewareProtocol``
+        :type: feature
+        :pr: 5245
+        :issue: 4009
+        :breaking:
+
+        Remove ``AbstractMiddleware`` and ``MiddlewareProtocol``. Use
+        :class:`~litestar.middleware.ASGIMiddleware` instead.
+
+        .. seealso::
+            :ref:`asgi-middleware-migration`
+
+    .. change:: Migrate ``OpenTelemetryInstrumentationMiddleware`` to ``ASGIMiddleware``
+        :type: feature
+        :pr: 5244
+        :issue: 4009
+        :breaking:
+
+        :class:`~litestar.plugins.opentelemetry.OpenTelemetryInstrumentationMiddleware`
+        has been moved from the legacy ``AbstractMiddleware`` base to
+        :class:`~litestar.middleware.ASGIMiddleware`, as part of migrating all built-in
+        middleware off the legacy bases.
+
+        The middleware keeps its
+        :class:`~litestar.plugins.opentelemetry.OpenTelemetryConfig`-based constructor,
+        but no longer takes an ``app`` argument, and ``config`` is now keyword-only. Code
+        that wrapped an ASGI app directly must apply the instance to it instead:
+
+        .. code-block:: python
+
+            # before
+            asgi_app = OpenTelemetryInstrumentationMiddleware(next_app, config)
+
+            # after
+            asgi_app = OpenTelemetryInstrumentationMiddleware(config=config)(next_app)
+
+        ``OpenTelemetryConfig.middleware`` and ``OpenTelemetryPlugin.middleware`` return a
+        middleware instance instead of a ``DefineMiddleware``, and wrapping the middleware
+        in ``DefineMiddleware`` raises a ``TypeError`` at startup.
+        ``OpenTelemetryPlugin.middleware`` now uses
+        :attr:`~litestar.plugins.opentelemetry.OpenTelemetryConfig.middleware_class`,
+        which was ignored when the middleware was registered through
+        ``plugins=[OpenTelemetryPlugin(config)]``.
+
+        Subclasses set via
+        :attr:`~litestar.plugins.opentelemetry.OpenTelemetryConfig.middleware_class` must
+        rename ``__call__`` to ``handle``, which receives the OpenTelemetry-wrapped next
+        ASGI app as an additional ``next_app`` argument, and drop the ``app`` parameter
+        from an overridden ``__init__``. Class-level ``exclude``, ``exclude_opt_key`` and
+        ``scopes`` overrides are no longer read; set them on the ``OpenTelemetryConfig``
+        instead. The ``app``, ``exclude_pattern`` and ``open_telemetry_middleware``
+        attributes have been removed, and ``scopes`` is now a tuple that also includes
+        ``ScopeType.ASGI``.
 
     .. change:: Add option to run the ASGI lifespan protocol for ``asgi`` handlers
         :type: feature
@@ -1164,6 +1231,74 @@
         A parameter named like a path segment that declares no location, the deprecated
         inferred path parameter style, now raises ``ImproperlyConfiguredException`` when
         the application is created. Declare it with ``FromPath``.
+
+    .. change:: Migrate ``AbstractAuthenticationMiddleware`` to ``ASGIMiddleware``
+        :type: feature
+        :pr: 5061
+        :issue: 4009
+        :breaking:
+
+        :class:`~litestar.middleware.authentication.AbstractAuthenticationMiddleware`, and
+        with it ``JWTAuthenticationMiddleware``, ``JWTCookieAuthenticationMiddleware`` and
+        ``SessionAuthMiddleware``, have been moved from the legacy ``__call__`` based
+        middleware shape to :class:`~litestar.middleware.ASGIMiddleware`, as part of
+        migrating all built-in middleware off the legacy bases.
+
+        Applications that configure authentication through
+        :class:`~litestar.security.jwt.JWTAuth`, :class:`~litestar.security.jwt.JWTCookieAuth`,
+        :class:`~litestar.security.jwt.OAuth2PasswordBearerAuth` or
+        :class:`~litestar.security.session_auth.SessionAuth` are unaffected. Their
+        ``middleware`` property now returns a middleware instance instead of a
+        ``DefineMiddleware``.
+
+        Subclasses of ``AbstractAuthenticationMiddleware`` keep implementing
+        ``authenticate_request``, but the ``app`` argument is gone from the constructor,
+        the remaining arguments are keyword-only, and the middleware is registered as an
+        instance:
+
+        .. code-block:: python
+
+            # before
+            middleware = DefineMiddleware(MyAuthenticationMiddleware, exclude="schema")
+
+            # after
+            middleware = MyAuthenticationMiddleware(exclude="schema")
+
+        Changes for excluded routes:
+
+        - ``exclude`` patterns are still matched against the request path. The new
+          ``exclude_path_pattern`` argument, also available on the security
+          configurations, matches against the handler's path (e.g.
+          ``/user/{user_id:int}``) instead.
+        - Handlers excluded via ``exclude_path_pattern`` or the exclude opt key now
+          bypass the middleware entirely at startup rather than per request.
+        - An empty ``exclude`` (``[]`` or ``""``) now excludes nothing, where it
+          previously matched every path and disabled authentication entirely.
+
+        Registering a subclass by passing the class itself in ``middleware=[...]`` is no
+        longer supported; pass an instance.
+
+        ``SessionAuth`` no longer wraps the session middleware inside its authentication
+        middleware. ``SessionAuth.on_app_init`` registers the session middleware and the
+        authentication middleware as two application-level middleware, and
+        ``SessionAuth.middleware`` returns the authentication middleware only, so using it
+        on a handler or router requires the session middleware to be installed on the
+        application. As a side effect, the ``litestar sessions`` CLI commands now also work
+        for applications configured through ``SessionAuth``.
+
+        The :class:`~litestar.plugins.flash.FlashPlugin` requires a session middleware on
+        the application and no longer accepts ``SessionAuth.middleware`` in its place.
+
+        Since the authentication middleware is now registered as an instance,
+        :class:`~litestar.middleware.constraints.MiddlewareConstraints` referencing
+        ``AbstractAuthenticationMiddleware`` now also apply to the middleware created by
+        these configurations, where they were previously not matched. Note that
+        ``on_app_init`` registers the authentication middleware first, so a constraint
+        requiring another middleware to run before it can only be satisfied by registering
+        the middleware manually.
+
+        .. seealso::
+            :ref:`asgi-middleware-migration`
 
     .. change:: Migrate ``SessionMiddleware`` to ``ASGIMiddleware``
         :type: feature
@@ -2054,9 +2189,6 @@
         functions. If a middleware had defined ``scopes = (ScopeType.HTTP,)``, it would
         still be called for *every* request, regardless of the scope type. Only for
         requests with the type ``HTTP``, it would then call the user's function.
-
-        .. note::
-            This behaviour is still true for the legacy ``AbstractMiddleware``
 
         With *zero cost exclusion*, the exclusion is being evaluated statically. At app
         creation time, when route handlers are registered and their middleware stacks
