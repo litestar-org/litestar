@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncGenerator
 from datetime import timedelta
-from typing import cast
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -372,13 +372,40 @@ async def test_redis_stream_backend_subscribe_then_unsubscribe_before_reading(re
 
 
 @pytest.mark.xdist_group("redis")
-async def test_redis_stream_backend_concurrent_subscribe_counts_channel_once(redis_client: Redis) -> None:
+async def test_redis_stream_backend_concurrent_subscribe_does_not_replay_events(
+    redis_client: Redis, mocker: MockerFixture
+) -> None:
     backend = RedisChannelsStreamBackend(redis=redis_client, history=10)
+    await backend.publish(b"first", ["foo"])
+    execute = Pipeline.execute
+    second_subscribe_resolved = asyncio.Event()
+    release_second_subscribe = asyncio.Event()
+    calls = 0
 
-    await asyncio.gather(backend.subscribe(["foo"]), backend.subscribe(["foo"]))
-    await backend.unsubscribe(["foo"])
+    async def delayed_execute(self: Pipeline, *args: Any, **kwargs: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        call = calls
+        result = await execute(self, *args, **kwargs)
+        if call == 2:
+            second_subscribe_resolved.set()
+            await release_second_subscribe.wait()
+        return result
 
-    assert backend._stream_ids == {}
+    mocker.patch.object(Pipeline, "execute", new=delayed_execute)
+    first_subscribe = asyncio.create_task(backend.subscribe(["foo"]))
+    second_subscribe = asyncio.create_task(backend.subscribe(["foo"]))
+    await first_subscribe
+    await second_subscribe_resolved.wait()
+    await backend.publish(b"second", ["foo"])
+    event_generator = backend.stream_events()
+    assert await asyncio.wait_for(anext(event_generator), timeout=1) == ("foo", b"second")
+
+    release_second_subscribe.set()
+    await second_subscribe
+    await backend.publish(b"third", ["foo"])
+
+    assert await asyncio.wait_for(anext(event_generator), timeout=1) == ("foo", b"third")
 
 
 @pytest.mark.xdist_group("redis")
@@ -407,6 +434,8 @@ async def test_redis_stream_backend_subscribe_error_without_subscribed_channels(
     await asyncio.sleep(0.01)
     assert not next_event.done()
     next_event.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await next_event
 
 
 @pytest.mark.xdist_group("redis")

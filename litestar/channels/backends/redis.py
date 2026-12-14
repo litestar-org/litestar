@@ -21,11 +21,6 @@ _FLUSHALL_STREAMS_SCRIPT = (_resource_path / "_redis_flushall_streams.lua").read
 _XADD_EXPIRE_SCRIPT = (_resource_path / "_redis_xadd_expire.lua").read_text()
 
 
-def _parse_stream_id(stream_id: bytes) -> tuple[int, int]:
-    milliseconds, _, sequence = stream_id.partition(b"-")
-    return int(milliseconds), int(sequence or 0)
-
-
 class _LazyEvent:
     """A lazy proxy to asyncio.Event that only creates the event once it's accessed.
 
@@ -290,11 +285,8 @@ class RedisChannelsStreamBackend(RedisChannelsBackend):
             for stream_key, channel_events in data:
                 key = stream_key.decode()
                 for event_id, event in channel_events:
-                    last_id = self._stream_ids.get(key)
-                    if last_id is None:
+                    if self._stream_ids.get(key) != read_ids[key]:
                         break
-                    if last_id is not read_ids[key] and _parse_stream_id(event_id) <= _parse_stream_id(last_id):
-                        continue
                     self._stream_ids[key] = read_ids[key] = event_id
                     yield event[b"channel"].decode(), event[b"data"]
 
