@@ -437,7 +437,7 @@ callable as its only argument and returns another ASGI callable:
 Built-in middleware migrated to ``ASGIMiddleware``
 --------------------------------------------------
 
-Litestar's built-in middleware are being moved from the legacy ``AbstractMiddleware`` and
+Litestar's built-in middleware have been moved from the legacy ``AbstractMiddleware`` and
 ``MiddlewareProtocol`` bases onto :class:`~litestar.middleware.ASGIMiddleware`.
 ``CORSMiddleware``, ``ResponseCacheMiddleware``, ``CSRFMiddleware``,
 ``CompressionMiddleware``, ``AllowedHostsMiddleware``, ``RateLimitMiddleware``,
@@ -556,6 +556,92 @@ argument matches against the handler's path (e.g. ``/user/{user_id:int}``) at st
 
 .. seealso::
     :ref:`asgi-middleware-migration`
+
+
+.. _asgi-middleware-migration:
+
+Removal of ``AbstractMiddleware`` and ``MiddlewareProtocol``
+------------------------------------------------------------
+
+The legacy middleware API has been removed in favour of
+:class:`~litestar.middleware.ASGIMiddleware`:
+
+- ``AbstractMiddleware``, deprecated since 2.15. Subclasses should extend
+  ``ASGIMiddleware`` instead, implementing ``handle`` rather than ``__call__``. Note that
+  ``exclude``, which was matched against the request path, has no direct equivalent:
+  ``exclude_path_pattern`` is matched against the handler's path on application startup,
+  and ``should_bypass_for_scope`` can be used to match the request path.
+- ``MiddlewareProtocol``. Middleware classes that take the next ASGI app in their
+  constructor and implement ``__call__`` keep working without it, but extending
+  ``ASGIMiddleware`` is recommended.
+
+**From MiddlewareProtocol**
+
+.. tab-set::
+
+    .. tab-item:: MiddlewareProtocol
+
+        .. code-block:: python
+
+            from litestar.middleware import MiddlewareProtocol
+            from litestar.types import ASGIApp, Receive, Scope, Send
+
+
+            class MyMiddleware(MiddlewareProtocol):
+                def __init__(self, app: ASGIApp) -> None:
+                    self.app = app
+
+                async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+                    # do stuff
+                    await self.app(scope, receive, send)
+
+    .. tab-item:: ASGIMiddleware
+
+        .. literalinclude:: /examples/middleware/middleware_protocol_migration_new.py
+            :language: python
+
+
+**From AbstractMiddleware**
+
+.. tab-set::
+
+    .. tab-item:: AbstractMiddleware
+
+        .. code-block:: python
+
+            import anyio
+
+            from litestar import Litestar
+            from litestar.middleware import AbstractMiddleware, DefineMiddleware
+            from litestar.types import ASGIApp, Receive, Scope, Scopes, Send
+
+
+            class TimeoutMiddleware(AbstractMiddleware):
+                def __init__(
+                    self,
+                    app: ASGIApp,
+                    timeout: float,
+                    exclude: str | list[str] | None = None,
+                    exclude_opt_key: str | None = None,
+                    scopes: Scopes | None = None,
+                ):
+                    self.timeout = timeout
+                    super().__init__(app=app, exclude=exclude, exclude_opt_key=exclude_opt_key, scopes=scopes)
+
+                async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+                    with anyio.move_on_after(self.timeout):
+                        await self.app(scope, receive, send)
+
+
+            app = Litestar(middleware=[DefineMiddleware(TimeoutMiddleware, timeout=5)])
+
+    .. tab-item:: ASGIMiddleware
+
+        .. literalinclude:: /examples/middleware/abstract_middleware_migration_new.py
+            :language: python
+
+Middleware that isn't a class can keep using a factory function, binding its arguments
+as described in :ref:`passing-arguments-to-middleware`.
 
 
 Removal of ``SerializationPluginProtocol``
