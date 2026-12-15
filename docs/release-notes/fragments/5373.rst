@@ -1,0 +1,4 @@
+.. change:: Faster default headers in ``ASGIResponse``
+    :type: misc
+
+    Set the default ``content-type`` and ``content-length`` headers without scanning the header list twice.
