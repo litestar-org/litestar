@@ -6,4 +6,3 @@
     Raise an exception if a generator dependency ``yield``\ s more than once.
     Previously, no exception was raised, and the code after the second ``yield``
     never ran.
-

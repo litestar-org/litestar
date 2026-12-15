@@ -7,4 +7,3 @@
     generated from the raw model, not the DTO transformed one. The schema now takes
     the DTO into consideration, independent of the point the request body is
     declared.
-

@@ -6,4 +6,3 @@
 
     Remove the deprecated module ``litestar.contrib.minijnja``. This module was created with a typo in its name
     (`minijnja` instead of `minijinja`). Instead ``litestar.contrib.minijinja`` should be used.
-

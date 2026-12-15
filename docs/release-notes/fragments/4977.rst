@@ -8,4 +8,3 @@
     Applications using ``RapidocRenderPlugin`` should migrate to another bundled UI
     plugin, such as ``ScalarRenderPlugin`` (the default), ``SwaggerRenderPlugin``,
     ``RedocRenderPlugin`` or ``StoplightRenderPlugin``.
-

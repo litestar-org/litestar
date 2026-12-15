@@ -8,4 +8,3 @@
     ignored in 2.x and only emitted a deprecation warning. Remove the declaration and
     use ``Annotated[int, DTOField(mark="read-only")]`` instead; leaving it in place can
     make OpenAPI schema generation fail.
-

@@ -14,4 +14,3 @@
     receives the two values it was given, rather than one comma-joined value. Header
     values are also passed on as the bytes they were given in, where they were decoded
     and re-encoded as UTF-8 before.
-

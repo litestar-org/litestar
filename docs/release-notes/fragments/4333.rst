@@ -6,4 +6,3 @@
 
     Remove the deprecated ``litestar.contrib.jwt`` module. Code still using imports
     from this module should switch to using ``litestar.security.jwt``.
-

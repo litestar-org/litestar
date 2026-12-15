@@ -6,4 +6,3 @@
     ``Missing declaration for parameter`` for each of its fields without a marker,
     since ``PydanticDIPlugin`` marked them as dependencies only in the signature,
     not in the type hints used by the rest of the machinery.
-

@@ -10,4 +10,3 @@
     The fixed backend will now only store a session if the client has a session
     cookie set. Empty sessions for a request with a session cookie will now also
     be deleted reliably.
-

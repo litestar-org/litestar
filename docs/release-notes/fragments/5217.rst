@@ -8,4 +8,3 @@
     called, so hooks, parameter validation and dependencies run on every request.
     Responses returned before the handler is called, such as a ``before_request``
     result or a dependency error, are no longer cached.
-

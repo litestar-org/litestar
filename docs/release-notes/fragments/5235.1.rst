@@ -8,4 +8,3 @@
     the Redoc 3 bundle is an ES module. The page now imports ``init`` from the bundle as a module, and the
     default ``version`` is ``"v3.1.0"`` instead of ``"latest"``. A ``version`` or ``js_url`` must now refer to a
     Redoc 3 bundle.
-

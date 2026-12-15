@@ -5,4 +5,3 @@
     Fix the ``raise_server_exceptions``. This flag has been non-functional (i.e. did
     not change the behaviour at all) since version 1. This is now fixed, and
     unhandled exceptions will be re-raised by the test client
-

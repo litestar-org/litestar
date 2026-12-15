@@ -40,4 +40,3 @@
     Mounted ASGI apps stay wrapped regardless of the configured ``scopes``, with
     their connections filtered by scope type at runtime, so restricting the
     middleware to e.g. ``{"websocket"}`` also holds for connections through mounts.
-

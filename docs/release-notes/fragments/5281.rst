@@ -15,4 +15,3 @@
     same channel that were subscribing at the same time are not affected.
 
     Unsubscribing from a channel that is not known no longer raises a ``KeyError``.
-

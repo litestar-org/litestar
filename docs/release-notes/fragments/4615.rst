@@ -28,5 +28,3 @@
 
     .. seealso::
         :doc:`/usage/logging`
-
-

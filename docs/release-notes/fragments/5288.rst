@@ -19,4 +19,3 @@
     Redis channel: they no longer exchange events with instances running an earlier
     version or with other clients using the channel name. Remove the argument to
     keep the previous behaviour.
-

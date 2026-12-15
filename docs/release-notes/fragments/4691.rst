@@ -21,4 +21,3 @@
     ``exclude_opt_key`` was set, and corrects the ``OpenTelemetryHookHandler``
     signature to accept the span, ASGI scope, and ASGI message as documented by
     upstream.
-

@@ -9,4 +9,3 @@
     seconds. The listener now applies all pending changes together between two
     polls, so a change waits for the current poll and the changes applied with it
     instead of one poll for each change requested before it.
-

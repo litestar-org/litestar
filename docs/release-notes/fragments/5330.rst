@@ -12,4 +12,3 @@
 
     This also fixes creating an :class:`~litestar.openapi.spec.open_api.OpenAPI`
     without ``servers``, which raised a :exc:`TypeError`.
-

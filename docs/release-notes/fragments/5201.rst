@@ -9,4 +9,3 @@
     :class:`~litestar.testing.TestClient` and :func:`~litestar.testing.create_test_client`.
     :func:`~litestar.concurrency.sync_to_thread` raises ``RuntimeError`` when called from
     trio. ``sniffio`` is no longer a dependency.
-

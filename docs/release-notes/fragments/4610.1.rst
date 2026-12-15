@@ -15,4 +15,3 @@
         exceptions get handled. The main difference will be that, for an unhandled
         exception, it will be the ASGI server that creates a
         ``500 - Internal Server Error`` response, instead of Litestar
-

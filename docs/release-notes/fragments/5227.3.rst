@@ -7,4 +7,3 @@
     up until the first ``yield`` would run on the main thread.
 
     All of the generator's code runs in a shared :class:`contextvars.Context`.
-

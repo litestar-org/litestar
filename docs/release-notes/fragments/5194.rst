@@ -5,4 +5,3 @@
     Fix a bug that would implicitly give a field of an ``msgspec.Struct`` used as
     a dependency a default of ``msgspec.NODEFAULT`` and mark it as optional.
     Struct fields without a default are now correctly marked as required.
-

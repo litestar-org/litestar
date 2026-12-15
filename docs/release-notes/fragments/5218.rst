@@ -9,4 +9,3 @@
     a WebSocket client stopped reading before disconnecting. The send error is now
     logged, a full backlog no longer blocks, and the WebSocket handler no longer
     waits to send queued events after the client disconnects.
-

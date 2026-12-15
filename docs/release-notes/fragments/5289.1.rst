@@ -32,4 +32,3 @@
 
     .. seealso::
         :ref:`usage/routing/parameters:layered parameters`
-

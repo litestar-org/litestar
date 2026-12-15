@@ -21,4 +21,3 @@
     handler's path (e.g. ``/user/{user_id:int}``) instead; handlers excluded this way,
     or via ``exclude_from_csrf``, bypass the middleware entirely at startup rather
     than per request.
-

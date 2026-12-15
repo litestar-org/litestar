@@ -9,4 +9,3 @@
     Previously, declaring a body for such handlers in a dependency would work, and
     the body would be passed as ``b""``, ignoring a possible default. Requests to
     a WebSocket handler with such a declaration would fail.
-

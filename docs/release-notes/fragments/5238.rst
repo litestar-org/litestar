@@ -9,4 +9,3 @@
 
     :class:`~litestar.connection.ASGIConnection`\ 's ``headers``, ``query_params``,
     ``cookies``, or ``scope`` attributes should be used instead.
-

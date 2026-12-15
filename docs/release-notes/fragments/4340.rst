@@ -13,4 +13,3 @@
 
     This completes the separation of concerns, with advanced-alchemy being the sole provider
     of SQLAlchemy integration for Litestar.
-

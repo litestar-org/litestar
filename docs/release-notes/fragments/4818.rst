@@ -13,4 +13,3 @@
       default into the parameter default: ``foo: NamedDependency[int] = 1``
     - Replace ``foo: Annotated[int, Dependency(skip_validation=True)`` with
       ``foo: NamedDependency[SkipValidation[int]]``
-

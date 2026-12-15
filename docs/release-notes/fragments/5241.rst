@@ -8,4 +8,3 @@
     would not be decoded by the DTO, and would receive the raw DTO data, e.g. a
     ``dict``. The DTO will now always be taken into consideration, independent of
     the point the request body is declared.
-

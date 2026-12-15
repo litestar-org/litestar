@@ -6,4 +6,3 @@
     DTOs always transfer data through the codegen backend, the default since
     ``2.8.0``. The ``DTOConfig.experimental_codegen_backend`` option and the private
     ``DTOCodegenBackend`` class are removed.
-

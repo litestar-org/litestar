@@ -9,11 +9,10 @@
     :class:`~litestar.testing.AsyncWebSocketTestSession` has been introduced, providing an async testing utility
     for WebSockets.
 
-    To ensure consisten behaviour across ``TestClient`` and ``AsyncTestClient``, all testing utilities have been
+    To ensure consistent behaviour across ``TestClient`` and ``AsyncTestClient``, all testing utilities have been
     rewritten to be async first, with their synchronous counterparts proxying calls to the async implementation,
     which they run internally within a dedicated thread + event loop.
 
     .. seealso::
         :ref:`usage/testing:Test Clients`
         :ref:`usage/testing:Deciding which test client to use`
-

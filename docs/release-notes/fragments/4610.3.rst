@@ -6,4 +6,3 @@
     handlers, and not derived from :exc:`LitestarException` or :exc:`HTTPException`
     to be silently swallowed. This would lead to a closing of the WebSocket
     connection without any indication of an exception
-

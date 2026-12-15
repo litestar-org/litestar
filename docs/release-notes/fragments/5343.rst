@@ -10,4 +10,3 @@
     annotated with ``-> str`` and its media type is inferred as ``text/plain``, in the
     response and in the OpenAPI schema. An explicitly set ``media_type`` is not
     affected.
-

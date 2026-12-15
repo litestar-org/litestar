@@ -18,4 +18,3 @@
     ``litestar.constants.RESERVED_KWARGS``, ``litestar.constants.SKIP_VALIDATION_NAMES``,
     ``FieldDefinition.is_non_marker_parameter_field`` and ``ParameterKwarg.is_marker``
     are removed.
-

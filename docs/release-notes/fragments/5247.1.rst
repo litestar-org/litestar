@@ -12,4 +12,3 @@
     Since these cases are ambiguous (no type declared anywhere means there's no
     type to provide in the OpenAPI schema, and no type to validate against), they
     will now raise an :exc:`ImproperlyConfiguredException`.
-

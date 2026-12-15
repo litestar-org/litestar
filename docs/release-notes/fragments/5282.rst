@@ -10,4 +10,3 @@
     at the last event of the stream; earlier events are available through the
     history only. A channel subscribed to again after being unsubscribed from also
     no longer receives the events published in between.
-

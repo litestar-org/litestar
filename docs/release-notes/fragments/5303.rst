@@ -6,4 +6,3 @@
     status code if a layer parameter was declared as ``required=False``, no route
     handler or dependency declared that parameter, and the route handler declared
     and requested a dependency.
-

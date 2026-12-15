@@ -11,4 +11,3 @@
 
     .. seealso::
         :ref:`usage/cli:Loading environment variables from a file`
-

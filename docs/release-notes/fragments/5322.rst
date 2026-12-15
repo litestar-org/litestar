@@ -7,4 +7,3 @@
     Remove ``exclude_unhandled_paths`` from
     :class:`~litestar.plugins.prometheus.PrometheusConfig`. The option had no
     effect: requests that do not match a route are never recorded.
-

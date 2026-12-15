@@ -13,4 +13,3 @@
 
     .. seealso::
         :doc:`/usage/testing`
-

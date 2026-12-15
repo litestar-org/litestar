@@ -14,4 +14,3 @@
     Indices in paths reported by Pydantic models are now formatted the same way, in
     brackets and without a leading dot: a ``key`` that was ``other_child.val.1`` is
     now ``other_child.val[1]``.
-

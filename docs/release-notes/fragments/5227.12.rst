@@ -6,4 +6,3 @@
     A handler parameter without a marker raises
     :class:`~litestar.exceptions.ImproperlyConfiguredException` at startup. Ensure
     this is also the case if it is named like a layer parameter.
-

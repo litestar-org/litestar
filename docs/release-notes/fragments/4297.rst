@@ -12,4 +12,3 @@
     ``Litestar.cli_plugins``             ``Litestar.plugins.cli``
     ``Litestar.serialization_plugins``   ``Litestar.serialization.cli``
     ===================================  ===================================
-

@@ -29,4 +29,3 @@
 
     Also fix an ASGI route handler with path parameters, such as
     ``@asgi("/files/{name:str}")``, responding with a ``500`` to HTTP requests.
-

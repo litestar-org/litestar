@@ -5,4 +5,3 @@
 
     Now, in the OpenAPI schema, ``pydantic`` fields with ``default_factory`` are displayed as non-null and not required.
     Previously, this fields was nullable and not required.
-

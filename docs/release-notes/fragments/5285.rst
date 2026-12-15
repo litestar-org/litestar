@@ -22,4 +22,3 @@
 
     .. seealso::
         :doc:`/usage/channels`
-

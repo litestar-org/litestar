@@ -8,4 +8,3 @@
     worker was used. The application, host, port, reload and worker settings are
     always controlled by ``litestar run``, and its other options take precedence
     over the corresponding variable when given.
-

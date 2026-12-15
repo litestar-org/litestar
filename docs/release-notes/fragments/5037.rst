@@ -10,4 +10,3 @@
     ``Token.decode`` and ``Token.decode_payload`` now take a ``leeway`` argument.
     Custom token classes overriding either method must accept it and forward to
     ``super()``, otherwise decoding raises ``TypeError``.
-

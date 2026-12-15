@@ -8,4 +8,3 @@
     Pydantic 1 is no longer supported or tested against. No changes required for
     applications already using Pydantic 2. Applications using Pydantic 1 or a mix
     between 1 and 2 should upgrade to Pydantic 2.
-

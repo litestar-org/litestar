@@ -14,4 +14,3 @@
     ``litestar.constants.DEFAULT_MULTIPART_FORM_ALLOWED_CHARSETS``, accepts UTF-8,
     ASCII and ISO-8859-1, and any alias Python knows for them. Other charsets, such
     as ``windows-1252`` or ``shift_jis``, must now be added explicitly.
-

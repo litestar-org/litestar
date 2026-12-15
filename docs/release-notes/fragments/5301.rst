@@ -7,4 +7,3 @@
     can be used to supply seeds that have been left out during the context's
     creation. Trying to resolve a missing seed, or to nest a context in one with a
     missing seed, will raise :exc:`~litestar.di.exceptions.MissingSeedError`.
-

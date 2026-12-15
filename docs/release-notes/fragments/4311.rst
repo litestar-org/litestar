@@ -3,7 +3,7 @@
     :pr: 4311
     :breaking:
 
-    The deprecated ``encoded_headers`` parameter has been removed from the following clases:
+    The deprecated ``encoded_headers`` parameter has been removed from the following classes:
 
     - :class:`~litestar.response.base.ASGIResponse`
     - :meth:`~litestar.response.Response.to_asgi_response`
@@ -16,4 +16,3 @@
     - :meth:`~litestar.response.Template.to_asgi_response`
 
     Existing code still using ``encoded_headers`` should be migrated to using the ``headers`` parameter instead.
-

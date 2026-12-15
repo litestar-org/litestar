@@ -10,4 +10,3 @@
     cache for handlers that enable it.
 
     The middleware now passes such requests through untouched.
-

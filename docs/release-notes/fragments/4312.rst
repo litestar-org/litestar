@@ -5,4 +5,3 @@
 
     Remove the deprecated ``litestar.types.internal_types.LitestarType`` type alias. In its stead,
     ``type[Litestar]`` can be used.
-

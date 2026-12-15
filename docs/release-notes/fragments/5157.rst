@@ -6,4 +6,3 @@
     ``data: Annotated[int, annotated_types.Gt(0)]``, was interpreted as a request
     body without a body marker, which got around the check of ``data`` being
     missing a marker
-

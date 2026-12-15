@@ -5,4 +5,3 @@
 
     Remove the deprecated ``litestar.template.base.TemplateContext`` type. Its usages should be replaced with
     :class:`collections.abc.Mapping`.
-

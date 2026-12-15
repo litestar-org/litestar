@@ -12,4 +12,3 @@
     :class:`~litestar.config.response_cache.ResponseCacheConfig` with
     ``default_expiration=0``, which cached responses indefinitely with these
     stores. Use ``default_expiration=None`` for that.
-

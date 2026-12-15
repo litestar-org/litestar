@@ -7,4 +7,3 @@
     without a default.
 
     The parameter is now correctly documented as not required, and with its default.
-

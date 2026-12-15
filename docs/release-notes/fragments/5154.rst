@@ -47,4 +47,3 @@
     accessed through the request, e.g. ``request.headers``.
 
     .. seealso:: :ref:`handler-function-kwargs`
-

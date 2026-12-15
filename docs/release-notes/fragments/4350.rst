@@ -6,4 +6,3 @@
     New ``round_trip: bool`` parameter
     to ``PydanticPlugin`` allows
     serializing types like ``pydanctic.Json`` correctly.
-

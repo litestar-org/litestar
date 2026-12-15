@@ -21,4 +21,3 @@
       a query parameter)
     - A dependency parameter with the same name as a layer parameter raised an
       exception during OpenAPI schema generation
-

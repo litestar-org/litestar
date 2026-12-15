@@ -5,4 +5,3 @@
     The CORS middleware builds the values of the ``Access-Control-Allow-Headers`` and
     ``Access-Control-Allow-Methods`` response headers once, when it is created,
     instead of sorting and joining the configured lists for every response.
-

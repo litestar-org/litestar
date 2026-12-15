@@ -7,4 +7,3 @@
     and :meth:`~litestar.dto.base_dto.AbstractDTO.create_openapi_schema` to identify
     request vs. response body by the markers on the parameter itself, instead of its
     name (``data``).
-

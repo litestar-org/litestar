@@ -5,4 +5,3 @@
     Fix a bug that would resolve symlinks only for the directory path, not the file
     path, when ``allow_symlinks_outside_directory=False``. The whole path is now
     always resolved.
-

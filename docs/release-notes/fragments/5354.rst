@@ -12,4 +12,3 @@
     registered on a router or the application. An overridden handler keeps the
     position of the handler it overrides. Generated schemas and the output of
     ``litestar routes`` change order accordingly; routing is not affected.
-

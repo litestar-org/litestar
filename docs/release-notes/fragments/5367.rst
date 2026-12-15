@@ -6,4 +6,3 @@
     if the field type was not a number, string, or a date, e.g.
     ``limit: Annotated[Any, QueryParameter(gt=3)]`` was documented as
     ``{"type": "array", "exclusiveMinimum": 3}``.
-

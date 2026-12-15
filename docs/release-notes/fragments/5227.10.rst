@@ -7,4 +7,3 @@
 
     Previously, ``*args`` would fail every request with a ``500`` error, and
     ``**kwargs`` would implicitly declare a query parameter named ``kwargs``.
-

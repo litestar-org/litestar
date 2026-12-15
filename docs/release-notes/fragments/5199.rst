@@ -15,4 +15,3 @@
     dataclass of your own. Every paginated handler's OpenAPI schema is now a ``$ref``
     component with ``required`` fields and without the plugin's per-field descriptions,
     so regenerate any client generated from the document.
-

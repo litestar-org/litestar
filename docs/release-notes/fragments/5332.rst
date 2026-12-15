@@ -9,4 +9,3 @@
 
     Also fix a ``TypeError`` raised when a synchronous route handler run with
     ``sync_to_thread=True`` had a parameter named ``fn``.
-

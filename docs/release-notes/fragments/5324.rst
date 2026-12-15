@@ -12,4 +12,3 @@
     one, and otherwise from the current working directory or one of its parents.
     A ``.env`` file that is only reachable from the directory Litestar is
     installed in is no longer loaded.
-

@@ -14,4 +14,3 @@
     This includes a marker for a parameter also declared as a layer parameter
     with ``required=False``. Layer parameters that are *not* consumed are not
     affected by this.
-

@@ -9,4 +9,3 @@
     (the name of the handler function), ``name`` (the name given to the handler, or
     ``null``) and ``type`` (``http``, ``websocket`` or ``asgi``), which can be
     consumed by other tools. The default, ``--format tree``, is the existing output.
-

@@ -7,4 +7,3 @@
     :class:`~litestar.channels.plugin.ChannelsPlugin` from sending any further event
     to the clients subscribed to its channel, while their connections stayed open.
     Such an event is now skipped and logged.
-

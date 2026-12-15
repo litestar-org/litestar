@@ -12,4 +12,3 @@
     :exc:`~litestar.exceptions.ImproperlyConfiguredException` when the backend is
     created. Such a value was passed to ``PEXPIRE`` as is, which made Redis delete
     the stream on every publish.
-

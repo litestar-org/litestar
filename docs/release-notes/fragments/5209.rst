@@ -5,4 +5,3 @@
     Fix a bug that removed the ``root_path`` from anywhere in the request path when
     routing, instead of only from its start. With a ``root_path`` of ``/api``, a
     request to ``/public/api/admin`` was routed to ``/admin``.
-

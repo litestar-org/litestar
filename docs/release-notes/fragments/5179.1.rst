@@ -17,4 +17,3 @@
     cannot take precedence over it. ``cookies`` of
     :class:`~litestar.middleware.logging.LoggingMiddleware`'s response log likewise
     holds the first of several ``set-cookie`` headers of one name, not the last.
-

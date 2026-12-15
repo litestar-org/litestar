@@ -5,4 +5,3 @@
 
     Remove the deprecated properties ``allow_reserved`` and ``allow_empty_value`` from
     :class:`~litestar.datastructures.ResponseHeader` and :class:`~litestar.openapi.spec.OpenAPIHeader`.
-

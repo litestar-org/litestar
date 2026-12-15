@@ -7,4 +7,3 @@
     long option names such as ``--create-self-signed-cert`` on a terminal 80 columns
     wide. The separate column for the type of an option is removed to make room for
     the names; the type is still shown after the description of the option.
-

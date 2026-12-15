@@ -23,4 +23,3 @@
         difference is expected. Some test cases may break though if they relied on
         the fact that the middleware wrapper created by ``ASGIMiddleware`` was
         always being called
-

@@ -39,4 +39,3 @@
     instead. The ``app``, ``exclude_pattern`` and ``open_telemetry_middleware``
     attributes have been removed, and ``scopes`` is now a tuple that also includes
     ``ScopeType.ASGI``.
-

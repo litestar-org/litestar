@@ -7,4 +7,3 @@
     example a payload over the PostgreSQL ``NOTIFY`` size limit. Messages were
     queued but never sent, and shutting down the application hung. The error is
     now logged and publishing continues.
-

@@ -9,4 +9,3 @@
     handlers and ``request_max_body_size`` was not set on any layer.
     :attr:`AppConfig.request_max_body_size <litestar.config.app.AppConfig.request_max_body_size>`
     now defaults to 10MB, the same default as :class:`~litestar.app.Litestar`.
-

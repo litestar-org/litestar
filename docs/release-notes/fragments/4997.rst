@@ -7,4 +7,3 @@
     arg 1 must be a class``, as the union was dispatched to the enum schema
     handler. Such unions are now documented as a ``oneOf`` with a component
     schema per enum.
-

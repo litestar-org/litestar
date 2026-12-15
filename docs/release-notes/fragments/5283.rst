@@ -9,4 +9,3 @@
     second, so the Redis backends deliver events again once Redis is reachable. The
     delay can be set with the new ``backend_retry_delay`` argument of the plugin.
     The PostgreSQL backends do not reconnect their listener connection.
-

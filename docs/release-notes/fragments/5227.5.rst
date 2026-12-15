@@ -9,4 +9,3 @@
     declared last, it will always win against a dependency of the same name.
 
     The OpenAPI schema already documented this correctly.
-

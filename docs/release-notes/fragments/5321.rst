@@ -11,4 +11,3 @@
     variables, instead of being set on the application afterwards. These variables
     take precedence over the ``debug`` and ``pdb_on_exception`` arguments of
     :class:`~litestar.app.Litestar`.
-

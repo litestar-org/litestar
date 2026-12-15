@@ -12,4 +12,3 @@
     once it is full, the oldest entries are deleted. A store registered explicitly,
     or created by a user-supplied
     :class:`~litestar.stores.registry.StoreRegistry`, is not changed.
-

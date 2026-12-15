@@ -7,4 +7,3 @@
     :class:`~litestar.response.streaming.ASGIStreamingResponse` as accepting an
     iterable of ``(name, value)`` tuples, as its base class
     :class:`~litestar.response.base.ASGIResponse` already does.
-

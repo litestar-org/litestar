@@ -20,4 +20,3 @@
     prefix now receives ``404 - Not Found`` for them. Mount the application one path
     segment higher, or declare the sibling path as a further path of the mount, e.g.
     ``@asgi(["/admin", "/administrator"], is_mount=True)``.
-

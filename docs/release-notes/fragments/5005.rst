@@ -31,4 +31,3 @@
     ``/user/{user_id:int}``) instead; handlers excluded this way, or via
     ``exclude_opt_key``, bypass the middleware entirely at startup rather than per
     request.
-

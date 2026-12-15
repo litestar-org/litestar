@@ -10,4 +10,3 @@
     the backend it builds, where it returned ``None``, and
     :meth:`~litestar.dto.base_dto.AbstractDTO.create_openapi_schema` takes the
     ``route_handler`` instead of a ``handler_id``.
-

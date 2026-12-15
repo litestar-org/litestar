@@ -7,4 +7,3 @@
     :class:`~datetime.timedelta` passed as ``renew_for`` with ``timedelta.seconds``,
     which drops whole days. ``timedelta(days=1)`` became ``0`` seconds and deleted
     the key instead of renewing it.
-

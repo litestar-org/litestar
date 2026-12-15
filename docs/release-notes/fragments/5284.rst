@@ -12,4 +12,3 @@
     to a channel name that is longer than 63 bytes or contains a NUL character, at
     which psycopg also cut the name. A channel passed to ``channels`` with such a
     name raises on startup.
-

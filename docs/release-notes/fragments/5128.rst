@@ -11,4 +11,3 @@
     A parameter named like a path segment that declares no location, the deprecated
     inferred path parameter style, now raises ``ImproperlyConfiguredException`` when
     the application is created. Declare it with ``FromPath``.
-

@@ -11,4 +11,3 @@
 
     "Plain guards" (i.e. ones that aren't instances of
     :class:`~litestar.security.guards.ComposableGuard`) keep working unchanged.
-

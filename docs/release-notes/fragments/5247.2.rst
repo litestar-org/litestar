@@ -5,4 +5,3 @@
     Add :attr:`~litestar.params.ParameterKwarg.documentation_only`. If set, the
     constraints of a parameter are included in the OpenAPI schema, but not applied
     to the value of a request.
-

@@ -6,4 +6,3 @@
 
     Remove the deprecated ``litestar.contrib.repository`` module. Code still using imports
     from this module should switch to using ``litestar.repository``.
-

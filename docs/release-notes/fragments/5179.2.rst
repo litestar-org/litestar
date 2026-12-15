@@ -9,4 +9,3 @@
     :class:`~litestar.middleware.session.client_side.ClientSideSessionBackend` yields an
     empty session when it cannot decode the value in full, so such a session was
     silently dropped and the user logged out. Every chunk is now read.
-
