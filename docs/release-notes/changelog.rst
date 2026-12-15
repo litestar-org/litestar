@@ -68,6 +68,25 @@
         Also fix an ASGI route handler with path parameters, such as
         ``@asgi("/files/{name:str}")``, responding with a ``500`` to HTTP requests.
 
+    .. change:: Pydantic: Decode custom Pydantic types
+        :type: feature
+        :pr: 5350
+        :issue: 2159
+
+        Request parameters and fields of a request body annotated with a class that
+        defines ``__get_pydantic_core_schema__``, which includes Pydantic's own types
+        such as ``SecretStr``, ``AnyUrl`` or ``HttpUrl``, are now validated by Pydantic
+        instead of being rejected with a ``400 - Unsupported type`` response. A
+        ``type_decoders`` entry for such a type still takes precedence.
+
+        Types that Pydantic does not validate into an instance of themselves, such as
+        ``EmailStr`` or ``PastDate``, and parametrised generic types are not supported.
+        These types are validated in lax mode, as a request parameter is always
+        received as a string.
+
+        The decoder for these types is also included in
+        ``PydanticInitPlugin.decoders()``.
+
     .. change:: Add a ``--format`` option to the ``litestar routes`` command
         :type: feature
         :pr: 5348
