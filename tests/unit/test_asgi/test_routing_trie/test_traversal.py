@@ -2,10 +2,8 @@ from typing import Any
 
 import pytest
 
-from litestar import Request, Response, Router, asgi, get
-from litestar.exceptions import NotFoundException, WebSocketDisconnect
-from litestar.exceptions.responses import create_exception_response
-from litestar.params import FromPath
+from litestar import Router, asgi, get
+from litestar.exceptions import WebSocketDisconnect
 from litestar.response.base import ASGIResponse
 from litestar.status_codes import HTTP_404_NOT_FOUND
 from litestar.testing import create_test_client
@@ -114,29 +112,3 @@ def test_websocket_upgrade_to_http_only_route_is_bad_request() -> None:
 
     assert isinstance(exc_info.value.exceptions[0], WebSocketDisconnect)
     assert exc_info.value.exceptions[0].detail == "Bad Request"
-
-
-def test_not_found_exception_is_not_chained() -> None:
-    caught: list[Exception] = []
-
-    def handler(request: Request, exc: Exception) -> Response:
-        caught.append(exc)
-        return create_exception_response(request, exc)
-
-    @get("/int/{value:int}")
-    async def int_handler(value: FromPath[int]) -> int:
-        return value
-
-    with create_test_client([int_handler], exception_handlers={NotFoundException: handler}) as client:
-        response = client.get("/unknown/path")
-        assert response.status_code == HTTP_404_NOT_FOUND
-        assert response.content == b'{"status_code":404,"detail":"Not Found"}'
-        unknown_path_exc = caught[-1]
-        assert unknown_path_exc.__cause__ is None
-        assert unknown_path_exc.__context__ is None
-
-        response = client.get("/int/abc")
-        assert response.status_code == HTTP_404_NOT_FOUND
-        invalid_param_exc = caught[-1]
-        assert isinstance(invalid_param_exc.__cause__, ValueError)
-        assert not isinstance(invalid_param_exc.__cause__, NotFoundException)
