@@ -13,12 +13,17 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 import httpx2
 from packaging.version import Version
 
 from tools import changelog_fragments
+from tools.fetch_sponsors import Sponsor, fetch_sponsors
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 _polar = "[Polar.sh](https://polar.sh/litestar-org)"
 _open_collective = "[OpenCollective](https://opencollective.com/litestar)"
@@ -129,13 +134,13 @@ def read_highlights(version: str, directory: Path = _HIGHLIGHTS_DIR) -> str | No
     return path.read_text(encoding="utf-8").strip() or None
 
 
-def build_gh_release_notes(version: str, highlights: str | None = None) -> str:
+def build_gh_release_notes(
+    version: str, highlights: str | None = None, sponsors: Sequence[Sponsor] = (), anonymous_sponsors: int = 0
+) -> str:
     # docs.yml publishes the docs of a release under its major version
     major = version.split(".", maxsplit=1)[0]
     changelog = f"https://docs.litestar.dev/{major}/release-notes/changelog.html#{version}"
     lines = [highlights, ""] if highlights else []
-    # the sponsor handles are NOT auto-fetched (no single API across the three platforms) —
-    # maintainers fill the empty slots from the dashboards before publishing the draft.
     lines.append(f"""## What's changed
 See the [changelog of {version}]({changelog}).
 
@@ -148,14 +153,16 @@ uv add "litestar=={version}"
 pip install --upgrade "litestar=={version}"
 ```
 
-## Sponsors
-Thanks to these incredible business sponsors:
--{" "}
-
-Thanks to these incredible personal sponsors:
-- {_polar}:{" "}
-- {_github_sponsors}:{" "}
-- {_open_collective}:{" "}""")
+## Sponsors""")
+    if sponsors or anonymous_sponsors:
+        lines.append("Thanks to our incredible sponsors:")
+        lines += [f"- [{sponsor.name}]({sponsor.url})" if sponsor.url else f"- {sponsor.name}" for sponsor in sponsors]
+        if anonymous_sponsors:
+            lines.append(f"- {anonymous_sponsors} anonymous sponsor{'s' if anonymous_sponsors > 1 else ''}")
+    else:
+        lines.append(
+            f"Thanks to all our sponsors! Support Litestar via {_polar}, {_github_sponsors} or {_open_collective}."
+        )
 
     return "\n".join(lines) + "\n"
 
@@ -205,6 +212,7 @@ def preview(bump: str) -> None:
     current, version, _ = resolve_version(bump)
     tag = f"v{version}"
     major = version.split(".", maxsplit=1)[0]
+    gh_token = _gh_token()
 
     fragments: list[Path] = []
     fragments_valid = True
@@ -228,7 +236,7 @@ def preview(bump: str) -> None:
             f"docs version {major} listed in {_DOCS_VERSIONS}",
             major in json.loads(_DOCS_VERSIONS.read_text(encoding="utf-8"))["versions"],
         ),
-        ("GitHub token available (needed for the draft release)", _gh_token() is not None),
+        ("GitHub token available (needed for the draft release)", gh_token is not None),
     ]
     ready = all(ok for _, ok in checks)
 
@@ -242,7 +250,7 @@ def preview(bump: str) -> None:
 
     rule = "-" * 60
     click.echo(f"\nChangelog preview (not written):\n{rule}\n{changelog}{rule}")
-    notes = build_gh_release_notes(version, read_highlights(version))
+    notes = build_gh_release_notes(version, read_highlights(version), *fetch_sponsors(gh_token))
     click.echo(f"\nGitHub release notes preview:\n{rule}\n{notes}{rule}\n")
     if ready:
         click.echo(f"✅ READY to release {version} (cut it with: make release-prepare).")
@@ -346,9 +354,8 @@ def draft() -> None:
     highlights = read_highlights(version)
     if highlights is None:
         click.echo(f"No highlights at docs/release-notes/highlights/{version}.md", err=True)
-    release_url = create_draft_release(
-        gh_token=gh_token, version=version, target=sha, body=build_gh_release_notes(version, highlights)
-    )
+    notes = build_gh_release_notes(version, highlights, *fetch_sponsors(gh_token))
+    release_url = create_draft_release(gh_token=gh_token, version=version, target=sha, body=notes)
     click.echo(f"Draft release available at: {release_url}")
 
 

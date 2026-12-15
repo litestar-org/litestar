@@ -358,6 +358,11 @@ add ``docs/release-notes/highlights/<version>.md``, for example ``3.0.0.md``, be
 the release. Its Markdown content is placed above the link to the changelog, and the preview
 shows it. The file is read for that exact version only, so a pre-release needs its own file.
 
+The release notes end with the current sponsors on GitHub, OpenCollective and Polar. The GitHub
+login or ``GH_TOKEN`` needs the ``read:org`` scope, and Polar needs ``POLAR_TOKEN``, an
+organization access token with ``subscriptions:read``. A platform that cannot be read is named in
+the command's output; add its sponsors to the draft by hand.
+
 While a pre-release is pending, a bump may only continue that line (``alpha`` / ``beta`` /
 ``rc``) or finish it (``stable``). Pass an explicit ``version`` to override. Versions follow
 `semantic versioning <https://semver.org/>`_, `PEP 440 <https://peps.python.org/pep-0440/>`_

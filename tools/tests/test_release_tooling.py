@@ -10,6 +10,7 @@ import httpx2
 import pytest
 from click.testing import CliRunner
 from tools import prepare_release
+from tools.fetch_sponsors import Sponsor
 from tools.prepare_release import (
     build_gh_release_notes,
     check_target_version,
@@ -42,6 +43,27 @@ class TestReleaseNotes:
     )
     def test_links_changelog_of_version(self, version: str, url: str) -> None:
         assert f"## What's changed\nSee the [changelog of {version}]({url}).\n" in build_gh_release_notes(version)
+
+    @pytest.mark.parametrize(
+        ("sponsors", "anonymous", "expected"),
+        [
+            pytest.param(
+                [Sponsor("Ada", "https://github.com/ada", 900), Sponsor("Grace", None, 500)],
+                2,
+                "- [Ada](https://github.com/ada)\n- Grace\n- 2 anonymous sponsors\n",
+                id="named and anonymous",
+            ),
+            pytest.param([Sponsor("Grace", None, 500)], 0, "- Grace\n", id="named"),
+            pytest.param([], 1, "- 1 anonymous sponsor\n", id="anonymous"),
+        ],
+    )
+    def test_sponsors(self, sponsors: list[Sponsor], anonymous: int, expected: str) -> None:
+        notes = build_gh_release_notes("3.0.0", None, sponsors, anonymous)
+
+        assert notes.endswith(f"\n## Sponsors\nThanks to our incredible sponsors:\n{expected}")
+
+    def test_no_sponsors(self) -> None:
+        assert "\n## Sponsors\nThanks to all our sponsors! Support Litestar via " in build_gh_release_notes("3.0.0")
 
 
 class TestDraftRelease:
