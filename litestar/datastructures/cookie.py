@@ -1,8 +1,10 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from http.cookies import SimpleCookie
 from typing import Any, Literal
+
+from msgspec import to_builtins
 
 __all__ = ("Cookie",)
 
@@ -54,11 +56,6 @@ class Cookie:
         simple_cookie[self.key] = self.value or ""
 
         namespace = simple_cookie[self.key]
-        if type(self) is Cookie:
-            for key in self.__dataclass_fields__:
-                if key not in {"key", "value", "description", "documentation_only"} and getattr(self, key) is not None:
-                    namespace[key.replace("_", "-")] = getattr(self, key)
-            return simple_cookie
         for key, value in self.dict.items():
             if key in {"key", "value"}:
                 continue
@@ -95,7 +92,7 @@ class Cookie:
         """
         return {
             k: v
-            for k, v in asdict(self).items()
+            for k, v in to_builtins(self).items()
             if k not in {"documentation_only", "description", "__pydantic_initialised__"}
         }
 
