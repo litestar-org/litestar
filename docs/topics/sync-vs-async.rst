@@ -120,6 +120,36 @@ performance. Its use should therefore be restricted to cases where it's absolute
 necessary.
 
 
+Configuring the thread pool
++++++++++++++++++++++++++++
+
+Functions are run in the default executor of the event loop, a
+:class:`~concurrent.futures.ThreadPoolExecutor` created by :mod:`asyncio` with at most
+``min(32, cpu_count + 4)`` threads. To use a different one, for example to limit the
+number of threads, set the default executor of the loop when the application starts:
+
+.. code-block:: python
+
+    import asyncio
+    from concurrent.futures import ThreadPoolExecutor
+
+    from litestar import Litestar
+
+
+    async def configure_thread_pool() -> None:
+        loop = asyncio.get_running_loop()
+        loop.set_default_executor(ThreadPoolExecutor(max_workers=16))
+
+
+    app = Litestar(route_handlers=[], on_startup=[configure_thread_pool])
+
+:func:`~litestar.concurrency.set_asyncio_executor` sets an executor that is used for
+route handlers and dependencies instead of the default executor of the loop. It has to be
+called before the event loop is running; it raises a :exc:`RuntimeError` otherwise.
+Servers such as uvicorn import the application from within the running loop, so it can
+not be called from the application's module there.
+
+
 Limitations
 +++++++++++
 

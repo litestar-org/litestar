@@ -1,0 +1,21 @@
+.. change:: DTO: Name transfer models after their DTO
+    :type: feature
+    :breaking:
+    :issue: 4699 5102
+
+    Handlers using the same DTO share one transfer model, and one OpenAPI component, per
+    application. A DTO class is named ``<DTO><RequestBody|ResponseBody>``, or by its
+    ``__schema_name__``. A subscripted DTO such as ``DataclassDTO[Model]`` is named
+    ``<Model><RequestBody|ResponseBody>``, with the class name in front for a generic DTO
+    subclass (``WriteDTO[Model]``). Nested models append their field path, joined by ``.``.
+    Same-named models of DTOs from different modules are qualified with their module in
+    the OpenAPI schema.
+
+    Subscripted DTOs are the same DTO when they subscript the same class with the same
+    model and the same ``DTOConfig`` object, or none: configs are not compared. When two
+    of them get the same name, those written with a config are named
+    ``<handler>_<Model><RequestBody|ResponseBody>`` instead.
+
+    Every generated DTO component name changes. Overrides of
+    ``create_for_field_definition`` and custom ``backend_cls`` must accept the new
+    keyword-only ``transfer_models`` argument.
