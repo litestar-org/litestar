@@ -6,6 +6,28 @@
 .. changelog:: 3.0.0
     :date: 2364-01-27
 
+    .. change:: Dependency injection in guards
+        :type: feature
+        :pr: 5361
+
+        Add the :func:`~litestar.security.guards.guard` decorator, creating a
+        :class:`~litestar.security.guards.ComposableGuard`. These can take part in
+        dependency injection and declare request parameters.
+
+        Add a ``dependencies`` parameter to :func:`~litestar.handlers.asgi`, so it can
+        declare dependencies for its guards.
+
+        "Plain guards" (i.e. ones that aren't instances of
+        :class:`~litestar.security.guards.ComposableGuard`) keep working unchanged.
+
+    .. change:: CLI: List a handler serving several HTTP methods once in ``HTTPRoute.route_handlers``
+        :type: bugfix
+        :pr: 5369
+
+        Fix a bug where ``route_handlers`` of :class:`~litestar.routes.HTTPRoute`
+        contained a route handler serving several HTTP methods once per method, which
+        also made ``litestar routes`` print such a handler several times.
+
     .. change:: Channels: Redis streams backend no longer replays earlier events to new subscriptions
         :type: bugfix
         :pr: 5282
@@ -27,6 +49,38 @@
         if the field type was not a number, string, or a date, e.g.
         ``limit: Annotated[Any, QueryParameter(gt=3)]`` was documented as
         ``{"type": "array", "exclusiveMinimum": 3}``.
+
+    .. change:: Fix ASGI apps mounted at ``/`` shadowing route handlers with path parameters
+        :type: bugfix
+        :breaking:
+        :pr: 5359
+        :issue: 3535
+
+        Fix a request for a route handler with path parameters, such as
+        ``/users/{user_id:int}``, being passed to an ASGI app mounted at ``/`` instead
+        of the route handler. Route handlers registered below a mount path now always
+        take precedence over the mounted application, which receives the requests for
+        paths that are not registered for a route handler.
+
+        This changes the handling of some requests below a mount path:
+
+        - The app mounted at ``/`` receives ``scope["path"]`` with its leading slash,
+          ``/users/`` instead of ``users/``
+        - A request for the path of a route handler registered below a mount at ``/``
+          is no longer passed to the mounted application if it cannot be handled: it
+          receives a ``404 - Not Found`` response if the value of a path parameter is
+          not of the declared type, and a ``405 - Method Not Allowed`` response if
+          there is no handler for its method. A WebSocket connection to the path of
+          an HTTP route handler is rejected. This also applies to route handlers with
+          a path parameter directly below any other mount path, which could not be
+          reached before
+        - A request for a path that only starts like the path of a route handler, such
+          as ``/admin/users/1/unknown`` if ``/admin/users/{user_id:int}`` is registered
+          below a mount at ``/admin``, is passed to the mounted application instead of
+          receiving a ``404 - Not Found`` response
+
+        Also fix an ASGI route handler with path parameters, such as
+        ``@asgi("/files/{name:str}")``, responding with a ``500`` to HTTP requests.
 
     .. change:: Add a ``--format`` option to the ``litestar routes`` command
         :type: feature
@@ -235,6 +289,20 @@
         Remove ``exclude_unhandled_paths`` from
         :class:`~litestar.plugins.prometheus.PrometheusConfig`. The option had no
         effect: requests that do not match a route are never recorded.
+
+    .. change:: Fix ``litestar run --debug`` raising an ``AttributeError``
+        :type: bugfix
+        :pr: 5321
+
+        Fix a bug where ``litestar run --debug``, or ``litestar run`` with
+        ``LITESTAR_DEBUG`` set, failed with
+        ``AttributeError: property 'debug' of 'Litestar' object has no setter``.
+
+        ``--debug`` and ``--pdb`` are now applied before the application is loaded,
+        through the new ``LITESTAR_FORCE_DEBUG`` and ``LITESTAR_FORCE_PDB`` environment
+        variables, instead of being set on the application afterwards. These variables
+        take precedence over the ``debug`` and ``pdb_on_exception`` arguments of
+        :class:`~litestar.app.Litestar`.
 
     .. change:: Fix ``RedisStore.get`` and ``ValkeyStore.get`` with a ``renew_for`` of a day or longer
         :type: bugfix

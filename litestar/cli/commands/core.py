@@ -17,6 +17,7 @@ try:
     import rich_click as click
 except ImportError:
     import click  # type: ignore[no-redef]
+from click.core import ParameterSource
 from rich.tree import Tree
 
 from litestar.app import DEFAULT_OPENAPI_CONFIG
@@ -331,14 +332,15 @@ def run_command(
 
     if callable(ctx.obj):
         ctx.obj = ctx.obj()
-    else:
-        if debug:
-            ctx.obj.app.debug = True
-        if pdb:
-            ctx.obj.app.pdb_on_exception = True
 
     env: LitestarEnv = ctx.obj
     app = env.app
+
+    for option, param, enabled in (("--debug", "debug", app.debug), ("--pdb", "pdb", app.pdb_on_exception)):
+        if not enabled and ctx.get_parameter_source(param) is ParameterSource.COMMANDLINE:
+            console.print(
+                f"[yellow]'{option}' has no effect: the application was created before it could be applied[/]"
+            )
 
     reload = reload or bool(reload_dir) or bool(reload_include) or bool(reload_exclude)
     workers = wc
@@ -442,7 +444,7 @@ def _routes_to_json(routes: list[HTTPRoute | ASGIRoute | WebSocketRoute]) -> str
                     "name": handler.name,
                     "type": "http",
                 }
-                for handler in dict.fromkeys(route.route_handlers)
+                for handler in route.route_handlers
             )
         else:
             result.append(
