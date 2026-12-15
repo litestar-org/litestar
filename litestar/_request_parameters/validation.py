@@ -105,7 +105,8 @@ def _create_validation_exception(connection: ASGIConnection, messages: list[Erro
     Returns:
         A ValidationException
     """
-    method = connection.method if hasattr(connection, "method") else ScopeType.WEBSOCKET  # pyright: ignore[reportAttributeAccessIssue]
+    scope = connection.scope
+    method = scope["method"] if scope["type"] == ScopeType.HTTP else ScopeType.WEBSOCKET
     path = URL.from_components(
         path=connection.url.path,
         query=connection.url.query,
