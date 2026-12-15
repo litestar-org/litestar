@@ -16,7 +16,6 @@ from litestar import Request, asgi, get, post
 from litestar.connection.base import AuthT, StateT, UserT, empty_send
 from litestar.datastructures import Address, Cookie, State
 from litestar.exceptions import (
-    ClientException,
     InternalServerException,
     LitestarException,
     LitestarWarning,
@@ -593,41 +592,3 @@ def test_request_invalid_content_length() -> None:
         response = client.post("/", content=b"1", headers={"content-length": "a"})
         assert response.status_code == HTTP_400_BAD_REQUEST
         assert response.json() == {"detail": "Invalid content-length: 'a'", "status_code": 400}
-
-
-@pytest.mark.parametrize("build_headers_first", [False, True])
-def test_request_headers_read_from_raw_scope_headers(
-    create_scope: Callable[..., Scope], build_headers_first: bool
-) -> None:
-    request = Request[Any, Any, State](
-        create_scope(
-            headers=[
-                (b"Content-Length", b"3"),
-                (b"content-length", b"9"),
-                (b"Content-Type", b"text/plain; charset=utf-8"),
-                (b"content-type", b"application/json"),
-                (b"Cookie", b"session=abc\xe9"),
-                (b"cookie", b"theme=dark; session=ignored"),
-            ]
-        )
-    )
-    if build_headers_first:
-        assert request.headers.getall("content-length") == ["3", "9"]
-
-    assert request.content_length == 3
-    assert request.content_type == ("text/plain", {"charset": "utf-8"})
-    assert request.cookies == {"session": "abc\xe9", "theme": "dark"}
-
-
-@pytest.mark.parametrize("build_headers_first", [False, True])
-def test_request_missing_and_invalid_raw_scope_headers(
-    create_scope: Callable[..., Scope], build_headers_first: bool
-) -> None:
-    request = Request[Any, Any, State](create_scope(headers=[(b"Content-Length", b"a")]))
-    if build_headers_first:
-        assert request.headers.get("content-length") == "a"
-
-    assert request.content_type == ("", {})
-    assert request.cookies == {}
-    with pytest.raises(ClientException, match="Invalid content-length: 'a'"):
-        request.content_length

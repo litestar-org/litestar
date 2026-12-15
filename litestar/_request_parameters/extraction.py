@@ -292,7 +292,7 @@ def create_dto_extractor(
 class RequestParameterExtractor:
     """Read the raw values of request parameters, and the request body, from a connection"""
 
-    __slots__ = ("_body", "_header_keys", "_names_by_param_type", "_sequence_query_parameter_names")
+    __slots__ = ("_body", "_names_by_param_type", "_sequence_query_parameter_names")
 
     def __init__(
         self, definitions: Iterable[RequestParameterDefinition], *, data_dto: type[AbstractDTO] | None = None
@@ -326,13 +326,6 @@ class RequestParameterExtractor:
             if marker.param_type is ParamType.QUERY and definition.field_definition.is_non_string_sequence:
                 sequence_query_parameter_names.add(definition.name)
         self._sequence_query_parameter_names = frozenset(sequence_query_parameter_names)
-        self._header_keys: dict[bytes, str] | None
-        try:
-            self._header_keys = {
-                name.encode("ascii"): key for key, name in self._names_by_param_type.get(ParamType.HEADER, [])
-            }
-        except UnicodeEncodeError:
-            self._header_keys = None
 
     async def extract(self, connection: ASGIConnection) -> dict[str, Any]:
         """Return the raw value of each request parameter present in the request of
@@ -347,14 +340,8 @@ class RequestParameterExtractor:
             raw |= {key: query[name] for key, name in names if name in query}
 
         if names := self._names_by_param_type.get(ParamType.HEADER):
-            header_keys = self._header_keys
-            if header_keys is None or ScopeState.from_scope(connection.scope).headers is not Empty:
-                headers = parse_headers(connection)
-                raw |= {key: headers[name] for key, name in names if name in headers}
-            else:
-                for header_name, header_value in connection.scope["headers"]:
-                    if (key := header_keys.get(header_name.lower())) is not None and key not in raw:
-                        raw[key] = header_value.decode("latin-1")
+            headers = parse_headers(connection)
+            raw |= {key: headers[name] for key, name in names if name in headers}
 
         if names := self._names_by_param_type.get(ParamType.COOKIE):
             cookies = connection.cookies
