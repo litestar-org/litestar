@@ -163,6 +163,12 @@ async def test_iter_start_end(fs: BaseFileSystem, file: pathlib.Path, chunksize:
     assert content == file.read_bytes()[1:5]
 
 
+@pytest.mark.parametrize("start, end", [(3, 9), (7, 1000), (6, 6)])
+async def test_iter_ranges(fs: BaseFileSystem, file: pathlib.Path, start: int, end: int) -> None:
+    content = b"".join([c async for c in fs.iter(file, chunksize=4, start=start, end=end)])
+    assert content == file.read_bytes()[start:end]
+
+
 async def test_info(fs: BaseFileSystem, fs_name: str, file: pathlib.Path) -> None:
     info = await fs.info(file)
     assert not info.get("is_symlink")
