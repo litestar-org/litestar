@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import time
-from functools import wraps
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 from litestar.connection.request import Request
@@ -162,9 +161,10 @@ class PrometheusMiddleware(ASGIMiddleware):
             A dictionary of default labels.
         """
 
-        path = request.url.path
         if self.group_path:
             path = request.scope["path_template"]
+        else:
+            path = request.url.path
         return {
             "method": request.method if request.scope["type"] == ScopeType.HTTP else request.scope["type"],
             "path": path,
@@ -197,7 +197,8 @@ class PrometheusMiddleware(ASGIMiddleware):
 
         wrapped_send = self._get_wrapped_send(send, request_span)
 
-        self.requests_in_progress(labels).labels(*labels.values()).inc()
+        in_progress = self.requests_in_progress(labels).labels(*labels.values())
+        in_progress.inc()
 
         try:
             try:
@@ -213,7 +214,7 @@ class PrometheusMiddleware(ASGIMiddleware):
             if self.exemplars:
                 extra["exemplar"] = self.exemplars(request)
 
-            self.requests_in_progress(labels).labels(*labels.values()).dec()
+            in_progress.dec()
 
             labels["status_code"] = request_span["status_code"]
             label_values = [*labels.values()]
@@ -225,7 +226,6 @@ class PrometheusMiddleware(ASGIMiddleware):
             self.request_time(labels).labels(*label_values).observe(request_span["duration"], **extra)
 
     def _get_wrapped_send(self, send: Send, request_span: dict[str, float]) -> Callable:
-        @wraps(send)
         async def wrapped_send(message: Message) -> None:
             if message["type"] == "http.response.start":
                 request_span["status_code"] = message["status"]
