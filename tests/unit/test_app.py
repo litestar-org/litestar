@@ -2,11 +2,15 @@ from __future__ import annotations
 
 import gc
 import inspect
+import os
+import subprocess
+import sys
 import warnings
 import weakref
 from collections.abc import AsyncGenerator, Callable
 from contextlib import AbstractContextManager, asynccontextmanager, nullcontext
 from dataclasses import fields
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock, Mock, PropertyMock
 
@@ -15,6 +19,7 @@ from click import Group
 from pytest import MonkeyPatch
 from pytest_mock import MockerFixture
 
+import litestar
 from litestar import Litestar, MediaType, Request, Response, get, post
 from litestar.config.app import AppConfig, ExperimentalFeatures
 from litestar.config.response_cache import ResponseCacheConfig
@@ -601,3 +606,16 @@ def test_weak_reference() -> None:
     del app
     gc.collect()
     assert ref() is None
+
+
+def test_app_construction_does_not_import_optional_integrations() -> None:
+    code = (
+        "import sys; from litestar import Litestar; "
+        "from litestar.file_system import LinkableFileSystem, maybe_wrap_fsspec_file_system; "
+        "Litestar([]); LinkableFileSystem.get_symlink_resolver(object()); maybe_wrap_fsspec_file_system(object()); "
+        "print(sorted({'fsspec', 'litestar.plugins.opentelemetry'} & sys.modules.keys()))"
+    )
+    env = {**os.environ, "PYTHONPATH": str(Path(litestar.__file__).parents[1])}
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "[]"
