@@ -143,7 +143,7 @@ def test_signature_model_invalid_input(base_model: BaseModelType, pydantic_versi
             },
             {
                 "message": "Input should be a valid integer, unable to parse string as an integer",
-                "key": "other_child.val.1",
+                "key": "other_child.val[1]",
                 "source": "body",
             },
             {"message": "Expected `int`, got `str`", "key": "int_param", "source": "query"},
