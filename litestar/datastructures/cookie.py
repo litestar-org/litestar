@@ -1,10 +1,20 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field, fields
 from http.cookies import SimpleCookie
 from typing import Any, Literal
 
 __all__ = ("Cookie",)
+
+_MORSEL_ATTRIBUTES = (
+    ("path", "path"),
+    ("max_age", "max-age"),
+    ("expires", "expires"),
+    ("domain", "domain"),
+    ("secure", "secure"),
+    ("httponly", "httponly"),
+    ("samesite", "samesite"),
+)
 
 
 @dataclass
@@ -54,14 +64,17 @@ class Cookie:
         simple_cookie[self.key] = self.value or ""
 
         namespace = simple_cookie[self.key]
+        if type(self) is Cookie:
+            for attribute, morsel_key in _MORSEL_ATTRIBUTES:
+                if (value := getattr(self, attribute)) is not None:
+                    namespace[morsel_key] = value
+            return simple_cookie
+
         for key, value in self.dict.items():
             if key in {"key", "value"}:
                 continue
             if value is not None:
-                updated_key = key
-                if updated_key == "max_age":
-                    updated_key = "max-age"
-                namespace[updated_key] = value
+                namespace["max-age" if key == "max_age" else key] = value
 
         return simple_cookie
 
@@ -89,9 +102,7 @@ class Cookie:
             A dict of values
         """
         return {
-            k: v
-            for k, v in asdict(self).items()
-            if k not in {"documentation_only", "description", "__pydantic_initialised__"}
+            f.name: getattr(self, f.name) for f in fields(self) if f.name not in {"documentation_only", "description"}
         }
 
     def __hash__(self) -> int:
