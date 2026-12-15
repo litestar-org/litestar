@@ -161,7 +161,10 @@ class PrometheusMiddleware(ASGIMiddleware):
             A dictionary of default labels.
         """
 
-        path = request.scope["path_template"] if self.group_path else request.url.path
+        if self.group_path:
+            path = request.scope["path_template"]
+        else:
+            path = request.url.path
         return {
             "method": request.method if request.scope["type"] == ScopeType.HTTP else request.scope["type"],
             "path": path,
