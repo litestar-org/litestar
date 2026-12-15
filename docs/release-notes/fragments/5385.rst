@@ -1,0 +1,4 @@
+.. change:: Faster application startup
+    :type: misc
+
+    Parameter markers hash in constant time and implicit ``OPTIONS`` handlers are cheaper to create.
