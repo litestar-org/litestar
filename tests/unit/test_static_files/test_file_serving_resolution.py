@@ -540,3 +540,39 @@ def test_path_with_dot_segments_serves_404_html_in_html_mode(tmp_path: Path) -> 
         response = client.get("/static/public%2F..%2Fprivate.txt")
         assert response.status_code == HTTP_404_NOT_FOUND
         assert response.text == "not found"
+
+
+@pytest.mark.parametrize(
+    "path, expected",
+    (
+        ("/static/public%2F..%2Fprivate.txt", "private"),
+        ("/static/public%2F.%2Flogo.txt", "logo"),
+    ),
+)
+@pytest.mark.parametrize("html_mode", (True, False))
+def test_allow_dot_segments(tmp_path: Path, path: str, expected: str, html_mode: bool) -> None:
+    (tmp_path / "public").mkdir()
+    (tmp_path / "public" / "logo.txt").write_text("logo")
+    (tmp_path / "private.txt").write_text("private")
+
+    with create_test_client(
+        [
+            create_static_files_router(
+                path="/static", directories=[tmp_path], html_mode=html_mode, allow_dot_segments=True
+            )
+        ]
+    ) as client:
+        response = client.get(path)
+        assert response.status_code == HTTP_200_OK
+        assert response.text == expected
+        assert client.head(path).status_code == HTTP_200_OK
+
+
+def test_allow_dot_segments_does_not_escape_directories(tmp_path: Path) -> None:
+    (tmp_path / "static").mkdir()
+    (tmp_path / "secret.txt").write_text("secret")
+
+    with create_test_client(
+        [create_static_files_router(path="/static", directories=[tmp_path / "static"], allow_dot_segments=True)]
+    ) as client:
+        assert client.get("/static/..%2Fsecret.txt").status_code == HTTP_404_NOT_FOUND
