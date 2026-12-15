@@ -99,7 +99,7 @@ class ASGIRouter:
             try:
                 for name, value in scope["headers"]:
                     if name == b"host":
-                        if value is not None and not is_valid_host(value):
+                        if not is_valid_host(value):
                             raise ClientException("Invalid host header")
                         break
             except KeyError:

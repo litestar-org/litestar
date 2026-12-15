@@ -9,7 +9,7 @@ from msgspec.msgpack import decode as _decode_msgpack_plain
 
 from litestar._layers.utils import narrow_response_cookies, narrow_response_headers
 from litestar.connection import Request
-from litestar.datastructures import CacheControlHeader, ETag, FormMultiDict, Header
+from litestar.datastructures import CacheControlHeader, ETag, Header, UploadFile
 from litestar.datastructures.response_header import ResponseHeader
 from litestar.enums import HttpMethod, MediaType
 from litestar.exceptions import (
@@ -721,7 +721,10 @@ class HTTPRouteHandler(BaseRouteHandler):
             # forming a reference cycle. clearing this explicitly is a bit faster
             scope_state.handler_dependency_context = Empty
             if (form_data := scope_state.form) is not Empty:
-                await FormMultiDict.from_form_data(form_data).close()
+                for value in form_data.values():
+                    for item in value if isinstance(value, list) else (value,):
+                        if isinstance(item, UploadFile):
+                            await item.close()
 
     async def _call_handler_function(
         self, request: Request, seeds: dict[Any, Any], handler_context: DIContext | None

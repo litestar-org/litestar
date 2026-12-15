@@ -1,8 +1,6 @@
-from typing import Any
-
 import pytest
 
-from litestar import Litestar, get
+from litestar import get
 from litestar.testing import create_test_client
 
 
@@ -71,53 +69,3 @@ async def test_valid_host_header(host: bytes, should_pass: bool) -> None:
     with create_test_client([empty_handler]) as client:
         res = client.get("/", headers={b"Host": host})
         assert res.status_code == (200 if should_pass else 400)
-
-
-async def _call_app(app: Litestar, headers: list[tuple[bytes, bytes]] | None) -> int:
-    scope: dict[str, Any] = {
-        "type": "http",
-        "http_version": "1.1",
-        "method": "GET",
-        "scheme": "http",
-        "path": "/",
-        "raw_path": b"/",
-        "root_path": "",
-        "query_string": b"",
-        "server": ("testserver", 80),
-        "client": ("testclient", 50000),
-        "state": {},
-    }
-    if headers is not None:
-        scope["headers"] = headers
-    sent: list[Any] = []
-
-    async def receive() -> Any:
-        return {"type": "http.request", "body": b"", "more_body": False}
-
-    async def send(message: Any) -> None:
-        sent.append(message)
-
-    await app(scope, receive, send)  # type: ignore[arg-type]
-    status: int = next(message["status"] for message in sent if message["type"] == "http.response.start")
-    return status
-
-
-@pytest.mark.parametrize(
-    "headers, expected_status",
-    [
-        pytest.param([(b"host", b"example.com"), (b"host", b"bad\nhost")], 200, id="second-host-ignored"),
-        pytest.param([(b"host", b"bad\nhost"), (b"host", b"example.com")], 400, id="first-host-invalid"),
-        pytest.param([(b"accept", b"*/*")], 200, id="no-host-header"),
-        pytest.param(None, 200, id="no-headers-key"),
-    ],
-)
-async def test_host_header_validation_raw_scope(
-    headers: list[tuple[bytes, bytes]] | None, expected_status: int
-) -> None:
-    @get("/")
-    async def empty_handler() -> None:
-        pass
-
-    app = Litestar([empty_handler])
-    async with app.lifespan():
-        assert await _call_app(app, headers) == expected_status

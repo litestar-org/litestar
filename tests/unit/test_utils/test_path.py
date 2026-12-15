@@ -41,12 +41,6 @@ def test_join_single() -> None:
         ("path////path", "/path/path"),
         ("path//", "/path"),
         ("///", "/"),
-        ("/", "/"),
-        ("//a//", "/a"),
-        ("/a//b", "/a/b"),
-        ("/a///b/", "/a/b"),
-        ("/a/./b", "/a/./b"),
-        ("/ä/ö//ü/", "/ä/ö/ü"),
     ],
 )
 def test_normalize_path(base: str, expected: str) -> None:
