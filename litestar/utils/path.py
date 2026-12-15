@@ -21,9 +21,10 @@ def normalize_path(path: str) -> str:
     Returns:
         Path string
     """
-    path = path.strip("/")
-    path = f"/{path}"
-    return multi_slash_pattern.sub("/", path)
+    path = "/" + path.strip("/")
+    if "//" in path:
+        path = multi_slash_pattern.sub("/", path)
+    return path
 
 
 def join_paths(paths: Iterable[str]) -> str:

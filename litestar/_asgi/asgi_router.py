@@ -97,14 +97,16 @@ class ASGIRouter:
 
         try:
             try:
-                host = next((value for name, value in scope["headers"] if name == b"host"), None)
-                if host is not None and not is_valid_host(host):
-                    raise ClientException("Invalid host header")
+                for name, value in scope["headers"]:
+                    if name == b"host":
+                        if value is not None and not is_valid_host(value):
+                            raise ClientException("Invalid host header")
+                        break
             except KeyError:
                 pass
 
             asgi_app, route_handler, scope["path"], scope["path_params"], path_template, is_asgi_route = (
-                self.handle_routing(path=normalized_path, method=scope.get("method"))
+                self.handle_routing(normalized_path, scope.get("method"))
             )
         except Exception:
             ScopeState.from_scope(scope).exception_handlers = self._app_exception_handlers

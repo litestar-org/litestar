@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from inspect import isawaitable
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Final, cast
 
 from litestar.datastructures import UploadFile
 from litestar.enums import HttpMethod
@@ -30,6 +30,8 @@ __all__ = (
     "normalize_headers",
     "normalize_http_method",
 )
+
+_NON_AWAITABLE_TYPES: Final = frozenset({NoneType, bool, bytes, dict, float, int, list, str, tuple})
 
 
 def create_data_handler(
@@ -64,7 +66,7 @@ def create_data_handler(
         request: Request[Any, Any, Any],
         **kwargs: Any,
     ) -> ASGIApp:
-        if isawaitable(data):
+        if type(data) not in _NON_AWAITABLE_TYPES and isawaitable(data):
             data = await data
 
         response = response_class(

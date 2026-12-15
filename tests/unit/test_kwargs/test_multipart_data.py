@@ -802,3 +802,29 @@ def test_missing_or_empty_boundary_parameter_returns_400() -> None:
 
         response_2 = client.post("/form", content=b"", headers={"Content-Type": "multipart/form-data; boundary="})
         assert response_2.status_code == HTTP_400_BAD_REQUEST
+
+
+@pytest.mark.parametrize("raise_in_handler", [False, True])
+@pytest.mark.parametrize("file_count", [1, 3])
+def test_upload_files_closed_after_response(file_count: int, raise_in_handler: bool) -> None:
+    captured: list[UploadFile] = []
+
+    @post("/")
+    async def handler(request: Request) -> None:
+        form = await request.form()
+        for _, value in form.multi_items():
+            if isinstance(value, UploadFile):
+                assert not value.file.closed
+                captured.append(value)
+        if raise_in_handler:
+            raise ValueError("boom")
+
+    with create_test_client([handler]) as client:
+        files = [("single", ("single.txt", b"single"))] + [
+            ("many", (f"many{i}.txt", b"many")) for i in range(file_count)
+        ]
+        response = client.post("/", files=files, data={"name": "value"})
+        assert response.status_code == (500 if raise_in_handler else HTTP_201_CREATED)
+
+    assert len(captured) == file_count + 1
+    assert all(upload.file.closed for upload in captured)

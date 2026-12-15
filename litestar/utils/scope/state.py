@@ -113,7 +113,10 @@ class ScopeState:
         Returns:
             A `ConnectionState` object.
         """
-        base_scope_state = scope.setdefault("state", {})
+        try:
+            base_scope_state = scope["state"]
+        except KeyError:
+            base_scope_state = scope["state"] = {}
         if (state := base_scope_state.get(CONNECTION_STATE_KEY)) is None:
             state = base_scope_state[CONNECTION_STATE_KEY] = cls()
         return state

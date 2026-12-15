@@ -10,7 +10,7 @@ from msgspec.msgpack import decode as _decode_msgpack_plain
 from litestar._layers.utils import narrow_response_cookies, narrow_response_headers
 from litestar._request_parameters.validation import create_request_param_validaton_fn
 from litestar.connection import Request
-from litestar.datastructures import CacheControlHeader, ETag, FormMultiDict, Header
+from litestar.datastructures import CacheControlHeader, ETag, Header, UploadFile
 from litestar.datastructures.response_header import ResponseHeader
 from litestar.enums import HttpMethod, MediaType
 from litestar.exceptions import (
@@ -82,6 +82,16 @@ if TYPE_CHECKING:
     from litestar.typing import FieldDefinition
 
 __all__ = ("HTTPRouteHandler",)
+
+
+async def _close_form_files(form_data: dict[str, Any]) -> None:
+    for value in form_data.values():
+        if isinstance(value, UploadFile):
+            await value.close()
+        elif isinstance(value, list):
+            for item in value:
+                if isinstance(item, UploadFile):
+                    await item.close()
 
 
 class ResponseHandlerMap(TypedDict):
@@ -690,7 +700,7 @@ class HTTPRouteHandler(BaseRouteHandler):
                 await after_response_handler(connection)
         finally:
             if (form_data := ScopeState.from_scope(connection.scope).form) is not Empty:
-                await FormMultiDict.from_form_data(form_data).close()
+                await _close_form_files(form_data)
 
     async def _call_handler_function(
         self,
