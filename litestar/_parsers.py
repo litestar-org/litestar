@@ -8,8 +8,7 @@ from urllib.parse import unquote
 
 
 def parse_qsl(qs: bytes, separator: str) -> list[tuple[str, str]]:
-    decoded = qs.decode("latin-1")
-    if "%" in decoded or "+" in decoded:
+    if "%" in (decoded := qs.decode("latin-1")) or "+" in decoded:
         return _parse_qsl(decoded, keep_blank_values=True, separator=separator)
     return [(k, v) for k, _, v in (pair.partition("=") for pair in decoded.split(separator) if pair)]
 
