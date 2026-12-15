@@ -13,8 +13,11 @@
 
     Subscripted DTOs are the same DTO when they subscript the same class with the same
     model and the same ``DTOConfig`` object, or none: configs are not compared. When two
-    of them get the same name, those written with a config are named
-    ``<handler>_<Model><RequestBody|ResponseBody>`` instead.
+    DTOs of one module get the same name, the subscripted ones written with a config are
+    named ``<handler>_<Model><RequestBody|ResponseBody>`` instead, and so are two DTO
+    classes with the same name. A ``__schema_name__`` gets the direction suffix when the
+    model has fields that are only read or only written, and two DTOs with the same
+    ``__schema_name__`` raise an ``ImproperlyConfiguredException`` at startup.
 
     Every generated DTO component name changes. Overrides of
     ``create_for_field_definition`` and custom ``backend_cls`` must accept the new

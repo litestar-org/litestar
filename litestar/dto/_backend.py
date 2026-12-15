@@ -66,7 +66,7 @@ class CompositeTypeHandler(Protocol):
 
 
 class TransferModelScope:
-    """The transfer model of one anonymous DTO, the handlers using it, and whether its name includes a handler"""
+    """The transfer model of one DTO, the handlers using it, and whether its name includes a handler"""
 
     __slots__ = ("dto_factory", "is_qualified", "owners", "transfer_model")
 
@@ -91,7 +91,7 @@ class TransferModelRegistry:
         self._anonymous: dict[Any, TransferModelScope] = {}
 
     def get_scope(self, key: Any, dto_factory: type[AbstractDTO], handler_id: str) -> TransferModelScope:
-        """Return the scope of an anonymous DTO, with the handler added to its owners."""
+        """Return the scope of a DTO without a ``__schema_name__``, with the handler added to its owners."""
         scope = self._anonymous.setdefault(key, TransferModelScope(dto_factory))
         if handler_id not in self._handler_names:
             name = handler_id.split("::", maxsplit=1)[0].replace(".<locals>", "")
@@ -100,20 +100,22 @@ class TransferModelRegistry:
         scope.owners.append(self._handler_names[handler_id])
         return scope
 
-    def add_anonymous(self, scope: TransferModelScope, transfer_model_type: type[Struct]) -> None:
-        """Register the name of the transfer model of an anonymous DTO."""
-        name = (transfer_model_type.__module__, transfer_model_type.__schema_name__)  # type: ignore[attr-defined]
-        self._scopes.setdefault(name, []).append(scope)
-        self._qualify_clashing(name)
+    def add_scope(self, scope: TransferModelScope, module: str, names: Set[str]) -> None:
+        """Register the names of the transfer models of a DTO without a ``__schema_name__``."""
+        for name in names:
+            self._scopes.setdefault((module, name), []).append(scope)
+            self._qualify_clashing((module, name))
 
     def _qualify_clashing(self, name: tuple[str, str]) -> None:
-        """Qualify by handler the anonymous DTOs that share a name.
+        """Qualify by handler the DTOs that share a name.
 
-        A subscription without a config keeps the name, unless a DTO class or another subscription without a config
-        has it too. Subscriptions with a config do not keep it.
+        A DTO class or a subscription without a config keeps the name, unless a ``__schema_name__`` or another of
+        them has it too. Subscriptions with a config do not keep it.
         """
         scopes = self._scopes.get(name, ())
-        configured = [scope.dto_factory._subscript_config is not None for scope in scopes]
+        configured = [
+            _is_anonymous(scope.dto_factory) and scope.dto_factory._subscript_config is not None for scope in scopes
+        ]
         is_taken = name in self._models or configured.count(False) > 1
         for scope, is_configured in zip(scopes, configured, strict=True):
             if is_taken or (is_configured and len(scopes) > 1):
@@ -133,7 +135,7 @@ class TransferModelRegistry:
         Raises:
             ImproperlyConfiguredException: If a transfer model of another DTO is registered under one of the names.
         """
-        module, root_name = transfer_model_type.__module__, transfer_model_type.__schema_name__  # type: ignore[attr-defined]
+        module, root_name = transfer_model_type.__module__, _get_schema_name(transfer_model_type)
         if (registered := self._models.get((module, root_name))) is not None and registered[0] == key:
             return registered[2], registered[3]
         for name in sorted({root_name, *names}):
@@ -141,7 +143,8 @@ class TransferModelRegistry:
                 raise ImproperlyConfiguredException(
                     f"DTO transfer model name {name!r} is used for two different transfer models, by "
                     f"'{registered[1].__module__}.{registered[1].__qualname__}' and "
-                    f"'{dto_factory.__module__}.{dto_factory.__qualname__}'. Set '__schema_name__' on one of them."
+                    f"'{dto_factory.__module__}.{dto_factory.__qualname__}'. Set another '__schema_name__' on one "
+                    "of them."
                 )
             self._models[module, name] = (key, dto_factory, field_definitions, transfer_model_type)
             self._qualify_clashing((module, name))
@@ -207,7 +210,7 @@ class DTOBackend:
 
         key = (_dto_identity(dto_factory), model_type, is_data_field)
         self._scope = None
-        if transfer_models is not None and _is_anonymous(dto_factory) and not dto_factory.__schema_name__:
+        if transfer_models is not None and not dto_factory.__schema_name__:
             self._scope = transfer_models.get_scope(key, dto_factory, handler_id)
         self.parsed_field_definitions: tuple[TransferDTOFieldDefinition, ...]
         self.transfer_model_type: type[Struct]
@@ -225,7 +228,8 @@ class DTOBackend:
             )
             if transfer_models is not None and self._scope is not None:
                 self._scope.transfer_model = (self.parsed_field_definitions, self.transfer_model_type)
-                transfer_models.add_anonymous(self._scope, self.transfer_model_type)
+                names = {_get_schema_name(self.transfer_model_type), *self._transfer_model_names}
+                transfer_models.add_scope(self._scope, self.transfer_model_type.__module__, names)
             elif transfer_models is not None:
                 self.parsed_field_definitions, self.transfer_model_type = transfer_models.get_or_add(
                     key=key[:2],
@@ -338,6 +342,8 @@ class DTOBackend:
             from litestar.dto.base_dto import AbstractDTO
 
             subscripted = self.dto_factory.__bases__[0]
+            while _is_anonymous(subscripted):
+                subscripted = subscripted.__bases__[0]
             prefix = "" if AbstractDTO in subscripted.__bases__ else _escape(subscripted.__name__)
             return f"{prefix}{_escape(self.model_type.__name__)}{self._direction_suffix}"
         name = _escape(self.dto_factory.__name__)
@@ -697,6 +703,10 @@ def _dto_identity(dto_factory: type[AbstractDTO]) -> Any:
     if _is_anonymous(dto_factory):
         return dto_factory.__bases__[0], id(dto_factory._subscript_config)
     return dto_factory
+
+
+def _get_schema_name(transfer_model_type: type[Struct]) -> str:
+    return getattr(transfer_model_type, "__schema_name__", transfer_model_type.__name__)
 
 
 def get_transfer_model_name(model: Any) -> tuple[list[str], str]:

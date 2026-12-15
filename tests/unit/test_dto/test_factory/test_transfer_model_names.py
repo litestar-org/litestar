@@ -2,13 +2,16 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Annotated, Any, Generic, Optional, TypeVar
 
+import msgspec
 import pytest
 
 from litestar import Controller, Litestar, get, patch, post, put
 from litestar.dto import DataclassDTO, DTOConfig, DTOData, dto_field
+from litestar.dto._backend import DTOBackend
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.handlers import HTTPRouteHandler
 from litestar.params import JSONBody
+from litestar.types.protocols import DataclassProtocol
 from litestar.typing import FieldDefinition
 
 
@@ -577,7 +580,7 @@ def test_named_subclasses_of_anonymous_dtos_over_one_model_with_different_config
     assert component_names([create, update]) == ["CreateUserRequestBody", "UserRequestBody"]
 
 
-def test_same_named_dtos_in_one_module_fail_at_startup() -> None:
+def test_same_named_dto_classes_in_one_module_are_qualified_by_handler() -> None:
     first, second = make_read_dto(User, "app.dto"), make_read_dto(Address, "app.dto")
 
     @get("/u", return_dto=first)
@@ -588,12 +591,88 @@ def test_same_named_dtos_in_one_module_fail_at_startup() -> None:
     async def get_address() -> Address:
         return Address()
 
-    with pytest.raises(
-        ImproperlyConfiguredException,
-        match=r"'ReadDTOResponseBody'.*'app\.dto\.make_read_dto\.<locals>\.ReadDTO' and "
-        r"'app\.dto\.make_read_dto\.<locals>\.ReadDTO'.*'__schema_name__'",
-    ):
+    expected = ["get_address_ReadDTOResponseBody", "get_user_ReadDTOResponseBody"]
+    assert component_names([get_user]) == ["ReadDTOResponseBody"]
+    assert component_names([get_user, get_address]) == component_names([get_address, get_user]) == expected
+
+
+def test_dto_classes_with_the_same_schema_name_fail_at_startup() -> None:
+    class First(DataclassDTO[User]):
+        __schema_name__ = "Out"
+
+    class Second(DataclassDTO[Address]):
+        __schema_name__ = "Out"
+
+    @get("/u", return_dto=First)
+    async def get_user() -> User:
+        return User()
+
+    @get("/a", return_dto=Second)
+    async def get_address() -> Address:
+        return Address()
+
+    with pytest.raises(ImproperlyConfiguredException, match=r"'Out'.*\.First' and .*\.Second'.*'__schema_name__'"):
         Litestar([get_user, get_address])
+
+
+def test_anonymous_dtos_without_a_config_over_same_named_models_of_one_module_are_qualified() -> None:
+    @dataclass
+    class FirstItem:
+        a: int = 0
+
+    @dataclass
+    class SecondItem:
+        b: int = 0
+
+    FirstItem.__name__ = SecondItem.__name__ = "Item"
+
+    @get("/a", return_dto=DataclassDTO[FirstItem])
+    async def read_a() -> FirstItem:
+        return FirstItem()
+
+    @get("/b", return_dto=DataclassDTO[SecondItem])
+    async def read_b() -> SecondItem:
+        return SecondItem()
+
+    expected = ["read_a_ItemResponseBody", "read_b_ItemResponseBody"]
+    assert component_names([read_a, read_b]) == component_names([read_b, read_a]) == expected
+
+
+def test_subscript_of_an_anonymous_generic_dto_is_named_after_its_model() -> None:
+    write_dto: Any = DataclassDTO.__class_getitem__(Annotated[T, DTOConfig(exclude={"id"})])  # pyright: ignore
+
+    @post("/u", dto=write_dto[User], return_dto=None)
+    async def create(data: JSONBody[User]) -> None:
+        return None
+
+    assert component_names([create]) == ["UserRequestBody"]
+
+
+def test_qualified_component_has_its_name_as_title() -> None:
+    create, update, _ = anonymous_dtos_over_one_model_with_different_configs()
+    schemas = Litestar([create, update]).openapi_schema.components.schemas
+
+    assert {name: schema.title for name, schema in schemas.items()} == {
+        "create_UserRequestBody": "create_UserRequestBody",
+        "update_UserRequestBody": "update_UserRequestBody",
+    }
+
+
+def test_backend_class_creating_its_own_transfer_model() -> None:
+    class Backend(DTOBackend):
+        def create_transfer_model_type(self, model_name: str, field_definitions: Any) -> Any:
+            return msgspec.defstruct("Custom", [("id", int)])
+
+    class CustomDTO(DataclassDTO[User]):
+        @classmethod
+        def create_for_field_definition(cls, *args: Any, **kwargs: Any) -> Any:
+            return super().create_for_field_definition(*args, **{**kwargs, "backend_cls": Backend})
+
+    @get("/u", return_dto=CustomDTO)
+    async def get_user() -> User:
+        return User()
+
+    assert component_names([get_user]) == ["Custom"]
 
 
 def test_backend_without_application_has_the_same_names_and_no_sharing() -> None:
@@ -652,7 +731,7 @@ def test_field_paths_get_distinct_names() -> None:
     }
 
 
-T = TypeVar("T")
+T = TypeVar("T", bound=DataclassProtocol)
 
 
 @dataclass

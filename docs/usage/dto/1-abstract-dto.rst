@@ -432,7 +432,7 @@ not compared: two equal ``DTOConfig(...)`` written in two places give two schema
 
 
    @post("/users", dto=DataclassDTO[Annotated[User, DTOConfig(exclude={"id"})]], return_dto=None)
-   async def create_user(data: JSONBody[User]) -> User: ...
+   async def create_user(data: JSONBody[DTOData[User]]) -> User: ...
 
 
    @patch("/users/{user_id:int}", dto=DataclassDTO[Annotated[User, DTOConfig(partial=True)]], return_dto=None)
@@ -440,8 +440,13 @@ not compared: two equal ``DTOConfig(...)`` written in two places give two schema
 
 Both DTOs would be named ``UserRequestBody``, so each is named after its handler instead:
 ``create_user_UserRequestBody`` and ``update_user_UserRequestBody``. With ``create_user`` alone the schema is named
-``UserRequestBody``, and adding ``update_user`` renames it. A ``DataclassDTO[User]`` without a config keeps its name.
+``UserRequestBody``, and adding ``update_user`` renames it, even if ``update_user`` is excluded from the schema. A
+``DataclassDTO[User]`` without a config keeps its name.
 
 Adding handlers can change these names again: handlers with the same name add their module or controller, and a DTO
-used by several handlers takes the first of them by module and name. Declare DTO classes or set ``__schema_name__``
-when schema names must stay fixed, for example for generated clients.
+used by several handlers takes the first of them by module and name.
+
+When schema names must stay fixed, for example for generated clients, declare DTO classes with distinct names, or set
+``__schema_name__``. Two DTO classes with the same name are told apart by their module, or by their handler when they
+are in the same module. A ``__schema_name__`` is used as it is, with ``RequestBody`` or ``ResponseBody`` appended when
+the model has fields that are only read or only written.
