@@ -341,6 +341,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l2"><a class="reference internal" href="../../reference/router.html">router</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../reference/routes.html">routes</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../../reference/security/index.html">security</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/security/guards.html">guards</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/security/jwt.html">jwt</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/security/session_auth.html">session_auth</a></li>
 </ul>
@@ -446,8 +447,10 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
-<li><a class="reference internal" href="#guard-scopes">Guard scopes</a></li>
-<li><a class="reference internal" href="#the-route-handler-opt-key">The route handler &#8220;opt&#8221; key</a></li>
+<li><a class="reference internal" href="#request-parameters">Request parameters</a></li>
+<li><a class="reference internal" href="#dependency-injection">Dependency injection</a></li>
+<li><a class="reference internal" href="#basic-example">Basic example</a></li>
+<li><a class="reference internal" href="#simple-guards">Simple guards</a></li>
 </ul>
 </div><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/litestar-org/litestar"
   data-type="github" data-user="litestar-org" data-repo="litestar">
@@ -546,108 +549,130 @@ data-aria-dark="Switch to auto color mode">
 </div><article class="yue" role="main">
           <section id="guards">
 <h1>Guards<a class="headerlink" href="#guards" title="Link to this heading">¶</a></h1>
-<p>Guards are <a class="reference external" href="https://docs.python.org/3/glossary.html#term-callable" title="(in Python v3.15)"><span class="xref std std-term">callables</span></a> that receive two arguments - <code class="docutils literal notranslate"><span class="pre">connection</span></code>, which is the <a class="reference internal" href="../../reference/connection.html#litestar.connection.Request" title="litestar.connection.Request"><code class="xref py py-class docutils literal notranslate"><span class="pre">Request</span></code></a> or <a class="reference internal" href="../../reference/connection.html#litestar.connection.WebSocket" title="litestar.connection.WebSocket"><code class="xref py py-class docutils literal notranslate"><span class="pre">WebSocket</span></code></a> instance (both sub-classes of <a class="reference internal" href="../../reference/connection.html#litestar.connection.ASGIConnection" title="litestar.connection.ASGIConnection"><code class="xref py py-class docutils literal notranslate"><span class="pre">ASGIConnection</span></code></a>), and <code class="docutils literal notranslate"><span class="pre">route_handler</span></code>, which is a copy of the
-<a class="reference internal" href="../../reference/handlers.html#litestar.handlers.BaseRouteHandler" title="litestar.handlers.BaseRouteHandler"><code class="xref py py-class docutils literal notranslate"><span class="pre">BaseRouteHandler</span></code></a>. Their role is to <em>authorize</em> the request by verifying that
-the connection is allowed to reach the endpoint handler in question. If verification fails, the guard should raise an
-<a class="reference internal" href="../../reference/exceptions.html#litestar.exceptions.HTTPException" title="litestar.exceptions.HTTPException"><code class="xref py py-exc docutils literal notranslate"><span class="pre">HTTPException</span></code></a>, usually a <a class="reference internal" href="../../reference/exceptions.html#litestar.exceptions.PermissionDeniedException" title="litestar.exceptions.PermissionDeniedException"><code class="xref py py-class docutils literal notranslate"><span class="pre">PermissionDeniedException</span></code></a> with a
-<code class="docutils literal notranslate"><span class="pre">status_code</span></code> of <code class="docutils literal notranslate"><span class="pre">403</span></code>.</p>
-<p>To illustrate this we will implement a rudimentary role based authorization system in our Litestar app. As we have done
-for <code class="docutils literal notranslate"><span class="pre">authentication</span></code>, we will assume that we added some sort of persistence layer without actually specifying it in
-the example.</p>
-<p>We begin by creating an <a class="reference external" href="https://docs.python.org/3/library/enum.html#enum.Enum" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Enum</span></code></a> with two roles - <code class="docutils literal notranslate"><span class="pre">consumer</span></code> and <code class="docutils literal notranslate"><span class="pre">admin</span></code>:</p>
+<p>Guards are a part of Litestar’s security primitives, and are functions that are always
+executed before a request is processed. As part of Litestar’s layered architecture, they
+can be declared on any component.</p>
+<p>Guards do not have a return value, but signal failure by raising an
+<a class="reference internal" href="../../reference/exceptions.html#litestar.exceptions.HTTPException" title="litestar.exceptions.HTTPException"><code class="xref py py-exc docutils literal notranslate"><span class="pre">HTTPException</span></code></a>.</p>
+<p>There are two flavours of guards:</p>
+<ol class="arabic simple">
+<li><p>Composable guards, created using the <a class="reference internal" href="../../reference/security/index.html#litestar.security.guard" title="litestar.security.guard"><code class="xref py py-func docutils literal notranslate"><span class="pre">guard()</span></code></a> decorator</p></li>
+<li><p>Simple guards: Callables with the signature <code class="docutils literal notranslate"><span class="pre">[ASGIConnection,</span> <span class="pre">BaseRouteHandler]</span></code></p></li>
+</ol>
+<p>The main difference between the two is that composable guards can take part in
+dependency injection, as well as contribute parameters to the OpenAPI schema.</p>
+<div class="admonition important">
+<p class="admonition-title">Important</p>
+<p>Guards are cumulative, and will always run. Unlike other parameters, guards defined
+on multiple layers cannot override one another, and a guard declared multiple times
+will also run multiple times.</p>
+</div>
+<section id="request-parameters">
+<h2>Request parameters<a class="headerlink" href="#request-parameters" title="Link to this heading">¶</a></h2>
+<p>Composable guards can declare request parameters in the same way handlers or dependency
+providers do. They may not however declare a request body, and reading the request’s
+body through e.g. <a class="reference internal" href="../../reference/connection.html#litestar.connection.Request.body" title="litestar.connection.Request.body"><code class="xref py py-meth docutils literal notranslate"><span class="pre">body()</span></code></a> is discouraged.</p>
+<p>Request parameters on guards are validated in isolation, and behave differently on a
+validation failure. If a parameter fails validation, a <code class="docutils literal notranslate"><span class="pre">401</span></code> response will be sent
+instead of a <code class="docutils literal notranslate"><span class="pre">400</span></code>, and that response will not include any validation error details,
+as to not disclose information to unauthenticated users.</p>
+</section>
+<section id="dependency-injection">
+<h2>Dependency injection<a class="headerlink" href="#dependency-injection" title="Link to this heading">¶</a></h2>
+<p>Composable guards can take part in dependency injection, in the same way handlers do.
+Their dependencies will run in the same <code class="docutils literal notranslate"><span class="pre">handler</span></code> context as the handler’s, so
+dependencies resolved in a guard will be re-used for dependencies resolved in the
+handler.</p>
+</section>
+<section id="basic-example">
+<h2>Basic example<a class="headerlink" href="#basic-example" title="Link to this heading">¶</a></h2>
 <div class="literal-block-wrapper docutils container" id="id1">
-<div class="code-block-caption"><span class="caption-text">Defining the enum <code class="docutils literal notranslate"><span class="pre">UserRole</span></code></span><a class="headerlink" href="#id1" title="Link to this code">¶</a></div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">class</span><span class="w"> </span><span class="nc">UserRole</span><span class="p">(</span><span class="n">StrEnum</span><span class="p">):</span>
-</span><span data-line="2">    <span class="n">CONSUMER</span> <span class="o">=</span> <span class="s2">&quot;consumer&quot;</span>
-</span><span data-line="3">    <span class="n">ADMIN</span> <span class="o">=</span> <span class="s2">&quot;admin&quot;</span>
-</span></pre></div>
-</div>
-</div>
-<p>Our <code class="docutils literal notranslate"><span class="pre">User</span></code> model will now look like this:</p>
-<div class="literal-block-wrapper docutils container" id="id2">
-<div class="code-block-caption"><span class="caption-text">User model for role based authorization</span><a class="headerlink" href="#id2" title="Link to this code">¶</a></div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">class</span><span class="w"> </span><span class="nc">User</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
-</span><span data-line="2">    <span class="nb">id</span><span class="p">:</span> <span class="n">UUID4</span>
-</span><span data-line="3">    <span class="n">role</span><span class="p">:</span> <span class="n">UserRole</span>
-</span><span data-line="4">
-</span><span data-line="5">    <span class="nd">@property</span>
-</span><span data-line="6">    <span class="k">def</span><span class="w"> </span><span class="nf">is_admin</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="7"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Determines whether the user is an admin user&quot;&quot;&quot;</span>
-</span><span data-line="8">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">role</span> <span class="o">==</span> <span class="n">UserRole</span><span class="o">.</span><span class="n">ADMIN</span>
-</span></pre></div>
-</div>
-</div>
-<p>Given that the <code class="docutils literal notranslate"><span class="pre">User</span></code> model has a <code class="docutils literal notranslate"><span class="pre">role</span></code> property we can use it to authorize a request.
-Let us create a guard that only allows admin users to access certain route handlers and then add it to a route
-handler function:</p>
-<div class="literal-block-wrapper docutils container" id="id3">
-<div class="code-block-caption"><span class="caption-text">Defining the guard <code class="docutils literal notranslate"><span class="pre">admin_user_guard</span></code> used to authorize certain route handlers</span><a class="headerlink" href="#id3" title="Link to this code">¶</a></div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">def</span><span class="w"> </span><span class="nf">admin_user_guard</span><span class="p">(</span><span class="n">connection</span><span class="p">:</span> <span class="n">ASGIConnection</span><span class="p">,</span> <span class="n">_</span><span class="p">:</span> <span class="n">BaseRouteHandler</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="2">    <span class="k">if</span> <span class="ow">not</span> <span class="n">connection</span><span class="o">.</span><span class="n">user</span><span class="o">.</span><span class="n">is_admin</span><span class="p">:</span>
-</span><span data-line="3">        <span class="k">raise</span> <span class="n">PermissionDeniedException</span><span class="p">()</span>
-</span><span data-line="4"><span class="nd">@post</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="s2">&quot;/user&quot;</span><span class="p">,</span> <span class="n">guards</span><span class="o">=</span><span class="p">[</span><span class="n">admin_user_guard</span><span class="p">],</span> <span class="n">sync_to_thread</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-</span><span data-line="5"><span class="k">def</span><span class="w"> </span><span class="nf">create_user</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">JSONBody</span><span class="p">[</span><span class="n">User</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">User</span><span class="p">:</span>
-</span></pre></div>
-</div>
-</div>
-<p>Here, the <code class="docutils literal notranslate"><span class="pre">admin_user_guard</span></code> guard checks if the user is an admin.</p>
-<p>The connection has a <cite>user</cite> object attached to it thanks to the JWT middleware, see <a class="reference internal" href="jwt.html"><span class="doc">authentication</span></a>
-and in particular the <a class="reference internal" href="../../reference/security/jwt.html#litestar.security.jwt.JWTAuth.retrieve_user_handler" title="litestar.security.jwt.JWTAuth.retrieve_user_handler"><code class="xref py py-meth docutils literal notranslate"><span class="pre">JWTAuth.retrieve_user_handler()</span></code></a> method.</p>
-<p>Thus, only an admin user would be able to send a post request to the <code class="docutils literal notranslate"><span class="pre">create_user</span></code> handler.</p>
-<section id="guard-scopes">
-<h2>Guard scopes<a class="headerlink" href="#guard-scopes" title="Link to this heading">¶</a></h2>
-<p>Guards are part of Litestar’s <a class="reference internal" href="../applications.html#layered-architecture"><span class="std std-ref">layered architecture</span></a> and can be declared
-on all layers of the app - the Litestar instance, routers, controllers, and individual route handlers:</p>
-<div class="literal-block-wrapper docutils container" id="id4">
-<div class="code-block-caption"><span class="caption-text">Declaring guards on different layers of the app</span><a class="headerlink" href="#id4" title="Link to this code">¶</a></div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">def</span><span class="w"> </span><span class="nf">my_guard</span><span class="p">(</span><span class="n">connection</span><span class="p">:</span> <span class="n">ASGIConnection</span><span class="p">,</span> <span class="n">handler</span><span class="p">:</span> <span class="n">BaseRouteHandler</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
-</span><span data-line="2">
+<div class="code-block-caption"><span class="caption-text">A guard and a route handler taking the same dependency</span><a class="headerlink" href="#id1" title="Link to this code">¶</a></div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
+</span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Annotated</span>
 </span><span data-line="3">
-</span><span data-line="4"><span class="c1"># controller</span>
-</span><span data-line="5"><span class="k">class</span><span class="w"> </span><span class="nc">UserController</span><span class="p">(</span><span class="n">Controller</span><span class="p">):</span>
-</span><span data-line="6">    <span class="n">path</span> <span class="o">=</span> <span class="s2">&quot;/user&quot;</span>
-</span><span data-line="7">    <span class="n">guards</span> <span class="o">=</span> <span class="p">[</span><span class="n">my_guard</span><span class="p">]</span>
-</span><span data-line="8">
+</span><span data-line="4"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span><span class="p">,</span> <span class="n">get</span>
+</span><span data-line="5"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.di</span><span class="w"> </span><span class="kn">import</span> <span class="n">TypeDependency</span>
+</span><span data-line="6"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">NotAuthorizedException</span><span class="p">,</span> <span class="n">PermissionDeniedException</span>
+</span><span data-line="7"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.params</span><span class="w"> </span><span class="kn">import</span> <span class="n">HeaderParameter</span>
+</span><span data-line="8"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.security.guards</span><span class="w"> </span><span class="kn">import</span> <span class="n">guard</span>
 </span><span data-line="9">
-</span><span data-line="10"><span class="c1"># router</span>
-</span><span data-line="11"><span class="n">admin_router</span> <span class="o">=</span> <span class="n">Router</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="s2">&quot;admin&quot;</span><span class="p">,</span> <span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="n">UserController</span><span class="p">],</span> <span class="n">guards</span><span class="o">=</span><span class="p">[</span><span class="n">my_guard</span><span class="p">])</span>
-</span><span data-line="12">
-</span><span data-line="13"><span class="c1"># app</span>
+</span><span data-line="10">
+</span><span data-line="11"><span class="nd">@dataclasses</span><span class="o">.</span><span class="n">dataclass</span>
+</span><span data-line="12"><span class="k">class</span><span class="w"> </span><span class="nc">User</span><span class="p">:</span>
+</span><span data-line="13">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="14">    <span class="n">is_admin</span><span class="p">:</span> <span class="nb">bool</span>
+</span><span data-line="15">
+</span><span data-line="16">
+</span><span data-line="17"><span class="k">class</span><span class="w"> </span><span class="nc">UserRepository</span><span class="p">:</span>
+</span><span data-line="18">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="19">        <span class="bp">self</span><span class="o">.</span><span class="n">_users</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="20">            <span class="s2">&quot;alice-token&quot;</span><span class="p">:</span> <span class="n">User</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;alice&quot;</span><span class="p">,</span> <span class="n">is_admin</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+</span><span data-line="21">            <span class="s2">&quot;bob-token&quot;</span><span class="p">:</span> <span class="n">User</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;bob&quot;</span><span class="p">,</span> <span class="n">is_admin</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
+</span><span data-line="22">        <span class="p">}</span>
+</span><span data-line="23">
+</span><span data-line="24">    <span class="k">def</span><span class="w"> </span><span class="nf">get_by_token</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">token</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">User</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="25">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_users</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
+</span><span data-line="26">
+</span><span data-line="27">    <span class="k">def</span><span class="w"> </span><span class="nf">list_names</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="28">        <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">user</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">user</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_users</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+</span><span data-line="29">
+</span><span data-line="30">
+</span><span data-line="31"><span class="nd">@guard</span><span class="p">()</span>
+</span><span data-line="32"><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">admin_guard</span><span class="p">(</span>
+</span><span data-line="33">    <span class="n">token</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">HeaderParameter</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">&quot;X-API-Token&quot;</span><span class="p">)],</span>
+</span><span data-line="34">    <span class="n">users</span><span class="p">:</span> <span class="n">TypeDependency</span><span class="p">[</span><span class="n">UserRepository</span><span class="p">],</span>
+</span><span data-line="35"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="36">    <span class="n">user</span> <span class="o">=</span> <span class="n">users</span><span class="o">.</span><span class="n">get_by_token</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
+</span><span data-line="37">    <span class="k">if</span> <span class="n">user</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="38">        <span class="k">raise</span> <span class="n">NotAuthorizedException</span><span class="p">()</span>
+</span><span data-line="39">    <span class="k">if</span> <span class="ow">not</span> <span class="n">user</span><span class="o">.</span><span class="n">is_admin</span><span class="p">:</span>
+</span><span data-line="40">        <span class="k">raise</span> <span class="n">PermissionDeniedException</span><span class="p">()</span>
+</span><span data-line="41">
+</span><span data-line="42">
+</span><span data-line="43"><span class="nd">@get</span><span class="p">(</span><span class="s2">&quot;/users&quot;</span><span class="p">,</span> <span class="n">guards</span><span class="o">=</span><span class="p">[</span><span class="n">admin_guard</span><span class="p">])</span>
+</span><span data-line="44"><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">list_users</span><span class="p">(</span><span class="n">users</span><span class="p">:</span> <span class="n">TypeDependency</span><span class="p">[</span><span class="n">UserRepository</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="45">    <span class="k">return</span> <span class="n">users</span><span class="o">.</span><span class="n">list_names</span><span class="p">()</span>
+</span><span data-line="46">
+</span><span data-line="47">
+</span><span data-line="48"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">([</span><span class="n">list_users</span><span class="p">],</span> <span class="n">dependencies</span><span class="o">=</span><span class="p">{</span><span class="n">UserRepository</span><span class="p">:</span> <span class="n">UserRepository</span><span class="p">})</span>
 </span></pre></div>
 </div>
-</div>
-<p>The placement of guards within the Litestar application depends on the scope and level of access control needed:</p>
-<ul class="simple">
-<li><p>Should restrictions apply to individual route handlers?</p></li>
-<li><p>Is the access control intended for all actions within a controller?</p></li>
-<li><p>Are you aiming to secure all routes managed by a specific router?</p></li>
-<li><p>Or do you need to enforce access control across the entire application?</p></li>
-</ul>
-<p>As you can see in the above examples - <code class="docutils literal notranslate"><span class="pre">guards</span></code> is a <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>. This means you can add <strong>multiple</strong> guards at
-every layer. Unlike <a class="reference internal" href="../dependency-injection.html"><span class="doc">dependencies</span></a> , guards do not override each other but are
-rather <em>cumulative</em>. This means that you can define guards on different layers of your app, and they will combine.</p>
-<div class="admonition caution">
-<p class="admonition-title">Caution</p>
-<p>If guards are placed at the controller or the app level, they <strong>will</strong> be executed on all <code class="docutils literal notranslate"><span class="pre">OPTIONS</span></code> requests as well.
-For more details, including a workaround, refer <a class="reference external" href="https://github.com/litestar-org/litestar/issues/2314">https://github.com/litestar-org/litestar/issues/2314</a>.</p>
 </div>
 </section>
-<section id="the-route-handler-opt-key">
-<h2>The route handler “opt” key<a class="headerlink" href="#the-route-handler-opt-key" title="Link to this heading">¶</a></h2>
-<p>Occasionally there might be a need to set some values on the route handler itself - these can be permissions, or some
-other flag. This can be achieved with <a class="reference internal" href="../routing/handlers.html#handler-opts"><span class="std std-ref">the opts kwarg</span></a> of route handler</p>
-<p>To illustrate this let us say we want to have an endpoint that is guarded by a “secret” token, to which end we create
-the following guard:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">def</span><span class="w"> </span><span class="nf">secret_token_guard</span><span class="p">(</span><span class="n">connection</span><span class="p">:</span> <span class="n">ASGIConnection</span><span class="p">,</span> <span class="n">route_handler</span><span class="p">:</span> <span class="n">BaseRouteHandler</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="2">    <span class="k">if</span> <span class="p">(</span>
-</span><span data-line="3">        <span class="n">route_handler</span><span class="o">.</span><span class="n">opt</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;secret&quot;</span><span class="p">)</span>
-</span><span data-line="4">        <span class="ow">and</span> <span class="ow">not</span> <span class="n">connection</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;Secret-Header&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="n">route_handler</span><span class="o">.</span><span class="n">opt</span><span class="p">[</span><span class="s2">&quot;secret&quot;</span><span class="p">]</span>
-</span><span data-line="5">    <span class="p">):</span>
-</span><span data-line="6">        <span class="k">raise</span> <span class="n">PermissionDeniedException</span><span class="p">()</span>
-</span><span data-line="7">
-</span><span data-line="8">
-</span><span data-line="9"><span class="nd">@get</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="s2">&quot;/secret&quot;</span><span class="p">,</span> <span class="n">guards</span><span class="o">=</span><span class="p">[</span><span class="n">secret_token_guard</span><span class="p">],</span> <span class="n">opt</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;secret&quot;</span><span class="p">:</span> <span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;SECRET&quot;</span><span class="p">)})</span>
+<section id="simple-guards">
+<h2>Simple guards<a class="headerlink" href="#simple-guards" title="Link to this heading">¶</a></h2>
+<p>A simple guard is called with the connection and the route handler. They cannot take
+part in dependency injection, request parameter validation, or OpenAPI schema
+generation:</p>
+<div class="literal-block-wrapper docutils container" id="id2">
+<div class="code-block-caption"><span class="caption-text">A guard reading an option of its route handler</span><a class="headerlink" href="#id2" title="Link to this code">¶</a></div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span><span class="p">,</span> <span class="n">get</span>
+</span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.connection</span><span class="w"> </span><span class="kn">import</span> <span class="n">ASGIConnection</span>
+</span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">NotAuthorizedException</span>
+</span><span data-line="4"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.handlers</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseRouteHandler</span>
+</span><span data-line="5">
+</span><span data-line="6">
+</span><span data-line="7"><span class="k">def</span><span class="w"> </span><span class="nf">secret_token_guard</span><span class="p">(</span>
+</span><span data-line="8">    <span class="n">connection</span><span class="p">:</span> <span class="n">ASGIConnection</span><span class="p">,</span>
+</span><span data-line="9">    <span class="n">route_handler</span><span class="p">:</span> <span class="n">BaseRouteHandler</span><span class="p">,</span>
+</span><span data-line="10"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="11">    <span class="k">if</span> <span class="n">connection</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;Secret-Header&quot;</span><span class="p">)</span> <span class="o">!=</span> <span class="n">route_handler</span><span class="o">.</span><span class="n">opt</span><span class="p">[</span><span class="s2">&quot;secret&quot;</span><span class="p">]:</span>
+</span><span data-line="12">        <span class="k">raise</span> <span class="n">NotAuthorizedException</span><span class="p">()</span>
+</span><span data-line="13">
+</span><span data-line="14">
+</span><span data-line="15"><span class="nd">@get</span><span class="p">(</span>
+</span><span data-line="16">    <span class="s2">&quot;/secret&quot;</span><span class="p">,</span>
+</span><span data-line="17">    <span class="n">guards</span><span class="o">=</span><span class="p">[</span><span class="n">secret_token_guard</span><span class="p">],</span>
+</span><span data-line="18">    <span class="n">opt</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;secret&quot;</span><span class="p">:</span> <span class="s2">&quot;super-secret&quot;</span><span class="p">},</span>
+</span><span data-line="19"><span class="p">)</span>
+</span><span data-line="20"><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">secret_endpoint</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="21">    <span class="k">return</span> <span class="s2">&quot;secret&quot;</span>
+</span><span data-line="22">
+</span><span data-line="23">
+</span><span data-line="24"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">([</span><span class="n">secret_endpoint</span><span class="p">])</span>
 </span></pre></div>
+</div>
 </div>
 </section>
 </section>
