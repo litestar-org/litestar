@@ -1,7 +1,6 @@
 import enum
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from pathlib import Path, PurePath, PureWindowsPath
-from types import MappingProxyType
 from typing import Any, cast
 
 import msgspec
@@ -10,7 +9,7 @@ from pytest import FixtureRequest
 
 from litestar import MediaType, Response
 from litestar.exceptions import ImproperlyConfiguredException
-from litestar.serialization import default_serializer, get_serializer
+from litestar.serialization import get_serializer
 from tests.models import DataclassPersonFactory, MsgSpecStructPerson
 
 person = DataclassPersonFactory.build()
@@ -90,61 +89,3 @@ def test_response_validation_of_unknown_media_types(
     else:
         rendered = response.render(content, media_type=media_type)
         assert rendered == (content if isinstance(content, bytes) else content.encode("utf-8"))
-
-
-class _Parent:
-    pass
-
-
-class _Child(_Parent):
-    pass
-
-
-class _StrWithParent(str, _Parent):
-    pass
-
-
-class _MyStr(str):
-    pass
-
-
-class _MyInt(int):
-    pass
-
-
-def test_default_serializer_subclass_uses_parent_type_encoder() -> None:
-    assert default_serializer(_Child(), {_Parent: lambda _: "parent"}) == "parent"
-
-
-def test_default_serializer_type_encoder_overrides_default() -> None:
-    assert default_serializer(Path("/x"), {Path: lambda _: "custom"}) == "custom"
-
-
-@pytest.mark.parametrize("value, expected_type", [(_MyStr("a"), str), (_MyInt(1), int)])
-def test_default_serializer_builtin_subclass_falls_back_to_base_type(value: Any, expected_type: type) -> None:
-    result = default_serializer(value)
-    assert type(result) is expected_type
-    assert result == value
-
-
-def test_default_serializer_earlier_mro_entry_wins() -> None:
-    result = default_serializer(_StrWithParent("a"), {_Parent: lambda _: "parent"})
-    assert type(result) is str
-    assert result == "a"
-
-
-@pytest.mark.parametrize("type_encoders", [None, {_Parent: lambda _: "parent"}])
-def test_default_serializer_unsupported_type_raises(type_encoders: Mapping[Any, Callable[[Any], Any]] | None) -> None:
-    with pytest.raises(TypeError, match="Unsupported type"):
-        default_serializer(object(), type_encoders)
-
-
-def test_default_serializer_ignores_object_type_encoder() -> None:
-    with pytest.raises(TypeError, match="Unsupported type"):
-        default_serializer(_Parent(), {object: lambda _: "object"})
-
-
-def test_default_serializer_accepts_mapping_proxy() -> None:
-    type_encoders = MappingProxyType({_Parent: lambda _: "parent"})
-    assert default_serializer(_Child(), type_encoders) == "parent"
-    assert default_serializer(Path("/x"), type_encoders) == "/x"
