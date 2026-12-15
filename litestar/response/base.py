@@ -105,13 +105,12 @@ class ASGIResponse:
                 )
             body = b""
         else:
-            names = {name for name, _ in self.headers.headers}
-            content_type = f"{media_type}; charset={encoding}" if media_type.startswith("text/") else media_type
-            if b"content-type" not in names:
-                self.headers.add("content-type", content_type)
-
-            if self._should_set_content_length and b"content-length" not in names:
-                self.headers.add("content-length", str(content_length))
+            defaults = {
+                "content-type": f"{media_type}; charset={encoding}" if media_type.startswith("text/") else media_type
+            }
+            if self._should_set_content_length:
+                defaults["content-length"] = str(content_length)
+            self.headers.setdefaults(defaults)
 
         self.background = background
         self.body = body
