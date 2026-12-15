@@ -1,0 +1,4 @@
+.. change:: Faster ``Set-Cookie`` header encoding
+    :type: misc
+
+    Build the header of plain ``Cookie`` instances without ``dataclasses.asdict``.
