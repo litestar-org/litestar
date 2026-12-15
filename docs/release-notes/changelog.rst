@@ -586,6 +586,21 @@
         parameters; when a limit is exceeded, the oldest values are deleted. No limit is
         applied by default.
 
+    .. change:: Static files: Reject paths containing ``.`` or ``..`` segments by default
+        :type: feature
+        :breaking:
+        :pr: 5279
+
+        The handlers created by
+        :func:`~litestar.static_files.create_static_files_router` now respond with
+        ``404 - Not Found`` to requests whose path contains a ``.`` or ``..`` segment.
+        Such paths were previously passed on to the file system, so a request for
+        ``/static/public/../private.txt`` was served ``private.txt``. Pass
+        ``allow_dot_segments=True`` to restore the previous behaviour.
+
+        .. seealso::
+            :ref:`usage/static-files:Handling dot segments`
+
     .. change:: DTO: Store DTO backends on the route handler
         :type: misc
         :breaking:
