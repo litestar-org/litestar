@@ -196,8 +196,10 @@
         silently replaced the response generated for that status code. Use an integer
         for a single status code.
 
-        The ``responses`` parameter and attribute are now typed as a read-only mapping
-        that only guarantees iteration and ``items()``.
+        The ``responses`` parameter is now typed as a read-only mapping without lookup
+        by key, so that a mapping with only integer keys is still accepted. String keys
+        are typed as :data:`~litestar.openapi.ResponseStatusCodeRange`. The ``responses``
+        attribute of a route handler is now a ``dict`` copy of that mapping.
 
     .. change:: Show option names in full in the CLI ``--help`` output
         :type: bugfix

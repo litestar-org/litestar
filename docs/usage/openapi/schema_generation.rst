@@ -127,7 +127,8 @@ Besides integer status codes, the keys of ``responses`` can be the status code r
 ``"4XX"`` and ``"5XX"``, or ``"default"`` for all status codes that are not declared otherwise. The ranges are spelled
 with an uppercase ``X``, as the OpenAPI specification requires. Any other string key, including a numeric string such
 as ``"404"``, raises an :exc:`~litestar.exceptions.ImproperlyConfiguredException`; use an integer for a single status
-code.
+code. These keys are typed as :data:`~litestar.openapi.ResponseStatusCodeRange`, which can be used to annotate a mapping
+that is defined outside of the handler.
 
 .. code-block:: python
 

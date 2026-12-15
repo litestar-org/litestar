@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from http import HTTPStatus
@@ -28,7 +29,7 @@ from litestar.exceptions import (
 )
 from litestar.handlers import HTTPRouteHandler
 from litestar.openapi.config import OpenAPIConfig
-from litestar.openapi.datastructures import ResponseSpec
+from litestar.openapi.datastructures import ResponseSpec, ResponseStatusCodeRange
 from litestar.openapi.spec import Example, OpenAPIHeader, OpenAPIMediaType, OpenAPIResponse, Reference, Schema
 from litestar.openapi.spec.enums import OpenAPIType
 from litestar.params import JSONBody
@@ -456,7 +457,7 @@ def test_additional_responses_status_code_ranges() -> None:
     class Error:
         message: str
 
-    additional_responses: dict[int | str, ResponseSpec] = {
+    additional_responses: dict[int | ResponseStatusCodeRange, ResponseSpec] = {
         404: ResponseSpec(data_container=Error, description="Not found"),
         "4XX": ResponseSpec(data_container=Error, description="Client error"),
         "5XX": ResponseSpec(data_container=Error, description="Server error"),
@@ -478,7 +479,7 @@ def test_additional_responses_status_code_ranges() -> None:
 
 
 @pytest.mark.parametrize("key", ["1XX", "2XX", "3XX", "4XX", "5XX", "default"])
-def test_additional_responses_accepts_status_code_range(key: str) -> None:
+def test_additional_responses_accepts_status_code_range(key: ResponseStatusCodeRange) -> None:
     @get("/", responses={key: ResponseSpec(data_container=None)})
     def handler() -> None:
         return None
@@ -487,8 +488,8 @@ def test_additional_responses_accepts_status_code_range(key: str) -> None:
 
 
 @pytest.mark.parametrize("key", ["banana", "200", "404", "4xx", "6XX", "0XX", "4X", "Default", ""])
-def test_additional_responses_rejects_invalid_string_key(key: str) -> None:
-    with pytest.raises(ImproperlyConfiguredException, match="Invalid key"):
+def test_additional_responses_rejects_invalid_string_key(key: Any) -> None:
+    with pytest.raises(ImproperlyConfiguredException, match=re.escape(f"Invalid key {key!r}")):
 
         @get("/", responses={key: ResponseSpec(data_container=None)})
         def handler() -> None:
@@ -659,7 +660,7 @@ def test_file_response_media_type(content_media_type: Any, expected: Any, create
 
 
 def test_handler_responses_are_copied() -> None:
-    responses: dict[int | str, ResponseSpec] = {404: ResponseSpec(None)}
+    responses: dict[int | ResponseStatusCodeRange, ResponseSpec] = {404: ResponseSpec(None)}
 
     @get("/", responses=responses)
     def handler() -> None:
@@ -668,3 +669,13 @@ def test_handler_responses_are_copied() -> None:
     responses["5XX"] = ResponseSpec(None)
 
     assert handler.responses == {404: ResponseSpec(None)}
+
+
+def test_handler_responses_accepts_mapping_with_integer_keys_only() -> None:
+    responses: dict[int, ResponseSpec] = {404: ResponseSpec(None)}
+
+    @get("/", responses=responses)
+    def handler() -> None:
+        return None
+
+    assert handler.responses == responses

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Collection, ItemsView, Iterable, Iterator
+from collections.abc import Collection, ItemsView, Iterable, Iterator, KeysView, ValuesView
 from typing import Any, ClassVar, Protocol, TypeVar, runtime_checkable
 
 __all__ = (
@@ -125,5 +125,11 @@ class KeyCovariantMapping(Protocol[K_co, V_co]):
     def __len__(self) -> int: ...
 
     def __iter__(self) -> Iterator[K_co]: ...
+
+    def __contains__(self, key: object, /) -> bool: ...
+
+    def keys(self) -> KeysView[K_co]: ...
+
+    def values(self) -> ValuesView[V_co]: ...
 
     def items(self) -> ItemsView[K_co, V_co]: ...

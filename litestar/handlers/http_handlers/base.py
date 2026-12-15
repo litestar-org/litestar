@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from enum import Enum
-from typing import TYPE_CHECKING, AnyStr, TypedDict, cast
+from typing import TYPE_CHECKING, AnyStr, TypedDict, cast, get_args
 
 from msgspec.msgpack import decode as _decode_msgpack_plain
 
@@ -26,6 +26,7 @@ from litestar.handlers.http_handlers._utils import (
     is_empty_response_annotation,
     normalize_http_method,
 )
+from litestar.openapi.datastructures import ResponseStatusCodeRange
 from litestar.openapi.spec import Operation
 from litestar.response import File, Response
 from litestar.response.file import ASGIFileResponse
@@ -84,7 +85,7 @@ if TYPE_CHECKING:
 
 __all__ = ("HTTPRouteHandler",)
 
-_RESPONSE_STATUS_CODE_RANGES = ("1XX", "2XX", "3XX", "4XX", "5XX", "default")
+_RESPONSE_STATUS_CODE_RANGES: tuple[str, ...] = get_args(ResponseStatusCodeRange)
 
 
 class ResponseHandlerMap(TypedDict):
@@ -170,7 +171,7 @@ class HTTPRouteHandler(BaseRouteHandler):
         operation_id: str | OperationIDCreator | None = None,
         raises: Sequence[type[HTTPException]] | None = None,
         response_description: str | None = None,
-        responses: KeyCovariantMapping[int | str, ResponseSpec] | None = None,
+        responses: KeyCovariantMapping[int | ResponseStatusCodeRange, ResponseSpec] | None = None,
         signature_namespace: Mapping[str, Any] | None = None,
         security: Sequence[SecurityRequirement] | None = None,
         summary: str | None = None,
@@ -337,16 +338,15 @@ class HTTPRouteHandler(BaseRouteHandler):
         self.summary = summary
         self.tags = frozenset(tags) if tags else frozenset()
         self.security = tuple(security) if security else ()
-        if responses:
-            for key in responses:
-                if isinstance(key, str) and key not in _RESPONSE_STATUS_CODE_RANGES:
-                    raise ImproperlyConfiguredException(
-                        f"Invalid key {key!r} in 'responses': string keys must be one of "
-                        f"{', '.join(map(repr, _RESPONSE_STATUS_CODE_RANGES))}; use an integer for a single status code"
-                    )
-        self.responses: dict[int | str, ResponseSpec] | None = (
+        self.responses: dict[int | ResponseStatusCodeRange, ResponseSpec] | None = (
             dict(responses.items()) if responses is not None else None
         )
+        for key in self.responses or ():
+            if isinstance(key, str) and key not in _RESPONSE_STATUS_CODE_RANGES:
+                raise ImproperlyConfiguredException(
+                    f"Invalid key {key!r} in 'responses': string keys must be one of "
+                    f"{', '.join(map(repr, _RESPONSE_STATUS_CODE_RANGES))}; use an integer for a single status code"
+                )
         # memoized attributes, defaulted to Empty
         self._default_response_handler: Callable[[Any], Awaitable[ASGIApp]] | EmptyType = Empty
         self._response_type_handler: Callable[[Any], Awaitable[ASGIApp]] | EmptyType = Empty

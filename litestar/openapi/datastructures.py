@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal, TypeAlias
 
 from litestar.enums import MediaType
 
@@ -10,7 +10,10 @@ if TYPE_CHECKING:
     from litestar.types import DataContainerType
 
 
-__all__ = ("ResponseSpec",)
+__all__ = ("ResponseSpec", "ResponseStatusCodeRange")
+
+ResponseStatusCodeRange: TypeAlias = Literal["1XX", "2XX", "3XX", "4XX", "5XX", "default"]
+"""A range of status codes, or ``"default"``, as a key of the ``responses`` of a route handler."""
 
 
 @dataclass
