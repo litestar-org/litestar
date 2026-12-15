@@ -199,6 +199,7 @@ class RedisChannelsStreamBackend(RedisChannelsBackend):
 
         self._history_limit = history
         self._subscribed_channels: set[str] = set()
+        self._stream_ids: dict[str, bytes] = {}
         self._cap_streams_approximate = cap_streams_approximate
         if stream_ttl is None:
             self._stream_ttl = 0
@@ -215,15 +216,30 @@ class RedisChannelsStreamBackend(RedisChannelsBackend):
 
     async def on_shutdown(self) -> None:
         """Called on application shutdown"""
+        self._subscribed_channels.clear()
+        self._stream_ids.clear()
+        self._has_subscribed_channels.clear()
 
     async def subscribe(self, channels: Iterable[str]) -> None:
-        """Subscribe to ``channels``"""
-        self._subscribed_channels.update(channels)
-        self._has_subscribed_channels.set()
+        """Subscribe to ``channels``, receiving the events published to them from now on"""
+        keys = {channel: self._make_key(channel) for channel in set(channels) - self._subscribed_channels}
+        if keys:
+            async with self._redis.pipeline(transaction=False) as pipe:
+                for key in keys.values():
+                    pipe.xrevrange(key, count=1)
+                last_events = await pipe.execute()
+
+            for key, last_event in zip(keys.values(), last_events, strict=True):
+                self._stream_ids.setdefault(key, last_event[0][0] if last_event else b"0-0")
+            self._subscribed_channels.update(keys)
+        if self._subscribed_channels:
+            self._has_subscribed_channels.set()
 
     async def unsubscribe(self, channels: Iterable[str]) -> None:
         """Unsubscribe from ``channels``"""
-        self._subscribed_channels -= set(channels)
+        for channel in set(channels) & self._subscribed_channels:
+            self._subscribed_channels.remove(channel)
+            del self._stream_ids[self._make_key(channel)]
         if not len(self._subscribed_channels):
             self._has_subscribed_channels.clear()
 
@@ -245,36 +261,34 @@ class RedisChannelsStreamBackend(RedisChannelsBackend):
             ],
         )
 
-    async def _get_subscribed_channels(self) -> set[str]:
-        """Get subscribed channels. If no channels are currently subscribed, wait"""
-        await self._has_subscribed_channels.wait()
-        return self._subscribed_channels
-
     async def stream_events(self) -> AsyncGenerator[tuple[str, Any], None]:
         """Return a generator, iterating over events of subscribed channels as they become available.
 
         If no channels have been subscribed to yet via :meth:`subscribe`, sleep for ``stream_sleep_no_subscriptions``
         milliseconds.
         """
-        stream_ids: dict[str, bytes] = {}
         while True:
             # We wait for subscribed channels, because we can't pass an empty dict to
             # xread and block for subscribers
-            stream_keys = [self._make_key(c) for c in await self._get_subscribed_channels()]
+            await self._has_subscribed_channels.wait()
+            read_ids = dict(self._stream_ids)
+            if not read_ids:
+                continue
 
             data: list[tuple[bytes, list[tuple[bytes, dict[bytes, bytes]]]]] = await self._redis.xread(
-                {key: stream_ids.get(key, 0) for key in stream_keys}, block=self._stream_sleep_no_subscriptions
+                read_ids, block=self._stream_sleep_no_subscriptions
             )
 
             if not data:
                 continue
 
             for stream_key, channel_events in data:
-                for event in channel_events:
-                    event_data = event[1][b"data"]
-                    channel_name = event[1][b"channel"].decode()
-                    stream_ids[stream_key.decode()] = event[0]
-                    yield channel_name, event_data
+                key = stream_key.decode()
+                for event_id, event in channel_events:
+                    if self._stream_ids.get(key) != read_ids[key]:
+                        break
+                    self._stream_ids[key] = read_ids[key] = event_id
+                    yield event[b"channel"].decode(), event[b"data"]
 
     async def get_history(self, channel: str, limit: int | None = None) -> list[bytes]:
         """Return the history of ``channels``, returning at most ``limit`` messages"""

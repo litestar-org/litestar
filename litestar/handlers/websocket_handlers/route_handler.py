@@ -2,24 +2,30 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from litestar._request_parameters.validation import create_request_param_validaton_fn
 from litestar.connection import WebSocket
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.handlers import BaseRouteHandler
+from litestar.types import Empty
 from litestar.types.builtin_types import NoneType
 from litestar.utils import deprecated
 from litestar.utils.predicates import is_async_callable
+from litestar.utils.scope.state import ScopeState
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
     from litestar import Litestar, Router
+    from litestar.di import InjectionTarget
+    from litestar.di._route_handler import HandlerInjectionTargets
     from litestar.routes import BaseRoute
     from litestar.types import AsyncAnyCallable, Dependencies, ExceptionHandler, Guard, Middleware, Parameters
 
 
 class WebsocketRouteHandler(BaseRouteHandler):
-    __slots__ = ("_websocket_class",)
+    __slots__ = ("_fn_injection_target", "_websocket_class")
+
+    _fn_injection_target: InjectionTarget
+    """The handler's function as an injection target. Set on registration"""
 
     def __init__(
         self,
@@ -110,20 +116,24 @@ class WebsocketRouteHandler(BaseRouteHandler):
         if not is_async_callable(self.fn):
             raise ImproperlyConfiguredException(f"{self}: WebSocket handler functions must be asynchronous")
 
+    def _instrument_callables(self, injection_targets: HandlerInjectionTargets) -> None:
+        super()._instrument_callables(injection_targets)
+        self._fn_injection_target = injection_targets.instrument_function()
+
     def on_registration(self, route: BaseRoute, app: Litestar) -> None:
         super().on_registration(route=route, app=app)
 
-        from litestar.di._route_handler import create_handler_injection_setup
+        from litestar.di._route_handler import HandlerInjectionTargets
 
-        self._injection_setup = create_handler_injection_setup(
-            self, app, connection_class=self.websocket_class, accepts_body=False
+        injection_targets = HandlerInjectionTargets(self)
+        self._instrument_callables(injection_targets)
+        self._injection_setup = setup = injection_targets.create_injection_setup(
+            app, connection_class=self.websocket_class, accepts_body=False
         )
-        definitions = self._injection_setup.request_parameter_definitions
-        self._validate_request_parameters = (
-            create_request_param_validaton_fn(definitions.values(), data_dto=None, type_decoders=self.type_decoders)
-            if definitions
-            else None
+        self._validate_guard_request_parameters = self._create_guard_request_parameter_validation(
+            setup.guard_request_parameters
         )
+        self._validate_request_parameters = self._create_request_parameter_validation(setup.handler_request_parameters)
 
     async def handle(self, connection: WebSocket[Any, Any, Any]) -> None:
         """ASGI app that creates a WebSocket from the passed in args, and then awaits the handler function.
@@ -135,18 +145,25 @@ class WebsocketRouteHandler(BaseRouteHandler):
             None
         """
 
-        if self.guards:
-            await self.authorize_connection(connection=connection)
-
         setup = self._injection_setup
-        validate = self._validate_request_parameters
+        # the seeds of the handler context. the validated request parameters
+        # the guards and their dependencies declare, and the socket
+        validate = self._validate_guard_request_parameters
         seeds: dict[Any, Any] = await validate(connection) if validate else {}
         for key in setup.connection_seed_keys:
             seeds[key] = connection
-        kwargs = {name: seeds[key] for name, key in setup.fn_seed_parameters}
-        async with self._create_di_handler_context(connection, seeds) as handler_context:
-            kwargs.update(await handler_context.solve_arguments(setup.target, supplied=kwargs.keys()))
-            await self.fn(**kwargs)
+        try:
+            async with self._create_di_handler_context(connection, seeds) as handler_context:
+                if self.guards:
+                    await self.authorize_connection(connection=connection)
+                if validate := self._validate_request_parameters:
+                    values: dict[Any, Any] = await validate(connection)
+                    handler_context.seed(values)
+                await self.fn(**await handler_context.solve_arguments(self._fn_injection_target))
+        finally:
+            # the handler context holds the connection, which holds the scope state,
+            # forming a reference cycle. clearing this explicitly is a bit faster
+            ScopeState.from_scope(connection.scope).handler_dependency_context = Empty
 
 
 def websocket(

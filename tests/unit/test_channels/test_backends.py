@@ -3,12 +3,14 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncGenerator
 from datetime import timedelta
-from typing import cast
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from _pytest.fixtures import FixtureRequest
-from redis.asyncio.client import Redis
+from pytest_mock import MockerFixture
+from redis.asyncio.client import Pipeline, Redis
+from redis.exceptions import ResponseError
 
 from litestar.channels import ChannelsBackend
 from litestar.channels.backends._postgres import validate_channel_names
@@ -228,6 +230,223 @@ async def test_redis_stream_backend_expires(redis_client: Redis) -> None:
 
     assert not await backend._redis.xrange(backend._make_key("foo"))
     assert await backend._redis.xrange(backend._make_key("bar"))
+
+
+@pytest.mark.xdist_group("redis")
+async def test_redis_stream_backend_does_not_replay_events_published_before_subscribing(redis_client: Redis) -> None:
+    backend = RedisChannelsStreamBackend(redis=redis_client, history=10)
+    await backend.publish(b"before", ["foo"])
+
+    await backend.subscribe(["foo"])
+    await backend.publish(b"after", ["foo"])
+
+    assert await asyncio.wait_for(anext(backend.stream_events()), timeout=1) == ("foo", b"after")
+    assert await backend.get_history("foo") == [b"before", b"after"]
+
+
+@pytest.mark.xdist_group("redis")
+async def test_redis_stream_backend_resubscribe_does_not_replay_events(redis_client: Redis) -> None:
+    backend = RedisChannelsStreamBackend(redis=redis_client, history=10)
+    await backend.subscribe(["foo"])
+    await backend.publish(b"first", ["foo"])
+    event_generator = backend.stream_events()
+    assert await asyncio.wait_for(anext(event_generator), timeout=1) == ("foo", b"first")
+
+    await backend.unsubscribe(["foo"])
+    await backend.publish(b"while unsubscribed", ["foo"])
+    await backend.subscribe(["foo"])
+    await backend.publish(b"second", ["foo"])
+
+    assert await asyncio.wait_for(anext(event_generator), timeout=1) == ("foo", b"second")
+
+
+@pytest.mark.xdist_group("redis")
+async def test_redis_stream_backend_resubscribe_while_reading_does_not_replay_events(redis_client: Redis) -> None:
+    backend = RedisChannelsStreamBackend(redis=redis_client, history=10)
+    await backend.subscribe(["foo"])
+    await backend.publish(b"first", ["foo"])
+    await backend.publish(b"second", ["foo"])
+    event_generator = backend.stream_events()
+    assert await asyncio.wait_for(anext(event_generator), timeout=1) == ("foo", b"first")
+
+    await backend.unsubscribe(["foo"])
+    await backend.publish(b"while unsubscribed", ["foo"])
+    await backend.subscribe(["foo"])
+    await backend.publish(b"third", ["foo"])
+
+    assert await asyncio.wait_for(anext(event_generator), timeout=1) == ("foo", b"third")
+
+
+@pytest.mark.xdist_group("redis")
+async def test_redis_stream_backend_subscribe_error_subscribes_none_of_the_channels(redis_client: Redis) -> None:
+    backend = RedisChannelsStreamBackend(redis=redis_client, history=10)
+    await backend.subscribe(["foo"])
+    await redis_client.set(backend._make_key("bar"), "not a stream")
+
+    with pytest.raises(ResponseError):
+        await backend.subscribe(["bar", "baz"])
+
+    assert backend._subscribed_channels == {"foo"}
+    assert list(backend._stream_ids) == [backend._make_key("foo")]
+
+    await redis_client.delete(backend._make_key("bar"))
+    await backend.subscribe(["bar", "baz"])
+    await backend.publish(b"something", ["baz"])
+
+    assert await asyncio.wait_for(anext(backend.stream_events()), timeout=1) == ("baz", b"something")
+
+
+@pytest.mark.xdist_group("redis")
+async def test_redis_stream_backend_subscribe_resolves_all_channels_in_one_round_trip(
+    redis_client: Redis, mocker: MockerFixture
+) -> None:
+    backend = RedisChannelsStreamBackend(redis=redis_client, history=10)
+    await backend.publish(b"first", ["foo"])
+    await backend.publish(b"second", ["bar"])
+    execute = mocker.spy(Pipeline, "execute")
+
+    await backend.subscribe(["foo", "bar", "baz"])
+
+    assert execute.call_count == 1
+    assert backend._stream_ids == {
+        backend._make_key("foo"): (await redis_client.xrevrange(backend._make_key("foo"), count=1))[0][0],
+        backend._make_key("bar"): (await redis_client.xrevrange(backend._make_key("bar"), count=1))[0][0],
+        backend._make_key("baz"): b"0-0",
+    }
+
+
+@pytest.mark.xdist_group("redis")
+async def test_redis_stream_backend_cancelled_subscribe_subscribes_no_channel(
+    redis_client: Redis, mocker: MockerFixture
+) -> None:
+    backend = RedisChannelsStreamBackend(redis=redis_client, history=10)
+    execute_started = asyncio.Event()
+
+    async def execute(*args: object, **kwargs: object) -> None:
+        execute_started.set()
+        await asyncio.Event().wait()
+
+    mocker.patch.object(Pipeline, "execute", new=execute)
+
+    subscribe = asyncio.create_task(backend.subscribe(["foo"]))
+    await execute_started.wait()
+    subscribe.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await subscribe
+
+    assert backend._subscribed_channels == set()
+    assert backend._stream_ids == {}
+    assert not backend._has_subscribed_channels._event.is_set()
+
+
+@pytest.mark.xdist_group("redis")
+async def test_redis_stream_backend_unsubscribe_while_reading_stops_events(redis_client: Redis) -> None:
+    backend = RedisChannelsStreamBackend(redis=redis_client, history=10)
+    await backend.subscribe(["foo", "bar"])
+    await backend.publish(b"first", ["foo"])
+    await backend.publish(b"second", ["foo"])
+    event_generator = backend.stream_events()
+    assert await asyncio.wait_for(anext(event_generator), timeout=1) == ("foo", b"first")
+
+    await backend.unsubscribe(["foo"])
+    await backend.publish(b"third", ["bar"])
+
+    assert await asyncio.wait_for(anext(event_generator), timeout=1) == ("bar", b"third")
+
+
+@pytest.mark.xdist_group("redis")
+async def test_redis_stream_backend_subscribe_then_unsubscribe_before_reading(redis_client: Redis) -> None:
+    backend = RedisChannelsStreamBackend(redis=redis_client, history=10)
+    next_event = asyncio.create_task(anext(backend.stream_events()))
+    await asyncio.sleep(0)
+
+    await backend.subscribe(["foo"])
+    await backend.unsubscribe(["foo"])
+    await asyncio.sleep(0.01)
+    assert not next_event.done()
+
+    await backend.subscribe(["foo"])
+    await backend.publish(b"something", ["foo"])
+
+    assert await asyncio.wait_for(next_event, timeout=1) == ("foo", b"something")
+
+
+@pytest.mark.xdist_group("redis")
+async def test_redis_stream_backend_concurrent_subscribe_does_not_replay_events(
+    redis_client: Redis, mocker: MockerFixture
+) -> None:
+    backend = RedisChannelsStreamBackend(redis=redis_client, history=10)
+    await backend.publish(b"first", ["foo"])
+    execute = Pipeline.execute
+    second_subscribe_resolved = asyncio.Event()
+    release_second_subscribe = asyncio.Event()
+    calls = 0
+
+    async def delayed_execute(self: Pipeline, *args: Any, **kwargs: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        call = calls
+        result = await execute(self, *args, **kwargs)
+        if call == 2:
+            second_subscribe_resolved.set()
+            await release_second_subscribe.wait()
+        return result
+
+    mocker.patch.object(Pipeline, "execute", new=delayed_execute)
+    first_subscribe = asyncio.create_task(backend.subscribe(["foo"]))
+    second_subscribe = asyncio.create_task(backend.subscribe(["foo"]))
+    await first_subscribe
+    await second_subscribe_resolved.wait()
+    await backend.publish(b"second", ["foo"])
+    event_generator = backend.stream_events()
+    assert await asyncio.wait_for(anext(event_generator), timeout=1) == ("foo", b"second")
+
+    release_second_subscribe.set()
+    await second_subscribe
+    await backend.publish(b"third", ["foo"])
+
+    assert await asyncio.wait_for(anext(event_generator), timeout=1) == ("foo", b"third")
+
+
+@pytest.mark.xdist_group("redis")
+async def test_redis_stream_backend_shutdown_forgets_channels(redis_client: Redis) -> None:
+    backend = RedisChannelsStreamBackend(redis=redis_client, history=10)
+    await backend.subscribe(["foo"])
+
+    await backend.on_shutdown()
+    await backend.publish(b"while shut down", ["foo"])
+    await backend.on_startup()
+    await backend.subscribe(["foo"])
+    await backend.publish(b"something", ["foo"])
+
+    assert await asyncio.wait_for(anext(backend.stream_events()), timeout=1) == ("foo", b"something")
+
+
+@pytest.mark.xdist_group("redis")
+async def test_redis_stream_backend_subscribe_error_without_subscribed_channels(redis_client: Redis) -> None:
+    backend = RedisChannelsStreamBackend(redis=redis_client, history=10)
+    await redis_client.set(backend._make_key("foo"), "not a stream")
+
+    with pytest.raises(ResponseError):
+        await backend.subscribe(["foo"])
+
+    next_event = asyncio.create_task(anext(backend.stream_events()))
+    await asyncio.sleep(0.01)
+    assert not next_event.done()
+    next_event.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await next_event
+
+
+@pytest.mark.xdist_group("redis")
+async def test_redis_stream_backend_unsubscribe_forgets_channel(redis_client: Redis) -> None:
+    backend = RedisChannelsStreamBackend(redis=redis_client, history=10)
+
+    await backend.subscribe(["foo", "bar"])
+    await backend.unsubscribe(["foo"])
+    await backend.unsubscribe(["foo", "baz"])
+
+    assert list(backend._stream_ids) == [backend._make_key("bar")]
 
 
 @pytest.mark.xdist_group("redis")

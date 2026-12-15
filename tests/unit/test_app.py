@@ -120,6 +120,28 @@ def test_set_env_flags(
     assert getattr(app, app_attr) is expected_value
 
 
+@pytest.mark.parametrize(
+    "env_name,app_attr", [("LITESTAR_FORCE_DEBUG", "debug"), ("LITESTAR_FORCE_PDB", "pdb_on_exception")]
+)
+@pytest.mark.parametrize(
+    "env_value,app_value,expected_value", [("1", False, True), ("1", None, True), ("0", False, False)]
+)
+@pytest.mark.filterwarnings("ignore::litestar.utils.warnings.LitestarWarning:")
+def test_force_env_flags(
+    monkeypatch: MonkeyPatch,
+    env_value: str,
+    app_value: bool | None,
+    expected_value: bool,
+    env_name: str,
+    app_attr: str,
+) -> None:
+    monkeypatch.setenv(env_name, env_value)
+
+    app = Litestar(**{app_attr: app_value})  # type: ignore[arg-type]
+
+    assert getattr(app, app_attr) is expected_value
+
+
 def test_warn_pdb_on_exception() -> None:
     with pytest.warns(LitestarWarning, match="Debugger"):
         Litestar(pdb_on_exception=True)
