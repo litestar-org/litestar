@@ -84,9 +84,8 @@
         These types are validated in lax mode, as a request parameter is always
         received as a string.
 
-        User defined ``type_decoders`` set on the application now also take precedence
-        over the Pydantic plugin's decoder for Pydantic models, as those set on a
-        router, controller or route handler already did.
+        The decoder for these types is also included in
+        ``PydanticInitPlugin.decoders()``.
 
     .. change:: Add a ``--format`` option to the ``litestar routes`` command
         :type: feature

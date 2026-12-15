@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from contextlib import suppress
-from functools import cache, partial
+from functools import partial
 from typing import TYPE_CHECKING, Any, TypeGuard, TypeVar, cast
 
 import pydantic
@@ -29,16 +29,18 @@ def _dec_pydantic_v2(model_type: type[pydantic.BaseModel], value: Any, strict: b
         ) from e
 
 
-@cache
-def _type_adapter(target_type: Any) -> pydantic.TypeAdapter[Any]:
-    return pydantic.TypeAdapter(target_type)
+def _create_pydantic_custom_type_decoder() -> Callable[[Any, Any], Any]:
+    type_adapters: dict[Any, pydantic.TypeAdapter[Any]] = {}
 
+    def decoder(target_type: Any, value: Any) -> Any:
+        if (type_adapter := type_adapters.get(target_type)) is None:
+            type_adapter = type_adapters[target_type] = pydantic.TypeAdapter(target_type)
+        try:
+            return type_adapter.validate_python(value)
+        except pydantic.ValidationError as e:
+            raise ValueError("; ".join(error["msg"] for error in e.errors(include_input=False))) from e
 
-def _dec_pydantic_custom_type(target_type: Any, value: Any) -> Any:
-    try:
-        return _type_adapter(target_type).validate_python(value)
-    except pydantic.ValidationError as e:
-        raise ValueError("; ".join(error["msg"] for error in e.errors(include_input=False))) from e
+    return decoder
 
 
 def _is_pydantic_custom_type(annotation: Any) -> bool:
@@ -130,7 +132,10 @@ class PydanticInitPlugin(InitPlugin):
 
     @classmethod
     def decoders(cls, validate_strict: bool = False) -> list[tuple[Callable[[Any], bool], Callable[[Any, Any], Any]]]:
-        return [(is_pydantic_v2_model_class, partial(_dec_pydantic_v2, strict=validate_strict))]
+        return [
+            (is_pydantic_v2_model_class, partial(_dec_pydantic_v2, strict=validate_strict)),
+            (_is_pydantic_custom_type, _create_pydantic_custom_type_decoder()),
+        ]
 
     @staticmethod
     def _create_pydantic_v2_encoders(
@@ -178,10 +183,7 @@ class PydanticInitPlugin(InitPlugin):
             ),
             **(app_config.type_encoders or {}),
         }
-        app_config.type_decoders = [
-            *self.decoders(validate_strict=self.validate_strict),
-            *(app_config.type_decoders or []),
-            (_is_pydantic_custom_type, _dec_pydantic_custom_type),
-        ]
+        model_decoder, custom_type_decoder = self.decoders(validate_strict=self.validate_strict)
+        app_config.type_decoders = [model_decoder, *(app_config.type_decoders or []), custom_type_decoder]
 
         return app_config

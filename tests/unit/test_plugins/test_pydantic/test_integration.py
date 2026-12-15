@@ -13,6 +13,7 @@ from litestar.enums import RequestEncodingType
 from litestar.openapi.spec import Schema
 from litestar.params import Body, CookieParameter, FromPath, FromQuery, HeaderParameter, JSONBody, QueryParameter
 from litestar.plugins.pydantic import PydanticDTO, PydanticInitPlugin, PydanticPlugin
+from litestar.serialization import decode_json
 from litestar.status_codes import HTTP_400_BAD_REQUEST
 from litestar.testing import TestClient, create_test_client
 from tests.unit.test_plugins.test_pydantic.models import PydanticPerson
@@ -464,3 +465,20 @@ def test_custom_pydantic_type_user_type_decoder_takes_precedence() -> None:
 
     with TestClient(Litestar([app_handler], type_decoders=type_decoders)) as client:
         assert client.get("/app?custom_id=toolong").text == "user-toolong"
+
+
+def test_custom_pydantic_types_with_standalone_decoders() -> None:
+    @dataclasses.dataclass
+    class Payload:
+        custom_id: _CustomId
+        url: pydantic_v2.HttpUrl
+
+    decoded = decode_json(
+        b'{"custom_id": "abcd", "url": "https://example.com"}',
+        target_type=Payload,
+        type_decoders=PydanticInitPlugin.decoders(),
+    )
+
+    assert isinstance(decoded.custom_id, _CustomId)
+    assert decoded.custom_id.value == "abcd"
+    assert decoded.url == pydantic_v2.HttpUrl("https://example.com")
