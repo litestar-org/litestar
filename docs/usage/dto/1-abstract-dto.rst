@@ -412,15 +412,15 @@ response received by the client. In this case, we add a custom header.
 OpenAPI schema names
 --------------------
 
-The model a DTO generates appears in the OpenAPI schema under a name derived from the DTO:
+The schema of a DTO is named after the DTO:
 
-- A DTO class is named after the class: ``class UserReadDTO(DataclassDTO[User])`` gives ``UserReadDTOResponseBody``.
-  Set ``__schema_name__`` on the class to choose another name.
+- A DTO class is named after the class, or its ``__schema_name__``: ``class UserReadDTO(DataclassDTO[User])`` gives
+  ``UserReadDTOResponseBody``.
 - A DTO without a class of its own, such as ``DataclassDTO[User]``, is named after its model: ``UserResponseBody``.
 
 Handlers using the same DTO share one schema. Two DTOs without a class are the same when they are written with the
 same DTO class, model and :class:`DTOConfig <litestar.dto.config.DTOConfig>` instance, or without a config. Configs are
-not compared, so two ``DTOConfig(...)`` written in two places give two schemas, even when they are equal.
+not compared: two equal ``DTOConfig(...)`` written in two places give two schemas.
 
 .. code-block:: python
 
@@ -438,12 +438,10 @@ not compared, so two ``DTOConfig(...)`` written in two places give two schemas, 
    @patch("/users/{user_id:int}", dto=DataclassDTO[Annotated[User, DTOConfig(partial=True)]], return_dto=None)
    async def update_user(user_id: FromPath[int], data: JSONBody[DTOData[User]]) -> User: ...
 
-Both DTOs above would be named ``UserRequestBody``, so each is qualified by its handler instead:
-``create_user_UserRequestBody`` and ``update_user_UserRequestBody``. With ``create_user`` alone, the schema is named
-``UserRequestBody``: adding the second handler renames it. A DTO without a config, ``DataclassDTO[User]``, is not
-renamed by this.
+Both DTOs would be named ``UserRequestBody``, so each is named after its handler instead:
+``create_user_UserRequestBody`` and ``update_user_UserRequestBody``. With ``create_user`` alone the schema is named
+``UserRequestBody``, and adding ``update_user`` renames it. A ``DataclassDTO[User]`` without a config keeps its name.
 
-A qualified name can change again when handlers are added: the module or controller of the handler is included when
-two handlers have the same name, and a DTO used by several handlers is qualified by the first of them, ordered by
-module and name. If the names of your schema must not change, for example because clients are generated from it,
-declare DTO classes or set ``__schema_name__``.
+Adding handlers can change these names again: handlers with the same name add their module or controller, and a DTO
+used by several handlers takes the first of them by module and name. Declare DTO classes or set ``__schema_name__``
+when schema names must stay fixed, for example for generated clients.

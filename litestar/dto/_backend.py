@@ -42,7 +42,7 @@ from litestar.typing import FieldDefinition
 from litestar.utils import unique_name_for_scope
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Iterator, Mapping, Sequence, Set
+    from collections.abc import Collection, Mapping, Set
 
     from litestar.connection import ASGIConnection
     from litestar.dto import AbstractDTO, RenameStrategy
@@ -60,20 +60,21 @@ class CompositeTypeHandler(Protocol):
         exclude: Set[str],
         include: Set[str],
         rename_fields: dict[str, str],
-        name: str,
+        unique_name: str,
         nested_depth: int,
     ) -> CompositeType: ...
 
 
 class TransferModelScope:
-    """The handlers using the transfer models of one anonymous DTO, and whether their names include a handler"""
+    """The transfer model of one anonymous DTO, the handlers using it, and whether its name includes a handler"""
 
-    __slots__ = ("dto_factory", "is_qualified", "owners")
+    __slots__ = ("dto_factory", "is_qualified", "owners", "transfer_model")
 
     def __init__(self, dto_factory: type[AbstractDTO]) -> None:
         self.dto_factory = dto_factory
         self.is_qualified = False
         self.owners: list[str] = []
+        self.transfer_model: tuple[tuple[TransferDTOFieldDefinition, ...], type[Struct]] | None = None
 
 
 class TransferModelRegistry:
@@ -87,26 +88,23 @@ class TransferModelRegistry:
             tuple[str, str], tuple[Any, type[AbstractDTO], tuple[TransferDTOFieldDefinition, ...], type[Struct]]
         ] = {}
         self._scopes: dict[tuple[str, str], list[TransferModelScope]] = {}
-        self._anonymous: dict[Any, tuple[TransferModelScope, tuple[TransferDTOFieldDefinition, ...], type[Struct]]] = {}
+        self._anonymous: dict[Any, TransferModelScope] = {}
 
-    def get_anonymous(
-        self, key: Any
-    ) -> tuple[TransferModelScope, tuple[TransferDTOFieldDefinition, ...], type[Struct]] | None:
-        """Return the transfer model of an anonymous DTO, if a handler of the application already uses the DTO."""
-        return self._anonymous.get(key)
+    def get_scope(self, key: Any, dto_factory: type[AbstractDTO], handler_id: str) -> TransferModelScope:
+        """Return the scope of an anonymous DTO, with the handler added to its owners."""
+        scope = self._anonymous.setdefault(key, TransferModelScope(dto_factory))
+        if handler_id not in self._handler_names:
+            name = handler_id.split("::", maxsplit=1)[0].replace(".<locals>", "")
+            taken = self._handler_names.values()
+            self._handler_names[handler_id] = unique_name_for_scope(name, taken) if name in taken else name
+        scope.owners.append(self._handler_names[handler_id])
+        return scope
 
-    def add_anonymous(
-        self,
-        key: Any,
-        scope: TransferModelScope,
-        field_definitions: tuple[TransferDTOFieldDefinition, ...],
-        transfer_model_type: type[Struct],
-    ) -> None:
-        """Register the transfer model of an anonymous DTO."""
+    def add_anonymous(self, scope: TransferModelScope, transfer_model_type: type[Struct]) -> None:
+        """Register the name of the transfer model of an anonymous DTO."""
         name = (transfer_model_type.__module__, transfer_model_type.__schema_name__)  # type: ignore[attr-defined]
         self._scopes.setdefault(name, []).append(scope)
         self._qualify_clashing(name)
-        self._anonymous[key] = (scope, field_definitions, transfer_model_type)
 
     def _qualify_clashing(self, name: tuple[str, str]) -> None:
         """Qualify by handler the anonymous DTOs that share a name.
@@ -121,42 +119,32 @@ class TransferModelRegistry:
             if is_taken or (is_configured and len(scopes) > 1):
                 scope.is_qualified = True
 
-    def handler_name(self, handler_id: str) -> str:
-        """Return the qualified name of a handler, numbered when another handler of the application has the same."""
-        if handler_id not in self._handler_names:
-            name = handler_id.split("::", maxsplit=1)[0].replace(".<locals>", "")
-            taken = self._handler_names.values()
-            self._handler_names[handler_id] = unique_name_for_scope(name, taken) if name in taken else name
-        return self._handler_names[handler_id]
-
     def get_or_add(
         self,
         key: Any,
         dto_factory: type[AbstractDTO],
         field_definitions: tuple[TransferDTOFieldDefinition, ...],
         transfer_model_type: type[Struct],
+        names: Set[str],
     ) -> tuple[tuple[TransferDTOFieldDefinition, ...], type[Struct]]:
         """Return the transfer model registered under the module and name of ``transfer_model_type``, registering it
-        with its nested transfer models if they are new.
+        under ``names``, its name and those of its nested transfer models, if it is new.
 
         Raises:
-            ImproperlyConfiguredException: If a transfer model of another shape is registered under the name.
+            ImproperlyConfiguredException: If a transfer model of another DTO is registered under one of the names.
         """
-        name = transfer_model_type.__schema_name__  # type: ignore[attr-defined]
-        if (registered := self._models.get((transfer_model_type.__module__, name))) is not None:
-            registered_key, registered_dto, registered_field_definitions, registered_model = registered
-            if registered_key != key:
+        module, root_name = transfer_model_type.__module__, transfer_model_type.__schema_name__  # type: ignore[attr-defined]
+        if (registered := self._models.get((module, root_name))) is not None and registered[0] == key:
+            return registered[2], registered[3]
+        for name in sorted({root_name, *names}):
+            if (registered := self._models.get((module, name))) is not None:
                 raise ImproperlyConfiguredException(
                     f"DTO transfer model name {name!r} is used for two different transfer models, by "
-                    f"'{registered_dto.__module__}.{registered_dto.__qualname__}' and "
+                    f"'{registered[1].__module__}.{registered[1].__qualname__}' and "
                     f"'{dto_factory.__module__}.{dto_factory.__qualname__}'. Set '__schema_name__' on one of them."
                 )
-            return registered_field_definitions, registered_model
-
-        for nested in _iter_nested_field_info(field_definitions):
-            self.get_or_add((key, nested.model.__schema_name__), dto_factory, nested.field_definitions, nested.model)
-        self._models[transfer_model_type.__module__, name] = (key, dto_factory, field_definitions, transfer_model_type)
-        self._qualify_clashing((transfer_model_type.__module__, name))
+            self._models[module, name] = (key, dto_factory, field_definitions, transfer_model_type)
+            self._qualify_clashing((module, name))
         return field_definitions, transfer_model_type
 
 
@@ -217,13 +205,14 @@ class DTOBackend:
         self._direction_suffix: Final[str] = "RequestBody" if is_data_field else "ResponseBody"
         self._has_directional_fields = False
 
-        anonymous_models = transfer_models if _is_anonymous(dto_factory) and not dto_factory.__schema_name__ else None
         key = (_dto_identity(dto_factory), model_type, is_data_field)
-        self._scope = None if anonymous_models is None else TransferModelScope(dto_factory)
+        self._scope = None
+        if transfer_models is not None and _is_anonymous(dto_factory) and not dto_factory.__schema_name__:
+            self._scope = transfer_models.get_scope(key, dto_factory, handler_id)
         self.parsed_field_definitions: tuple[TransferDTOFieldDefinition, ...]
         self.transfer_model_type: type[Struct]
-        if anonymous_models is not None and (shared := anonymous_models.get_anonymous(key)) is not None:
-            self._scope, self.parsed_field_definitions, self.transfer_model_type = shared
+        if self._scope is not None and self._scope.transfer_model is not None:
+            self.parsed_field_definitions, self.transfer_model_type = self._scope.transfer_model
         else:
             name = self._create_transfer_model_name()
             self.parsed_field_definitions = self._parse_root_model(name)
@@ -234,19 +223,17 @@ class DTOBackend:
             self.transfer_model_type = self.create_transfer_model_type(
                 model_name=name, field_definitions=self.parsed_field_definitions
             )
-            if anonymous_models is not None and self._scope is not None:
-                anonymous_models.add_anonymous(
-                    key, self._scope, self.parsed_field_definitions, self.transfer_model_type
-                )
+            if transfer_models is not None and self._scope is not None:
+                self._scope.transfer_model = (self.parsed_field_definitions, self.transfer_model_type)
+                transfer_models.add_anonymous(self._scope, self.transfer_model_type)
             elif transfer_models is not None:
                 self.parsed_field_definitions, self.transfer_model_type = transfer_models.get_or_add(
-                    key=(*key[:2], _shape(self.parsed_field_definitions)),
+                    key=key[:2],
                     dto_factory=dto_factory,
                     field_definitions=self.parsed_field_definitions,
                     transfer_model_type=self.transfer_model_type,
+                    names=self._transfer_model_names,
                 )
-        if anonymous_models is not None and self._scope is not None:
-            self._scope.owners.append(anonymous_models.handler_name(handler_id))
         self.dto_data_type: type[DTOData] | None = None
 
         if field_definition.is_subclass_of(DTOData):
@@ -287,14 +274,8 @@ class DTOBackend:
     ) -> tuple[TransferDTOFieldDefinition, ...]:
         """Reduce :attr:`model_type` to a tuple :class:`TransferDTOFieldDefinition` instances.
 
-        Args:
-            model_type: The model to reduce.
-            exclude: Names of the fields to exclude.
-            include: Names of the fields to include.
-            rename_fields: Serialization names by field name.
-            nested_depth: The nesting depth of ``model_type``.
-            name: The name of the transfer model of ``model_type``, prefix of the names of its nested transfer models.
-                Defaults to the name of the root transfer model.
+        ``name`` is the name of the transfer model of ``model_type``, prefix of the names of its nested transfer models.
+        It defaults to the name of the root transfer model.
 
         Returns:
         Fields for data transfer.
@@ -321,7 +302,7 @@ class DTOBackend:
                     include=include,
                     rename_fields=rename_fields,
                     field_name=field_definition.name,
-                    name=f"{name}.{_escape(field_definition.name)}",
+                    unique_name=f"{name}.{_escape(field_definition.name)}",
                     nested_depth=nested_depth,
                 )
             except RecursionError:
@@ -540,10 +521,10 @@ class DTOBackend:
             self._has_nested(inner_type) for inner_type in field_definition.inner_types
         )
 
-    def _create_inner_names(self, name: str, inner_types: Sequence[FieldDefinition]) -> list[str]:
-        if sum(self._has_nested(inner_type) for inner_type in inner_types) > 1:
-            return [f"{name}.{i}" for i in range(len(inner_types))]
-        return [name] * len(inner_types)
+    def _create_inner_name(self, name: str, field_definition: FieldDefinition, index: int) -> str:
+        if sum(self._has_nested(inner_type) for inner_type in field_definition.inner_types) > 1:
+            return f"{name}.{index}"
+        return name
 
     def _create_transfer_type(
         self,
@@ -552,7 +533,7 @@ class DTOBackend:
         include: Set[str],
         rename_fields: dict[str, str],
         field_name: str,
-        name: str,
+        unique_name: str,
         nested_depth: int,
     ) -> CompositeType | SimpleType:
         exclude = _filter_nested_field(exclude, field_name)
@@ -565,7 +546,7 @@ class DTOBackend:
                 exclude=exclude,
                 include=include,
                 rename_fields=rename_fields,
-                name=name,
+                unique_name=unique_name,
                 nested_depth=nested_depth,
             )
 
@@ -580,12 +561,12 @@ class DTOBackend:
                 exclude=exclude,
                 include=include,
                 rename_fields=rename_fields,
-                name=name,
+                name=unique_name,
                 nested_depth=nested_depth + 1,
             )
 
             transfer_model = NestedFieldInfo(
-                model=self.create_transfer_model_type(name, nested_field_definitions),
+                model=self.create_transfer_model_type(unique_name, nested_field_definitions),
                 field_definitions=nested_field_definitions,
             )
 
@@ -597,7 +578,7 @@ class DTOBackend:
         exclude: Set[str],
         include: Set[str],
         rename_fields: dict[str, str],
-        name: str,
+        unique_name: str,
         nested_depth: int,
     ) -> CollectionType:
         inner_types = field_definition.inner_types
@@ -606,7 +587,7 @@ class DTOBackend:
             exclude=exclude,
             include=include,
             field_name="0",
-            name=name,
+            unique_name=unique_name,
             nested_depth=nested_depth,
             rename_fields=rename_fields,
         )
@@ -620,26 +601,25 @@ class DTOBackend:
         exclude: Set[str],
         include: Set[str],
         rename_fields: dict[str, str],
-        name: str,
+        unique_name: str,
         nested_depth: int,
     ) -> MappingType:
-        key_field, value_field = field_definition.inner_types or (FieldDefinition.from_annotation(Any),) * 2
-        key_name, value_name = self._create_inner_names(name, (key_field, value_field))
+        inner_types = field_definition.inner_types
         key_type = self._create_transfer_type(
-            field_definition=key_field,
+            field_definition=inner_types[0] if inner_types else FieldDefinition.from_annotation(Any),
             exclude=exclude,
             include=include,
             field_name="0",
-            name=key_name,
+            unique_name=self._create_inner_name(unique_name, field_definition, 0),
             nested_depth=nested_depth,
             rename_fields=rename_fields,
         )
         value_type = self._create_transfer_type(
-            field_definition=value_field,
+            field_definition=inner_types[1] if inner_types else FieldDefinition.from_annotation(Any),
             exclude=exclude,
             include=include,
             field_name="1",
-            name=value_name,
+            unique_name=self._create_inner_name(unique_name, field_definition, 1),
             nested_depth=nested_depth,
             rename_fields=rename_fields,
         )
@@ -656,7 +636,7 @@ class DTOBackend:
         exclude: Set[str],
         include: Set[str],
         rename_fields: dict[str, str],
-        name: str,
+        unique_name: str,
         nested_depth: int,
     ) -> TupleType:
         inner_types = tuple(
@@ -665,17 +645,11 @@ class DTOBackend:
                 exclude=exclude,
                 include=include,
                 field_name=str(i),
-                name=inner_name,
+                unique_name=self._create_inner_name(unique_name, field_definition, i),
                 nested_depth=nested_depth,
                 rename_fields=rename_fields,
             )
-            for i, (inner_type, inner_name) in enumerate(
-                zip(
-                    field_definition.inner_types,
-                    self._create_inner_names(name, field_definition.inner_types),
-                    strict=True,
-                )
-            )
+            for i, inner_type in enumerate(field_definition.inner_types)
         )
         return TupleType(
             field_definition=field_definition,
@@ -689,7 +663,7 @@ class DTOBackend:
         exclude: Set[str],
         include: Set[str],
         rename_fields: dict[str, str],
-        name: str,
+        unique_name: str,
         nested_depth: int,
     ) -> UnionType:
         inner_types = tuple(
@@ -698,17 +672,11 @@ class DTOBackend:
                 exclude=exclude,
                 include=include,
                 field_name=str(i),
-                name=inner_name,
+                unique_name=self._create_inner_name(unique_name, field_definition, i),
                 nested_depth=nested_depth,
                 rename_fields=rename_fields,
             )
-            for i, (inner_type, inner_name) in enumerate(
-                zip(
-                    field_definition.inner_types,
-                    self._create_inner_names(name, field_definition.inner_types),
-                    strict=True,
-                )
-            )
+            for i, inner_type in enumerate(field_definition.inner_types)
         )
         return UnionType(
             field_definition=field_definition,
@@ -722,7 +690,7 @@ def _escape(name_part: str) -> str:
 
 
 def _is_anonymous(dto_factory: type[AbstractDTO]) -> bool:
-    return "_is_anonymous" in vars(dto_factory)
+    return "_subscript_config" in vars(dto_factory)
 
 
 def _dto_identity(dto_factory: type[AbstractDTO]) -> Any:
@@ -738,39 +706,6 @@ def get_transfer_model_name(model: Any) -> tuple[list[str], str]:
         return [], model.__qualname__
     *modules, handler = min(scope.owners).split(".")
     return modules, f"{handler}_{model.__qualname__}"
-
-
-def _iter_transfer_types(transfer_type: TransferType) -> Iterator[SimpleType]:
-    if isinstance(transfer_type, SimpleType):
-        yield transfer_type
-    elif isinstance(transfer_type, CollectionType):
-        yield from _iter_transfer_types(transfer_type.inner_type)
-    elif isinstance(transfer_type, MappingType):
-        yield from _iter_transfer_types(transfer_type.key_type)
-        yield from _iter_transfer_types(transfer_type.value_type)
-    elif isinstance(transfer_type, (TupleType, UnionType)):
-        for inner_type in transfer_type.inner_types:
-            yield from _iter_transfer_types(inner_type)
-
-
-def _iter_nested_field_info(field_definitions: tuple[TransferDTOFieldDefinition, ...]) -> Iterator[NestedFieldInfo]:
-    for field_definition in field_definitions:
-        for simple_type in _iter_transfer_types(field_definition.transfer_type):
-            if simple_type.nested_field_info is not None:
-                yield simple_type.nested_field_info
-
-
-def _shape(field_definitions: tuple[TransferDTOFieldDefinition, ...]) -> tuple[Any, ...]:
-    return tuple(
-        (
-            field_definition.name,
-            field_definition.is_excluded,
-            ()
-            if field_definition.is_excluded
-            else tuple(_shape(nested.field_definitions) for nested in _iter_nested_field_info((field_definition,))),
-        )
-        for field_definition in field_definitions
-    )
 
 
 def _filter_nested_field(field_name_set: Set[str], field_name: str) -> Set[str]:

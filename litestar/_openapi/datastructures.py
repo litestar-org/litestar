@@ -4,6 +4,7 @@ import re
 from collections import defaultdict
 from typing import TYPE_CHECKING, Any, _GenericAlias  # type: ignore[attr-defined]
 
+from litestar.dto import _backend
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.openapi.spec import Reference, Schema
 from litestar.params import KwargDefinition
@@ -68,8 +69,6 @@ def _get_normalized_schema_key(field_definition: FieldDefinition) -> tuple[str, 
     """
     if override := _get_component_key_override(field_definition):
         return (override,)
-
-    from litestar.dto import _backend
 
     annotation = field_definition.annotation
     module = getattr(annotation, "__module__", "")

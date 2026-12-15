@@ -52,13 +52,9 @@ class AbstractDTO(Generic[T]):
     """:func:`getattr` like callable to access attributes on the data source"""
 
     __schema_name__: ClassVar[None | str] = None
-    _is_anonymous: ClassVar[bool]
-    """Set on the class a subscription creates, ``DataclassDTO[Model]``, which has no name of its own. Read it from
-    the class's own ``__dict__``: a subclass declared with a class statement inherits the value but is named.
-    """
     _subscript_config: ClassVar[DTOConfig | None]
-    """The config object a subscription was given, if any. Two subscriptions of one DTO class over one model are the
-    same DTO when they were given the same config object, or none.
+    """Set on the class a subscription creates, ``DataclassDTO[Model]``, to the config object it was given, if any.
+    Such a class has no name of its own: test for it in the class's own ``__dict__``, as declared subclasses inherit it.
     """
 
     def __init__(self, asgi_connection: ASGIConnection) -> None:
@@ -92,7 +88,6 @@ class AbstractDTO(Generic[T]):
             "config": config,
             "_type_backend_map": {},
             "_handler_backend_map": {},
-            "_is_anonymous": True,
             "_subscript_config": subscript_config,
         }
         if not field_definition.is_type_var:
