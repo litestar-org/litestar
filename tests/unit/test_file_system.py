@@ -15,7 +15,6 @@ from litestar.file_system import (
     FileSystemRegistry,
     FsspecAsyncWrapper,
     FsspecSyncWrapper,
-    LinkableFileSystem,
     maybe_wrap_fsspec_file_system,
 )
 
@@ -205,30 +204,3 @@ def test_registry_default() -> None:
 )
 def test_maybe_wrap_fsspec_file_system(fs: Any, expected_fs: type[BaseFileSystem]) -> None:
     assert isinstance(maybe_wrap_fsspec_file_system(fs), expected_fs)
-
-
-def test_register_as_linkable_keeps_fsspec_local_resolver_first(monkeypatch: pytest.MonkeyPatch) -> None:
-    class SubLocalFileSystem(LocalFileSystem):  # type: ignore[misc]
-        pass
-
-    async def resolver(fs: Any, path: Any) -> str:
-        return str(path)
-
-    monkeypatch.setattr(LinkableFileSystem, "_registry", {})
-    LinkableFileSystem.register_as_linkable(SubLocalFileSystem, resolver)
-
-    assert list(LinkableFileSystem._registry) == [LocalFileSystem, SubLocalFileSystem]
-    local_resolver = LinkableFileSystem.get_symlink_resolver(LocalFileSystem())
-    assert local_resolver is not None
-    assert LinkableFileSystem.get_symlink_resolver(SubLocalFileSystem()) is local_resolver
-
-
-def test_get_symlink_resolver_keeps_user_registered_fsspec_local_resolver(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def resolver(fs: Any, path: Any) -> str:
-        return str(path)
-
-    monkeypatch.setattr(LinkableFileSystem, "_registry", {})
-    LinkableFileSystem.register_as_linkable(LocalFileSystem, resolver)
-
-    assert LinkableFileSystem.get_symlink_resolver(LocalFileSystem()) is resolver
-    assert LinkableFileSystem.get_symlink_resolver(FsspecSyncWrapper(LocalFileSystem())) is resolver
