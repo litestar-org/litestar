@@ -161,9 +161,10 @@ class PrometheusMiddleware(ASGIMiddleware):
             A dictionary of default labels.
         """
 
+        path = request.scope["path_template"] if self.group_path else request.url.path
         return {
             "method": request.method if request.scope["type"] == ScopeType.HTTP else request.scope["type"],
-            "path": request.scope["path_template"] if self.group_path else request.url.path,
+            "path": path,
             "status_code": 200,
             "app_name": self.app_name,
         }
@@ -206,11 +207,11 @@ class PrometheusMiddleware(ASGIMiddleware):
                 request_span["status_code"] = HTTP_500_INTERNAL_SERVER_ERROR
                 raise
         finally:
-            in_progress.dec()
-
             extra: dict[str, Any] = {}
             if self.exemplars:
                 extra["exemplar"] = self.exemplars(request)
+
+            in_progress.dec()
 
             labels["status_code"] = request_span["status_code"]
             label_values = [*labels.values()]
@@ -225,7 +226,8 @@ class PrometheusMiddleware(ASGIMiddleware):
         async def wrapped_send(message: Message) -> None:
             if message["type"] == "http.response.start":
                 request_span["status_code"] = message["status"]
-            elif message["type"] == "http.response.body":
+
+            if message["type"] == "http.response.body":
                 end = time.perf_counter()
                 request_span["duration"] = end - request_span["start_time"]
                 request_span["end_time"] = end

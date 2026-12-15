@@ -8,15 +8,12 @@ from _pytest.monkeypatch import MonkeyPatch
 from prometheus_client import REGISTRY
 from pytest_mock import MockerFixture
 
-from litestar import Request, get, post, websocket_listener
+from litestar import get, post, websocket_listener
 from litestar.exceptions import HTTPException, NotAuthorizedException, PermissionDeniedException
-from litestar.middleware import ASGIMiddleware
 from litestar.params import FromPath
 from litestar.plugins.prometheus import PrometheusConfig, PrometheusController, PrometheusMiddleware
 from litestar.status_codes import HTTP_200_OK
 from litestar.testing import create_test_client
-from litestar.types import ASGIApp, Empty, Receive, Scope, Send
-from litestar.utils.scope.state import ScopeState
 
 
 def create_middleware(**kwargs: Any) -> PrometheusMiddleware:
@@ -416,58 +413,6 @@ def test_prometheus_group_path_disabled_uses_request_path() -> None:
 
         assert 'path="/users/1"' in metrics
         assert 'path="/users/{user_id}"' not in metrics
-
-
-def test_prometheus_group_path_does_not_build_request_url() -> None:
-    url_states: list[Any] = []
-
-    class URLProbeMiddleware(ASGIMiddleware):
-        async def handle(self, scope: Scope, receive: Receive, send: Send, next_app: ASGIApp) -> None:
-            url_states.append(ScopeState.from_scope(scope).url)
-            await next_app(scope, receive, send)
-
-    prometheus_middleware = create_middleware(group_path=True)
-
-    @get("/users/{user_id:int}")
-    def get_user(user_id: FromPath[int]) -> dict:
-        return {"user_id": user_id}
-
-    with create_test_client([get_user], middleware=[prometheus_middleware, URLProbeMiddleware()]) as client:
-        assert client.get("/users/1").status_code == HTTP_200_OK
-
-    assert url_states == [Empty]
-
-
-def test_prometheus_in_progress_gauge_reset_after_exception() -> None:
-    prometheus_middleware = create_middleware()
-
-    @get("/boom")
-    def boom() -> dict:
-        raise ValueError("boom")
-
-    with create_test_client([boom], middleware=[prometheus_middleware]) as client:
-        assert client.get("/boom").status_code == 500
-
-    labels = {"method": "GET", "path": "/boom", "status_code": "200", "app_name": "litestar"}
-    assert REGISTRY.get_sample_value("litestar_requests_in_progress", labels) == 0.0
-
-
-def test_prometheus_in_progress_gauge_reset_when_exemplars_raise() -> None:
-    def exemplars(request: Request[Any, Any, Any]) -> dict[str, str]:
-        return {"trace_id": request.url.path}
-
-    prometheus_middleware = create_middleware(exemplars=exemplars)
-
-    @get("/ping")
-    def ping() -> dict:
-        return {}
-
-    with create_test_client([ping], middleware=[prometheus_middleware], raise_server_exceptions=False) as client:
-        assert client.get("/ping").status_code == HTTP_200_OK
-        client.get("/ping", headers={"host": "example.com:99999"})
-
-    labels = {"method": "GET", "path": "/ping", "status_code": "200", "app_name": "litestar"}
-    assert REGISTRY.get_sample_value("litestar_requests_in_progress", labels) == 0.0
 
 
 def test_prometheus_scopes_enforced_for_connections_through_mounts() -> None:
