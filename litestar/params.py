@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Hashable, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from functools import cached_property
 from reprlib import recursive_repr
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, NewType, TypeAlias, TypeVar
@@ -40,6 +39,8 @@ __all__ = (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from litestar.openapi.spec.example import Example
     from litestar.openapi.spec.external_documentation import (
         ExternalDocumentation,
@@ -244,13 +245,13 @@ class ParameterKwarg(KwargDefinition, ParameterMarker):
     .. versionadded:: 3.0
     """
 
-    def __hash__(self) -> int:  # pragma: no cover
+    def __hash__(self) -> int:
         """Hash the dataclass in a safe way.
 
         Returns:
             A hash
         """
-        return sum(hash(v) for v in asdict(self) if isinstance(v, Hashable))
+        return hash(type(self))
 
 
 class QueryParameter(ParameterKwarg):
@@ -312,13 +313,13 @@ class BodyKwarg(KwargDefinition, ParameterMarker):
     multipart_form_part_limit: int | None = field(default=None)
     """The maximal number of allowed parts in a multipart/formdata request. This limit is intended to protect from DoS attacks."""
 
-    def __hash__(self) -> int:  # pragma: no cover
+    def __hash__(self) -> int:
         """Hash the dataclass in a safe way.
 
         Returns:
             A hash
         """
-        return sum(hash(v) for v in asdict(self) if isinstance(v, Hashable))
+        return hash(type(self))
 
 
 JSONBody: TypeAlias = Annotated[T, BodyKwarg(media_type=RequestEncodingType.JSON)]

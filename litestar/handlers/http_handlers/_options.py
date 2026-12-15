@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from functools import cache
 from typing import TYPE_CHECKING
 
 from litestar.enums import HttpMethod, MediaType
 from litestar.handlers import HTTPRouteHandler
 from litestar.response import Response
 from litestar.status_codes import HTTP_204_NO_CONTENT
+from litestar.utils.signature import ParsedSignature
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -37,3 +39,8 @@ def create_options_handler(path: str, allow_methods: Iterable[Method]) -> HTTPRo
     return HTTPRouteHandler(
         path=path, http_method=[HttpMethod.OPTIONS], include_in_schema=False, sync_to_thread=False, fn=options_handler
     )
+
+
+@cache
+def options_handler_signature() -> ParsedSignature:
+    return ParsedSignature.from_fn(create_options_handler(path="/", allow_methods=()).fn, {})
