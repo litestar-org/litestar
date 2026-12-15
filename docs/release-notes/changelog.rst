@@ -230,17 +230,19 @@
         ``<Model><RequestBody|ResponseBody>``. A subscripted generic DTO subclass, such as
         ``WriteDTO[Model]`` for ``class WriteDTO(DataclassDTO[T])``, is named
         ``<DTO><Model><RequestBody|ResponseBody>``. Handlers using the same DTO share one model
-        per application. A ``__schema_name__`` gets the direction suffix when the DTO's
+        per application. DTOs without a class are the same when they subscript the same
+        class with the same model and the same ``DTOConfig`` object, or no config: configs
+        are not compared. When two of them would get the same name, those written with a
+        config are named ``<handler>_<Model><RequestBody|ResponseBody>`` instead.
+        A ``__schema_name__`` gets the direction suffix when the DTO's
         request and response fields differ. Names used by DTOs from different modules are
         qualified with their module in the OpenAPI schema.
 
         Every generated DTO component name changes. An application where two different
-        DTOs of one module end up with the same name, for example two
-        ``DataclassDTO[Annotated[Model, DTOConfig(...)]]`` with different configs used
-        for request data, now raises an ``ImproperlyConfiguredException`` at startup:
-        declare a DTO subclass for one of them, or set its ``__schema_name__``. Subclasses
-        overriding ``create_for_field_definition`` or passing a ``backend_cls`` must
-        accept the new keyword-only ``transfer_models`` argument.
+        DTO classes of one module end up with the same name now raises an
+        ``ImproperlyConfiguredException`` at startup: set the ``__schema_name__`` of one of
+        them. Subclasses overriding ``create_for_field_definition`` or passing a
+        ``backend_cls`` must accept the new keyword-only ``transfer_models`` argument.
 
     .. change:: DTO: Store DTO backends on the route handler
         :type: misc

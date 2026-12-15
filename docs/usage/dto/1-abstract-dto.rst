@@ -408,3 +408,42 @@ The example sets up a ``/users`` endpoint where a ``User`` object is returned wr
 
 The ``Response`` object encapsulates the ``User`` object in its ``content`` attribute and allows us to configure the
 response received by the client. In this case, we add a custom header.
+
+OpenAPI schema names
+--------------------
+
+The model a DTO generates appears in the OpenAPI schema under a name derived from the DTO:
+
+- A DTO class is named after the class: ``class UserReadDTO(DataclassDTO[User])`` gives ``UserReadDTOResponseBody``.
+  Set ``__schema_name__`` on the class to choose another name.
+- A DTO without a class of its own, such as ``DataclassDTO[User]``, is named after its model: ``UserResponseBody``.
+
+Handlers using the same DTO share one schema. Two DTOs without a class are the same when they are written with the
+same DTO class, model and :class:`DTOConfig <litestar.dto.config.DTOConfig>` instance, or without a config. Configs are
+not compared, so two ``DTOConfig(...)`` written in two places give two schemas, even when they are equal.
+
+.. code-block:: python
+
+   from typing import Annotated
+
+   from litestar import patch, post
+   from litestar.dto import DataclassDTO, DTOConfig, DTOData
+   from litestar.params import FromPath, JSONBody
+
+
+   @post("/users", dto=DataclassDTO[Annotated[User, DTOConfig(exclude={"id"})]], return_dto=None)
+   async def create_user(data: JSONBody[User]) -> User: ...
+
+
+   @patch("/users/{user_id:int}", dto=DataclassDTO[Annotated[User, DTOConfig(partial=True)]], return_dto=None)
+   async def update_user(user_id: FromPath[int], data: JSONBody[DTOData[User]]) -> User: ...
+
+Both DTOs above would be named ``UserRequestBody``, so each is qualified by its handler instead:
+``create_user_UserRequestBody`` and ``update_user_UserRequestBody``. With ``create_user`` alone, the schema is named
+``UserRequestBody``: adding the second handler renames it. A DTO without a config, ``DataclassDTO[User]``, is not
+renamed by this.
+
+A qualified name can change again when handlers are added: the module or controller of the handler is included when
+two handlers have the same name, and a DTO used by several handlers is qualified by the first of them, ordered by
+module and name. If the names of your schema must not change, for example because clients are generated from it,
+declare DTO classes or set ``__schema_name__``.

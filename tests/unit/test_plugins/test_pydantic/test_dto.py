@@ -148,3 +148,19 @@ def test_forbid_unknown_fields_if_forbid_extra_is_set_v2(
     assert dto.config.forbid_unknown_fields is expected_dto_config_option
     # ensure the config is merged
     assert dto.config.max_nested_depth == 2
+
+
+def test_dtos_over_a_model_forbidding_extra_share_one_transfer_model() -> None:
+    class Model(pydantic_v2.BaseModel):
+        model_config = pydantic_v2.ConfigDict(extra="forbid")
+        a: int = 0
+
+    @post("/a", dto=PydanticDTO[Model], return_dto=None, signature_namespace={"Model": Model})
+    async def create(data: JSONBody[Model]) -> None:
+        return None
+
+    @post("/b", dto=PydanticDTO[Model], return_dto=None, signature_namespace={"Model": Model})
+    async def replace(data: JSONBody[Model]) -> None:
+        return None
+
+    assert list(Litestar([create, replace]).openapi_schema.components.schemas) == ["ModelRequestBody"]

@@ -407,11 +407,13 @@ def schema_name_with_read_only_field_request_only() -> list[HTTPRouteHandler]:
 
 
 def anonymous_dtos_over_one_model_with_the_same_config() -> list[HTTPRouteHandler]:
-    @post("/u", dto=DataclassDTO[Annotated[User, DTOConfig(exclude={"id"})]], return_dto=None)
+    config = DTOConfig(exclude={"id"})
+
+    @post("/u", dto=DataclassDTO[Annotated[User, config]], return_dto=None)
     async def create(data: JSONBody[User]) -> None:
         return None
 
-    @put("/u", dto=DataclassDTO[Annotated[User, DTOConfig(exclude={"id"})]], return_dto=None)
+    @put("/u", dto=DataclassDTO[Annotated[User, config]], return_dto=None)
     async def replace(data: JSONBody[User]) -> None:
         return None
 
@@ -420,6 +422,34 @@ def anonymous_dtos_over_one_model_with_the_same_config() -> list[HTTPRouteHandle
         return User()
 
     return [create, replace, read]
+
+
+def anonymous_dtos_over_one_model_with_equal_configs() -> list[HTTPRouteHandler]:
+    @post("/u", dto=DataclassDTO[Annotated[User, DTOConfig(exclude={"id"})]], return_dto=None)
+    async def create(data: JSONBody[User]) -> None:
+        return None
+
+    @put("/u", dto=DataclassDTO[Annotated[User, DTOConfig(exclude={"id"})]], return_dto=None)
+    async def replace(data: JSONBody[User]) -> None:
+        return None
+
+    return [create, replace]
+
+
+def anonymous_dtos_over_one_model_with_different_configs() -> list[HTTPRouteHandler]:
+    @post("/u", dto=DataclassDTO[Annotated[User, DTOConfig(exclude={"id"})]], return_dto=None)
+    async def create(data: JSONBody[User]) -> None:
+        return None
+
+    @patch("/u", dto=DataclassDTO[Annotated[User, DTOConfig(partial=True)]], return_dto=None)
+    async def update(data: JSONBody[DTOData[User]]) -> None:
+        return None
+
+    @post("/u/search", dto=DataclassDTO[User], return_dto=None)
+    async def search(data: JSONBody[User]) -> None:
+        return None
+
+    return [create, update, search]
 
 
 def make_read_dto(model: Any, module: str) -> Any:
@@ -461,6 +491,11 @@ LAYOUTS_THAT_WORK_ON_MAIN = [
     (schema_name_with_write_only_field, ["CredentialsRequestBody", "CredentialsResponseBody"]),
     (schema_name_with_read_only_field_request_only, ["AccountRequestBody"]),
     (anonymous_dtos_over_one_model_with_the_same_config, ["UserRequestBody", "UserResponseBody"]),
+    (anonymous_dtos_over_one_model_with_equal_configs, ["create_UserRequestBody", "replace_UserRequestBody"]),
+    (
+        anonymous_dtos_over_one_model_with_different_configs,
+        ["UserRequestBody", "create_UserRequestBody", "update_UserRequestBody"],
+    ),
     (
         same_named_dtos_in_two_modules,
         [
@@ -489,20 +524,131 @@ def test_names_do_not_depend_on_registration_order(
     assert component_names(make_handlers()[::-1]) == expected
 
 
-def test_anonymous_dtos_over_one_model_with_different_configs_fail_at_startup() -> None:
-    @post("/u", dto=DataclassDTO[Annotated[User, DTOConfig(exclude={"id"})]], return_dto=None)
-    async def create(data: JSONBody[User]) -> None:
-        return None
+def test_anonymous_dto_with_a_config_is_named_after_its_model_until_another_one_uses_the_name() -> None:
+    create, update, _ = anonymous_dtos_over_one_model_with_different_configs()
 
-    @patch("/u", dto=DataclassDTO[Annotated[User, DTOConfig(partial=True)]], return_dto=None)
-    async def update(data: JSONBody[DTOData[User]]) -> None:
-        return None
+    assert component_names([create]) == ["UserRequestBody"]
+    assert component_names([create, update]) == ["create_UserRequestBody", "update_UserRequestBody"]
 
-    with pytest.raises(
-        ImproperlyConfiguredException,
-        match=r"'UserRequestBody'.*two 'DataclassDTO\[.*\.User\]' DTOs with different configs.*DTO subclass",
-    ):
-        Litestar([create, update])
+
+def test_anonymous_dto_used_by_several_handlers_is_qualified_by_the_first_one_by_name() -> None:
+    read_dto = DataclassDTO[Annotated[User, DTOConfig(exclude={"secret"})]]
+
+    @get("/b", return_dto=read_dto)
+    async def read_b() -> User:
+        return User()
+
+    @get("/a", return_dto=read_dto)
+    async def read_a() -> list[User]:
+        return []
+
+    @get("/c", return_dto=DataclassDTO[Annotated[User, DTOConfig(exclude={"id"})]])
+    async def read_c() -> User:
+        return User()
+
+    assert component_names([read_b, read_a]) == ["UserResponseBody"]
+    assert component_names([read_b, read_a, read_c]) == ["read_a_UserResponseBody", "read_c_UserResponseBody"]
+
+
+def test_anonymous_dtos_of_handlers_with_the_same_name_are_qualified_by_their_path() -> None:
+    class Users(Controller):
+        path = "/users"
+
+        @post(dto=DataclassDTO[Annotated[User, DTOConfig(exclude={"id"})]], return_dto=None)
+        async def create(self, data: JSONBody[User]) -> None:
+            return None
+
+    class Admins(Controller):
+        path = "/admins"
+
+        @post(dto=DataclassDTO[Annotated[User, DTOConfig(exclude={"secret"})]], return_dto=None)
+        async def create(self, data: JSONBody[User]) -> None:
+            return None
+
+    assert component_names([Users, Admins]) == ["Admins_create_UserRequestBody", "Users_create_UserRequestBody"]
+
+
+def test_anonymous_dto_is_qualified_when_a_dto_class_has_its_name() -> None:
+    class UserNamed(DataclassDTO[User]):
+        __schema_name__ = "UserResponseBody"
+        config = DTOConfig(exclude={"secret"})
+
+    UserNamed.__module__ = User.__module__
+
+    @get("/n", return_dto=UserNamed)
+    async def read_named() -> User:
+        return User()
+
+    @get("/u", return_dto=DataclassDTO[User])
+    async def read() -> User:
+        return User()
+
+    assert component_names([read_named, read]) == ["UserResponseBody", "read_UserResponseBody"]
+    assert component_names([read, read_named]) == ["UserResponseBody", "read_UserResponseBody"]
+
+
+def test_subscripted_generic_dto_with_a_schema_name_keeps_it_in_both_directions() -> None:
+    class ThingDTO(DataclassDTO[T], Generic[T]):
+        __schema_name__ = "Thing"
+        config = DTOConfig(exclude={"secret"})
+
+    @post("/a", dto=ThingDTO[User], return_dto=ThingDTO[User])
+    async def create(data: JSONBody[User]) -> User:
+        return data
+
+    @post("/b", dto=ThingDTO[User])
+    async def replace(data: JSONBody[User]) -> User:
+        return data
+
+    assert component_names([create, replace]) == ["Thing"]
+
+
+def test_anonymous_dtos_of_handlers_with_the_same_qualified_name_get_distinct_names() -> None:
+    def make_handler(path: str, config: DTOConfig) -> HTTPRouteHandler:
+        @get(path, return_dto=DataclassDTO[Annotated[User, config]])
+        async def read() -> User:
+            return User()
+
+        return read
+
+    @get("/c", return_dto=DataclassDTO[Annotated[User, DTOConfig(exclude={"name"})]])
+    async def read_1() -> User:
+        return User()
+
+    handlers = [
+        make_handler("/a", DTOConfig(exclude={"id"})),
+        make_handler("/b", DTOConfig(exclude={"secret"})),
+        read_1,
+    ]
+
+    assert len(component_names(handlers)) == 3
+    assert len(component_names(handlers[::-1])) == 3
+
+
+def test_generic_wrapper_of_a_qualified_anonymous_dto() -> None:
+    @get("/a", return_dto=DataclassDTO[Annotated[User, DTOConfig(exclude={"id"})]])
+    async def read_a() -> Page[User]:
+        return Page(items=[])
+
+    @get("/b", return_dto=DataclassDTO[Annotated[User, DTOConfig(exclude={"secret"})]])
+    async def read_b() -> Page[User]:
+        return Page(items=[])
+
+    assert component_names([read_a, read_b]) == [
+        "Page_read_a_UserResponseBody_",
+        "Page_read_b_UserResponseBody_",
+        "read_a_UserResponseBody",
+        "read_b_UserResponseBody",
+    ]
+
+
+def test_anonymous_dtos_with_different_configs_validate_with_their_own_config() -> None:
+    create, update, _ = anonymous_dtos_over_one_model_with_different_configs()
+    schemas = Litestar([create, update]).openapi_schema.to_schema()["components"]["schemas"]
+
+    assert sorted(schemas["create_UserRequestBody"]["properties"]) == ["name", "secret"]
+    assert sorted(schemas["update_UserRequestBody"]["properties"]) == ["id", "name", "secret"]
+    assert schemas["update_UserRequestBody"]["required"] == []
 
 
 def test_subscripted_generic_dto_subclasses_are_named_after_their_class_and_model() -> None:
