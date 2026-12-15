@@ -1,0 +1,8 @@
+.. change:: Add ``round_trip`` parameter to ``PydanticPlugin``
+    :type: feature
+    :pr: 4350
+    :issue: 4349
+
+    New ``round_trip: bool`` parameter
+    to ``PydanticPlugin`` allows
+    serializing types like ``pydanctic.Json`` correctly.

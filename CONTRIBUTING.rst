@@ -102,10 +102,10 @@ directive:
         A longer description in reStructuredText.
 
 ``:type:`` is one of ``feature``, ``bugfix`` or ``misc``. The entry's ``:pr:`` is taken from
-the file name, so the directive has none. CI fails if it has one, or if the number in the
-name of a fragment the PR adds is not the PR's number. ``:issue:`` is optional and takes
-several numbers separated by spaces. For a breaking change, add a ``:breaking:`` line under
-``:type:`` and explain how to migrate.
+the file name, and CI fails if that is not the number of the PR that adds the fragment. To
+give the number in the fragment instead, add a ``:pr:`` line under ``:type:``; the file can
+then have any name. ``:issue:`` is optional and takes several numbers separated by spaces.
+For a breaking change, add a ``:breaking:`` line under ``:type:`` and explain how to migrate.
 
 If a single PR introduces several entries, add ``<PR_NUMBER>.1.rst``, ``<PR_NUMBER>.2.rst``,
 and so on.

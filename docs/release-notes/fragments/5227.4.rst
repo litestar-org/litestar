@@ -1,0 +1,20 @@
+.. change:: Drop reserved keyword arguments in handlers and DI
+    :type: feature
+    :breaking:
+    :pr: 5227
+
+    Drop the special meaning of the "reserved keyword arguments" in handlers and DI
+    providers.
+
+    The parameter names can now freely be used and assigned, as their meaning is
+    derived from their respective annotation:
+
+    - ``data``
+    - ``body``
+    - ``request``
+    - ``socket``
+    - ``state``
+
+    ``litestar.constants.RESERVED_KWARGS``, ``litestar.constants.SKIP_VALIDATION_NAMES``,
+    ``FieldDefinition.is_non_marker_parameter_field`` and ``ParameterKwarg.is_marker``
+    are removed.
