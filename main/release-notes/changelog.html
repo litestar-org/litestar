@@ -1723,6 +1723,34 @@ if the field type was not a number, string, or a date, e.g.
 <p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5367">https://github.com/litestar-org/litestar/pull/5367</a></span></p>
 </div>
 </dd>
+<dt>Fix ASGI apps mounted at <code class="docutils literal notranslate"><span class="pre">/</span></code> shadowing route handlers with path parameters<a class="headerlink reference internal" href="#3.0.0-fix asgi apps mounted at" id="3.0.0-fix asgi apps mounted at">#</a><span class="breaking-change">breaking</span></dt><dd><div class="changelog-change docutils container">
+<p>Fix a request for a route handler with path parameters, such as
+<code class="docutils literal notranslate"><span class="pre">/users/{user_id:int}</span></code>, being passed to an ASGI app mounted at <code class="docutils literal notranslate"><span class="pre">/</span></code> instead
+of the route handler. Route handlers registered below a mount path now always
+take precedence over the mounted application, which receives the requests for
+paths that are not registered for a route handler.</p>
+<p>This changes the handling of some requests below a mount path:</p>
+<ul class="simple">
+<li><p>The app mounted at <code class="docutils literal notranslate"><span class="pre">/</span></code> receives <code class="docutils literal notranslate"><span class="pre">scope[&quot;path&quot;]</span></code> with its leading slash,
+<code class="docutils literal notranslate"><span class="pre">/users/</span></code> instead of <code class="docutils literal notranslate"><span class="pre">users/</span></code></p></li>
+<li><p>A request for the path of a route handler registered below a mount at <code class="docutils literal notranslate"><span class="pre">/</span></code>
+is no longer passed to the mounted application if it cannot be handled: it
+receives a <code class="docutils literal notranslate"><span class="pre">404</span> <span class="pre">-</span> <span class="pre">Not</span> <span class="pre">Found</span></code> response if the value of a path parameter is
+not of the declared type, and a <code class="docutils literal notranslate"><span class="pre">405</span> <span class="pre">-</span> <span class="pre">Method</span> <span class="pre">Not</span> <span class="pre">Allowed</span></code> response if
+there is no handler for its method. A WebSocket connection to the path of
+an HTTP route handler is rejected. This also applies to route handlers with
+a path parameter directly below any other mount path, which could not be
+reached before</p></li>
+<li><p>A request for a path that only starts like the path of a route handler, such
+as <code class="docutils literal notranslate"><span class="pre">/admin/users/1/unknown</span></code> if <code class="docutils literal notranslate"><span class="pre">/admin/users/{user_id:int}</span></code> is registered
+below a mount at <code class="docutils literal notranslate"><span class="pre">/admin</span></code>, is passed to the mounted application instead of
+receiving a <code class="docutils literal notranslate"><span class="pre">404</span> <span class="pre">-</span> <span class="pre">Not</span> <span class="pre">Found</span></code> response</p></li>
+</ul>
+<p>Also fix an ASGI route handler with path parameters, such as
+<code class="docutils literal notranslate"><span class="pre">&#64;asgi(&quot;/files/{name:str}&quot;)</span></code>, responding with a <code class="docutils literal notranslate"><span class="pre">500</span></code> to HTTP requests.</p>
+<p>References: <span><a class="reference external" href="https://github.com/litestar-org/litestar/issues/3535">https://github.com/litestar-org/litestar/issues/3535</a></span>, <span><a class="reference external" href="https://github.com/litestar-org/litestar/pull/5359">https://github.com/litestar-org/litestar/pull/5359</a></span></p>
+</div>
+</dd>
 <dt>Fix <code class="docutils literal notranslate"><span class="pre">AppConfig.request_max_body_size</span></code> having no default<a class="headerlink reference internal" href="#3.0.0-fix" id="3.0.0-fix">#</a></dt><dd><div class="changelog-change docutils container">
 <p>Fix a bug where an application created with
 <a class="reference internal" href="../reference/app.html#litestar.app.Litestar.from_config" title="litestar.app.Litestar.from_config"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Litestar.from_config</span></code></a> raised an

@@ -888,8 +888,15 @@ merely starts with the same characters, e.g. <code class="docutils literal notra
 <p class="admonition-title">Technical Details</p>
 <p>If we are sending a request to the above with the url <code class="docutils literal notranslate"><span class="pre">/some/sub-path</span></code>, the handler will be invoked and
 the value of <code class="docutils literal notranslate"><span class="pre">scope[&quot;path&quot;]</span></code> will equal <code class="docutils literal notranslate"><span class="pre">&quot;/&quot;</span></code>. If we send a request to <code class="docutils literal notranslate"><span class="pre">/some/sub-path/abc</span></code>, it will also be
-invoked,and <code class="docutils literal notranslate"><span class="pre">scope[&quot;path&quot;]</span></code> will equal <code class="docutils literal notranslate"><span class="pre">&quot;/abc/&quot;</span></code>.</p>
+invoked,and <code class="docutils literal notranslate"><span class="pre">scope[&quot;path&quot;]</span></code> will equal <code class="docutils literal notranslate"><span class="pre">&quot;/abc/&quot;</span></code>. For an application mounted at <code class="docutils literal notranslate"><span class="pre">/</span></code>, <code class="docutils literal notranslate"><span class="pre">scope[&quot;path&quot;]</span></code> is the
+path of the request with a trailing slash.</p>
 </div>
+<p>Route handlers can be registered below the path of a mounted application, including the root path <code class="docutils literal notranslate"><span class="pre">/</span></code>, and take
+precedence over it: a request for a path that is registered for a route handler is handled by Litestar, which
+includes responding with a <code class="docutils literal notranslate"><span class="pre">404</span> <span class="pre">-</span> <span class="pre">Not</span> <span class="pre">Found</span></code> if the value of a path parameter is not of the declared type, and with
+a <code class="docutils literal notranslate"><span class="pre">405</span> <span class="pre">-</span> <span class="pre">Method</span> <span class="pre">Not</span> <span class="pre">Allowed</span></code> if there is no route handler for the method of the request. All other requests below
+the mount path are passed to the mounted application. A route handler whose path is the mount path followed by a
+single path parameter, such as <code class="docutils literal notranslate"><span class="pre">/{value:int}</span></code> with an application mounted at <code class="docutils literal notranslate"><span class="pre">/</span></code>, cannot be registered.</p>
 <p>The mounted application receives a copy of the ASGI <code class="docutils literal notranslate"><span class="pre">scope</span></code>, so it cannot add, replace or remove top-level scope keys
 seen by the outer application - the path rewriting described above is performed by the router and is unaffected. The copy
 is shallow, so nested values such as <code class="docutils literal notranslate"><span class="pre">scope[&quot;state&quot;]</span></code> are still shared. Pass <code class="docutils literal notranslate"><span class="pre">copy_scope=False</span></code> if the mounted
