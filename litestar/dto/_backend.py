@@ -163,7 +163,9 @@ class DTOBackend:
                 )
 
             if _should_mark_private(field_definition, self.dto_factory.config.underscore_fields_private):
-                field_definition.dto_field.mark = Mark.PRIVATE
+                field_definition = replace(
+                    field_definition, dto_field=replace(field_definition.dto_field, mark=Mark.PRIVATE)
+                )
 
             try:
                 transfer_type = self._create_transfer_type(
@@ -180,7 +182,9 @@ class DTOBackend:
 
             transfer_field_definition = TransferDTOFieldDefinition.from_dto_field_definition(
                 field_definition=field_definition,
-                serialization_name=rename_fields.get(field_definition.name),
+                serialization_name=rename_fields.get(
+                    field_definition.name, field_definition.dto_field.serialization_name
+                ),
                 transfer_type=transfer_type,
                 is_partial=self.dto_factory.config.partial,
                 is_excluded=_should_exclude_field(

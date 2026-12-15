@@ -14,7 +14,7 @@ from litestar.dto import DTOConfig
 from litestar.params import JSONBody
 from litestar.plugins.pydantic import PydanticDTO, _model_dump, _model_dump_json
 from litestar.status_codes import HTTP_201_CREATED
-from litestar.testing import create_test_client
+from litestar.testing import TestClient, create_test_client
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -116,6 +116,52 @@ app = Litestar(route_handlers=[get_user])
     assert component_schema.properties is not None
     assert component_schema.properties["id"].description == "This is a test (id description)."
     assert component_schema.properties["id"].exclusive_minimum == 1  # type: ignore[union-attr]
+
+
+def test_dto_field_serialization_name(create_module: Callable[[str], ModuleType]) -> None:
+    # https://github.com/litestar-org/litestar/issues/2817
+    module = create_module(
+        """
+from typing import Annotated
+
+from pydantic import BaseModel
+
+from litestar import Litestar, post
+from litestar.dto import DTOConfig, DTOField
+from litestar.params import JSONBody
+from litestar.plugins.pydantic import PydanticDTO
+
+class Inner(BaseModel):
+    some_value: Annotated[int, DTOField(serialization_name="someValue")]
+
+class Outer(BaseModel):
+    id: str
+    first_name: Annotated[str, DTOField(serialization_name="firstName")]
+    inner: Inner
+    last_name: Annotated[str, DTOField(serialization_name="surname")]
+
+config = DTOConfig(rename_fields={"last_name": "family_name"}, rename_strategy="upper")
+
+@post("/", dto=PydanticDTO[Annotated[Outer, config]], sync_to_thread=False)
+def handler(data: JSONBody[Outer]) -> Outer:
+    assert (data.id, data.first_name, data.inner.some_value, data.last_name) == ("1", "a", 2, "b")
+    return data
+
+app = Litestar(route_handlers=[handler])
+"""
+    )
+    expected = {"ID": "1", "firstName": "a", "INNER": {"someValue": 2}, "family_name": "b"}
+
+    with TestClient(cast(Litestar, module.app)) as client:
+        response = client.post("/", json=expected)
+        assert response.status_code == HTTP_201_CREATED
+        assert response.json() == expected
+
+        schemas = client.app.openapi_schema.components.schemas
+        assert schemas is not None
+        for suffix in ("RequestBody", "ResponseBody"):
+            assert schemas[f"HandlerOuter{suffix}"].properties.keys() == expected.keys()  # type: ignore[union-attr]
+            assert schemas[f"HandlerOuterInner{suffix}"].properties.keys() == {"someValue"}  # type: ignore[union-attr]
 
 
 @pytest.mark.parametrize(

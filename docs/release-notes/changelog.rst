@@ -181,6 +181,22 @@
         emitting an event does not need to know whether anything listens to it.
         As a consequence, a misspelled event ID is no longer reported.
 
+    .. change:: Set the serialization name of a field with ``DTOField``
+        :type: feature
+        :pr: 5335
+        :issue: 2817
+
+        Add :attr:`DTOField.serialization_name <litestar.dto.field.DTOField.serialization_name>`
+        to set the name of a field in the transferred data and in the OpenAPI schema on
+        the model itself, for every DTO created for that model. An entry for the field in
+        :attr:`DTOConfig.rename_fields <litestar.dto.config.DTOConfig.rename_fields>`
+        takes precedence over it, and it takes precedence over
+        :attr:`DTOConfig.rename_strategy <litestar.dto.config.DTOConfig.rename_strategy>`.
+
+        :class:`~litestar.dto.field.DTOField` is now a frozen dataclass, so an ``Annotated``
+        type holding one is hashable, e.g. SQLAlchemy's
+        ``Mapped[Annotated[str, DTOField(...)]]``.
+
     .. change:: Run ``sync_to_thread`` dependencies in the executor set with ``set_asyncio_executor``
         :type: bugfix
         :pr: 5332
