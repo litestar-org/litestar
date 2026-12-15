@@ -329,7 +329,7 @@ def create_error_responses(exceptions: list[type[HTTPException]]) -> Iterator[tu
             schema = exceptions_schemas[0]
 
         if not group_description:
-            with contextlib.suppress(Exception):
+            with contextlib.suppress(ValueError):
                 group_description = HTTPStatus(status_code).phrase
 
         yield (
