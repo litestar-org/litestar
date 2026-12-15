@@ -666,10 +666,10 @@ directive:</p>
 </span></pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">:type:</span></code> is one of <code class="docutils literal notranslate"><span class="pre">feature</span></code>, <code class="docutils literal notranslate"><span class="pre">bugfix</span></code> or <code class="docutils literal notranslate"><span class="pre">misc</span></code>. The entry’s <code class="docutils literal notranslate"><span class="pre">:pr:</span></code> is taken from
-the file name, so the directive has none. CI fails if it has one, or if the number in the
-name of a fragment the PR adds is not the PR’s number. <code class="docutils literal notranslate"><span class="pre">:issue:</span></code> is optional and takes
-several numbers separated by spaces. For a breaking change, add a <code class="docutils literal notranslate"><span class="pre">:breaking:</span></code> line under
-<code class="docutils literal notranslate"><span class="pre">:type:</span></code> and explain how to migrate.</p>
+the file name, and CI fails if that is not the number of the PR that adds the fragment. To
+give the number in the fragment instead, add a <code class="docutils literal notranslate"><span class="pre">:pr:</span></code> line under <code class="docutils literal notranslate"><span class="pre">:type:</span></code>; the file can
+then have any name. <code class="docutils literal notranslate"><span class="pre">:issue:</span></code> is optional and takes several numbers separated by spaces.
+For a breaking change, add a <code class="docutils literal notranslate"><span class="pre">:breaking:</span></code> line under <code class="docutils literal notranslate"><span class="pre">:type:</span></code> and explain how to migrate.</p>
 <p>If a single PR introduces several entries, add <code class="docutils literal notranslate"><span class="pre">&lt;PR_NUMBER&gt;.1.rst</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;PR_NUMBER&gt;.2.rst</span></code>,
 and so on.</p>
 <p>Preview the assembled changelog without writing anything:</p>
