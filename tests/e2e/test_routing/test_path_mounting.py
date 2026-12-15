@@ -147,7 +147,7 @@ def test_root_mount_does_not_shadow_parametrized_handler() -> None:
 
     @get("/files/{file_path:path}")
     async def path_handler(file_path: FromPath[Path]) -> str:
-        return str(file_path)
+        return file_path.as_posix()
 
     with create_test_client(
         route_handlers=[dynamic_handler, nested_handler, leading_parameter_handler, path_handler, _mount("/")]
