@@ -68,10 +68,10 @@ class CompositeTypeHandler(Protocol):
 class TransferModelScope:
     """The handlers using the transfer models of one anonymous DTO, and whether their names include a handler"""
 
-    __slots__ = ("is_configured", "is_qualified", "owners")
+    __slots__ = ("dto_factory", "is_qualified", "owners")
 
-    def __init__(self, is_configured: bool) -> None:
-        self.is_configured = is_configured
+    def __init__(self, dto_factory: type[AbstractDTO]) -> None:
+        self.dto_factory = dto_factory
         self.is_qualified = False
         self.owners: list[str] = []
 
@@ -87,38 +87,26 @@ class TransferModelRegistry:
             tuple[str, str], tuple[Any, type[AbstractDTO], tuple[TransferDTOFieldDefinition, ...], type[Struct]]
         ] = {}
         self._scopes: dict[tuple[str, str], list[TransferModelScope]] = {}
-        self._anonymous: dict[
-            Any, tuple[type[AbstractDTO], TransferModelScope, tuple[TransferDTOFieldDefinition, ...], type[Struct]]
-        ] = {}
+        self._anonymous: dict[Any, tuple[TransferModelScope, tuple[TransferDTOFieldDefinition, ...], type[Struct]]] = {}
 
     def get_anonymous(
-        self, dto_factory: type[AbstractDTO], model_type: Any, is_data_field: bool
+        self, key: Any
     ) -> tuple[TransferModelScope, tuple[TransferDTOFieldDefinition, ...], type[Struct]] | None:
-        """Return the scope and transfer model of an anonymous DTO, if a handler of the application already uses it.
-
-        Two subscriptions are the same DTO when they subscript the same class with the same model and config
-        object. Configs are not compared.
-        """
-        if (registered := self._anonymous.get(_anonymous_dto_key(dto_factory, model_type, is_data_field))) is not None:
-            return registered[1:]
-        return None
+        """Return the transfer model of an anonymous DTO, if a handler of the application already uses the DTO."""
+        return self._anonymous.get(key)
 
     def add_anonymous(
         self,
-        dto_factory: type[AbstractDTO],
-        model_type: Any,
-        is_data_field: bool,
+        key: Any,
+        scope: TransferModelScope,
         field_definitions: tuple[TransferDTOFieldDefinition, ...],
         transfer_model_type: type[Struct],
-    ) -> TransferModelScope:
-        """Register the transfer model of an anonymous DTO and return its scope."""
-        scope = TransferModelScope(is_configured=dto_factory._subscript_config is not None)
+    ) -> None:
+        """Register the transfer model of an anonymous DTO."""
         name = (transfer_model_type.__module__, transfer_model_type.__schema_name__)  # type: ignore[attr-defined]
         self._scopes.setdefault(name, []).append(scope)
         self._qualify_clashing(name)
-        key = _anonymous_dto_key(dto_factory, model_type, is_data_field)
-        self._anonymous[key] = (dto_factory, scope, field_definitions, transfer_model_type)
-        return scope
+        self._anonymous[key] = (scope, field_definitions, transfer_model_type)
 
     def _qualify_clashing(self, name: tuple[str, str]) -> None:
         """Qualify by handler the anonymous DTOs that share a name.
@@ -127,21 +115,18 @@ class TransferModelRegistry:
         has it too. Subscriptions with a config do not keep it.
         """
         scopes = self._scopes.get(name, ())
-        is_taken = name in self._models or sum(not scope.is_configured for scope in scopes) > 1
-        for scope in scopes:
-            if is_taken or (scope.is_configured and len(scopes) > 1):
+        configured = [scope.dto_factory._subscript_config is not None for scope in scopes]
+        is_taken = name in self._models or configured.count(False) > 1
+        for scope, is_configured in zip(scopes, configured, strict=True):
+            if is_taken or (is_configured and len(scopes) > 1):
                 scope.is_qualified = True
 
     def handler_name(self, handler_id: str) -> str:
         """Return the qualified name of a handler, numbered when another handler of the application has the same."""
         if handler_id not in self._handler_names:
-            name = numbered = handler_id.split("::", maxsplit=1)[0].replace(".<locals>", "")
-            taken = set(self._handler_names.values())
-            index = 0
-            while numbered in taken:
-                index += 1
-                numbered = f"{name}_{index}"
-            self._handler_names[handler_id] = numbered
+            name = handler_id.split("::", maxsplit=1)[0].replace(".<locals>", "")
+            taken = self._handler_names.values()
+            self._handler_names[handler_id] = unique_name_for_scope(name, taken) if name in taken else name
         return self._handler_names[handler_id]
 
     def get_or_add(
@@ -180,6 +165,7 @@ class DTOBackend:
         "_direction_suffix",
         "_encode_data",
         "_has_directional_fields",
+        "_scope",
         "_transfer_model_names",
         "_transfer_to_dict",
         "_transfer_to_model_type",
@@ -232,13 +218,12 @@ class DTOBackend:
         self._has_directional_fields = False
 
         anonymous_models = transfer_models if _is_anonymous(dto_factory) and not dto_factory.__schema_name__ else None
-        scope: TransferModelScope | None = None
+        key = (_dto_identity(dto_factory), model_type, is_data_field)
+        self._scope = None if anonymous_models is None else TransferModelScope(dto_factory)
         self.parsed_field_definitions: tuple[TransferDTOFieldDefinition, ...]
         self.transfer_model_type: type[Struct]
-        if anonymous_models is not None and (
-            shared := anonymous_models.get_anonymous(dto_factory, model_type, is_data_field)
-        ):
-            scope, self.parsed_field_definitions, self.transfer_model_type = shared
+        if anonymous_models is not None and (shared := anonymous_models.get_anonymous(key)) is not None:
+            self._scope, self.parsed_field_definitions, self.transfer_model_type = shared
         else:
             name = self._create_transfer_model_name()
             self.parsed_field_definitions = self._parse_root_model(name)
@@ -249,21 +234,19 @@ class DTOBackend:
             self.transfer_model_type = self.create_transfer_model_type(
                 model_name=name, field_definitions=self.parsed_field_definitions
             )
-            if anonymous_models is not None:
-                scope = anonymous_models.add_anonymous(
-                    dto_factory, model_type, is_data_field, self.parsed_field_definitions, self.transfer_model_type
+            if anonymous_models is not None and self._scope is not None:
+                anonymous_models.add_anonymous(
+                    key, self._scope, self.parsed_field_definitions, self.transfer_model_type
                 )
-                for model in (self.transfer_model_type, *_iter_nested_models(self.parsed_field_definitions)):
-                    setattr(model, "__transfer_model_scope__", scope)
             elif transfer_models is not None:
                 self.parsed_field_definitions, self.transfer_model_type = transfer_models.get_or_add(
-                    key=(_dto_identity(dto_factory), model_type, _shape(self.parsed_field_definitions)),
+                    key=(*key[:2], _shape(self.parsed_field_definitions)),
                     dto_factory=dto_factory,
                     field_definitions=self.parsed_field_definitions,
                     transfer_model_type=self.transfer_model_type,
                 )
-        if anonymous_models is not None and scope is not None:
-            scope.owners.append(anonymous_models.handler_name(handler_id))
+        if anonymous_models is not None and self._scope is not None:
+            self._scope.owners.append(anonymous_models.handler_name(handler_id))
         self.dto_data_type: type[DTOData] | None = None
 
         if field_definition.is_subclass_of(DTOData):
@@ -408,6 +391,7 @@ class DTOBackend:
             forbid_unknown_fields=self.dto_factory.config.forbid_unknown_fields,
         )
         setattr(struct, "__schema_name__", model_name)
+        setattr(struct, "__transfer_model_scope__", self._scope)
         return struct
 
     def parse_raw(self, raw: bytes, asgi_connection: ASGIConnection) -> Struct | Collection[Struct]:
@@ -741,10 +725,6 @@ def _is_anonymous(dto_factory: type[AbstractDTO]) -> bool:
     return "_is_anonymous" in vars(dto_factory)
 
 
-def _anonymous_dto_key(dto_factory: type[AbstractDTO], model_type: Any, is_data_field: bool) -> Any:
-    return _dto_identity(dto_factory), model_type, is_data_field
-
-
 def _dto_identity(dto_factory: type[AbstractDTO]) -> Any:
     if _is_anonymous(dto_factory):
         return dto_factory.__bases__[0], id(dto_factory._subscript_config)
@@ -778,12 +758,6 @@ def _iter_nested_field_info(field_definitions: tuple[TransferDTOFieldDefinition,
         for simple_type in _iter_transfer_types(field_definition.transfer_type):
             if simple_type.nested_field_info is not None:
                 yield simple_type.nested_field_info
-
-
-def _iter_nested_models(field_definitions: tuple[TransferDTOFieldDefinition, ...]) -> Iterator[type[Struct]]:
-    for nested in _iter_nested_field_info(field_definitions):
-        yield nested.model
-        yield from _iter_nested_models(nested.field_definitions)
 
 
 def _shape(field_definitions: tuple[TransferDTOFieldDefinition, ...]) -> tuple[Any, ...]:
