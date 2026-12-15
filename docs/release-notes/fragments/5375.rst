@@ -1,0 +1,4 @@
+.. change:: Faster parsing of unescaped query strings
+    :type: misc
+
+    Query strings and form bodies without ``%`` or ``+`` no longer go through ``urllib``.
