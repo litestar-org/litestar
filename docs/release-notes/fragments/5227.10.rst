@@ -1,0 +1,10 @@
+.. change:: Raise an exception at startup for variadic handler / DI parameters
+    :type: bugfix
+    :pr: 5227
+
+    Raise an exception at startup if a handler or DI provider declares variadic
+    parameters (``*args`` or ``**kwargs``).
+
+    Previously, ``*args`` would fail every request with a ``500`` error, and
+    ``**kwargs`` would implicitly declare a query parameter named ``kwargs``.
+

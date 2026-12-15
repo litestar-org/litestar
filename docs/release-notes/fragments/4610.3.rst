@@ -1,0 +1,9 @@
+.. change:: Fix swallowing of unhandled exceptions in WebSocket client
+    :type: bugfix
+    :pr: 4610
+
+    Fix a bug that could lead to unhandled exceptions raised within websocket
+    handlers, and not derived from :exc:`LitestarException` or :exc:`HTTPException`
+    to be silently swallowed. This would lead to a closing of the WebSocket
+    connection without any indication of an exception
+

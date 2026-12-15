@@ -1,0 +1,10 @@
+.. change:: OpenAPI: Document the default of a handler parameter that's also a layer parameter
+    :type: bugfix
+    :pr: 5227
+
+    Fix a bug that would document a handler / DI parameter declared with a default,
+    *and* corresponding to a layer parameter *without a default*, as required and
+    without a default.
+
+    The parameter is now correctly documented as not required, and with its default.
+

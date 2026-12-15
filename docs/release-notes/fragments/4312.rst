@@ -1,0 +1,8 @@
+.. change:: Remove deprecated ``LitestarType``
+    :type: feature
+    :pr: 4312
+    :breaking:
+
+    Remove the deprecated ``litestar.types.internal_types.LitestarType`` type alias. In its stead,
+    ``type[Litestar]`` can be used.
+

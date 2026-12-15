@@ -1,0 +1,12 @@
+.. change:: Remove ``AbstractMiddleware`` and ``MiddlewareProtocol``
+    :type: feature
+    :pr: 5245
+    :issue: 4009
+    :breaking:
+
+    Remove ``AbstractMiddleware`` and ``MiddlewareProtocol``. Use
+    :class:`~litestar.middleware.ASGIMiddleware` instead.
+
+    .. seealso::
+        :ref:`asgi-middleware-migration`
+

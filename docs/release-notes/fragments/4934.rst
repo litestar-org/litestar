@@ -1,0 +1,9 @@
+.. change:: Remove deprecated ``litestar.contrib`` namespace
+    :type: feature
+    :issue: 4720
+    :breaking:
+    :pr: 4934
+
+    Remove the deprecated ``litestar.contrib`` namespace. Integrations previously
+    available from this namespace have moved to their replacement modules.
+

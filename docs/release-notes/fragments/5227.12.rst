@@ -1,0 +1,9 @@
+.. change:: Raise a startup exception if an unmarked handler parameter is named like a layer parameter
+    :type: bugfix
+    :breaking:
+    :pr: 5227
+
+    A handler parameter without a marker raises
+    :class:`~litestar.exceptions.ImproperlyConfiguredException` at startup. Ensure
+    this is also the case if it is named like a layer parameter.
+

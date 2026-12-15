@@ -1,0 +1,12 @@
+.. change:: Raise a startup exception if a request body is declared in a ``GET`` or websocket handler, or any of its dependencies
+    :type: bugfix
+    :breaking:
+    :pr: 5227
+
+    Raise a startup exception if a ``GET`` HTTP or a WebSocket handler, or any of
+    their dependencies declare a request body.
+
+    Previously, declaring a body for such handlers in a dependency would work, and
+    the body would be passed as ``b""``, ignoring a possible default. Requests to
+    a WebSocket handler with such a declaration would fail.
+

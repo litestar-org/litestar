@@ -1,0 +1,10 @@
+.. change:: OpenAPI: Fix schema generation for request body declared only in a dependency provider and a DTO set
+    :type: bugfix
+    :pr: 5227
+
+    Fix a bug that occurred when a request body was only declared in a dependency
+    provider of a handler, with that handler setting a ``dto=``. The schema would be
+    generated from the raw model, not the DTO transformed one. The schema now takes
+    the DTO into consideration, independent of the point the request body is
+    declared.
+

@@ -1,0 +1,12 @@
+.. change:: Restore a session split across several cookies over HTTP/2 and HTTP/3
+    :type: bugfix
+    :issue: 5177
+    :pr: 5179
+
+    A session too large for one cookie is stored across several, named ``session-0``,
+    ``session-1`` and so on. Over HTTP/2 and HTTP/3 only the chunks carried by the first
+    ``cookie`` header were read, and
+    :class:`~litestar.middleware.session.client_side.ClientSideSessionBackend` yields an
+    empty session when it cannot decode the value in full, so such a session was
+    silently dropped and the user logged out. Every chunk is now read.
+

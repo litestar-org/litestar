@@ -1,0 +1,8 @@
+.. change:: Apply ``allow_symlinks_outside_directory=False`` to every part of a static file's path
+    :type: bugfix
+    :pr: 5181
+
+    Fix a bug that would resolve symlinks only for the directory path, not the file
+    path, when ``allow_symlinks_outside_directory=False``. The whole path is now
+    always resolved.
+

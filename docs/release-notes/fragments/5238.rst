@@ -1,0 +1,12 @@
+.. change:: Deprecate request parameters ``Headers``, ``QueryParams``, ``RequestCookies`` and ``Scope``
+    :type: feature
+    :pr: 5238
+
+    Deprecate
+    :class:`~litestar.datastructures.Headers`, :data:`~litestar.params.QueryParams`,
+    :data:`~litestar.params.RequestCookies`, and :data:`~litestar.types.Scope` as
+    request parameters.
+
+    :class:`~litestar.connection.ASGIConnection`\ 's ``headers``, ``query_params``,
+    ``cookies``, or ``scope`` attributes should be used instead.
+
