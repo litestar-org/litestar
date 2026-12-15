@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field, fields
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from litestar import MediaType, Request, Response
@@ -38,13 +38,10 @@ class ExceptionResponseContent:
             A response instance.
         """
 
-        content: Any = {
-            f.name: value
-            for f in fields(self)
-            if f.name not in ("headers", "media_type") and (value := getattr(self, f.name)) is not None
-        }
-        if isinstance(self.extra, (dict, list)):
-            content["extra"] = self.extra.copy()
+        if self.extra is None and type(self) is ExceptionResponseContent and type(self.detail) is str:
+            content: Any = {"status_code": self.status_code, "detail": self.detail}
+        else:
+            content = {k: v for k, v in asdict(self).items() if k not in ("headers", "media_type") and v is not None}
         type_encoders = _debug_response._get_type_encoders_for_request(request) if request is not None else None
 
         if self.media_type != MediaType.JSON:

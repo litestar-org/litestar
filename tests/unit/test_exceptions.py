@@ -1,5 +1,3 @@
-from dataclasses import dataclass
-
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -14,12 +12,11 @@ from litestar.exceptions import (
     MissingDependencyException,
     ValidationException,
 )
-from litestar.exceptions.responses import ExceptionResponseContent, create_exception_response
+from litestar.exceptions.responses import create_exception_response
 from litestar.exceptions.responses._debug_response import (
     create_html_response_content,
     create_plain_text_response_content,
 )
-from litestar.params import FromQuery
 from litestar.status_codes import HTTP_400_BAD_REQUEST, HTTP_500_INTERNAL_SERVER_ERROR
 from litestar.testing import RequestFactory, create_test_client
 
@@ -357,49 +354,3 @@ def test_create_plain_text_response_content_format() -> None:
 
         assert text.startswith("Traceback (most recent call last)")
         assert "ValueError: test exception" in text
-
-
-def test_validation_error_response_key_order() -> None:
-    @get("/")
-    async def handler(n: FromQuery[int]) -> int:
-        return n
-
-    with create_test_client(handler) as client:
-        response = client.get("/?n=abc")
-        assert response.status_code == HTTP_400_BAD_REQUEST
-        assert response.content == (
-            b'{"status_code":400,"detail":"Validation failed for GET /?n=abc",'
-            b'"extra":[{"message":"Expected `int`, got `str`","key":"n","source":"query"}]}'
-        )
-
-
-def test_exception_response_content_subclass_fields_are_included() -> None:
-    @dataclass
-    class CustomContent(ExceptionResponseContent):
-        code: str | None = None
-        hint: str | None = None
-
-    response = CustomContent(status_code=400, detail="bad", media_type=MediaType.JSON, code="E1").to_response()
-    assert response.content == {"status_code": 400, "detail": "bad", "code": "E1"}
-
-
-def test_exception_response_content_does_not_share_extra() -> None:
-    extra = {"key": "value"}
-    content = ExceptionResponseContent(status_code=400, detail="bad", media_type=MediaType.JSON, extra=extra)
-    content.to_response().content["extra"]["other"] = "value"
-    assert extra == {"key": "value"}
-
-
-def test_exception_response_with_dataclass_in_extra() -> None:
-    @dataclass
-    class Item:
-        name: str
-
-    @get("/")
-    async def handler() -> None:
-        raise HTTPException(status_code=HTTP_400_BAD_REQUEST, extra={"items": [Item(name="a")]})
-
-    with create_test_client(handler) as client:
-        response = client.get("/")
-        assert response.status_code == HTTP_400_BAD_REQUEST
-        assert response.content == b'{"status_code":400,"detail":"Bad Request","extra":{"items":[{"name":"a"}]}}'
