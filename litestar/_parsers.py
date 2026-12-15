@@ -39,7 +39,15 @@ def parse_query_string(query_string: bytes) -> tuple[tuple[str, str], ...]:
     Returns:
         A tuple of key value pairs.
     """
-    return tuple(parse_qsl(query_string, separator="&"))
+    decoded = query_string.decode("latin-1")
+    if "%" in decoded or "+" in decoded:
+        return tuple(_parse_qsl(decoded, keep_blank_values=True, separator="&"))
+    pairs: list[tuple[str, str]] = []
+    for pair in decoded.split("&"):
+        if pair:
+            key, _, value = pair.partition("=")
+            pairs.append((key, value))
+    return tuple(pairs)
 
 
 @lru_cache(1024)
