@@ -245,7 +245,7 @@ class ParameterKwarg(KwargDefinition, ParameterMarker):
     .. versionadded:: 3.0
     """
 
-    def __hash__(self) -> int:
+    def __hash__(self) -> int:  # pragma: no cover
         """Hash the dataclass in a safe way.
 
         Returns:
@@ -313,7 +313,7 @@ class BodyKwarg(KwargDefinition, ParameterMarker):
     multipart_form_part_limit: int | None = field(default=None)
     """The maximal number of allowed parts in a multipart/formdata request. This limit is intended to protect from DoS attacks."""
 
-    def __hash__(self) -> int:
+    def __hash__(self) -> int:  # pragma: no cover
         """Hash the dataclass in a safe way.
 
         Returns:

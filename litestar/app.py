@@ -39,7 +39,7 @@ from litestar.exceptions import (
     NoRouteMatchFoundException,
 )
 from litestar.handlers import ASGIRouteHandler, BaseRouteHandler, HTTPRouteHandler, WebsocketRouteHandler
-from litestar.handlers.http_handlers._options import create_options_handler, options_handler_signature
+from litestar.handlers.http_handlers._options import create_options_handler
 from litestar.middleware._internal.cors import CORSMiddleware
 from litestar.openapi.config import OpenAPIConfig
 from litestar.plugins import (
@@ -1075,11 +1075,6 @@ def _maybe_add_options_handler(
 ) -> list[HTTPRouteHandler]:
     handler_methods = {method for handler in http_handlers for method in handler.http_methods}
     if "OPTIONS" not in handler_methods:
-        options_handler = create_options_handler(path=path, allow_methods={*handler_methods, "OPTIONS"})  # pyright: ignore[reportArgumentType]
-        # merging prepends the root's path, which 'path' already starts with
-        merge_opts = options_handler._get_merge_opts((root,))
-        merge_opts["path"] = path
-        options_handler = HTTPRouteHandler(**merge_opts)
-        options_handler._parsed_fn_signature = options_handler_signature()
+        options_handler = create_options_handler(path=path, allow_methods={*handler_methods, "OPTIONS"}, root=root)  # pyright: ignore[reportArgumentType]
         return [*http_handlers, options_handler]
     return http_handlers

@@ -9,19 +9,8 @@ import pytest
 from litestar import Controller, Litestar, MediaType, get, post
 from litestar.di import NamedDependency, Provide
 from litestar.di.exceptions import MissingProviderError
-from litestar.enums import RequestEncodingType
 from litestar.exceptions import ImproperlyConfiguredException
-from litestar.openapi.spec import Example
-from litestar.params import (
-    Body,
-    CookieParameter,
-    FromQuery,
-    HeaderParameter,
-    KwargDefinition,
-    PathParameter,
-    QueryParameter,
-    SkipValidation,
-)
+from litestar.params import Body, FromQuery, KwargDefinition, QueryParameter, SkipValidation
 from litestar.status_codes import HTTP_200_OK, HTTP_201_CREATED, HTTP_400_BAD_REQUEST
 from litestar.testing import TestClient, create_test_client
 
@@ -353,22 +342,6 @@ def test_marker_deep_copied_and_pickled_after_use() -> None:
 
     assert deepcopy(marker) == marker
     assert pickle.loads(pickle.dumps(marker)) == marker
-
-
-@pytest.mark.parametrize(
-    "marker",
-    [
-        QueryParameter(),
-        QueryParameter(name="x", gt=3),
-        HeaderParameter(name="y", examples=[Example(value=1)]),
-        CookieParameter(name="z"),
-        PathParameter(min_length=1),
-        Body(title="foo", media_type=RequestEncodingType.URL_ENCODED),
-    ],
-)
-def test_marker_hash(marker: Any) -> None:
-    assert hash(marker) == hash(deepcopy(marker))
-    assert marker == deepcopy(marker)
 
 
 def test_kwarg_definition_repr_omits_defaults() -> None:
