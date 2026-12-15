@@ -67,6 +67,9 @@ Specifying a cache key builder
 Litestar uses the request's path + sorted query parameters as the cache key. This can be adjusted by providing a
 "key builder" function, either at application or route handler level.
 
+The request body is not part of the cache key: ``QUERY`` requests, like ``POST`` requests, that differ only in their
+body share one cache entry.
+
 .. literalinclude:: /examples/caching/key_builder.py
     :language: python
     :caption: Using a custom cache key builder.

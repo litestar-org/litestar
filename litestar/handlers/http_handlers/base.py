@@ -25,6 +25,7 @@ from litestar.handlers.http_handlers._utils import (
     get_default_status_code,
     is_empty_response_annotation,
     normalize_http_method,
+    validate_content_type,
 )
 from litestar.openapi.spec import Operation
 from litestar.response import File, Response
@@ -70,6 +71,7 @@ if TYPE_CHECKING:
     from litestar.dto import AbstractDTO
     from litestar.openapi.datastructures import ResponseSpec
     from litestar.openapi.spec import SecurityRequirement
+    from litestar.params import BodyKwarg
     from litestar.routes import BaseRoute
     from litestar.types.callable_types import (
         AsyncAfterRequestHookHandler,
@@ -91,6 +93,7 @@ class ResponseHandlerMap(TypedDict):
 
 class HTTPRouteHandler(BaseRouteHandler):
     __slots__ = (
+        "_data_media_type",
         "_default_response_handler",
         "_include_in_schema",
         "_request_class",
@@ -305,6 +308,7 @@ class HTTPRouteHandler(BaseRouteHandler):
             ensure_async_callable(before_request) if before_request else None
         )
         self._resolved_before_request: AsyncAnyCallable | None = self.before_request
+        self._data_media_type: str | None = None
         self.cache = cache
         self.cache_control = cache_control
         self.cache_key_builder = cache_key_builder
@@ -543,6 +547,7 @@ class HTTPRouteHandler(BaseRouteHandler):
         for definition in definitions.values():
             if definition.is_body:
                 self._parsed_data_field = definition.field_definition
+                self._data_media_type = str(cast("BodyKwarg", definition.marker).media_type)
                 break
 
         super().on_registration(route=route, app=app)
@@ -703,6 +708,9 @@ class HTTPRouteHandler(BaseRouteHandler):
         it tries to pass it to an appropriate exception handler - if defined.
         """
         response_data: Any = None
+
+        if request.method == HttpMethod.QUERY:
+            validate_content_type(request, self._data_media_type)
 
         if before_request_handler := self._resolved_before_request:
             response_data = await before_request_handler(request)

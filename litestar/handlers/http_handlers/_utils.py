@@ -5,10 +5,15 @@ from inspect import isawaitable
 from typing import TYPE_CHECKING, Any, cast
 
 from litestar.datastructures import UploadFile
-from litestar.enums import HttpMethod
-from litestar.exceptions import ValidationException
+from litestar.enums import HttpMethod, RequestEncodingType
+from litestar.exceptions import ClientException, HTTPException, ValidationException
 from litestar.response import Response
-from litestar.status_codes import HTTP_200_OK, HTTP_201_CREATED, HTTP_204_NO_CONTENT
+from litestar.status_codes import (
+    HTTP_200_OK,
+    HTTP_201_CREATED,
+    HTTP_204_NO_CONTENT,
+    HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+)
 from litestar.types.builtin_types import NoneType
 
 if TYPE_CHECKING:
@@ -29,7 +34,14 @@ __all__ = (
     "is_empty_response_annotation",
     "normalize_headers",
     "normalize_http_method",
+    "validate_content_type",
 )
+
+_MEDIA_TYPE_ALIASES: dict[str, frozenset[str]] = {
+    RequestEncodingType.MESSAGEPACK: frozenset(
+        {RequestEncodingType.MESSAGEPACK, "application/msgpack", "application/x-msgpack"}
+    ),
+}
 
 
 def create_data_handler(
@@ -222,3 +234,35 @@ async def cleanup_temporary_files(form_data: dict[str, Any]) -> None:
     for v in form_data.values():
         if isinstance(v, UploadFile) and not v.file.closed:
             await v.close()
+
+
+def validate_content_type(request: Request[Any, Any, Any], media_type: str | None) -> None:
+    """Fail a request whose ``Content-Type`` is missing, or does not match ``media_type``, as :rfc:`10008` requires
+    of ``QUERY`` requests.
+
+    Args:
+        request: The request.
+        media_type: The media type the handler decodes the request content as, if it declares one.
+
+    Raises:
+        ClientException: If the request has no ``Content-Type``.
+        HTTPException: With status ``415`` and an ``Accept-Query`` header, if the ``Content-Type`` does not match
+            ``media_type``.
+    """
+    received = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if not received:
+        raise ClientException(
+            f"A {request.method} request must declare the media type of its content in 'Content-Type'"
+        )
+    if media_type is None:
+        return
+    expected = media_type.split(";", 1)[0].strip().lower()
+    if received in _MEDIA_TYPE_ALIASES.get(expected, (expected,)):
+        return
+    if expected == RequestEncodingType.JSON and received.endswith("+json"):
+        return
+    raise HTTPException(
+        status_code=HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+        detail=f"Unsupported media type {received!r} for this {request.method} request, expected {media_type!r}",
+        headers={"Accept-Query": expected},
+    )
