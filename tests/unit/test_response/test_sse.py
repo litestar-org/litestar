@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator, Iterator
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import anyio
 import pytest
@@ -370,3 +371,43 @@ async def test_sse_send_body_delegates_to_parent_without_ping() -> None:
     assert "chunk1" in body
     assert "chunk2" in body
     assert ": ping" not in body
+
+
+@pytest.mark.parametrize(
+    "kwargs,preamble,event_prefix,event_suffix",
+    [
+        ({}, b"", "", ""),
+        (
+            {"event_type": "special", "event_id": 123, "retry_duration": 1000, "comment_message": "hello\nworld"},
+            b": hello\r\n: world\r\nid: 123\r\nevent: special\r\nretry: 1000\r\n",
+            "id: 123\r\nevent: special\r\n",
+            "retry: 1000\r\n",
+        ),
+    ],
+)
+async def test_sse_preamble_does_not_use_worker_threads(
+    monkeypatch: pytest.MonkeyPatch, kwargs: dict[str, Any], preamble: bytes, event_prefix: str, event_suffix: str
+) -> None:
+    executor_calls: list[object] = []
+    run_in_executor = asyncio.BaseEventLoop.run_in_executor
+
+    def counting_run_in_executor(self: asyncio.BaseEventLoop, *args: Any) -> Any:
+        executor_calls.append(args)
+        return run_in_executor(self, *args)
+
+    @get("/test")
+    async def handler() -> ServerSentEvent:
+        async def gen() -> AsyncIterator[str]:
+            for i in range(3):
+                yield str(i)
+
+        return ServerSentEvent(gen(), **kwargs)
+
+    expected = preamble + b"".join(f"{event_prefix}data: {i}\r\n{event_suffix}\r\n".encode() for i in range(3))
+
+    async with create_async_test_client(handler) as client:
+        monkeypatch.setattr(asyncio.BaseEventLoop, "run_in_executor", counting_run_in_executor)
+        response = await client.get("/test")
+
+    assert response.content == expected
+    assert executor_calls == []

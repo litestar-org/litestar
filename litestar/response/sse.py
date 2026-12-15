@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING, Any
 
 import anyio
 
-from litestar.concurrency import sync_to_thread
 from litestar.enums import MediaType
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.response.streaming import ASGIStreamingResponse, Stream
@@ -85,20 +84,11 @@ class _ServerSentEventIterator(AsyncIteratorWrapper[bytes]):
             data=data, id=self.event_id, event=self.event_type, retry=self.retry_duration, sep=sep
         ).encode()
 
-    def _call_next(self) -> bytes:
-        try:
-            return next(self.iterator)
-        except StopIteration as e:
-            raise ValueError from e
-
     async def _async_generator(self) -> AsyncGenerator[bytes, None]:
-        while True:
-            try:
-                yield await sync_to_thread(self._call_next)
-            except ValueError:
-                async for value in self.content_async_iterator:
-                    yield self.ensure_bytes(value, DEFAULT_SEPARATOR)
-                break
+        for chunk in self.iterator:
+            yield chunk
+        async for value in self.content_async_iterator:
+            yield self.ensure_bytes(value, DEFAULT_SEPARATOR)
 
 
 @dataclass
