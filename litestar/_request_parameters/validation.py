@@ -269,7 +269,6 @@ def create_request_param_validaton_fn(
     *,
     data_dto: type[AbstractDTO] | None,
     type_decoders: TypeDecodersSequence,
-    serves_query: bool = False,
 ) -> Callable[[ASGIConnection], Coroutine[Any, Any, dict[str, Any]]]:
     """Return the validation pass over the request parameters ``definitions`` define: a function
     that extracts them from a connection, validates them all and returns their values by key. It
@@ -280,9 +279,8 @@ def create_request_param_validaton_fn(
         definitions: The request parameters of a handler
         data_dto: The DTO decoding the body, if there is one
         type_decoders: The type decoders applied to each parameter
-        serves_query: Whether the handler serves ``QUERY`` requests
     """
-    extractor = RequestParameterExtractor(definitions, data_dto=data_dto, serves_query=serves_query)
+    extractor = RequestParameterExtractor(definitions, data_dto=data_dto)
     validator = RequestParameterValidator(
         definitions, type_decoders=type_decoders, skip_body_validation=data_dto is not None
     )

@@ -13,10 +13,8 @@ from litestar._parsers import (
 )
 from litestar.datastructures import Headers
 from litestar.datastructures.upload_file import UploadFile
-from litestar.enums import HttpMethod, ParamType, RequestEncodingType
-from litestar.exceptions import ClientException, HTTPException
+from litestar.enums import ParamType, RequestEncodingType
 from litestar.params import BodyKwarg
-from litestar.status_codes import HTTP_415_UNSUPPORTED_MEDIA_TYPE
 from litestar.types import Empty
 from litestar.utils import make_non_optional_union
 from litestar.utils.predicates import is_non_string_sequence, is_optional_union
@@ -30,44 +28,7 @@ if TYPE_CHECKING:
     from litestar.dto import AbstractDTO
     from litestar.typing import FieldDefinition
 
-__all__ = ("RequestParameterExtractor", "check_query_content_type")
-
-_MEDIA_TYPE_ALIASES: dict[str, frozenset[str]] = {
-    RequestEncodingType.MESSAGEPACK: frozenset(
-        {RequestEncodingType.MESSAGEPACK, "application/msgpack", "application/x-msgpack"}
-    ),
-}
-
-
-def check_query_content_type(connection: ASGIConnection[Any, Any, Any, Any], media_type: str | None = None) -> None:
-    """Fail a ``QUERY`` request whose ``Content-Type`` is missing, or does not match ``media_type``.
-
-    Args:
-        connection: The connection of the request.
-        media_type: The media type the request content is decoded as, if the content is decoded.
-
-    Raises:
-        ClientException: If the request has no ``Content-Type``.
-        HTTPException: With status ``415`` and an ``Accept-Query`` header, if the ``Content-Type`` does not match
-            ``media_type``.
-    """
-    if connection.scope.get("method") != HttpMethod.QUERY:
-        return
-    received = connection.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-    if not received:
-        raise ClientException("A QUERY request must declare the media type of its content in 'Content-Type'")
-    if media_type is None:
-        return
-    expected = str(media_type).split(";", 1)[0].strip().lower()
-    if received in _MEDIA_TYPE_ALIASES.get(expected, (expected,)):
-        return
-    if expected == RequestEncodingType.JSON and received.endswith("+json"):
-        return
-    raise HTTPException(
-        status_code=HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-        detail=f"Unsupported media type {received!r} for this QUERY request, expected {str(media_type)!r}",
-        headers={"Accept-Query": str(media_type)},
-    )
+__all__ = ("RequestParameterExtractor",)
 
 
 @lru_cache(1024)
@@ -278,11 +239,7 @@ def create_url_encoded_data_extractor(
 
 
 def create_request_body_extractor(
-    field_definition: FieldDefinition,
-    body_kwarg: BodyKwarg,
-    is_data_optional: bool,
-    data_dto: type[AbstractDTO] | None,
-    serves_query: bool = False,
+    field_definition: FieldDefinition, body_kwarg: BodyKwarg, is_data_optional: bool, data_dto: type[AbstractDTO] | None
 ) -> Callable[[ASGIConnection[Any, Any, Any, Any]], Coroutine[Any, Any, Any]]:
     """Create an extractor decoding a request's body by the media type of its body marker, or
     with its DTO.
@@ -292,38 +249,26 @@ def create_request_body_extractor(
         body_kwarg: The body marker.
         is_data_optional: Boolean dictating whether the field is optional.
         data_dto: A data DTO type, if configured for handler.
-        serves_query: Whether the handler serves ``QUERY`` requests, whose ``Content-Type`` is checked.
 
     Returns:
         An extractor function.
     """
     media_type = body_kwarg.media_type
 
-    extractor: Callable[[ASGIConnection[Any, Any, Any, Any]], Coroutine[Any, Any, Any]]
     if media_type == RequestEncodingType.MULTI_PART:
-        extractor = create_multipart_extractor(
+        return create_multipart_extractor(
             field_definition=field_definition,
             body_kwarg=body_kwarg,
             is_data_optional=is_data_optional,
             data_dto=data_dto,
         )
-    elif media_type == RequestEncodingType.URL_ENCODED:
-        extractor = create_url_encoded_data_extractor(is_data_optional=is_data_optional, data_dto=data_dto)
-    elif data_dto:
-        extractor = create_dto_extractor(data_dto=data_dto)
-    elif media_type == RequestEncodingType.MESSAGEPACK:
-        extractor = cast("Callable[[ASGIConnection[Any, Any, Any, Any]], Coroutine[Any, Any, Any]]", msgpack_extractor)
-    else:
-        extractor = cast("Callable[[ASGIConnection[Any, Any, Any, Any]], Coroutine[Any, Any, Any]]", json_extractor)
-
-    if not serves_query:
-        return extractor
-
-    async def checked_extractor(connection: ASGIConnection[Any, Any, Any, Any]) -> Any:
-        check_query_content_type(connection, media_type)
-        return await extractor(connection)
-
-    return checked_extractor
+    if media_type == RequestEncodingType.URL_ENCODED:
+        return create_url_encoded_data_extractor(is_data_optional=is_data_optional, data_dto=data_dto)
+    if data_dto:
+        return create_dto_extractor(data_dto=data_dto)
+    if media_type == RequestEncodingType.MESSAGEPACK:
+        return cast("Callable[[ASGIConnection[Any, Any, Any, Any]], Coroutine[Any, Any, Any]]", msgpack_extractor)
+    return cast("Callable[[ASGIConnection[Any, Any, Any, Any]], Coroutine[Any, Any, Any]]", json_extractor)
 
 
 def create_dto_extractor(
@@ -350,18 +295,13 @@ class RequestParameterExtractor:
     __slots__ = ("_body", "_names_by_param_type", "_sequence_query_parameter_names")
 
     def __init__(
-        self,
-        definitions: Iterable[RequestParameterDefinition],
-        *,
-        data_dto: type[AbstractDTO] | None = None,
-        serves_query: bool = False,
+        self, definitions: Iterable[RequestParameterDefinition], *, data_dto: type[AbstractDTO] | None = None
     ) -> None:
         """Create an extractor of the request parameters ``definitions`` define.
 
         Args:
             definitions: The request parameters to read
             data_dto: The DTO decoding the body, if there is one
-            serves_query: Whether the handler serves ``QUERY`` requests
         """
         self._names_by_param_type: dict[ParamType, list[tuple[str, str]]] = {}
         self._body: tuple[str, Callable[[ASGIConnection], Coroutine[Any, Any, Any]]] | None = None
@@ -377,7 +317,6 @@ class RequestParameterExtractor:
                         body_kwarg=marker,
                         is_data_optional=field_definition.is_optional,
                         data_dto=data_dto,
-                        serves_query=serves_query,
                     ),
                 )
                 continue

@@ -9,7 +9,6 @@ from msgspec.msgpack import decode as _decode_msgpack_plain
 
 from litestar._layers.utils import narrow_response_cookies, narrow_response_headers
 from litestar._request_parameters.validation import create_request_param_validaton_fn
-from litestar.config.response_cache import _build_cache_key
 from litestar.connection import Request
 from litestar.datastructures import CacheControlHeader, ETag, FormMultiDict, Header
 from litestar.datastructures.response_header import ResponseHeader
@@ -26,6 +25,7 @@ from litestar.handlers.http_handlers._utils import (
     get_default_status_code,
     is_empty_response_annotation,
     normalize_http_method,
+    validate_content_type,
 )
 from litestar.openapi.spec import Operation
 from litestar.response import File, Response
@@ -71,6 +71,7 @@ if TYPE_CHECKING:
     from litestar.dto import AbstractDTO
     from litestar.openapi.datastructures import ResponseSpec
     from litestar.openapi.spec import SecurityRequirement
+    from litestar.params import BodyKwarg
     from litestar.routes import BaseRoute
     from litestar.types.callable_types import (
         AsyncAfterRequestHookHandler,
@@ -92,6 +93,7 @@ class ResponseHandlerMap(TypedDict):
 
 class HTTPRouteHandler(BaseRouteHandler):
     __slots__ = (
+        "_data_media_type",
         "_default_response_handler",
         "_include_in_schema",
         "_request_class",
@@ -306,6 +308,7 @@ class HTTPRouteHandler(BaseRouteHandler):
             ensure_async_callable(before_request) if before_request else None
         )
         self._resolved_before_request: AsyncAnyCallable | None = self.before_request
+        self._data_media_type: str | None = None
         self.cache = cache
         self.cache_control = cache_control
         self.cache_key_builder = cache_key_builder
@@ -544,16 +547,14 @@ class HTTPRouteHandler(BaseRouteHandler):
         for definition in definitions.values():
             if definition.is_body:
                 self._parsed_data_field = definition.field_definition
+                self._data_media_type = str(cast("BodyKwarg", definition.marker).media_type)
                 break
 
         super().on_registration(route=route, app=app)
 
         self._validate_request_parameters = (
             create_request_param_validaton_fn(
-                definitions.values(),
-                data_dto=self.data_dto,
-                type_decoders=self.type_decoders,
-                serves_query=HttpMethod.QUERY in self.http_methods,
+                definitions.values(), data_dto=self.data_dto, type_decoders=self.type_decoders
             )
             if definitions
             else None
@@ -704,6 +705,9 @@ class HTTPRouteHandler(BaseRouteHandler):
         """
         response_data: Any = None
 
+        if request.method == HttpMethod.QUERY:
+            validate_content_type(request, self._data_media_type)
+
         if before_request_handler := self._resolved_before_request:
             response_data = await before_request_handler(request)
 
@@ -747,7 +751,7 @@ class HTTPRouteHandler(BaseRouteHandler):
         """
 
         cache_config = request.app.response_cache_config
-        cache_key = await _build_cache_key(request, self.cache_key_builder or cache_config.key_builder)
+        cache_key = (self.cache_key_builder or cache_config.key_builder)(request)
         store = cache_config.get_store_from_app(request.app)
 
         if not (cached_response_data := await store.get(key=cache_key)):

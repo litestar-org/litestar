@@ -1,14 +1,11 @@
-from __future__ import annotations
-
 from typing import Annotated, Any
 
 import pytest
 
-from litestar import HttpMethod, MediaType, Request, Response, get, query, route
+from litestar import HttpMethod, Request, get, query, route
 from litestar.config.cors import CORSConfig
 from litestar.config.csrf import CSRFConfig
-from litestar.config.response_cache import ResponseCacheConfig
-from litestar.exceptions import ImproperlyConfiguredException, NotAuthorizedException
+from litestar.exceptions import ImproperlyConfiguredException
 from litestar.params import Body, JSONBody, MsgPackBody, RawBody, URLEncodedBody
 from litestar.status_codes import (
     HTTP_200_OK,
@@ -122,7 +119,7 @@ def test_cors_preflight_for_query_with_explicit_methods(allow_methods: list[Any]
             assert response.headers["access-control-allow-methods"] == "GET, QUERY"
 
 
-def test_cached_query_responses_are_keyed_by_request_body() -> None:
+def test_cached_query_responses_are_keyed_like_other_methods() -> None:
     calls: list[dict[str, int]] = []
 
     @query("/", cache=True)
@@ -131,101 +128,13 @@ def test_cached_query_responses_are_keyed_by_request_body() -> None:
         return data
 
     with create_test_client(handler) as client:
-        responses = [client.request("QUERY", "/", json=body).json() for body in ({"a": 1}, {"a": 2}, {"a": 1})]
-
-    assert responses == [{"a": 1}, {"a": 2}, {"a": 1}]
-    assert calls == [{"a": 1}, {"a": 2}]
-
-
-def test_cached_query_responses_are_keyed_by_request_body_the_handler_does_not_read() -> None:
-    calls = 0
-
-    @query("/", cache=True)
-    async def handler() -> int:
-        nonlocal calls
-        calls += 1
-        return calls
-
-    with create_test_client(handler) as client:
-        responses = [client.request("QUERY", "/", json=body).json() for body in ({"a": 1}, {"a": 2}, {"a": 1})]
-
-    assert responses == [1, 2, 1]
-
-
-def test_cached_query_responses_are_keyed_by_media_type() -> None:
-    calls: list[str] = []
-
-    @query("/", cache=True)
-    async def handler(request: Request[Any, Any, Any], data: JSONBody[dict[str, int]]) -> str:
-        calls.append(request.headers["content-type"])
-        return request.headers["content-type"]
-
-    with create_test_client(handler) as client:
         responses = [
-            client.request("QUERY", "/", content=b'{"a": 1}', headers={"content-type": content_type}).text
-            for content_type in ("application/json", "application/vnd.api+json", "application/json")
+            client.request("QUERY", "/", params={"q": q}, json={"a": a}).json()
+            for q, a in (("1", 1), ("1", 2), ("2", 3))
         ]
 
-    assert responses == ["application/json", "application/vnd.api+json", "application/json"]
-    assert calls == ["application/json", "application/vnd.api+json"]
-
-
-def test_cached_query_responses_ignore_the_case_of_the_content_coding() -> None:
-    calls = 0
-
-    @query("/", cache=True)
-    async def handler() -> int:
-        nonlocal calls
-        calls += 1
-        return calls
-
-    with create_test_client(handler) as client:
-        responses = [
-            client.request(
-                "QUERY", "/", content=b"abc", headers={"content-type": "text/plain", "content-encoding": coding}
-            ).json()
-            for coding in ("gzip", "GZIP", "br")
-        ]
-
-    assert responses == [1, 1, 2]
-
-
-@pytest.mark.parametrize("on_app", [False, True], ids=["handler-key-builder", "app-key-builder"])
-def test_cached_query_response_with_custom_key_builder_is_keyed_by_request_body(on_app: bool) -> None:
-    calls: list[dict[str, int]] = []
-
-    def key_builder(request: Request[Any, Any, Any]) -> str:
-        return request.headers.get("x-tenant", "")
-
-    @query("/", cache=True, cache_key_builder=None if on_app else key_builder)
-    async def handler(data: JSONBody[dict[str, int]]) -> dict[str, int]:
-        calls.append(data)
-        return data
-
-    cache_config = ResponseCacheConfig(key_builder=key_builder) if on_app else ResponseCacheConfig()
-    with create_test_client(handler, response_cache_config=cache_config) as client:
-        for tenant, value in (("a", 1), ("b", 1), ("a", 1), ("a", 2)):
-            client.request("QUERY", "/", json={"a": value}, headers={"x-tenant": tenant})
-
-    assert calls == [{"a": 1}, {"a": 1}, {"a": 2}]
-
-
-def test_cached_query_handler_whose_guard_fails_before_the_body_is_read() -> None:
-    async def guard(connection: Any, handler: Any) -> None:
-        raise NotAuthorizedException("denied")
-
-    def handle_denied(request: Request[Any, Any, Any], exc: NotAuthorizedException) -> Response[str]:
-        return Response("handled", status_code=HTTP_200_OK, media_type=MediaType.TEXT)
-
-    @query("/", cache=True, guards=[guard], exception_handlers={NotAuthorizedException: handle_denied})
-    async def handler() -> str:
-        return "ok"
-
-    with create_test_client(handler) as client:
-        response = client.request("QUERY", "/", json={"a": 1})
-
-    assert response.status_code == HTTP_200_OK
-    assert response.text == "handled"
+    assert responses == [{"a": 1}, {"a": 1}, {"a": 3}]
+    assert calls == [{"a": 1}, {"a": 3}]
 
 
 @pytest.mark.parametrize("http_methods", [["GET", "QUERY"], ["GET", "HEAD"]])
@@ -261,6 +170,16 @@ async def query_raw(body: RawBody) -> int:
     return len(body)
 
 
+@query("/request")
+async def query_request(request: Request[Any, Any, Any]) -> int:
+    return len(await request.body())
+
+
+@query("/both")
+async def query_both(data: JSONBody[dict[str, int]], body: RawBody) -> int:
+    return len(body)
+
+
 @query("/custom-case")
 async def query_custom_case(data: Annotated[dict[str, int], Body(media_type="Application/JSON")]) -> dict[str, int]:
     return data
@@ -293,6 +212,11 @@ async def query_custom_parameters(
         ),
         ("/raw", b"abc", None, HTTP_400_BAD_REQUEST, None),
         ("/raw", b"abc", "text/csv", HTTP_200_OK, None),
+        ("/request", b"abc", None, HTTP_400_BAD_REQUEST, None),
+        ("/request", b"", None, HTTP_400_BAD_REQUEST, None),
+        ("/request", b"abc", "text/csv", HTTP_200_OK, None),
+        ("/both", b'{"a": 1}', "application/json", HTTP_200_OK, None),
+        ("/both", b'{"a": 1}', "text/plain", HTTP_415_UNSUPPORTED_MEDIA_TYPE, "application/json"),
         ("/custom-case", b'{"a": 1}', "application/json", HTTP_200_OK, None),
         ("/custom-parameters", b'{"a": 1}', "application/json", HTTP_200_OK, None),
     ],
@@ -301,7 +225,16 @@ def test_query_request_content_type_must_match_the_declared_body(
     path: str, content: bytes, content_type: str | None, status_code: int, accept_query: str | None
 ) -> None:
     headers = {"content-type": content_type} if content_type else {}
-    handlers = [query_json, query_msgpack, query_form, query_raw, query_custom_case, query_custom_parameters]
+    handlers = [
+        query_json,
+        query_msgpack,
+        query_form,
+        query_raw,
+        query_request,
+        query_both,
+        query_custom_case,
+        query_custom_parameters,
+    ]
     with create_test_client(handlers) as client:
         response = client.request("QUERY", path, content=content, headers=headers)
 
