@@ -1184,3 +1184,32 @@ def test_reference_result_keeps_kwarg_metadata_on_first_use_without_mutating_com
 
     components = creator.schema_registry.generate_components_schemas()
     assert components["DataclassPerson"].description is None
+
+
+def test_enum_use_site_metadata_and_default_do_not_mutate_component() -> None:
+    class Color(Enum):
+        """A color component."""
+
+        RED = "red"
+
+    creator = SchemaCreator(plugins=openapi_schema_plugins)
+    first = creator.for_field_definition(
+        FieldDefinition.from_kwarg(
+            name="first",
+            annotation=Color,
+            default=Color.RED,
+            kwarg_definition=QueryParameter(description="First color field"),
+        )
+    )
+    second = creator.for_field_definition(FieldDefinition.from_kwarg(name="second", annotation=Color))
+
+    assert isinstance(first, Schema)
+    assert first.description == "First color field"
+    assert first.default is Color.RED
+    assert first.all_of is not None
+    assert isinstance(first.all_of[0], Reference)
+    assert isinstance(second, Reference)
+
+    component = next(iter(creator.schema_registry.generate_components_schemas().values()))
+    assert component.description == "A color component."
+    assert component.default is None
