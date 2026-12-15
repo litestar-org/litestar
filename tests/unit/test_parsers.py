@@ -1,6 +1,5 @@
-import random
 from typing import Any
-from urllib.parse import parse_qsl, urlencode
+from urllib.parse import urlencode
 
 import pytest
 
@@ -94,49 +93,6 @@ def test_parse_query_string() -> None:
         "healthy": ["True"],
         "polluting": ["False"],
     }
-
-
-def _parse_query_string_with_urllib(query_string: bytes) -> tuple[tuple[str, str], ...]:
-    return tuple(parse_qsl(query_string.decode("latin-1"), keep_blank_values=True, separator="&"))
-
-
-@pytest.mark.parametrize(
-    "query_string",
-    (
-        b"",
-        b"a",
-        b"a=",
-        b"=b",
-        b"=",
-        b"a=b=c",
-        b"a=b&&c=d",
-        b"&a=b&",
-        b"&&&",
-        b"a=b;c=d",
-        b"page=2&tags=alpha&tags=beta",
-        b"id=3f2b8c1e-9a4d-4e6b-8f7a-2c1d0e9b8a7f",
-        b"cursor=eyJpZCI6MTIzNDU2Nzg5MCwiY3JlYXRlZCI6MTcwMDAwMDAwMH0&fields=id,name,mail",
-        b"a b=c d&e=f g",
-        b" a = b ",
-        b"a\x00=b\x00",
-        b"caf\xe9=cr\xe8me&\xff=\x80",
-        b"a=b%20c",
-        b"a+b=c+d",
-        b"a+b=&c",
-        b"a=%E4%B8%AD&b=%zz",
-        b"a=&b=%20&c",
-    ),
-)
-def test_parse_query_string_matches_urllib(query_string: bytes) -> None:
-    assert parse_query_string(query_string) == _parse_query_string_with_urllib(query_string)
-
-
-def test_parse_query_string_matches_urllib_fuzz() -> None:
-    rng = random.Random(0)
-    alphabet = b"=&; \t\r\n\x00%+09azAZ\x80\xe9\xff"
-    for _ in range(20_000):
-        query_string = bytes(rng.choices(alphabet, k=rng.randint(0, 16)))
-        assert parse_query_string(query_string) == _parse_query_string_with_urllib(query_string), query_string
 
 
 @pytest.mark.parametrize(

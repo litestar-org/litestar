@@ -8,7 +8,10 @@ from urllib.parse import unquote
 
 
 def parse_qsl(qs: bytes, separator: str) -> list[tuple[str, str]]:
-    return _parse_qsl(qs.decode("latin-1"), keep_blank_values=True, separator=separator)
+    decoded = qs.decode("latin-1")
+    if "%" in decoded or "+" in decoded:
+        return _parse_qsl(decoded, keep_blank_values=True, separator=separator)
+    return [(k, v) for k, _, v in (pair.partition("=") for pair in decoded.split(separator) if pair)]
 
 
 __all__ = ("parse_cookie_string", "parse_query_string", "parse_url_encoded_form_data")
@@ -39,15 +42,7 @@ def parse_query_string(query_string: bytes) -> tuple[tuple[str, str], ...]:
     Returns:
         A tuple of key value pairs.
     """
-    decoded = query_string.decode("latin-1")
-    if "%" in decoded or "+" in decoded:
-        return tuple(_parse_qsl(decoded, keep_blank_values=True, separator="&"))
-    pairs: list[tuple[str, str]] = []
-    for pair in decoded.split("&"):
-        if pair:
-            key, _, value = pair.partition("=")
-            pairs.append((key, value))
-    return tuple(pairs)
+    return tuple(parse_qsl(query_string, separator="&"))
 
 
 @lru_cache(1024)
