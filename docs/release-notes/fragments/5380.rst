@@ -1,0 +1,4 @@
+.. change:: Faster exception responses
+    :type: misc
+
+    Skip ``dataclasses.asdict`` for exception responses without ``extra``.
