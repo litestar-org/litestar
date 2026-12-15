@@ -210,7 +210,10 @@ class ASGIConnection(Generic[HandlerT, UserT, AuthT, StateT]):
             if (cookies := self._connection_state.cookies) is not Empty:
                 self._cookies = cookies
             else:
-                cookie_headers = self.headers.getall("cookie", [])
+                if (headers := self._connection_state.headers) is not Empty:
+                    cookie_headers = headers.getall("cookie", [])
+                else:
+                    cookie_headers = [v.decode("latin-1") for k, v in self.scope["headers"] if k.lower() == b"cookie"]
                 self._connection_state.cookies = self._cookies = (
                     parse_cookie_string("; ".join(cookie_headers)) if cookie_headers else {}
                 )

@@ -29,6 +29,7 @@ from litestar.exceptions import (
 from litestar.exceptions.http_exceptions import RequestEntityTooLarge
 from litestar.serialization import decode_json, decode_msgpack
 from litestar.types import Empty, HTTPReceiveMessage
+from litestar.utils.scope import get_header_from_scope
 
 __all__ = ("Request",)
 
@@ -112,7 +113,7 @@ class Request(Generic[UserT, AuthT, StateT], ASGIConnection["HTTPRouteHandler", 
                 self._content_type = content_type
             else:
                 self._content_type = self._connection_state.content_type = parse_content_header(
-                    self.headers.get("Content-Type", "")
+                    get_header_from_scope(self.scope, b"content-type") or ""
                 )
         return self._content_type
 
@@ -168,7 +169,7 @@ class Request(Generic[UserT, AuthT, StateT], ASGIConnection["HTTPRouteHandler", 
         if cached_content_length is not Empty:
             return cached_content_length
 
-        content_length_header = self.headers.get("content-length")
+        content_length_header = get_header_from_scope(self.scope, b"content-length")
         try:
             content_length = self._content_length = (
                 int(content_length_header) if content_length_header is not None else None

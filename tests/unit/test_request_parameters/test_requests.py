@@ -1,12 +1,15 @@
+import json
 from dataclasses import dataclass
-from typing import Annotated, Any
+from typing import Annotated, Any, Optional
 
 import pytest
 
-from litestar import Litestar, Router, get, post
+from litestar import Litestar, Request, Router, get, post
 from litestar.di import NamedDependency, Provide, Provider
-from litestar.params import FromHeader, FromPath, FromQuery, HeaderParameter, JSONBody, QueryParameter
+from litestar.params import FromCookie, FromHeader, FromPath, FromQuery, HeaderParameter, JSONBody, QueryParameter
 from litestar.testing import TestClient
+from litestar.types import Empty
+from litestar.utils.scope.state import ScopeState
 
 
 def test_header_read_case_insensitively() -> None:
@@ -330,3 +333,107 @@ def test_missing_and_invalid_body_reported() -> None:
     assert missing.json()["extra"] == [{"message": "Missing required request body", "key": "data", "source": "body"}]
     assert invalid.status_code == 400
     assert invalid.json()["extra"] == [{"message": "Expected `int`, got `str`", "key": "age", "source": "body"}]
+
+
+@pytest.mark.parametrize("build_headers_first", [False, True])
+async def test_header_and_cookie_parameters_read_from_raw_scope_headers(build_headers_first: bool) -> None:
+    @get("/")
+    async def handler(
+        token: Annotated[str, HeaderParameter(name="x-token")],
+        token_again: Annotated[str, HeaderParameter(name="X-TOKEN")],
+        session: FromCookie[str],
+        theme: FromCookie[str],
+        missing: Annotated[Optional[str], HeaderParameter(name="x-missing")] = None,
+    ) -> dict:
+        return {"token": token, "token_again": token_again, "missing": missing, "session": session, "theme": theme}
+
+    scope: Any = {
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "http",
+        "path": "/",
+        "raw_path": b"/",
+        "root_path": "",
+        "query_string": b"",
+        "headers": [
+            (b"X-Token", b"first\xe9"),
+            (b"x-token", b"second"),
+            (b"Cookie", b"session=abc"),
+            (b"cookie", b"theme=dark; session=ignored"),
+        ],
+        "client": ("testclient", 50000),
+        "server": ("testserver", 80),
+        "extensions": {},
+        "state": {},
+    }
+    if build_headers_first:
+        assert Request(scope).headers.getall("x-token") == ["first\xe9", "second"]
+
+    messages: list[Any] = []
+
+    async def receive() -> Any:
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message: Any) -> None:
+        messages.append(message)
+
+    app = Litestar([handler], openapi_config=None)
+    async with app.lifespan():
+        await app(scope, receive, send)
+
+    assert messages[0]["status"] == 200
+    assert json.loads(messages[1]["body"]) == {
+        "token": "first\xe9",
+        "token_again": "first\xe9",
+        "missing": None,
+        "session": "abc",
+        "theme": "dark",
+    }
+    if not build_headers_first:
+        assert ScopeState.from_scope(scope).headers is Empty
+
+
+@pytest.mark.parametrize("build_headers_first", [False, True])
+async def test_non_ascii_header_parameter_name_is_matched_case_insensitively(build_headers_first: bool) -> None:
+    @get("/")
+    async def handler(
+        cafe: Annotated[str, HeaderParameter(name="x-caf\xe9")],
+        token: Annotated[str, HeaderParameter(name="x-token")],
+    ) -> dict:
+        return {"cafe": cafe, "token": token}
+
+    scope: Any = {
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "http",
+        "path": "/",
+        "raw_path": b"/",
+        "root_path": "",
+        "query_string": b"",
+        "headers": [(b"X-CAF\xc9", b"upper"), (b"X-Token", b"abc")],
+        "client": ("testclient", 50000),
+        "server": ("testserver", 80),
+        "extensions": {},
+        "state": {},
+    }
+    if build_headers_first:
+        assert Request(scope).headers["x-caf\xe9"] == "upper"
+
+    messages: list[Any] = []
+
+    async def receive() -> Any:
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message: Any) -> None:
+        messages.append(message)
+
+    app = Litestar([handler], openapi_config=None)
+    async with app.lifespan():
+        await app(scope, receive, send)
+
+    assert messages[0]["status"] == 200
+    assert json.loads(messages[1]["body"]) == {"cafe": "upper", "token": "abc"}
