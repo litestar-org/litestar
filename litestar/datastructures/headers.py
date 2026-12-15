@@ -201,6 +201,31 @@ class MutableScopeHeaders(MutableMapping):
                 return header[1].decode("latin-1")
         raise KeyError(key)
 
+    def get(self, key: str, default: Any = None) -> Any:
+        """Get the first header matching ``key``, or ``default`` if there is none."""
+        name = key.lower()
+        for header_name, header_value in self.headers:
+            if header_name.decode("latin-1").lower() == name:
+                return header_value.decode("latin-1")
+        return default
+
+    def setdefault(self, key: str, default: Any = None) -> Any:
+        """Return the first header matching ``key``, adding it with ``default`` if there is none."""
+        name = key.lower()
+        for header_name, header_value in self.headers:
+            if header_name.decode("latin-1").lower() == name:
+                return header_value.decode("latin-1")
+        self.headers.append((name.encode("latin-1"), default.encode("latin-1")))
+        return default
+
+    def __contains__(self, key: Any) -> bool:
+        """Check whether a header matching ``key`` exists."""
+        name = key.lower()
+        for header_name, _ in self.headers:  # noqa: SIM110
+            if header_name.decode("latin-1").lower() == name:
+                return True
+        return False
+
     def _find_indices(self, key: str) -> list[int]:
         name = key.lower()
         return [i for i, (name_, _) in enumerate(self.headers) if name_.decode("latin-1").lower() == name]

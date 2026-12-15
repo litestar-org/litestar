@@ -257,6 +257,55 @@ def test_mutable_scope_headers_setdefault() -> None:
     assert headers.getall("foo") == ["bar"]
 
 
+def test_mutable_scope_headers_setdefault_miss_appends_lowercased_name(
+    raw_headers: "RawHeadersList", mutable_headers: MutableScopeHeaders
+) -> None:
+    assert mutable_headers.setdefault("Content-Type", "text/plain") == "text/plain"
+    assert raw_headers == [(b"foo", b"bar"), (b"content-type", b"text/plain")]
+
+
+def test_mutable_scope_headers_setdefault_hit_does_not_modify(
+    raw_headers: "RawHeadersList", mutable_headers: MutableScopeHeaders, existing_headers_key: str
+) -> None:
+    assert mutable_headers.setdefault(existing_headers_key, "baz") == "bar"
+    assert raw_headers == [(b"foo", b"bar")]
+
+
+def test_mutable_scope_headers_setdefault_hit_case_insensitive_stored_name() -> None:
+    raw: RawHeadersList = [(b"Content-Type", b"text/html")]
+    headers = MutableScopeHeaders({"headers": raw})
+    assert headers.setdefault("content-type", "application/json") == "text/html"
+    assert raw == [(b"Content-Type", b"text/html")]
+
+
+def test_mutable_scope_headers_setdefault_duplicates_returns_first() -> None:
+    raw: RawHeadersList = [(b"foo", b"1"), (b"Foo", b"2")]
+    headers = MutableScopeHeaders({"headers": raw})
+    assert headers.setdefault("FOO", "3") == "1"
+    assert raw == [(b"foo", b"1"), (b"Foo", b"2")]
+
+
+def test_mutable_scope_headers_setdefault_without_default(
+    raw_headers: "RawHeadersList", mutable_headers: MutableScopeHeaders, existing_headers_key: str
+) -> None:
+    assert mutable_headers.setdefault(existing_headers_key) == "bar"
+    assert raw_headers == [(b"foo", b"bar")]
+
+
+def test_mutable_scope_headers_get(mutable_headers: MutableScopeHeaders, existing_headers_key: str) -> None:
+    mutable_headers.add("foo", "baz")
+    assert mutable_headers.get(existing_headers_key) == "bar"
+    assert mutable_headers.get("bar") is None
+    assert mutable_headers.get("bar", "default") == "default"
+    assert MutableScopeHeaders({"headers": [(b"Foo", b"bar")]}).get(existing_headers_key) == "bar"
+
+
+def test_mutable_scope_headers_contains(mutable_headers: MutableScopeHeaders, existing_headers_key: str) -> None:
+    assert existing_headers_key in mutable_headers
+    assert "bar" not in mutable_headers
+    assert existing_headers_key in MutableScopeHeaders({"headers": [(b"Foo", b"bar")]})
+
+
 def test_mutable_scope_header_len(mutable_headers: MutableScopeHeaders) -> None:
     assert len(mutable_headers) == 1
     mutable_headers.add("foo", "bar")

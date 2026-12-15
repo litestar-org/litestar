@@ -84,10 +84,17 @@ class ASGIResponse:
         body = body.encode() if isinstance(body, str) else body
         status_code = status_code or HTTP_200_OK
         self.headers = MutableScopeHeaders()
+        raw_headers = self.headers.headers
+        has_content_type = has_content_length = False
 
         if headers is not None:
             for k, v in headers.items() if isinstance(headers, dict) else headers:
-                self.headers.add(k, v)  # pyright: ignore[reportArgumentType]
+                name = k.lower()  # pyright: ignore[reportAttributeAccessIssue]
+                if name == "content-type":
+                    has_content_type = True
+                elif name == "content-length":
+                    has_content_length = True
+                raw_headers.append((name.encode("latin-1"), v.encode("latin-1")))
         media_type = get_enum_string_value(media_type or MediaType.JSON)
 
         status_allows_body = (
@@ -105,12 +112,12 @@ class ASGIResponse:
                 )
             body = b""
         else:
-            self.headers.setdefault(
-                "content-type", (f"{media_type}; charset={encoding}" if media_type.startswith("text/") else media_type)
-            )
+            if not has_content_type:
+                content_type = f"{media_type}; charset={encoding}" if media_type.startswith("text/") else media_type
+                raw_headers.append((b"content-type", content_type.encode("latin-1")))
 
-            if self._should_set_content_length:
-                self.headers.setdefault("content-length", str(content_length))
+            if self._should_set_content_length and not has_content_length:
+                raw_headers.append((b"content-length", str(content_length).encode("latin-1")))
 
         self.background = background
         self.body = body
