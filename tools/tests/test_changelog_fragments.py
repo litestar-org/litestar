@@ -53,11 +53,22 @@ class TestReadFragment:
         with pytest.raises(FragmentError, match="the name is not"):
             read_fragment(path)
 
-    def test_pr_in_fragment_raises(self, tmp_path: Path) -> None:
-        path = tmp_path / "5303.rst"
+    @pytest.mark.parametrize("name", ["5303.rst", "9999.rst", "a-change.rst", "+a-change.rst"])
+    def test_pr_in_fragment(self, tmp_path: Path, name: str) -> None:
+        path = tmp_path / name
         path.write_text(".. change:: A change\n    :type: bugfix\n    :pr: 5303\n\n    Body.\n")
 
-        with pytest.raises(FragmentError, match="taken from the file name"):
+        fragment = read_fragment(path)
+
+        assert fragment.pull_request == 5303
+        assert fragment.change == ".. change:: A change\n    :type: bugfix\n    :pr: 5303\n\n    Body."
+
+    @pytest.mark.parametrize("option", [":pr: #5303", ":pr:"])
+    def test_pr_in_fragment_not_a_number_raises(self, tmp_path: Path, option: str) -> None:
+        path = tmp_path / "5303.rst"
+        path.write_text(f".. change:: A change\n    {option}\n    :type: bugfix\n\n    Body.\n")
+
+        with pytest.raises(FragmentError, match=":pr: is not a number"):
             read_fragment(path)
 
     @pytest.mark.parametrize("option", [":type: fix", ":type:"])
@@ -176,6 +187,15 @@ class TestCheck:
         assert (ok, out) == (False, "2\n")
         assert err.startswith(f"::error file=docs/release-notes/fragments/{name},")
         assert err.count("\n") == 1
+
+    @pytest.mark.parametrize("name", ["9999.rst", "a-change.rst"])
+    def test_added_with_pr_in_fragment(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], name: str
+    ) -> None:
+        fragments = self._base(tmp_path, monkeypatch)
+        (fragments / name).write_text(".. change:: A change\n    :pr: 5200\n\n    Body.\n")
+
+        assert self._check(capsys) == (True, "1\n", "")
 
     def test_added_with_other_type(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
