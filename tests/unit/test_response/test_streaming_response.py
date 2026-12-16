@@ -42,6 +42,12 @@ def test_streaming_response_known_size() -> None:
         assert response.headers["content-length"] == "10"
 
 
+def test_streaming_response_headers_from_iterable() -> None:
+    response = ASGIStreamingResponse(iterator=iter(["foo"]), headers=[("x-foo", "1"), ("x-foo", "2")])
+
+    assert response.headers.getall("x-foo") == ["1", "2"]
+
+
 async def test_streaming_response_stops_if_receiving_http_disconnect_with_async_iterator(anyio_backend: str) -> None:
     streamed = 0
 

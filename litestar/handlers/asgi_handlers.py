@@ -2,10 +2,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from litestar.connection import ASGIConnection
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.handlers.base import BaseRouteHandler
+from litestar.types import Empty
 from litestar.types.builtin_types import NoneType
 from litestar.utils.predicates import is_async_callable
+from litestar.utils.scope.state import ScopeState
 
 __all__ = ("ASGIRouteHandler", "asgi")
 
@@ -13,10 +16,11 @@ __all__ = ("ASGIRouteHandler", "asgi")
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
-    from litestar import Router
-    from litestar.connection import ASGIConnection
+    from litestar import Litestar, Router
+    from litestar.routes import BaseRoute
     from litestar.types import (
         AsyncAnyCallable,
+        Dependencies,
         ExceptionHandlersMap,
         Guard,
         Parameters,
@@ -37,6 +41,7 @@ class ASGIRouteHandler(BaseRouteHandler):
         path: str | Sequence[str] | None = None,
         *,
         fn: AsyncAnyCallable,
+        dependencies: Dependencies | None = None,
         exception_handlers: ExceptionHandlersMap | None = None,
         guards: Sequence[Guard] | None = None,
         name: str | None = None,
@@ -55,6 +60,9 @@ class ASGIRouteHandler(BaseRouteHandler):
             path: A path fragment for the route handler function or a list of path fragments. If not given defaults to
                 ``/``.
             fn: The handler function.
+
+                .. versionadded:: 3.0
+            dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
 
                 .. versionadded:: 3.0
             exception_handlers: A mapping of status codes and/or exception types to handler functions.
@@ -95,6 +103,7 @@ class ASGIRouteHandler(BaseRouteHandler):
         super().__init__(
             path,
             fn=fn,
+            dependencies=dependencies,
             exception_handlers=exception_handlers,
             guards=guards,
             name=name,
@@ -126,6 +135,20 @@ class ASGIRouteHandler(BaseRouteHandler):
         if not is_async_callable(self.fn):
             raise ImproperlyConfiguredException("Functions decorated with 'asgi' must be async functions")
 
+    def on_registration(self, route: BaseRoute, app: Litestar) -> None:
+        super().on_registration(route=route, app=app)
+
+        from litestar.di._route_handler import HandlerInjectionTargets
+
+        injection_targets = HandlerInjectionTargets(self)
+        self._instrument_callables(injection_targets)
+        self._injection_setup = setup = injection_targets.create_injection_setup(
+            app, connection_class=ASGIConnection, accepts_body=False
+        )
+        self._validate_guard_request_parameters = self._create_guard_request_parameter_validation(
+            setup.guard_request_parameters
+        )
+
     async def handle(self, connection: ASGIConnection[ASGIRouteHandler, Any, Any, Any]) -> None:
         """ASGI app that authorizes the connection and then awaits the handler function.
 
@@ -139,7 +162,23 @@ class ASGIRouteHandler(BaseRouteHandler):
         """
 
         if self.guards:
-            await self.authorize_connection(connection=connection)
+            if self._injection_setup.guards_take_dependencies:
+                # the seeds of the handler context. the validated request parameters
+                # the guards and their dependencies declare, and the connection
+                validate = self._validate_guard_request_parameters
+                seeds: dict[Any, Any] = await validate(connection) if validate else {}
+                for key in self._injection_setup.connection_seed_keys:
+                    seeds[key] = connection
+                try:
+                    async with self._create_di_handler_context(connection, seeds):
+                        await self.authorize_connection(connection=connection)
+                finally:
+                    # the handler context holds the connection, which holds the scope
+                    # state, forming a reference cycle. clearing this explicitly is a
+                    # bit faster
+                    ScopeState.from_scope(connection.scope).handler_dependency_context = Empty
+            else:
+                await self.authorize_connection(connection=connection)
 
         if self._lifespan_state:
             connection.scope["state"].update(self._lifespan_state)
@@ -150,6 +189,7 @@ class ASGIRouteHandler(BaseRouteHandler):
 def asgi(
     path: str | Sequence[str] | None = None,
     *,
+    dependencies: Dependencies | None = None,
     exception_handlers: ExceptionHandlersMap | None = None,
     guards: Sequence[Guard] | None = None,
     name: str | None = None,
@@ -167,6 +207,9 @@ def asgi(
     Args:
         path: A path fragment for the route handler function or a sequence of path fragments. If not given defaults
             to ``/``
+        dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
+
+            .. versionadded:: 3.0
         exception_handlers: A mapping of status codes and/or exception types to handler functions.
         guards: A sequence of :class:`Guard <.types.Guard>` callables.
         name: A string identifying the route handler.
@@ -194,6 +237,7 @@ def asgi(
         return handler_class(
             fn=fn,
             path=path,
+            dependencies=dependencies,
             exception_handlers=exception_handlers,
             guards=guards,
             name=name,

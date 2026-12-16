@@ -1,0 +1,8 @@
+.. change:: Add ``copy_state`` option to ASGI route handlers
+    :type: feature
+    :pr: 5248
+
+    Add a ``copy_state`` flag to :func:`~litestar.handlers.asgi`, defaulting to
+    ``False``. It works similar to ``copy_scope``, and, if set, the mounted
+    application will receive a shallow copy of ``scope["state"]``, so values it sets
+    there are not seen by the outer application.

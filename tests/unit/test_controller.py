@@ -125,3 +125,60 @@ def test_controller_subclassing() -> None:
         response = client.get("/bar/123")
         assert response.status_code == 200
         assert response.text == "BarController 123"
+
+
+def test_controller_route_handlers_keep_definition_order() -> None:
+    class BaseController(Controller):
+        @get("/inherited")
+        async def inherited(self) -> None: ...
+
+        @get("/overridden")
+        async def overridden(self) -> None: ...
+
+    class JobController(BaseController):
+        path = "/jobs"
+
+        @post("/submit")
+        async def submit(self) -> None: ...
+
+        @get("/status")
+        async def status(self) -> None: ...
+
+        @get("/overridden")
+        async def overridden(self) -> str:
+            return ""
+
+        @get("/result")
+        async def result(self) -> None: ...
+
+    app = Litestar([JobController])
+
+    handlers = JobController().get_route_handlers()
+    assert [handler.handler_name for handler in handlers] == ["inherited", "overridden", "submit", "status", "result"]
+    assert handlers[1].parsed_fn_signature.return_type.annotation is str
+
+    assert list(app.openapi_schema.paths or {}) == [
+        "/jobs/inherited",
+        "/jobs/overridden",
+        "/jobs/submit",
+        "/jobs/status",
+        "/jobs/result",
+    ]
+
+
+def test_controller_route_handler_set_on_instance_is_registered() -> None:
+    class MyController(Controller):
+        path = "/"
+
+        def __init__(self) -> None:
+            super().__init__()
+
+            @get("/instance")
+            async def instance(_: Any) -> None: ...
+
+            self.instance = instance
+
+        @get("/defined")
+        async def defined(self) -> None: ...
+
+    assert [handler.handler_name for handler in MyController().get_route_handlers()] == ["defined", "instance"]
