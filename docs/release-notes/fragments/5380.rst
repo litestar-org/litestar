@@ -1,0 +1,4 @@
+.. change:: Faster exception responses
+    :type: misc
+
+    Build exception response content with ``msgspec.to_builtins`` instead of ``dataclasses.asdict``.

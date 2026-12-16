@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import gc
 import inspect
+import warnings
+import weakref
 from collections.abc import AsyncGenerator, Callable
-from contextlib import asynccontextmanager
+from contextlib import AbstractContextManager, asynccontextmanager, nullcontext
 from dataclasses import fields
 from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock, Mock, PropertyMock
@@ -12,10 +15,12 @@ from click import Group
 from pytest import MonkeyPatch
 from pytest_mock import MockerFixture
 
-from litestar import Litestar, MediaType, Request, Response, get
+from litestar import Litestar, MediaType, Request, Response, get, post
 from litestar.config.app import AppConfig, ExperimentalFeatures
 from litestar.config.response_cache import ResponseCacheConfig
 from litestar.datastructures import MutableScopeHeaders, State
+from litestar.di import NamedDependency, Provider
+from litestar.di.exceptions import DivergenceError, DivergenceWarning
 from litestar.events.emitter import SimpleEventEmitter
 from litestar.exceptions import (
     ImproperlyConfiguredException,
@@ -24,7 +29,7 @@ from litestar.exceptions import (
     NotFoundException,
 )
 from litestar.handlers import BaseRouteHandler
-from litestar.params import FromPath
+from litestar.params import FromPath, JSONBody
 from litestar.plugins import CLIPlugin
 from litestar.status_codes import HTTP_200_OK, HTTP_400_BAD_REQUEST, HTTP_500_INTERNAL_SERVER_ERROR
 from litestar.testing import TestClient, create_test_client
@@ -115,6 +120,28 @@ def test_set_env_flags(
     assert getattr(app, app_attr) is expected_value
 
 
+@pytest.mark.parametrize(
+    "env_name,app_attr", [("LITESTAR_FORCE_DEBUG", "debug"), ("LITESTAR_FORCE_PDB", "pdb_on_exception")]
+)
+@pytest.mark.parametrize(
+    "env_value,app_value,expected_value", [("1", False, True), ("1", None, True), ("0", False, False)]
+)
+@pytest.mark.filterwarnings("ignore::litestar.utils.warnings.LitestarWarning:")
+def test_force_env_flags(
+    monkeypatch: MonkeyPatch,
+    env_value: str,
+    app_value: bool | None,
+    expected_value: bool,
+    env_name: str,
+    app_attr: str,
+) -> None:
+    monkeypatch.setenv(env_name, env_value)
+
+    app = Litestar(**{app_attr: app_value})  # type: ignore[arg-type]
+
+    assert getattr(app, app_attr) is expected_value
+
+
 def test_warn_pdb_on_exception() -> None:
     with pytest.warns(LitestarWarning, match="Debugger"):
         Litestar(pdb_on_exception=True)
@@ -190,6 +217,18 @@ async def test_dont_override_initial_state(create_scope: Callable[..., Scope]) -
 
 def test_app_from_config(app_config_object: AppConfig) -> None:
     Litestar.from_config(app_config_object)
+
+
+def test_app_from_config_default_request_max_body_size() -> None:
+    @post("/")
+    async def handler(data: JSONBody[dict[str, int]]) -> dict[str, int]:
+        return data
+
+    config = AppConfig(route_handlers=[handler])
+    assert config.request_max_body_size == inspect.signature(Litestar).parameters["request_max_body_size"].default
+
+    with TestClient(Litestar.from_config(config)) as client:
+        assert client.post("/", json={"a": 1}).json() == {"a": 1}
 
 
 def test_before_send() -> None:
@@ -394,11 +433,6 @@ def test_lifespan_context_and_shutdown_hook_execution_order() -> None:
     assert events[3] == "hook_b"
 
 
-def test_use_dto_codegen_feature_flag_warns() -> None:
-    with pytest.warns(LitestarWarning, match="Use of redundant experimental feature flag DTO_CODEGEN"):
-        Litestar(experimental_features=[ExperimentalFeatures.DTO_CODEGEN])
-
-
 def test_use_future_feature_flag_warns() -> None:
     app = Litestar(experimental_features=[ExperimentalFeatures.FUTURE])
     assert app.experimental_features == frozenset([ExperimentalFeatures.FUTURE])
@@ -417,8 +451,8 @@ def test_from_scope() -> None:
     mock = MagicMock()
 
     @get()
-    def handler(scope: Scope) -> None:
-        mock(Litestar.from_scope(scope))
+    def handler(request: Request) -> None:
+        mock(Litestar.from_scope(request.scope))
         return
 
     app = Litestar(route_handlers=[handler])
@@ -454,3 +488,116 @@ def test_handler_registration_on_registration_called_only_once(mocker: MockerFix
 def test_multipart_form_allowed_charsets_invalid(charset: str) -> None:
     with pytest.raises(ImproperlyConfiguredException, match="Invalid multipart form charset"):
         Litestar(multipart_form_allowed_charsets=["utf-8", charset])
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "expectation"),
+    [
+        pytest.param({}, pytest.warns(DivergenceWarning, match="^Provider 'session'"), id="default"),
+        pytest.param(
+            {"di_check_graph_divergence": "warn"},
+            pytest.warns(DivergenceWarning, match="^Provider 'session'"),
+            id="warn",
+        ),
+        pytest.param(
+            {"di_check_graph_divergence": "raise"},
+            pytest.raises(DivergenceError, match="^Provider 'session'"),
+            id="raise",
+        ),
+        pytest.param({"di_check_graph_divergence": False}, nullcontext(), id="false"),
+    ],
+)
+def test_di_check_graph_divergence(kwargs: dict[str, Any], expectation: AbstractContextManager[Any]) -> None:
+    async def provide_engine() -> str:
+        return "engine"
+
+    async def provide_other_engine() -> str:
+        return "other engine"
+
+    async def provide_session(engine: NamedDependency[str]) -> str:
+        return engine
+
+    @get("/one")
+    async def one(session: NamedDependency[str]) -> None: ...
+
+    @get("/two", dependencies=[Provider(provide_other_engine, key="engine", scope="app")])
+    async def two(session: NamedDependency[str]) -> None: ...
+
+    with warnings.catch_warnings():
+        # a DivergenceWarning the expectation does not take fails the test
+        warnings.simplefilter("error", DivergenceWarning)
+        with expectation:
+            Litestar(
+                [one, two],
+                dependencies=[
+                    Provider(provide_session, key="session", scope="app"),
+                    Provider(provide_engine, key="engine", scope="app"),
+                ],
+                openapi_config=None,
+                **kwargs,
+            )
+
+
+def test_di_check_graph_divergence_ignore_key() -> None:
+    async def provide_engine() -> str:
+        return "engine"
+
+    async def provide_other_engine() -> str:
+        return "other engine"
+
+    async def provide_session(engine: NamedDependency[str]) -> str:
+        return engine
+
+    @get("/one")
+    async def one(session: NamedDependency[str]) -> None: ...
+
+    @get("/two", dependencies=[Provider(provide_other_engine, key="engine", scope="app")])
+    async def two(session: NamedDependency[str]) -> None: ...
+
+    Litestar(
+        [one, two],
+        dependencies=[
+            Provider(provide_session, key="session", scope="app"),
+            Provider(provide_engine, key="engine", scope="app"),
+        ],
+        di_check_graph_divergence="raise",
+        di_check_graph_divergence_ignore=["session"],
+        openapi_config=None,
+    )
+
+
+def test_di_check_graph_divergence_ignore_provider() -> None:
+    async def provide_engine() -> str:
+        return "engine"
+
+    async def provide_other_engine() -> str:
+        return "other engine"
+
+    async def provide_session(engine: NamedDependency[str]) -> str:
+        return engine
+
+    @get("/one")
+    async def one(session: NamedDependency[str]) -> None: ...
+
+    @get("/two", dependencies=[Provider(provide_other_engine, key="engine", scope="app")])
+    async def two(session: NamedDependency[str]) -> None: ...
+
+    session_provider = Provider(provide_session, key="session", scope="app")
+
+    Litestar(
+        [one, two],
+        dependencies=[session_provider, Provider(provide_engine, key="engine", scope="app")],
+        di_check_graph_divergence="raise",
+        di_check_graph_divergence_ignore=[session_provider],
+        openapi_config=None,
+    )
+
+
+def test_weak_reference() -> None:
+    app = Litestar([])
+    ref = weakref.ref(app)
+    assert ref() is app
+
+    del app
+    gc.collect()
+    assert ref() is None

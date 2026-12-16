@@ -1,0 +1,7 @@
+.. change:: Harden the PsycoPg channels listener
+    :type: bugfix
+    :pr: 4967
+
+    Serialize subscription changes and consume notifications in a background task so
+    dynamic ``LISTEN`` and ``UNLISTEN`` operations no longer contend with the listener.
+    Psycopg 3.2.4 or newer is now required for development and documentation builds.

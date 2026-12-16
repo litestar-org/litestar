@@ -10,8 +10,6 @@ from typing import TYPE_CHECKING, Any
 
 import anyio
 
-from litestar.exceptions import ImproperlyConfiguredException
-
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from types import TracebackType
@@ -122,8 +120,5 @@ class SimpleEventEmitter(BaseEventEmitterBackend):
         if not (self._send_stream and self._exit_stack):
             raise RuntimeError("Emitter not initialized")
 
-        if listeners := self.listeners.get(event_id):
-            for listener in listeners:
-                self._send_stream.send_nowait((listener.fn, args, kwargs))
-            return
-        raise ImproperlyConfiguredException(f"no event listeners are registered for event ID: {event_id}")
+        for listener in self.listeners.get(event_id, ()):
+            self._send_stream.send_nowait((listener.fn, args, kwargs))
