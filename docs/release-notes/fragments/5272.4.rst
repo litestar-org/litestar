@@ -1,0 +1,7 @@
+.. change:: DTO: Pass ``None`` through an optional annotation
+    :type: bugfix
+    :issue: 3428
+
+    With an optional annotation, ``None`` now passes through a DTO instead of causing a
+    ``500``: a handler can return ``None`` or ``Response(None)``, a ``null`` body is injected
+    as ``None``, also for ``Optional[DTOData[Model]]``, and a websocket listener sends nothing.
