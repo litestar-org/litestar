@@ -2,11 +2,16 @@ from __future__ import annotations
 
 from collections.abc import Hashable, Sequence
 from dataclasses import asdict, dataclass, field
+from functools import cached_property
+from reprlib import recursive_repr
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, NewType, TypeAlias, TypeVar
+
+from msgspec import Meta
 
 from litestar.datastructures.multi_dicts import MultiDict
 from litestar.enums import ParamType, RequestEncodingType
 from litestar.types import Empty
+from litestar.utils.dataclass import repr_without_defaults, simple_asdict
 
 __all__ = (
     "Body",
@@ -46,8 +51,8 @@ T = TypeVar("T")
 
 class ParameterMarker:
     """Base class of the annotation metadata that marks how Litestar handles a parameter:
-    parameter and body kwargs such as :class:`QueryParameter` and :class:`BodyKwarg`, the
-    marker :data:`~litestar.di.NamedDependency` carries, and :class:`SkipValidationMarker`.
+    parameter and body kwargs such as :class:`QueryParameter` and :class:`BodyKwarg`, and
+    :class:`SkipValidationMarker`.
     """
 
 
@@ -174,6 +179,43 @@ class KwargDefinition:
             )
         )
 
+    @cached_property
+    def _msgspec_meta(self) -> Meta:
+        """Create the msgspec ``Meta`` holding the constraints and documentation of ``kwarg_definition``"""
+        # performance: building a corresponding 'Meta' is expensive, and many
+        # definitions result in the exact equal meta, e.g. plain 'FromQuery[...]'
+        meta_kwargs: dict[str, Any] = {"extra": {}}
+
+        values = simple_asdict(self, exclude_empty=True)
+        if min_items := values.pop("min_items", None):
+            meta_kwargs["min_length"] = min_items
+        if max_items := values.pop("max_items", None):
+            meta_kwargs["max_length"] = max_items
+
+        for k, v in values.items():
+            if hasattr(Meta, k) and v is not None:
+                meta_kwargs[k] = v
+            else:
+                meta_kwargs["extra"][k] = v
+
+        return Meta(**meta_kwargs)
+
+    def __getstate__(self) -> object:
+        # not safe for deepcopy or pickle, so remove it here
+        self.__dict__.pop("_msgspec_meta", None)
+        return super().__getstate__()
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Store the inherited ``__repr__`` on the subclass itself, so that ``@dataclass``
+        on the subclass keeps it instead of generating one.
+        """
+        super().__init_subclass__(**kwargs)
+        setattr(cls, "__repr__", cls.__repr__)
+
+    @recursive_repr()
+    def __repr__(self) -> str:
+        return repr_without_defaults(self)
+
 
 @dataclass(frozen=True)
 class ParameterKwarg(KwargDefinition, ParameterMarker):
@@ -195,10 +237,12 @@ class ParameterKwarg(KwargDefinition, ParameterMarker):
     If set to False, a function parameter receiving it must declare a default, which it receives when the
     parameter is missing from the request. Defaults to True.
     """
+    documentation_only: bool = False
+    """A boolean flag dictating whether the constraints are only documented in the OpenAPI schema, without being
+    applied to the value of the request.
 
-    @property
-    def is_marker(self) -> bool:
-        return not self.is_constrained and not self.name and self.required is None
+    .. versionadded:: 3.0
+    """
 
     def __hash__(self) -> int:  # pragma: no cover
         """Hash the dataclass in a safe way.
@@ -305,12 +349,18 @@ QueryParams = NewType("QueryParams", MultiDict[Any])
 """All query parameters of the request, for the ``query`` parameter
 
 .. versionadded:: 2.25.0
+
+.. deprecated:: 3.0
+    Use the connection's ``query_params``
 """
 
 RequestCookies = NewType("RequestCookies", dict[str, str])
 """All cookies of the request, for the ``cookies`` parameter
 
 .. versionadded:: 2.25.0
+
+.. deprecated:: 3.0
+    Use the connection's ``cookies``
 """
 
 
