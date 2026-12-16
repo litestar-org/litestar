@@ -217,7 +217,7 @@ class DTOBackend:
 
         key = (_dto_identity(dto_factory), model_type, is_data_field)
         self._scope = None
-        if transfer_models is not None and not dto_factory.__schema_name__:
+        if transfer_models is not None and handler_id is not None and not dto_factory.__schema_name__:
             self._scope = transfer_models.get_scope(key, dto_factory, handler_id)
         self.parsed_field_definitions: tuple[TransferDTOFieldDefinition, ...]
         self.transfer_model_type: type[Struct]
