@@ -1,0 +1,13 @@
+.. change:: DTO: A DTO declared on a route handler must apply
+    :type: feature
+    :breaking:
+    :issue: 3485 3553
+
+    A ``dto`` or ``return_dto`` declared on a route handler, or in a ``WebsocketListener`` class
+    body, that cannot handle the annotation now raises
+    :exc:`~litestar.exceptions.DTONotApplicableError` at startup instead of being ignored. A DTO
+    from a layer, the ``dto`` used for the return value, or a serialization plugin's DTO is
+    skipped only when the annotation does not mention its model. A generic wrapper with more
+    than one attribute holding the model is refused. Declare ``dto=None`` or
+    ``return_dto=None`` on the handler to opt out. See
+    :ref:`usage/dto/0-basic-use:When a DTO applies`.

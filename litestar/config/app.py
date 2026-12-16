@@ -172,7 +172,7 @@ class AppConfig:
     """List of plugins"""
     request_class: type[Request] | None = field(default=None)
     """An optional subclass of :class:`Request <.connection.Request>` to use for http connections."""
-    request_max_body_size: int | None | EmptyType = Empty
+    request_max_body_size: int | None = 10_000_000
     """Maximum allowed size of the request body in bytes. If this size is exceeded, a '413 - Request Entity Too Large'
     error response is returned."""
     response_class: type[Response] | None = field(default=None)
@@ -247,7 +247,5 @@ class AppConfig:
 
 
 class ExperimentalFeatures(enum.StrEnum):
-    DTO_CODEGEN = "DTO_CODEGEN"
-    """Enable DTO codegen."""
     FUTURE = "FUTURE"
     """Enable future features that may be considered breaking or changing."""
