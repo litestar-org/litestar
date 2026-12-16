@@ -169,6 +169,22 @@ def test_excluded_field_name_not_valid_as_string_literal(excluded_name: str) -> 
     assert response.json() == {"other": 1, excluded_name: 0}
 
 
+def test_dtos_over_a_model_forbidding_extra_share_one_transfer_model() -> None:
+    class Model(pydantic_v2.BaseModel):
+        model_config = pydantic_v2.ConfigDict(extra="forbid")
+        a: int = 0
+
+    @post("/a", dto=PydanticDTO[Model], return_dto=None, signature_namespace={"Model": Model})
+    async def create(data: JSONBody[Model]) -> None:
+        return None
+
+    @post("/b", dto=PydanticDTO[Model], return_dto=None, signature_namespace={"Model": Model})
+    async def replace(data: JSONBody[Model]) -> None:
+        return None
+
+    assert list(Litestar([create, replace]).openapi_schema.components.schemas) == ["ModelRequestBody"]
+
+
 class Shout(pydantic_v2.BaseModel):
     name: str
 

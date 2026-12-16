@@ -1,0 +1,9 @@
+.. change:: DI: Lazy seeding
+    :type: feature
+    :pr: 5301
+
+    Allow passing seeds to a DI context after it has been created, if
+    ``allow_lazy_seeds=True``. :meth:`DIContext.seed <litestar.di.DIContext.seed>`,
+    can be used to supply seeds that have been left out during the context's
+    creation. Trying to resolve a missing seed, or to nest a context in one with a
+    missing seed, will raise :exc:`~litestar.di.exceptions.MissingSeedError`.
