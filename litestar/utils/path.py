@@ -1,15 +1,11 @@
 from __future__ import annotations
 
-import re
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
 __all__ = ("join_paths", "normalize_path")
-
-
-multi_slash_pattern = re.compile("//+")
 
 
 def normalize_path(path: str) -> str:
@@ -23,7 +19,9 @@ def normalize_path(path: str) -> str:
     """
     path = path.strip("/")
     path = f"/{path}"
-    return multi_slash_pattern.sub("/", path) if "//" in path else path
+    while "//" in path:
+        path = path.replace("//", "/")
+    return path
 
 
 def join_paths(paths: Iterable[str]) -> str:
