@@ -1,0 +1,14 @@
+.. change:: Add ``TypeEncoder`` for encoding-specific type encoders
+    :type: feature
+    :pr: 5088
+
+    Add :class:`~litestar.serialization.TypeEncoder`, a type encoder that can use a different
+    callable depending on whether a value is encoded to JSON or MessagePack. This allows
+    encoders to return pre-encoded :class:`msgspec.Raw` bytes for one encoding while
+    producing a regular value for the other.
+
+    :func:`~litestar.serialization.default_serializer` and :func:`~litestar.serialization.get_serializer`
+    accept a new ``encoding`` argument. :func:`~litestar.serialization.encode_json` and
+    :func:`~litestar.serialization.encode_msgpack` resolve encoding-specific encoders
+    automatically when given the result of ``get_serializer()``, and WebSocket listeners
+    and streams encode with the JSON-specific encoders.
