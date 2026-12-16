@@ -219,17 +219,19 @@ def _kept_layer_parameters(
     return [*keyed.values(), *named.values()]
 
 
-def _contains_empty_type(field_definition: FieldDefinition) -> bool:
-    return field_definition.annotation == EmptyType or any(map(_contains_empty_type, field_definition.inner_types))
-
-
 def _unsupported_sentinel(field_definition: FieldDefinition) -> str | None:
     if not field_definition.has_metadata(SkipValidationMarker):
-        if _contains_empty_type(field_definition):
+        if field_definition.match_predicate_recursively(lambda f: f.annotation == EmptyType):
             return "'EmptyType' in its type"
         kwarg_definition = field_definition.kwarg_definition
         documentation_only = isinstance(kwarg_definition, ParameterKwarg) and kwarg_definition.documentation_only
-        if not documentation_only and (field_definition.annotation is UnsetType or UnsetType in field_definition.args):
+        if not documentation_only and (
+            field_definition.annotation is UnsetType
+            or (
+                field_definition.is_union
+                and any(inner.annotation is UnsetType for inner in field_definition.inner_types)
+            )
+        ):
             return "'UnsetType' in its type"
     return "the default 'UNSET'" if field_definition.default is UNSET else None
 
