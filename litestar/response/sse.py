@@ -29,7 +29,7 @@ DEFAULT_SEPARATOR = "\r\n"
 
 
 class _ServerSentEventIterator(AsyncIteratorWrapper[bytes]):
-    __slots__ = ("comment_message", "content_async_iterator", "event_id", "event_type", "retry_duration")
+    __slots__ = ("comment_message", "content_async_iterator", "event_id", "event_type", "preamble", "retry_duration")
 
     content_async_iterator: AsyncIterable[SSEData]
 
@@ -59,7 +59,8 @@ class _ServerSentEventIterator(AsyncIteratorWrapper[bytes]):
         if retry_duration is not None:
             chunks.append(f"retry: {retry_duration}{DEFAULT_SEPARATOR}".encode())
 
-        super().__init__(iterator=chunks)
+        self.preamble = chunks
+        super().__init__(iterator=())
 
         if not isinstance(content, (Iterator, AsyncIterator, AsyncIteratorWrapper)) and callable(content):
             content = content()
@@ -85,7 +86,7 @@ class _ServerSentEventIterator(AsyncIteratorWrapper[bytes]):
         ).encode()
 
     async def _async_generator(self) -> AsyncGenerator[bytes, None]:
-        for chunk in self.iterator:
+        for chunk in self.preamble:
             yield chunk
         async for value in self.content_async_iterator:
             yield self.ensure_bytes(value, DEFAULT_SEPARATOR)
