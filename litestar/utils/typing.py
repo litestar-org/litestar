@@ -63,9 +63,11 @@ __all__ = (
     "get_origin_or_inner_type",
     "get_safe_generic_origin",
     "instantiable_type_mapping",
+    "is_type_alias_type",
     "make_non_optional_union",
     "safe_generic_origin_map",
     "unwrap_annotation",
+    "unwrap_type_alias_type",
 )
 
 
