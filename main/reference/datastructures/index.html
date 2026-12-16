@@ -572,6 +572,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#litestar.datastructures.MutableScopeHeaders.__init__"><code class="docutils literal notranslate">__init__()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.datastructures.MutableScopeHeaders.from_message"><code class="docutils literal notranslate">from_message()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.datastructures.MutableScopeHeaders.add"><code class="docutils literal notranslate">add()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.datastructures.MutableScopeHeaders.setdefaults"><code class="docutils literal notranslate">setdefaults()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.datastructures.MutableScopeHeaders.getall"><code class="docutils literal notranslate">getall()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.datastructures.MutableScopeHeaders.extend_header_value"><code class="docutils literal notranslate">extend_header_value()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.datastructures.MutableScopeHeaders.__getitem__"><code class="docutils literal notranslate">__getitem__()</span></code></a></li>
@@ -1635,6 +1636,20 @@ state, as well as allows users to decide whether state is mutable or immutable.<
 <li><p><span class="target" id="litestar.datastructures.MutableScopeHeaders.add.params.key"></span><strong>key</strong><a class="paramlink headerlink reference internal" href="#litestar.datastructures.MutableScopeHeaders.add.params.key">¶</a> – Header key.</p></li>
 <li><p><span class="target" id="litestar.datastructures.MutableScopeHeaders.add.params.value"></span><strong>value</strong><a class="paramlink headerlink reference internal" href="#litestar.datastructures.MutableScopeHeaders.add.params.value">¶</a> – Header value.</p></li>
 </ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>None.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="litestar.datastructures.MutableScopeHeaders.setdefaults">
+<span class="sig-name descname"><span class="pre">setdefaults</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">defaults</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><span class="pre">Mapping</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../../_modules/litestar/datastructures/headers.html#MutableScopeHeaders.setdefaults"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.datastructures.MutableScopeHeaders.setdefaults" title="Link to this definition">¶</a></dt>
+<dd><p>Add the headers of <code class="docutils literal notranslate"><span class="pre">defaults</span></code> that are not set yet.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="target" id="litestar.datastructures.MutableScopeHeaders.setdefaults.params.defaults"></span><strong>defaults</strong><a class="paramlink headerlink reference internal" href="#litestar.datastructures.MutableScopeHeaders.setdefaults.params.defaults">¶</a> – A mapping of header keys to values.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>None.</p>
