@@ -175,6 +175,8 @@ def parse_path_to_route(
 
         return asgi_app, handler, path, parsed_path_parameters, trie_node.path_template, trie_node.is_asgi
     except NotFoundException:
+        # NotFoundException is a subclass of ValueError, so without this clause the handler below would catch it and
+        # wrap it in a second NotFoundException
         raise
     except ValueError as e:
         raise NotFoundException() from e
