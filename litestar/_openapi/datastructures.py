@@ -4,7 +4,6 @@ import re
 from collections import defaultdict
 from typing import TYPE_CHECKING, Any, _GenericAlias  # type: ignore[attr-defined]
 
-from litestar.dto import _backend
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.openapi.spec import Reference, Schema
 from litestar.params import KwargDefinition
@@ -47,13 +46,7 @@ def _get_component_key_override(field: FieldDefinition) -> str | None:
         and (schema_key := kwarg_definition.schema_component_key)
     ):
         return schema_key
-    return None
-
-
-def _iter_type_arguments(annotation: Any) -> Iterator[Any]:
-    for argument in getattr(annotation, "__args__", ()):
-        yield argument
-        yield from _iter_type_arguments(argument)
+    return getattr(field.annotation, "__schema_component_key__", None)
 
 
 def _get_normalized_schema_key(field_definition: FieldDefinition) -> tuple[str, ...]:
@@ -72,26 +65,9 @@ def _get_normalized_schema_key(field_definition: FieldDefinition) -> tuple[str, 
 
     annotation = field_definition.annotation
     module = getattr(annotation, "__module__", "")
-    argument_modules: list[str] = []
-    if isinstance(annotation, _GenericAlias):
-        # str(annotation) looks like "app.models.Wrapper[...]". Cut the leading "app.models." to keep only
-        # "Wrapper[...]": the module is returned separately, as the first parts of the key
-        name = str(annotation)[len(module) + 1 :]
-        # A DTO transfer model lives in a made-up module, "litestar.dto._backend.<module of its DTO>", so it shows
-        # up as "Wrapper[litestar.dto._backend.app.dto.UserResponseBody]". Shorten that to "Wrapper[UserResponseBody]"
-        # and move the module into the key, where it still separates same-named transfer models from two modules
-        for argument in _iter_type_arguments(annotation):
-            if isinstance(argument, type) and argument.__module__.startswith(f"{_backend.__name__}."):
-                qualified_name = f"{argument.__module__}.{argument.__qualname__}"
-                # False when the same model appears twice, as in "Pair[Model, Model]": both were replaced already
-                if qualified_name in name:
-                    owner_modules, argument_name = _backend.get_transfer_model_name(argument)
-                    name = name.replace(qualified_name, argument_name)
-                    argument_modules.extend((*argument.__module__.split("."), *owner_modules))
-    else:
-        argument_modules, name = _backend.get_transfer_model_name(annotation)
+    name = str(annotation)[len(module) + 1 :] if isinstance(annotation, _GenericAlias) else annotation.__qualname__
     name = name.replace(".<locals>.", ".")
-    return *module.split("."), *argument_modules, re.sub(INVALID_KEY_CHARACTER_PATTERN, "_", name)
+    return *module.split("."), re.sub(INVALID_KEY_CHARACTER_PATTERN, "_", name)
 
 
 class RegisteredSchema:
@@ -127,6 +103,39 @@ class SchemaRegistry:
         self._schema_reference_map: dict[int, RegisteredSchema] = {}
         self._model_name_groups: defaultdict[str, list[RegisteredSchema]] = defaultdict(list)
         self._component_type_map: dict[tuple[str, ...], FieldDefinition] = {}
+        self.qualifiers: dict[Any, str] = {}
+        """Dotted paths by ``__schema_group__``: what to name the types after that have it as an attribute"""
+        self.schema_names: dict[str, Any] = {}
+        """The DTOs by their ``__schema_name__``"""
+
+    def get_qualifier(self, field: FieldDefinition) -> str | None:
+        """Return the qualifier of the type of ``field``, or of its first type argument that has one"""
+        return self.qualifiers.get(getattr(field.annotation, "__schema_group__", None)) or next(
+            filter(None, map(self.get_qualifier, field.inner_types)), None
+        )
+
+    def _get_key(self, field: FieldDefinition) -> tuple[str, ...]:
+        """Return the key of the type of ``field``: its normalized schema key, after its qualifier if it has one, and
+        numbered if another type has the same key.
+
+        Raises:
+            ImproperlyConfiguredException: If the key was set by the user and another type has the same one.
+        """
+        *path, name = _get_normalized_schema_key(field)
+        is_override = _get_component_key_override(field) is not None
+        if not is_override and (qualifier := self.get_qualifier(field)):
+            *path, prefix = qualifier.replace(".<locals>", "").split(".")
+            name = f"{prefix}_{name}"
+        key, number = (*path, name), 1
+        while (existing_type := self._component_type_map.get(key, field)) != field:
+            if is_override:
+                raise ImproperlyConfiguredException(
+                    f"Schema component keys must be unique: {name!r} is the 'schema_component_key' or "
+                    f"'__schema_name__' of both {existing_type.raw!r} and {field.raw!r}"
+                )
+            number += 1
+            key = (*path, f"{name}_{number}")
+        return key
 
     def get_schema_for_field_definition(self, field: FieldDefinition) -> Schema:
         """Get a registered schema by its key.
@@ -137,17 +146,11 @@ class SchemaRegistry:
         Returns:
             A RegisteredSchema object.
         """
-        key = _get_normalized_schema_key(field)
+        key = self._get_key(field)
         if key not in self._schema_key_map:
             self._schema_key_map[key] = registered_schema = RegisteredSchema(key, Schema(), [])
             self._model_name_groups[key[-1]].append(registered_schema)
             self._component_type_map[key] = field
-        else:
-            if (existing_type := self._component_type_map[key]) != field:
-                raise ImproperlyConfiguredException(
-                    f"Schema component keys must be unique. Cannot override existing key {'_'.join(key)!r} for type "
-                    f"{existing_type.raw!r} with new type {field.raw!r}"
-                )
         return self._schema_key_map[key].schema
 
     def get_reference_for_field_definition(self, field: FieldDefinition) -> Reference | None:
@@ -159,28 +162,9 @@ class SchemaRegistry:
         Returns:
             A Reference object.
         """
-        key = _get_normalized_schema_key(field)
+        key = self._get_key(field)
         if key not in self._schema_key_map:
             return None
-        if (existing_type := self._component_type_map[key]) != field and f"{field.raw!r}" != f"{existing_type.raw!r}":
-            # TODO: This should check for strict equality, e.g. changes in type metadata
-            # However, this is currently not possible to do without breaking things, as
-            # we allow to define metadata on a type annotation in one place to be used
-            # for the same type in a different place, where that same type is *not*
-            # annotated with this metadata. The proper fix for this would be to e.g.
-            # inline DTO definitions when they are created at the handler level, as
-            # they won't be reused (they already generate a unique key), and create a
-            # more strict lookup policy for component schemas
-            msg = (
-                f"Schema component keys must be unique. While obtaining a reference for the type '{field.raw!r}', the "
-                f"generated key {'_'.join(key)!r} was already associated with a different type '{existing_type.raw!r}'. "
-            )
-            if key_override := _get_component_key_override(field):  # pragma: no branch
-                # Currently, this can never not be true, however, in the future we might
-                # decide to do a stricter equality check as lined out above, in which
-                # case there can be other cases than overrides that cause this error
-                msg += f"Hint: Both types are defining a 'schema_component_key' with the value of {key_override!r}"
-            raise ImproperlyConfiguredException(msg)
 
         registered_schema = self._schema_key_map[key]
         reference = Reference(f"#/components/schemas/{'_'.join(key)}")
