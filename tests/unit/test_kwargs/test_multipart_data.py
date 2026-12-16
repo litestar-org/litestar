@@ -517,6 +517,22 @@ def test_image_upload() -> None:
             },
             id="empty-file-part-without-filename",
         ),
+        pytest.param(
+            {
+                "content": (
+                    b"--testboundary\r\n"
+                    b'Content-Disposition: form-data; name="_csrf_token"\r\n\r\n'
+                    b"abc\r\n"
+                    b"--testboundary\r\n"
+                    b'Content-Disposition: form-data; name="file"; filename=""\r\n'
+                    b"Content-Type: application/octet-stream\r\n\r\n"
+                    b"\r\n"
+                    b"--testboundary--\r\n"
+                ),
+                "headers": {"Content-Type": "multipart/form-data; boundary=testboundary"},
+            },
+            id="empty-file-part-and-other-field",
+        ),
     ],
 )
 def test_required_upload_file_without_file_submitted(request_kwargs: dict[str, Any]) -> None:
@@ -552,27 +568,171 @@ def test_upload_multiple_files(file_count: int, optional: bool) -> None:
         assert response.status_code == HTTP_201_CREATED
 
 
-def test_required_upload_files_without_file_submitted() -> None:
+@pytest.mark.parametrize(
+    "request_kwargs",
+    [
+        pytest.param({}, id="no-body"),
+        pytest.param(
+            {
+                "content": b"--testboundary--\r\n",
+                "headers": {"Content-Type": "multipart/form-data; boundary=testboundary"},
+            },
+            id="empty-form",
+        ),
+        pytest.param(
+            {
+                # a file input without a selected file
+                "content": (
+                    b"--testboundary\r\n"
+                    b'Content-Disposition: form-data; name="files"; filename=""\r\n'
+                    b"Content-Type: application/octet-stream\r\n\r\n"
+                    b"\r\n"
+                    b"--testboundary--\r\n"
+                ),
+                "headers": {"Content-Type": "multipart/form-data; boundary=testboundary"},
+            },
+            id="empty-file-part-without-filename",
+        ),
+        pytest.param(
+            {
+                "content": (
+                    b"--testboundary\r\n"
+                    b'Content-Disposition: form-data; name="_csrf_token"\r\n\r\n'
+                    b"abc\r\n"
+                    b"--testboundary\r\n"
+                    b'Content-Disposition: form-data; name="files"; filename=""\r\n'
+                    b"Content-Type: application/octet-stream\r\n\r\n"
+                    b"\r\n"
+                    b"--testboundary--\r\n"
+                ),
+                "headers": {"Content-Type": "multipart/form-data; boundary=testboundary"},
+            },
+            id="empty-file-part-and-other-field",
+        ),
+    ],
+)
+def test_required_upload_files_without_file_submitted(request_kwargs: dict[str, Any]) -> None:
     @post("/")
     async def handler(data: MultipartBody[list[UploadFile]]) -> None: ...
 
     with create_test_client([handler]) as client:
-        response = client.post("/")
+        response = client.post("/", **request_kwargs)
         assert response.status_code == HTTP_400_BAD_REQUEST
         assert response.json()["extra"] == [
             {"message": "Missing required request body", "key": "data", "source": "body"}
         ]
 
 
-def test_optional_upload_files_without_file_submitted() -> None:
+@pytest.mark.parametrize(
+    "request_kwargs",
+    [
+        pytest.param({}, id="no-body"),
+        pytest.param(
+            {
+                "content": b"--testboundary--\r\n",
+                "headers": {"Content-Type": "multipart/form-data; boundary=testboundary"},
+            },
+            id="empty-form",
+        ),
+        pytest.param(
+            {
+                # a file input without a selected file
+                "content": (
+                    b"--testboundary\r\n"
+                    b'Content-Disposition: form-data; name="files"; filename=""\r\n'
+                    b"Content-Type: application/octet-stream\r\n\r\n"
+                    b"\r\n"
+                    b"--testboundary--\r\n"
+                ),
+                "headers": {"Content-Type": "multipart/form-data; boundary=testboundary"},
+            },
+            id="empty-file-part-without-filename",
+        ),
+        pytest.param(
+            {
+                "content": (
+                    b"--testboundary\r\n"
+                    b'Content-Disposition: form-data; name="_csrf_token"\r\n\r\n'
+                    b"abc\r\n"
+                    b"--testboundary\r\n"
+                    b'Content-Disposition: form-data; name="files"; filename=""\r\n'
+                    b"Content-Type: application/octet-stream\r\n\r\n"
+                    b"\r\n"
+                    b"--testboundary--\r\n"
+                ),
+                "headers": {"Content-Type": "multipart/form-data; boundary=testboundary"},
+            },
+            id="empty-file-part-and-other-field",
+        ),
+    ],
+)
+def test_optional_upload_files_without_file_submitted(request_kwargs: dict[str, Any]) -> None:
     @post("/")
     async def handler(data: MultipartBody[Optional[list[UploadFile]]] = None) -> str:
         return "none" if data is None else "files"
 
     with create_test_client([handler]) as client:
-        response = client.post("/")
+        response = client.post("/", **request_kwargs)
         assert response.status_code == HTTP_201_CREATED
         assert response.text == "none"
+
+
+@pytest.mark.parametrize("annotation", [list[UploadFile], Optional[list[UploadFile]]])
+@pytest.mark.parametrize("file_count", (1, 2))
+def test_upload_files_with_other_field(file_count: int, annotation: Any) -> None:
+    @post("/", signature_namespace={"annotation": annotation})
+    async def handler(data: MultipartBody[annotation]) -> list[str]:  # pyright: ignore[reportInvalidTypeForm]
+        return [(await file.read()).decode() for file in data]
+
+    with create_test_client([handler]) as client:
+        response = client.post(
+            "/", data={"_csrf_token": "abc"}, files=[("files", str(i).encode()) for i in range(file_count)]
+        )
+        assert response.status_code == HTTP_201_CREATED
+        assert response.json() == [str(i) for i in range(file_count)]
+
+
+@pytest.mark.parametrize("annotation", [list[UploadFile], Optional[list[UploadFile]]])
+def test_upload_files_without_file_input(annotation: Any) -> None:
+    @post("/", signature_namespace={"annotation": annotation})
+    async def handler(data: MultipartBody[annotation]) -> None: ...  # pyright: ignore[reportInvalidTypeForm]
+
+    with create_test_client([handler]) as client:
+        response = client.post(
+            "/",
+            content=b'--testboundary\r\nContent-Disposition: form-data; name="a"\r\n\r\nabc\r\n--testboundary--\r\n',
+            headers={"Content-Type": "multipart/form-data; boundary=testboundary"},
+        )
+        assert response.status_code == HTTP_400_BAD_REQUEST
+        assert response.json()["extra"] == [
+            {"message": "Unsupported type: <class 'str'>", "key": "[0]", "source": "body"}
+        ]
+
+
+@pytest.mark.parametrize("annotation", [list[UploadFile], Optional[list[UploadFile]]])
+def test_upload_files_with_one_input_left_empty(annotation: Any) -> None:
+    @post("/", signature_namespace={"annotation": annotation})
+    async def handler(data: MultipartBody[annotation]) -> list[str]:  # pyright: ignore[reportInvalidTypeForm]
+        return [file.filename for file in data]
+
+    with create_test_client([handler]) as client:
+        response = client.post(
+            "/",
+            content=(
+                b"--testboundary\r\n"
+                b'Content-Disposition: form-data; name="first"; filename="a.txt"\r\n'
+                b"Content-Type: text/plain\r\n\r\n"
+                b"abc\r\n"
+                b"--testboundary\r\n"
+                b'Content-Disposition: form-data; name="second"; filename=""\r\n'
+                b"Content-Type: application/octet-stream\r\n\r\n"
+                b"\r\n"
+                b"--testboundary--\r\n"
+            ),
+            headers={"Content-Type": "multipart/form-data; boundary=testboundary"},
+        )
+        assert response.status_code == HTTP_201_CREATED
+        assert response.json() == ["a.txt"]
 
 
 @dataclass
@@ -603,6 +763,27 @@ def test_upload_multiple_files_in_model(file_count: int, file_model: type[Files 
         assert response.status_code == HTTP_201_CREATED
 
 
+def test_optional_upload_files_in_model_without_file_submitted() -> None:
+    @post("/")
+    async def handler(data: MultipartBody[OptionalFiles]) -> str:
+        return "none" if data.file_list is None else "files"
+
+    with create_test_client([handler]) as client:
+        response = client.post(
+            "/",
+            content=(
+                b"--testboundary\r\n"
+                b'Content-Disposition: form-data; name="file_list"; filename=""\r\n'
+                b"Content-Type: application/octet-stream\r\n\r\n"
+                b"\r\n"
+                b"--testboundary--\r\n"
+            ),
+            headers={"Content-Type": "multipart/form-data; boundary=testboundary"},
+        )
+        assert response.status_code == HTTP_201_CREATED
+        assert response.text == "none"
+
+
 def test_optional_formdata() -> None:
     @post("/", signature_types=[UploadFile])
     async def hello_world(data: MultipartBody[Optional[UploadFile]]) -> None:
@@ -626,7 +807,17 @@ def test_optional_upload_file_body_with_file_submitted() -> None:
         assert response.text == "abc"
 
 
-def test_optional_upload_file_body_without_file_submitted() -> None:
+@pytest.mark.parametrize(
+    "other_fields",
+    [
+        pytest.param(b"", id="no-other-field"),
+        pytest.param(
+            b'--testboundary\r\nContent-Disposition: form-data; name="_csrf_token"\r\n\r\nabc\r\n',
+            id="other-field",
+        ),
+    ],
+)
+def test_optional_upload_file_body_without_file_submitted(other_fields: bytes) -> None:
     @post("/", signature_types=[UploadFile])
     async def handler(data: MultipartBody[Optional[UploadFile]] = None) -> str:
         return "none" if data is None else "file"
@@ -636,7 +827,7 @@ def test_optional_upload_file_body_without_file_submitted() -> None:
         response = client.post(
             "/",
             content=(
-                b"--testboundary\r\n"
+                other_fields + b"--testboundary\r\n"
                 b'Content-Disposition: form-data; name="file"; filename=""\r\n'
                 b"Content-Type: application/octet-stream\r\n\r\n"
                 b"\r\n"
@@ -849,6 +1040,29 @@ def test_empty_strings_preserved_in_multipart_forms() -> None:
 
     with create_test_client([form_handler]) as client:
         client.post("/test-form", data={"value": ""}, files={"dummy": ""})
+
+
+def test_form_value_of_empty_file_input() -> None:
+    @post("/")
+    async def handler(request: Request) -> dict[str, Any]:
+        return dict(await request.form())
+
+    with create_test_client([handler]) as client:
+        response = client.post(
+            "/",
+            content=(
+                b"--testboundary\r\n"
+                b'Content-Disposition: form-data; name="text"\r\n\r\n'
+                b"\r\n"
+                b"--testboundary\r\n"
+                b'Content-Disposition: form-data; name="file"; filename=""\r\n'
+                b"Content-Type: application/octet-stream\r\n\r\n"
+                b"\r\n"
+                b"--testboundary--\r\n"
+            ),
+            headers={"Content-Type": "multipart/form-data; boundary=testboundary"},
+        )
+        assert response.json() == {"text": "", "file": None}
 
 
 def test_empty_strings_consistency_between_encodings() -> None:

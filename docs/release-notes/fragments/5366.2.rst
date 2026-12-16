@@ -1,10 +1,7 @@
-.. change:: Fix ``500`` response for optional file upload sent with a file
+.. change:: Fix ``500`` response for invalid form values decoded by a DTO
     :type: bugfix
 
-    Fix a bug where a route handler declaring an optional ``UploadFile`` as its
-    request body (e.g. ``data: MultipartBody[Optional[UploadFile]] = None``)
-    failed with a ``500`` error when the sent form was not empty.
-
-    The route handler will now receive the file, or ``None`` if the form's file
-    input was left empty. A form that holds other values but no file is answered
-    with a regular validation error response.
+    Fix a bug where a multipart or URL encoded form decoded by a DTO failed with a
+    ``500`` error if a value was invalid for its field or a required field was missing.
+    Such a request now responds with a ``400`` error naming the field, as it does for a
+    JSON body.

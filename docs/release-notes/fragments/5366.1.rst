@@ -1,11 +1,27 @@
-.. change:: Fix ``500`` response for a list of file uploads sent without a file
+.. change:: Fix handling of multipart forms with missing file or empty file input
     :type: bugfix
+    :breaking:
 
-    Fix a bug where a route handler declaring a list as its multipart request
-    body (e.g. ``data: MultipartBody[list[UploadFile]]``) failed with a ``500``
-    error when the request had no body or its form was empty.
+    Fix the handling of multipart forms that have a missing or empty file input, or
+    other fields next to the files:
 
-    Such a request now responds with a regular validation error response. If the
-    list is declared as optional
-    (e.g. ``data: MultipartBody[Optional[list[UploadFile]]] = None``), the route
-    handler receives ``None``.
+    - Fix ``data: MultipartBody[UploadFile | None] = None`` returning a ``500`` response
+      for every non-empty form. The route handler now either receives the file, or the
+      ``None`` default for a missing file.
+    - Fix ``data: MultipartBody[UploadFile]`` returning a ``500`` response if the form
+      had an empty file input or other fields, but no file, or an empty form was. All of
+      these now result in a validation error
+    - Fix ``data: MultipartBody[list[UploadFile]]`` and
+      ``data: MultipartBody[list[UploadFile] | None] = None`` returning a ``500``
+      response if the request had no body or the form was empty. The route handler now
+      receives the files, and other fields are ignored. If the form or all its file
+      inputs are empty, an ``list[UploadFile] | None`` will receive ``None``, and a
+      required list will return the appropriate validation error
+    - Fix optional file uploads with DTOs returning a ``500`` response. A field declared
+      as ``UploadFile | None`` or ``list[UploadFile] | None`` now both receive ``None``
+      for empty file uploads or forms.
+
+    .. important::
+
+        :meth:`Request.form() <litestar.connection.Request.form>` now returns ``None`` for
+        empty file inputs, instead of ``""``

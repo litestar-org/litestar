@@ -85,7 +85,7 @@ class ScopeState:
     do_cache: bool | EmptyType
     exception_handlers: ExceptionHandlersMap | EmptyType
     exception_hooks_called_for: Exception | EmptyType
-    form: dict[str, str | list[str] | UploadFile] | EmptyType
+    form: dict[str, str | list[str] | UploadFile | None] | EmptyType
     handler_dependency_context: DIContext | EmptyType
     headers: Headers | EmptyType
     is_cached: bool | EmptyType
