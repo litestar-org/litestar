@@ -1,0 +1,23 @@
+.. change:: Override a layer parameter with a parameter declared in a handler / DI provider of the same name
+    :type: bugfix
+    :pr: 5289
+    :breaking:
+
+    A handler or dependency parameter with a parameter marker, named like the key
+    of a layer parameter given in a mapping, replaces it for that handler, unless
+    its marker is of the layer parameter's kind and has no arguments (e.g.
+    ``limit: FromQuery[int]``), which uses the layer's declaration. Previously:
+
+    Fix a bug that would cause overrides and merging of layer parameter to not
+    always occur as expected. In particular:
+
+    - A marker that only set documentation field, (e.g.
+      ``limit: Annotated[int, QueryParameter(description="...")]``) was ignored in
+      the OpenAPI schema, which instead only documented the layer parameter
+    - A marker of another type, and without arguments declared after a layer
+      parameter received the value of the layer parameter (e.g.
+      ``limit: FromHeader[int]`` on a handler with
+      ``parameters={"limit": QueryParameter(annotation=int)}`` would make ``limit``
+      a query parameter)
+    - A dependency parameter with the same name as a layer parameter raised an
+      exception during OpenAPI schema generation

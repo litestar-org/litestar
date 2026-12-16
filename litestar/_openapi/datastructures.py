@@ -4,6 +4,7 @@ import re
 from collections import defaultdict
 from typing import TYPE_CHECKING, Any, _GenericAlias  # type: ignore[attr-defined]
 
+from litestar.dto import _backend
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.openapi.spec import Reference, Schema
 from litestar.params import KwargDefinition
@@ -73,8 +74,6 @@ def _get_normalized_schema_key(field_definition: FieldDefinition) -> tuple[str, 
     module = getattr(annotation, "__module__", "")
     argument_modules: list[str] = []
     if isinstance(annotation, _GenericAlias):
-        from litestar.dto import _backend
-
         # str(annotation) looks like "app.models.Wrapper[...]". Cut the leading "app.models." to keep only
         # "Wrapper[...]": the module is returned separately, as the first parts of the key
         name = str(annotation)[len(module) + 1 :]
@@ -86,10 +85,11 @@ def _get_normalized_schema_key(field_definition: FieldDefinition) -> tuple[str, 
                 qualified_name = f"{argument.__module__}.{argument.__qualname__}"
                 # False when the same model appears twice, as in "Pair[Model, Model]": both were replaced already
                 if qualified_name in name:
-                    name = name.replace(qualified_name, argument.__qualname__)
-                    argument_modules.extend(argument.__module__.split("."))
+                    owner_modules, argument_name = _backend.get_transfer_model_name(argument)
+                    name = name.replace(qualified_name, argument_name)
+                    argument_modules.extend((*argument.__module__.split("."), *owner_modules))
     else:
-        name = annotation.__qualname__
+        argument_modules, name = _backend.get_transfer_model_name(annotation)
     name = name.replace(".<locals>.", ".")
     return *module.split("."), *argument_modules, re.sub(INVALID_KEY_CHARACTER_PATTERN, "_", name)
 
