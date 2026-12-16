@@ -3,6 +3,7 @@ name: "Changelog Fragment"
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+  merge_group:
 
 jobs:
   check-fragment:
