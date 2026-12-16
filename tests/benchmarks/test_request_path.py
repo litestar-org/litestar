@@ -21,7 +21,7 @@ from litestar.exceptions import NotFoundException
 from litestar.handlers import BaseRouteHandler
 from litestar.middleware import ASGIMiddleware
 from litestar.params import CookieParameter, FromPath, FromQuery, HeaderParameter, JSONBody
-from litestar.response import Stream
+from litestar.response import ServerSentEvent, Stream
 from litestar.security.guards import guard
 from litestar.types import ASGIApp, Receive, Scope, Send
 from tests.benchmarks.helpers import ASGIRunner, make_scope, response_body, response_status
@@ -206,6 +206,15 @@ async def stream_chunks() -> Stream:
     return Stream(produce())
 
 
+@get("/sse")
+async def sse_events() -> ServerSentEvent:
+    async def produce() -> AsyncGenerator[bytes, None]:
+        for chunk in STREAM_CHUNKS:
+            yield chunk
+
+    return ServerSentEvent(produce(), event_type="update", event_id=1, retry_duration=1000)
+
+
 class NoopMiddleware(ASGIMiddleware):
     async def handle(self, scope: Scope, receive: Receive, send: Send, next_app: ASGIApp) -> None:
         await next_app(scope, receive, send)
@@ -232,6 +241,7 @@ def app(runner: ASGIRunner) -> Iterator[Litestar]:
             guarded_by_dependency,
             raise_not_found,
             stream_chunks,
+            sse_events,
         ],
         openapi_config=None,
     )
@@ -371,6 +381,13 @@ def test_stream_response(app: Litestar, runner: ASGIRunner, benchmark: Benchmark
     messages = benchmark(runner.request_many, app, scope)
     assert response_status(messages) == 200
     assert response_body(messages) == b"".join(STREAM_CHUNKS)
+
+
+def test_sse_response(app: Litestar, runner: ASGIRunner, benchmark: BenchmarkFixture) -> None:
+    scope = make_scope("/sse")
+    messages = benchmark(runner.request_many, app, scope)
+    assert response_status(messages) == 200
+    assert response_body(messages).count(b"data: chunk-") == len(STREAM_CHUNKS)
 
 
 def test_cors_simple_request(cors_app: Litestar, runner: ASGIRunner, benchmark: BenchmarkFixture) -> None:
