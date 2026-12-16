@@ -62,7 +62,7 @@ class ClientSideSessionBackend(BaseSessionBackend["CookieBackendConfig"]):
         """
         super().__init__(config)
         self.aesgcm = AESGCM(config.secret)
-        self.cookie_re = re.compile(rf"{self.config.key}(?:-\d+)?")
+        self.cookie_re = re.compile(rf"{re.escape(self.config.key)}(?:-\d+)?")
         self._set_cookie_params: Final[Mapping[str, Any]] = dict(
             extract_dataclass_items(config, exclude_none=True, include=SET_COOKIE_INCLUDE)
         )

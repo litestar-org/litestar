@@ -133,6 +133,7 @@ class ServerSideSessionBackend(BaseSessionBackend["ServerSideSessionConfig"]):
             if not session_cookie or session_cookie == "null":
                 return
             await self.delete(session_id, store=store)
+            cookie_params["max_age"] = 0
             headers.add(
                 "Set-Cookie",
                 Cookie(value="null", key=self.config.key, expires=0, **cookie_params).to_header(header=""),

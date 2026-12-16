@@ -1,0 +1,11 @@
+.. change:: Don't overwrite a handler parameter with a dependency of the same name
+    :type: bugfix
+    :breaking:
+    :pr: 5227
+
+    Fix a bug that would overwrite a request parameter in a handler with
+    dependency of the same name. Request parameters now follow the same rule as
+    dependencies: Last declared wins. Since a parameter in a handler is always
+    declared last, it will always win against a dependency of the same name.
+
+    The OpenAPI schema already documented this correctly.

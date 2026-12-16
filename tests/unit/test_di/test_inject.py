@@ -5,12 +5,14 @@ import contextvars
 import functools
 import threading
 from collections.abc import AsyncIterator, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any
 from unittest.mock import MagicMock, Mock
 
 import pytest
 
+from litestar.concurrency import _State
 from litestar.di import (
     DIContext,
     DIRegistry,
@@ -405,6 +407,18 @@ async def test_inject_does_not_mutate_caller_kwargs(request_context: DIContext) 
     given = {"page": 2}
     assert await request_context.inject(handler, kwargs=given) == "session/2"
     assert given == {"page": 2}
+
+
+async def test_sync_target_runs_in_the_configured_executor(request_context: DIContext) -> None:
+    def target() -> str:
+        return threading.current_thread().name
+
+    with ThreadPoolExecutor(max_workers=1, thread_name_prefix="custom") as executor:
+        _State.EXECUTOR = executor
+        try:
+            assert await request_context.inject(target, sync_to_thread=True) == "custom_0"
+        finally:
+            _State.EXECUTOR = None
 
 
 async def test_sync_target_runs_where_sync_to_thread_says(request_context: DIContext) -> None:

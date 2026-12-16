@@ -1,12 +1,17 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncGenerator
+import threading
+from collections.abc import AsyncGenerator, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import pytest
 
-from litestar.di import DIContext, DIRegistry, NamedDependency, Provider, provide
+from litestar import get
+from litestar.concurrency import _State
+from litestar.di import DIContext, DIRegistry, NamedDependency, Provide, Provider, provide
+from litestar.testing import create_test_client
 
 LEAF_COUNT = 40
 CHAIN_DEPTH = 60
@@ -217,3 +222,45 @@ async def test_concurrent_callers_racing_for_one_slot_get_one_value() -> None:
         assert results == [1] * 200
         assert calls == 1
         assert len(app_ctx._slots) == 1
+
+
+@pytest.fixture()
+def custom_executor() -> Iterator[ThreadPoolExecutor]:
+    executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="custom")
+    _State.EXECUTOR = executor
+    try:
+        yield executor
+    finally:
+        _State.EXECUTOR = None
+        executor.shutdown()
+
+
+@pytest.mark.usefixtures("custom_executor")
+def test_sync_to_thread_dependency_uses_the_configured_executor() -> None:
+    def thread_name() -> str:
+        return threading.current_thread().name
+
+    @get("/", dependencies={"dependency": Provide(thread_name, sync_to_thread=True)}, sync_to_thread=True)
+    def handler(dependency: NamedDependency[str]) -> dict[str, str]:
+        return {"dependency": dependency, "handler": thread_name()}
+
+    with create_test_client([handler]) as client:
+        assert client.get("/").json() == {"dependency": "custom_0", "handler": "custom_0"}
+
+
+def test_sync_to_thread_dependency_with_parameter_named_fn() -> None:
+    def dependency(fn: NamedDependency[int]) -> int:
+        return fn + 1
+
+    @get(
+        "/",
+        dependencies={
+            "fn": Provide(lambda: 1, sync_to_thread=False),
+            "dependency": Provide(dependency, sync_to_thread=True),
+        },
+    )
+    async def handler(dependency: NamedDependency[int]) -> int:
+        return dependency
+
+    with create_test_client([handler]) as client:
+        assert client.get("/").json() == 2

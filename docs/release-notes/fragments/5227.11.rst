@@ -1,0 +1,8 @@
+.. change:: Raise an exception if a generator dependency yields more than once
+    :type: bugfix
+    :breaking:
+    :pr: 5227
+
+    Raise an exception if a generator dependency ``yield``\ s more than once.
+    Previously, no exception was raised, and the code after the second ``yield``
+    never ran.

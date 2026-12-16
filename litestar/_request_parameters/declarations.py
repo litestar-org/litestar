@@ -218,7 +218,7 @@ def _kept_layer_parameters(
 
 
 def merge_request_parameters(
-    request_parameters: Mapping[str, Collection[RequestParameter]],
+    request_parameters: Collection[tuple[str, Collection[RequestParameter]]],
     *,
     layer_parameters: LayerParameters,
     paths: Mapping[str, Collection[str]],
@@ -227,7 +227,7 @@ def merge_request_parameters(
     the layer parameters declaring it that no parameter replaces.
 
     Args:
-        request_parameters: The request parameters of each callable, by a description of the
+        request_parameters: The request parameters of each callable, with a description of the
             callable used in error messages
         layer_parameters: The layer parameters
         paths: The names of the path parameters of each of the handler's paths, by path
@@ -239,10 +239,10 @@ def merge_request_parameters(
             without ``annotation`` declare a request parameter.
     """
     declarations: dict[str, list[_Declaration]] = {}
-    callable_parameters = (parameter for parameters in request_parameters.values() for parameter in parameters)
+    callable_parameters = (parameter for _, parameters in request_parameters for parameter in parameters)
     for layer_parameter in _kept_layer_parameters(callable_parameters, layer_parameters):
         declarations.setdefault(layer_parameter.key, []).append(_Declaration(owner=None, parameter=layer_parameter))
-    for owner, parameters in request_parameters.items():
+    for owner, parameters in request_parameters:
         for parameter in parameters:
             declarations.setdefault(parameter.key, []).append(_Declaration(owner=owner, parameter=parameter))
 
