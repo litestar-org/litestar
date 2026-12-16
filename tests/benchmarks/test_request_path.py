@@ -21,7 +21,7 @@ from litestar.exceptions import NotFoundException
 from litestar.handlers import BaseRouteHandler
 from litestar.middleware import ASGIMiddleware
 from litestar.params import CookieParameter, FromPath, FromQuery, HeaderParameter, JSONBody
-from litestar.response import ServerSentEvent, Stream
+from litestar.response import File, ServerSentEvent, Stream
 from litestar.security.guards import guard
 from litestar.types import ASGIApp, Receive, Scope, Send
 from tests.benchmarks.helpers import ASGIRunner, make_scope, response_body, response_status
@@ -195,6 +195,7 @@ async def raise_not_found() -> None:
 
 
 STREAM_CHUNKS = [f"chunk-{index}".encode() for index in range(10)]
+FILE_CONTENT = b"x" * 65536
 
 
 @get("/stream", media_type=MediaType.TEXT)
@@ -267,6 +268,20 @@ def middleware_app(runner: ASGIRunner) -> Iterator[Litestar]:
         middleware=[NoopMiddleware(), NoopMiddleware(), NoopMiddleware()],
         openapi_config=None,
     )
+    with runner.lifespan(litestar_app):
+        yield litestar_app
+
+
+@pytest.fixture(scope="module")
+def file_app(runner: ASGIRunner, tmp_path_factory: pytest.TempPathFactory) -> Iterator[Litestar]:
+    path = tmp_path_factory.mktemp("files") / "file.bin"
+    path.write_bytes(FILE_CONTENT)
+
+    @get("/file")
+    async def file_chunks() -> File:
+        return File(path, chunk_size=4096)
+
+    litestar_app = Litestar(route_handlers=[file_chunks], openapi_config=None)
     with runner.lifespan(litestar_app):
         yield litestar_app
 
@@ -381,6 +396,13 @@ def test_stream_response(app: Litestar, runner: ASGIRunner, benchmark: Benchmark
     messages = benchmark(runner.request_many, app, scope)
     assert response_status(messages) == 200
     assert response_body(messages) == b"".join(STREAM_CHUNKS)
+
+
+def test_file_response_chunked(file_app: Litestar, runner: ASGIRunner, benchmark: BenchmarkFixture) -> None:
+    scope = make_scope("/file")
+    messages = benchmark(runner.request_many, file_app, scope)
+    assert response_status(messages) == 200
+    assert response_body(messages) == FILE_CONTENT
 
 
 def test_sse_response(app: Litestar, runner: ASGIRunner, benchmark: BenchmarkFixture) -> None:
