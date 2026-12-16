@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING, Any
 
 import anyio
 
-from litestar.concurrency import sync_to_thread
 from litestar.enums import MediaType
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.response.streaming import ASGIStreamingResponse, Stream
@@ -30,7 +29,7 @@ DEFAULT_SEPARATOR = "\r\n"
 
 
 class _ServerSentEventIterator(AsyncIteratorWrapper[bytes]):
-    __slots__ = ("content_async_iterator", "event_id", "event_type", "retry_duration")
+    __slots__ = ("content_async_iterator", "event_id", "event_type", "preamble", "retry_duration")
 
     content_async_iterator: AsyncIterable[SSEData]
 
@@ -59,7 +58,8 @@ class _ServerSentEventIterator(AsyncIteratorWrapper[bytes]):
         if retry_duration is not None:
             chunks.append(f"retry: {retry_duration}{DEFAULT_SEPARATOR}".encode())
 
-        super().__init__(iterator=chunks)
+        self.preamble = chunks
+        super().__init__(iterator=())
 
         if not isinstance(content, (Iterator, AsyncIterator, AsyncIteratorWrapper)) and callable(content):
             content = content()
@@ -84,20 +84,11 @@ class _ServerSentEventIterator(AsyncIteratorWrapper[bytes]):
             data=data, id=self.event_id, event=self.event_type, retry=self.retry_duration, sep=sep
         ).encode()
 
-    def _call_next(self) -> bytes:
-        try:
-            return next(self.iterator)
-        except StopIteration as e:
-            raise ValueError from e
-
     async def _async_generator(self) -> AsyncGenerator[bytes, None]:
-        while True:
-            try:
-                yield await sync_to_thread(self._call_next)
-            except ValueError:
-                async for value in self.content_async_iterator:
-                    yield self.ensure_bytes(value, DEFAULT_SEPARATOR)
-                break
+        for chunk in self.preamble:
+            yield chunk
+        async for value in self.content_async_iterator:
+            yield self.ensure_bytes(value, DEFAULT_SEPARATOR)
 
 
 @dataclass
