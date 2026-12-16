@@ -408,3 +408,45 @@ The example sets up a ``/users`` endpoint where a ``User`` object is returned wr
 
 The ``Response`` object encapsulates the ``User`` object in its ``content`` attribute and allows us to configure the
 response received by the client. In this case, we add a custom header.
+
+OpenAPI schema names
+--------------------
+
+The schema of a DTO is named after the DTO:
+
+- A DTO class is named after the class, or its ``__schema_name__``: ``class UserReadDTO(DataclassDTO[User])`` gives
+  ``UserReadDTOResponseBody``.
+- A DTO without a class of its own, such as ``DataclassDTO[User]``, is named after its model: ``UserResponseBody``.
+
+Handlers using the same DTO share one schema. Two DTOs without a class are the same when they are written with the
+same DTO class, model and :class:`DTOConfig <litestar.dto.config.DTOConfig>` instance, or without a config. Configs are
+not compared: two equal ``DTOConfig(...)`` written in two places give two schemas.
+
+.. code-block:: python
+
+   from typing import Annotated
+
+   from litestar import patch, post
+   from litestar.dto import DataclassDTO, DTOConfig, DTOData
+   from litestar.params import FromPath, JSONBody
+
+
+   @post("/users", dto=DataclassDTO[Annotated[User, DTOConfig(exclude={"id"})]], return_dto=None)
+   async def create_user(data: JSONBody[DTOData[User]]) -> User: ...
+
+
+   @patch("/users/{user_id:int}", dto=DataclassDTO[Annotated[User, DTOConfig(partial=True)]], return_dto=None)
+   async def update_user(user_id: FromPath[int], data: JSONBody[DTOData[User]]) -> User: ...
+
+Both DTOs would be named ``UserRequestBody``, so each is named after its handler instead:
+``create_user_UserRequestBody`` and ``update_user_UserRequestBody``. With ``create_user`` alone the schema is named
+``UserRequestBody``, and adding ``update_user`` renames it, even if ``update_user`` is excluded from the schema. A
+``DataclassDTO[User]`` without a config keeps its name.
+
+Adding handlers can change these names again: handlers with the same name add their module or controller, and a DTO
+used by several handlers takes the first of them by module and name.
+
+When schema names must stay fixed, for example for generated clients, declare DTO classes with distinct names, or set
+``__schema_name__``. Two DTO classes with the same name are told apart by their module, or by their handler when they
+are in the same module. A ``__schema_name__`` is used as it is, with ``RequestBody`` or ``ResponseBody`` appended when
+the model has fields that are only read or only written.

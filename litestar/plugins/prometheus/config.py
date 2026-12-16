@@ -41,8 +41,6 @@ class PrometheusConfig:
     """A list of buckets to use for the histogram."""
     excluded_http_methods: Method | Sequence[Method] | None = field(default=None)
     """A list of http methods to exclude from the metrics."""
-    exclude_unhandled_paths: bool = field(default=False)
-    """Whether to ignore requests for unhandled paths from the metrics."""
     exclude: str | list[str] | None = field(default=None)
     """A pattern or list of patterns for routes to exclude from the metrics, matched against the request path."""
     exclude_path_pattern: str | list[str] | None = field(default=None)

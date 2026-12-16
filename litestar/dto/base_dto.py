@@ -52,9 +52,9 @@ class AbstractDTO(Generic[T]):
     """:func:`getattr` like callable to access attributes on the data source"""
 
     __schema_name__: ClassVar[None | str] = None
-    _is_anonymous: ClassVar[bool]
-    """Set on the class a subscription creates, ``DataclassDTO[Model]``, which has no name of its own. Read it from
-    the class's own ``__dict__``: a subclass declared with a class statement inherits the value but is named.
+    _subscript_config: ClassVar[DTOConfig | None]
+    """Set on the class a subscription creates, ``DataclassDTO[Model]``, to the config object it was given, if any.
+    Such a class has no name of its own: test for it in the class's own ``__dict__``, as declared subclasses inherit it.
     """
 
     def __init__(self, asgi_connection: ASGIConnection) -> None:
@@ -77,7 +77,7 @@ class AbstractDTO(Generic[T]):
             raise InvalidAnnotationException("Forward references are not supported as type argument to DTO")
 
         # if a configuration is not provided, and the type narrowing is a type var, we don't want to create a subclass
-        config = cls.get_dto_config_from_annotated_type(field_definition)
+        config = subscript_config = cls.get_dto_config_from_annotated_type(field_definition)
 
         if not config:
             if field_definition.is_type_var:
@@ -88,7 +88,7 @@ class AbstractDTO(Generic[T]):
             "config": config,
             "_type_backend_map": {},
             "_handler_backend_map": {},
-            "_is_anonymous": True,
+            "_subscript_config": subscript_config,
         }
         if not field_definition.is_type_var:
             cls_dict.update(model_type=field_definition.annotation)
