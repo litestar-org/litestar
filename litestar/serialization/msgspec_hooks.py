@@ -181,24 +181,22 @@ def default_deserializer(
     raise TypeError(f"Unsupported type: {type(value)!r}")
 
 
-class _Serializer:
-    """Serializer bound to type encoders; ``json``/``msgpack`` return it bound to that encoding."""
+class _Serializer(partial):
+    """Serializer bound to type encoders; ``json``/``msgpack`` are bound to that encoding as well."""
 
-    __slots__ = ("type_encoders",)
+    __slots__ = ("json", "msgpack")
 
-    def __init__(self, type_encoders: TypeEncodersMap) -> None:
-        self.type_encoders = type_encoders
+    json: Serializer
+    msgpack: Serializer
 
-    def __call__(self, value: Any) -> Any:
-        return default_serializer(value, self.type_encoders)
+    def __new__(cls, type_encoders: TypeEncodersMap) -> _Serializer:
+        self = super().__new__(cls, default_serializer, type_encoders=type_encoders)
+        self.json = partial(default_serializer, type_encoders=type_encoders, encoding="json")
+        self.msgpack = partial(default_serializer, type_encoders=type_encoders, encoding="msgpack")
+        return self
 
-    @property
-    def json(self) -> Serializer:
-        return get_serializer(self.type_encoders, encoding="json")
 
-    @property
-    def msgpack(self) -> Serializer:
-        return get_serializer(self.type_encoders, encoding="msgpack")
+_serializer_cache: dict[int, tuple[TypeEncodersMap, _Serializer]] = {}
 
 
 _msgspec_json_encoder = msgspec.json.Encoder(enc_hook=default_serializer)
@@ -222,7 +220,7 @@ def encode_json(value: Any, serializer: Callable[[Any], Any] | None = None) -> b
         SerializationException: If error encoding ``obj``.
     """
     try:
-        if serializer is None:
+        if serializer is None or serializer is default_serializer:
             return _msgspec_json_encoder.encode(value)
         if isinstance(serializer, _Serializer):
             serializer = serializer.json
@@ -380,7 +378,10 @@ def get_serializer(
     if not type_encoders:
         return default_serializer
 
-    if encoding is None:
-        return _Serializer(type_encoders)
+    cached = _serializer_cache.get(id(type_encoders))
+    if cached is None or cached[0] is not type_encoders:
+        if len(_serializer_cache) >= 256:
+            _serializer_cache.clear()
+        cached = _serializer_cache[id(type_encoders)] = (type_encoders, _Serializer(type_encoders))
 
-    return partial(default_serializer, type_encoders=type_encoders, encoding=encoding)
+    return cached[1] if encoding is None else getattr(cached[1], encoding)

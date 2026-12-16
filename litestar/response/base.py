@@ -250,7 +250,11 @@ class Response(Generic[T]):
         )
         self.media_type = media_type
         self.status_code = status_code
-        self.response_type_encoders = {**(self.type_encoders or {}), **(type_encoders or {})}
+        self.response_type_encoders = (
+            {**self.type_encoders, **type_encoders}
+            if self.type_encoders and type_encoders
+            else type_encoders or self.type_encoders or {}
+        )
 
     @overload
     def set_cookie(self, /, cookie: Cookie) -> None: ...
@@ -419,9 +423,9 @@ class Response(Generic[T]):
 
         headers = {**headers, **self.headers} if headers is not None else self.headers
 
-        if type_encoders:
-            type_encoders = {**type_encoders, **(self.response_type_encoders or {})}
-        else:
+        if type_encoders and self.response_type_encoders:
+            type_encoders = {**type_encoders, **self.response_type_encoders}
+        elif not type_encoders:
             type_encoders = self.response_type_encoders
 
         media_type = get_enum_string_value(self.media_type or media_type or MediaType.JSON)
