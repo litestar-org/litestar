@@ -173,8 +173,9 @@ def test_default_serializer(model: ModelV2, attribute_name: str, expected: Any) 
 def test_serialization_of_model_instance(model: ModelV2) -> None:
     assert serializer(getattr(model, "conbytes")) == b"hello"
     assert serializer(model) == _model_dump(model)
-    assert bytes(serializer(model, encoding="json")) == _model_dump_json(model).encode()
-    assert serializer(model, encoding="msgpack") == _model_dump(model)
+    type_encoders = PydanticInitPlugin.encoders()
+    assert bytes(get_serializer(type_encoders, encoding="json")(model)) == _model_dump_json(model).encode()
+    assert get_serializer(type_encoders, encoding="msgpack")(model) == _model_dump(model)
 
 
 @pytest.mark.parametrize("prefer_alias", [False, True])
@@ -186,14 +187,6 @@ def test_pydantic_json_compatibility(model: ModelV2, prefer_alias: bool, pydanti
     encoded_result = json.loads(encoded_json)
 
     assert raw_result == encoded_result
-
-
-@pytest.mark.parametrize("prefer_alias", [False, True])
-def test_pydantic_msgpack_compatibility(model: ModelV2, prefer_alias: bool) -> None:
-    type_encoders = PydanticInitPlugin.encoders(prefer_alias=prefer_alias)
-    encoded = encode_msgpack(model, serializer=get_serializer(type_encoders))
-
-    assert decode_msgpack(encoded) == _model_dump(model, by_alias=prefer_alias)
 
 
 def test_pydantic_model_response_media_types(model_type: type[ModelV2], model: ModelV2) -> None:

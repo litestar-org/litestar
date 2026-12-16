@@ -7,8 +7,8 @@
     encoders to return pre-encoded :class:`msgspec.Raw` bytes for one encoding while
     producing a regular value for the other.
 
-    :func:`~litestar.serialization.default_serializer` and :func:`~litestar.serialization.get_serializer`
-    accept a new ``encoding`` argument. :func:`~litestar.serialization.encode_json` and
-    :func:`~litestar.serialization.encode_msgpack` resolve encoding-specific encoders
-    automatically when given the result of ``get_serializer()``, and WebSocket listeners
-    and streams encode with the JSON-specific encoders.
+    :func:`~litestar.serialization.get_serializer` accepts a new ``encoding`` argument.
+    :func:`~litestar.serialization.encode_json` and :func:`~litestar.serialization.encode_msgpack`
+    resolve encoding-specific encoders automatically when given the result of
+    ``get_serializer()``, and WebSocket listeners, streams and the channels plugin encode with
+    the JSON-specific encoders.

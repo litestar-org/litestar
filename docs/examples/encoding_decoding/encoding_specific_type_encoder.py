@@ -10,7 +10,6 @@ class Point:
         self.y = y
 
 
-# Pre-encoded JSON bytes must not end up in a MessagePack body; MessagePack falls back to the default encoder.
 point_encoder = TypeEncoder(
     lambda point: {"x": point.x, "y": point.y},
     json=lambda point: msgspec.Raw(f'{{"x":{point.x},"y":{point.y}}}'.encode()),

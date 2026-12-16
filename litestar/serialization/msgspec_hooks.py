@@ -102,18 +102,12 @@ DEFAULT_TYPE_ENCODERS: TypeEncodersMap = {
 }
 
 
-def default_serializer(
-    value: Any,
-    type_encoders: Mapping[Any, Callable[[Any], Any]] | None = None,
-    *,
-    encoding: Literal["json", "msgpack"] | None = None,
-) -> Any:
+def default_serializer(value: Any, type_encoders: Mapping[Any, Callable[[Any], Any]] | None = None) -> Any:
     """Transform values non-natively supported by ``msgspec``
 
     Args:
         value: A value to serialized
         type_encoders: Mapping of types to callables to transforming types
-        encoding: Target encoding, passed on to :class:`TypeEncoder` instances. ``None`` if unknown
     Returns:
         A serialized value
     Raises:
@@ -127,8 +121,6 @@ def default_serializer(
         except KeyError:
             continue
         else:
-            if isinstance(encoder, TypeEncoder):
-                encoder = getattr(encoder, encoding or "default")
             return encoder(value)
 
     raise TypeError(f"Unsupported type: {type(value)!r}")
@@ -191,9 +183,21 @@ class _Serializer(partial):
 
     def __new__(cls, type_encoders: TypeEncodersMap) -> _Serializer:
         self = super().__new__(cls, default_serializer, type_encoders=type_encoders)
-        self.json = partial(default_serializer, type_encoders=type_encoders, encoding="json")
-        self.msgpack = partial(default_serializer, type_encoders=type_encoders, encoding="msgpack")
+        if any(isinstance(encoder, TypeEncoder) for encoder in type_encoders.values()):
+            self.json = partial(
+                default_serializer,
+                type_encoders={k: e.json if isinstance(e, TypeEncoder) else e for k, e in type_encoders.items()},
+            )
+            self.msgpack = partial(
+                default_serializer,
+                type_encoders={k: e.msgpack if isinstance(e, TypeEncoder) else e for k, e in type_encoders.items()},
+            )
+        else:
+            self.json = self.msgpack = partial(default_serializer, type_encoders=type_encoders)
         return self
+
+    def __reduce__(self) -> tuple[type[_Serializer], tuple[TypeEncodersMap]]:
+        return _Serializer, (self.keywords["type_encoders"],)
 
 
 _serializer_cache: dict[int, tuple[TypeEncodersMap, _Serializer]] = {}

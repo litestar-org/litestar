@@ -423,7 +423,7 @@ class Response(Generic[T]):
 
         headers = {**headers, **self.headers} if headers is not None else self.headers
 
-        if type_encoders and self.response_type_encoders:
+        if type_encoders and self.response_type_encoders and type_encoders is not self.response_type_encoders:
             type_encoders = {**type_encoders, **self.response_type_encoders}
         elif not type_encoders:
             type_encoders = self.response_type_encoders
