@@ -1,7 +1,9 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from typing import Any
+
+from msgspec import to_builtins
 
 from litestar import MediaType, Request, Response
 from litestar.exceptions import HTTPException, LitestarException
@@ -38,11 +40,16 @@ class ExceptionResponseContent:
             A response instance.
         """
 
-        content: Any = {k: v for k, v in asdict(self).items() if k not in ("headers", "media_type") and v is not None}
         type_encoders = _debug_response._get_type_encoders_for_request(request) if request is not None else None
+        serializer = get_serializer(type_encoders)
+        content: Any = {
+            k: v
+            for k, v in to_builtins(self, enc_hook=serializer).items()
+            if k not in ("headers", "media_type") and v is not None
+        }
 
         if self.media_type != MediaType.JSON:
-            content = encode_json(content, get_serializer(type_encoders))
+            content = encode_json(content, serializer)
 
         return Response(
             content=content,
