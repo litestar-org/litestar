@@ -553,127 +553,126 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="46">        <span class="n">backlog_strategy</span><span class="p">:</span> <span class="n">BacklogStrategy</span> <span class="o">=</span> <span class="s2">&quot;backoff&quot;</span><span class="p">,</span>
 </span><span data-line="47">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="48">        <span class="bp">self</span><span class="o">.</span><span class="n">_task</span><span class="p">:</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Task</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="49">        <span class="bp">self</span><span class="o">.</span><span class="n">_plugin</span> <span class="o">=</span> <span class="n">plugin</span>
-</span><span data-line="50">        <span class="bp">self</span><span class="o">.</span><span class="n">_backend</span> <span class="o">=</span> <span class="n">plugin</span><span class="o">.</span><span class="n">_backend</span>
-</span><span data-line="51">        <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="p">:</span> <span class="n">Queue</span><span class="p">[</span><span class="nb">bytes</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="n">AsyncDeque</span><span class="p">[</span><span class="nb">bytes</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span>
-</span><span data-line="52">
-</span><span data-line="53">        <span class="k">if</span> <span class="n">max_backlog</span> <span class="ow">and</span> <span class="n">backlog_strategy</span> <span class="o">==</span> <span class="s2">&quot;dropleft&quot;</span><span class="p">:</span>
-</span><span data-line="54">            <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span> <span class="o">=</span> <span class="n">AsyncDeque</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="n">max_backlog</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
-</span><span data-line="55">        <span class="k">else</span><span class="p">:</span>
-</span><span data-line="56">            <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span> <span class="o">=</span> <span class="n">Queue</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="n">max_backlog</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span></div>
+</span><span data-line="49">        <span class="bp">self</span><span class="o">.</span><span class="n">_backend</span> <span class="o">=</span> <span class="n">plugin</span><span class="o">.</span><span class="n">_backend</span>
+</span><span data-line="50">        <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="p">:</span> <span class="n">Queue</span><span class="p">[</span><span class="nb">bytes</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="n">AsyncDeque</span><span class="p">[</span><span class="nb">bytes</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span>
+</span><span data-line="51">
+</span><span data-line="52">        <span class="k">if</span> <span class="n">max_backlog</span> <span class="ow">and</span> <span class="n">backlog_strategy</span> <span class="o">==</span> <span class="s2">&quot;dropleft&quot;</span><span class="p">:</span>
+</span><span data-line="53">            <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span> <span class="o">=</span> <span class="n">AsyncDeque</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="n">max_backlog</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
+</span><span data-line="54">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="55">            <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span> <span class="o">=</span> <span class="n">Queue</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="n">max_backlog</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span></div>
 
-</span><span data-line="57">
-</span><span data-line="58">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">put</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">item</span><span class="p">:</span> <span class="nb">bytes</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="59">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">put</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
-</span><span data-line="60">
-</span><span data-line="61">    <span class="k">def</span><span class="w"> </span><span class="nf">_close</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="62">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">full</span><span class="p">():</span>
-</span><span data-line="63">            <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">get_nowait</span><span class="p">()</span>
-</span><span data-line="64">            <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">task_done</span><span class="p">()</span>
-</span><span data-line="65">        <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">put_nowait</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
-</span><span data-line="66">
+</span><span data-line="56">
+</span><span data-line="57">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">put</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">item</span><span class="p">:</span> <span class="nb">bytes</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="58">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">put</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+</span><span data-line="59">
+</span><span data-line="60">    <span class="k">def</span><span class="w"> </span><span class="nf">_close</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="61">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">full</span><span class="p">():</span>
+</span><span data-line="62">            <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">get_nowait</span><span class="p">()</span>
+</span><span data-line="63">            <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">task_done</span><span class="p">()</span>
+</span><span data-line="64">        <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">put_nowait</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+</span><span data-line="65">
 <div class="viewcode-block" id="Subscriber.put_nowait">
 <a class="viewcode-back" href="../../../reference/channels/subscriber.html#litestar.channels.subscriber.Subscriber.put_nowait">[docs]</a>
-</span><span data-line="67">    <span class="k">def</span><span class="w"> </span><span class="nf">put_nowait</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">item</span><span class="p">:</span> <span class="nb">bytes</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="68"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Put an item in the subscriber&#39;s stream without waiting&quot;&quot;&quot;</span>
-</span><span data-line="69">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="70">            <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">put_nowait</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
-</span><span data-line="71">            <span class="k">return</span> <span class="kc">True</span>
-</span><span data-line="72">        <span class="k">except</span> <span class="n">QueueFull</span><span class="p">:</span>
-</span><span data-line="73">            <span class="k">return</span> <span class="kc">False</span></div>
+</span><span data-line="66">    <span class="k">def</span><span class="w"> </span><span class="nf">put_nowait</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">item</span><span class="p">:</span> <span class="nb">bytes</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="67"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Put an item in the subscriber&#39;s stream without waiting&quot;&quot;&quot;</span>
+</span><span data-line="68">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="69">            <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">put_nowait</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+</span><span data-line="70">            <span class="k">return</span> <span class="kc">True</span>
+</span><span data-line="71">        <span class="k">except</span> <span class="n">QueueFull</span><span class="p">:</span>
+</span><span data-line="72">            <span class="k">return</span> <span class="kc">False</span></div>
 
-</span><span data-line="74">
-</span><span data-line="75">    <span class="nd">@property</span>
-</span><span data-line="76">    <span class="k">def</span><span class="w"> </span><span class="nf">qsize</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span data-line="77">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">qsize</span><span class="p">()</span>
-</span><span data-line="78">
+</span><span data-line="73">
+</span><span data-line="74">    <span class="nd">@property</span>
+</span><span data-line="75">    <span class="k">def</span><span class="w"> </span><span class="nf">qsize</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span data-line="76">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">qsize</span><span class="p">()</span>
+</span><span data-line="77">
 <div class="viewcode-block" id="Subscriber.iter_events">
 <a class="viewcode-back" href="../../../reference/channels/subscriber.html#litestar.channels.subscriber.Subscriber.iter_events">[docs]</a>
-</span><span data-line="79">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">iter_events</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AsyncGenerator</span><span class="p">[</span><span class="nb">bytes</span><span class="p">,</span> <span class="kc">None</span><span class="p">]:</span>
-</span><span data-line="80"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Iterate over the stream of events. If no items are available, block until</span>
-</span><span data-line="81"><span class="sd">        one becomes available</span>
-</span><span data-line="82"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="83">        <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
-</span><span data-line="84">            <span class="n">item</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
-</span><span data-line="85">            <span class="k">if</span> <span class="n">item</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="86">                <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">task_done</span><span class="p">()</span>
-</span><span data-line="87">                <span class="k">break</span>
-</span><span data-line="88">            <span class="k">yield</span> <span class="n">item</span>
-</span><span data-line="89">            <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">task_done</span><span class="p">()</span></div>
+</span><span data-line="78">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">iter_events</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AsyncGenerator</span><span class="p">[</span><span class="nb">bytes</span><span class="p">,</span> <span class="kc">None</span><span class="p">]:</span>
+</span><span data-line="79"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Iterate over the stream of events. If no items are available, block until</span>
+</span><span data-line="80"><span class="sd">        one becomes available</span>
+</span><span data-line="81"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="82">        <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+</span><span data-line="83">            <span class="n">item</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
+</span><span data-line="84">            <span class="k">if</span> <span class="n">item</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="85">                <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">task_done</span><span class="p">()</span>
+</span><span data-line="86">                <span class="k">break</span>
+</span><span data-line="87">            <span class="k">yield</span> <span class="n">item</span>
+</span><span data-line="88">            <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">task_done</span><span class="p">()</span></div>
 
-</span><span data-line="90">
+</span><span data-line="89">
 <div class="viewcode-block" id="Subscriber.run_in_background">
 <a class="viewcode-back" href="../../../reference/channels/subscriber.html#litestar.channels.subscriber.Subscriber.run_in_background">[docs]</a>
-</span><span data-line="91">    <span class="nd">@asynccontextmanager</span>
-</span><span data-line="92">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">run_in_background</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">on_event</span><span class="p">:</span> <span class="n">EventCallback</span><span class="p">,</span> <span class="n">join</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AsyncGenerator</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">]:</span>
-</span><span data-line="93"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Start a task in the background that sends events from the subscriber&#39;s stream</span>
-</span><span data-line="94"><span class="sd">        to ``socket`` as they become available. On exit, it will prevent the stream from</span>
-</span><span data-line="95"><span class="sd">        accepting new events and wait until the currently enqueued ones are processed.</span>
-</span><span data-line="96"><span class="sd">        Should the context be left with an exception, the task will be cancelled</span>
-</span><span data-line="97"><span class="sd">        immediately.</span>
-</span><span data-line="98">
-</span><span data-line="99"><span class="sd">        Args:</span>
-</span><span data-line="100"><span class="sd">            on_event: Callback to invoke with the event data for every event</span>
-</span><span data-line="101"><span class="sd">            join: If ``True``, wait for all items in the stream to be processed before</span>
-</span><span data-line="102"><span class="sd">                stopping the worker. Note that an error occurring within the context</span>
-</span><span data-line="103"><span class="sd">                will always lead to the immediate cancellation of the worker</span>
-</span><span data-line="104"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="105">        <span class="bp">self</span><span class="o">.</span><span class="n">_start_in_background</span><span class="p">(</span><span class="n">on_event</span><span class="o">=</span><span class="n">on_event</span><span class="p">)</span>
-</span><span data-line="106">        <span class="k">async</span> <span class="k">with</span> <span class="n">AsyncExitStack</span><span class="p">()</span> <span class="k">as</span> <span class="n">exit_stack</span><span class="p">:</span>
-</span><span data-line="107">            <span class="n">exit_stack</span><span class="o">.</span><span class="n">push_async_callback</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">stop</span><span class="p">,</span> <span class="n">join</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-</span><span data-line="108">            <span class="k">yield</span>
-</span><span data-line="109">            <span class="n">exit_stack</span><span class="o">.</span><span class="n">pop_all</span><span class="p">()</span>
-</span><span data-line="110">            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">stop</span><span class="p">(</span><span class="n">join</span><span class="o">=</span><span class="n">join</span><span class="p">)</span></div>
+</span><span data-line="90">    <span class="nd">@asynccontextmanager</span>
+</span><span data-line="91">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">run_in_background</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">on_event</span><span class="p">:</span> <span class="n">EventCallback</span><span class="p">,</span> <span class="n">join</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AsyncGenerator</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">]:</span>
+</span><span data-line="92"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Start a task in the background that sends events from the subscriber&#39;s stream</span>
+</span><span data-line="93"><span class="sd">        to ``socket`` as they become available. On exit, it will prevent the stream from</span>
+</span><span data-line="94"><span class="sd">        accepting new events and wait until the currently enqueued ones are processed.</span>
+</span><span data-line="95"><span class="sd">        Should the context be left with an exception, the task will be cancelled</span>
+</span><span data-line="96"><span class="sd">        immediately.</span>
+</span><span data-line="97">
+</span><span data-line="98"><span class="sd">        Args:</span>
+</span><span data-line="99"><span class="sd">            on_event: Callback to invoke with the event data for every event</span>
+</span><span data-line="100"><span class="sd">            join: If ``True``, wait for all items in the stream to be processed before</span>
+</span><span data-line="101"><span class="sd">                stopping the worker. Note that an error occurring within the context</span>
+</span><span data-line="102"><span class="sd">                will always lead to the immediate cancellation of the worker</span>
+</span><span data-line="103"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="104">        <span class="bp">self</span><span class="o">.</span><span class="n">_start_in_background</span><span class="p">(</span><span class="n">on_event</span><span class="o">=</span><span class="n">on_event</span><span class="p">)</span>
+</span><span data-line="105">        <span class="k">async</span> <span class="k">with</span> <span class="n">AsyncExitStack</span><span class="p">()</span> <span class="k">as</span> <span class="n">exit_stack</span><span class="p">:</span>
+</span><span data-line="106">            <span class="n">exit_stack</span><span class="o">.</span><span class="n">push_async_callback</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">stop</span><span class="p">,</span> <span class="n">join</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span data-line="107">            <span class="k">yield</span>
+</span><span data-line="108">            <span class="n">exit_stack</span><span class="o">.</span><span class="n">pop_all</span><span class="p">()</span>
+</span><span data-line="109">            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">stop</span><span class="p">(</span><span class="n">join</span><span class="o">=</span><span class="n">join</span><span class="p">)</span></div>
 
-</span><span data-line="111">
-</span><span data-line="112">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_worker</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">on_event</span><span class="p">:</span> <span class="n">EventCallback</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="113">        <span class="k">async</span> <span class="k">for</span> <span class="n">event</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">iter_events</span><span class="p">():</span>
-</span><span data-line="114">            <span class="k">await</span> <span class="n">on_event</span><span class="p">(</span><span class="n">event</span><span class="p">)</span>
-</span><span data-line="115">
-</span><span data-line="116">    <span class="k">def</span><span class="w"> </span><span class="nf">_start_in_background</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">on_event</span><span class="p">:</span> <span class="n">EventCallback</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="117"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Start a task in the background that sends events from the subscriber&#39;s stream</span>
-</span><span data-line="118"><span class="sd">        to ``socket`` as they become available.</span>
-</span><span data-line="119">
-</span><span data-line="120"><span class="sd">        Args:</span>
-</span><span data-line="121"><span class="sd">            on_event: Callback to invoke with the event data for every event</span>
-</span><span data-line="122"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="123">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_task</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="124">            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Subscriber is already running&quot;</span><span class="p">)</span>
-</span><span data-line="125">        <span class="bp">self</span><span class="o">.</span><span class="n">_task</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">create_task</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_worker</span><span class="p">(</span><span class="n">on_event</span><span class="p">))</span>
-</span><span data-line="126">
-</span><span data-line="127">    <span class="nd">@property</span>
-</span><span data-line="128">    <span class="k">def</span><span class="w"> </span><span class="nf">is_running</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="129"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether a sending task is currently running&quot;&quot;&quot;</span>
-</span><span data-line="130">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_task</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-</span><span data-line="131">
+</span><span data-line="110">
+</span><span data-line="111">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_worker</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">on_event</span><span class="p">:</span> <span class="n">EventCallback</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="112">        <span class="k">async</span> <span class="k">for</span> <span class="n">event</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">iter_events</span><span class="p">():</span>
+</span><span data-line="113">            <span class="k">await</span> <span class="n">on_event</span><span class="p">(</span><span class="n">event</span><span class="p">)</span>
+</span><span data-line="114">
+</span><span data-line="115">    <span class="k">def</span><span class="w"> </span><span class="nf">_start_in_background</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">on_event</span><span class="p">:</span> <span class="n">EventCallback</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="116"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Start a task in the background that sends events from the subscriber&#39;s stream</span>
+</span><span data-line="117"><span class="sd">        to ``socket`` as they become available.</span>
+</span><span data-line="118">
+</span><span data-line="119"><span class="sd">        Args:</span>
+</span><span data-line="120"><span class="sd">            on_event: Callback to invoke with the event data for every event</span>
+</span><span data-line="121"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="122">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_task</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="123">            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Subscriber is already running&quot;</span><span class="p">)</span>
+</span><span data-line="124">        <span class="bp">self</span><span class="o">.</span><span class="n">_task</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">create_task</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_worker</span><span class="p">(</span><span class="n">on_event</span><span class="p">))</span>
+</span><span data-line="125">
+</span><span data-line="126">    <span class="nd">@property</span>
+</span><span data-line="127">    <span class="k">def</span><span class="w"> </span><span class="nf">is_running</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="128"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Return whether a sending task is currently running&quot;&quot;&quot;</span>
+</span><span data-line="129">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_task</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+</span><span data-line="130">
 <div class="viewcode-block" id="Subscriber.stop">
 <a class="viewcode-back" href="../../../reference/channels/subscriber.html#litestar.channels.subscriber.Subscriber.stop">[docs]</a>
-</span><span data-line="132">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">stop</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">join</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="133"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Stop a task was previously started with :meth:`run_in_background`. If the</span>
-</span><span data-line="134"><span class="sd">        task is not yet done it will be cancelled and awaited</span>
-</span><span data-line="135">
-</span><span data-line="136"><span class="sd">        Args:</span>
-</span><span data-line="137"><span class="sd">            join: If ``True`` wait for all items to be processed before stopping the task</span>
-</span><span data-line="138"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="139">        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_task</span><span class="p">:</span>
-</span><span data-line="140">            <span class="k">return</span>
-</span><span data-line="141">
-</span><span data-line="142">        <span class="n">task</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_task</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_task</span><span class="p">,</span> <span class="kc">None</span>
-</span><span data-line="143">
-</span><span data-line="144">        <span class="k">if</span> <span class="n">join</span><span class="p">:</span>
-</span><span data-line="145">            <span class="n">join_task</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">create_task</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">join</span><span class="p">())</span>
-</span><span data-line="146">            <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">wait</span><span class="p">((</span><span class="n">join_task</span><span class="p">,</span> <span class="n">task</span><span class="p">),</span> <span class="n">return_when</span><span class="o">=</span><span class="n">asyncio</span><span class="o">.</span><span class="n">FIRST_COMPLETED</span><span class="p">)</span>
-</span><span data-line="147">            <span class="n">join_task</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
-</span><span data-line="148">
-</span><span data-line="149">        <span class="k">if</span> <span class="ow">not</span> <span class="n">task</span><span class="o">.</span><span class="n">done</span><span class="p">():</span>
-</span><span data-line="150">            <span class="n">task</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
-</span><span data-line="151">
-</span><span data-line="152">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="153">            <span class="k">await</span> <span class="n">task</span>
-</span><span data-line="154">        <span class="k">except</span> <span class="n">CancelledError</span><span class="p">:</span>
-</span><span data-line="155">            <span class="k">pass</span>
-</span><span data-line="156">        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-</span><span data-line="157">            <span class="n">logger</span><span class="o">.</span><span class="n">exception</span><span class="p">(</span><span class="s2">&quot;Error while sending event to subscriber&quot;</span><span class="p">)</span></div>
+</span><span data-line="131">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">stop</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">join</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="132"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Stop a task was previously started with :meth:`run_in_background`. If the</span>
+</span><span data-line="133"><span class="sd">        task is not yet done it will be cancelled and awaited</span>
+</span><span data-line="134">
+</span><span data-line="135"><span class="sd">        Args:</span>
+</span><span data-line="136"><span class="sd">            join: If ``True`` wait for all items to be processed before stopping the task</span>
+</span><span data-line="137"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="138">        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_task</span><span class="p">:</span>
+</span><span data-line="139">            <span class="k">return</span>
+</span><span data-line="140">
+</span><span data-line="141">        <span class="n">task</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_task</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_task</span><span class="p">,</span> <span class="kc">None</span>
+</span><span data-line="142">
+</span><span data-line="143">        <span class="k">if</span> <span class="n">join</span><span class="p">:</span>
+</span><span data-line="144">            <span class="n">join_task</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">create_task</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">join</span><span class="p">())</span>
+</span><span data-line="145">            <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">wait</span><span class="p">((</span><span class="n">join_task</span><span class="p">,</span> <span class="n">task</span><span class="p">),</span> <span class="n">return_when</span><span class="o">=</span><span class="n">asyncio</span><span class="o">.</span><span class="n">FIRST_COMPLETED</span><span class="p">)</span>
+</span><span data-line="146">            <span class="n">join_task</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
+</span><span data-line="147">
+</span><span data-line="148">        <span class="k">if</span> <span class="ow">not</span> <span class="n">task</span><span class="o">.</span><span class="n">done</span><span class="p">():</span>
+</span><span data-line="149">            <span class="n">task</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
+</span><span data-line="150">
+</span><span data-line="151">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="152">            <span class="k">await</span> <span class="n">task</span>
+</span><span data-line="153">        <span class="k">except</span> <span class="n">CancelledError</span><span class="p">:</span>
+</span><span data-line="154">            <span class="k">pass</span>
+</span><span data-line="155">        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+</span><span data-line="156">            <span class="n">logger</span><span class="o">.</span><span class="n">exception</span><span class="p">(</span><span class="s2">&quot;Error while sending event to subscriber&quot;</span><span class="p">)</span></div>
 </div>
 
 </span></pre></div>
