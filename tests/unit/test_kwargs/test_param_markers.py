@@ -1,13 +1,15 @@
 # pyright: reportUnnecessaryTypeIgnoreComment = false
 import dataclasses
-import warnings
 from typing import Annotated, Any
 
+import annotated_types
 import pytest
 
 from litestar import Litestar, get
+from litestar.di import NamedDependency
+from litestar.di.exceptions import DIRegistrationError
 from litestar.enums import ParamType
-from litestar.exceptions.base_exceptions import LitestarDeprecationWarning
+from litestar.exceptions import ImproperlyConfiguredException
 from litestar.openapi.spec import Parameter as OpenAPIParameter
 from litestar.params import (
     CookieParameter,
@@ -16,22 +18,10 @@ from litestar.params import (
     FromPath,
     FromQuery,
     HeaderParameter,
-    Parameter,
-    ParameterKwarg,
     PathParameter,
     QueryParameter,
 )
 from litestar.testing import TestClient, create_test_client
-
-
-def _legacy_parameter(**kwargs: Any) -> ParameterKwarg:
-    """Construct a deprecated 'Parameter()' kwarg, suppressing the construction-time
-    deprecation warning so the call site can later test the kwargs_model deprecation
-    warning in isolation.
-    """
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)
-        return Parameter(**kwargs)  # type: ignore[no-any-return]
 
 
 def test_simple_form_handler() -> None:
@@ -105,7 +95,7 @@ def test_simple_form_dependency() -> None:
         return {"query": query_param, "header": header_param, "cookie": cookie_param, "path": path_param}
 
     @get("/{path_param:int}", dependencies={"dep": dependency})
-    def handler(dep: dict[str, int]) -> dict[str, int]:
+    def handler(dep: NamedDependency[dict[str, int]]) -> dict[str, int]:
         return dep
 
     with create_test_client([handler], raise_server_exceptions=True) as client:
@@ -125,7 +115,7 @@ def test_explicit_form_dependency() -> None:
         return {"query": query_param, "header": header_param, "cookie": cookie_param, "path": path_param}
 
     @get("/{path_param:int}", dependencies={"dep": dependency})
-    def handler(dep: dict[str, int]) -> dict[str, int]:
+    def handler(dep: NamedDependency[dict[str, int]]) -> dict[str, int]:
         return dep
 
     with create_test_client([handler], raise_server_exceptions=True) as client:
@@ -145,7 +135,7 @@ def test_explicit_form_with_alias_dependency() -> None:
         return {"query": query_p, "header": header_p, "cookie": cookie_p, "path": path_p}
 
     @get("/{path_param:int}", dependencies={"dep": dependency})
-    def handler(dep: dict[str, int]) -> dict[str, int]:
+    def handler(dep: NamedDependency[dict[str, int]]) -> dict[str, int]:
         return dep
 
     app = Litestar([handler])
@@ -165,133 +155,146 @@ def test_explicit_form_with_alias_dependency() -> None:
         assert res.json() == {"path": 1, "query": 2, "header": 3, "cookie": 4}
 
 
-@pytest.mark.parametrize(
-    "default,type_",
-    [
-        (_legacy_parameter(query="query"), "query"),
-        (_legacy_parameter(header="header"), "header"),
-        (_legacy_parameter(cookie="cookie"), "cookie"),
-    ],
-)
-def test_deprecated_default_style_handler(default: ParameterKwarg, type_: str) -> None:
-    @get("/")
-    def handler(some_param: str = default) -> None:  # type: ignore[assignment]
-        pass
+def test_annotated_metadata_does_not_shadow_dependency() -> None:
+    # https://github.com/litestar-org/litestar/issues/4804
+    async def provide_foo() -> str:
+        return "from-dependency"
 
-    with pytest.warns(
-        LitestarDeprecationWarning,
-        match=f"{type_} parameter 'some_param' declared using deprecated default 'param: <type>",
-    ):
-        Litestar([handler])
+    @get("/", dependencies={"foo": provide_foo})
+    async def handler(foo: NamedDependency[Annotated[str, "arbitrary metadata"]]) -> str:
+        return foo
+
+    with create_test_client([handler]) as client:
+        res = client.get("/")
+        assert res.status_code == 200
+        assert res.text == "from-dependency"
 
 
-@pytest.mark.parametrize(
-    "default,type_",
-    [
-        (_legacy_parameter(query="query"), "query"),
-        (_legacy_parameter(header="header"), "header"),
-        (_legacy_parameter(cookie="cookie"), "cookie"),
-    ],
-)
-def test_deprecated_default_style_dependency(default: ParameterKwarg, type_: str) -> None:
-    def dependency(some_param: str = default) -> None:  # type: ignore[assignment]
-        pass
+def test_constraint_metadata_does_not_shadow_dependency() -> None:
+    # https://github.com/litestar-org/litestar/issues/4804
 
-    @get("/", dependencies={"some_dependency": dependency})
-    def handler(some_dependency: None) -> None:
-        pass
+    async def provide_foo() -> int:
+        return 42
 
-    with pytest.warns(
-        LitestarDeprecationWarning,
-        match=f"{type_} parameter 'some_param' declared using deprecated default 'param: <type>",
-    ):
-        Litestar([handler])
+    @get("/", dependencies={"foo": provide_foo})
+    async def handler(foo: NamedDependency[Annotated[int, annotated_types.Gt(5)]]) -> int:
+        return foo
+
+    with create_test_client([handler]) as client:
+        res = client.get("/")
+        assert res.status_code == 200
+        assert res.json() == 42
 
 
-@pytest.mark.parametrize(
-    "annotation,type_",
-    [
-        (Annotated[str, _legacy_parameter(query="query")], "query"),
-        (Annotated[str, _legacy_parameter(header="header")], "header"),
-        (Annotated[str, _legacy_parameter(cookie="cookie")], "cookie"),
-    ],
-)
-def test_deprecated_annotated_style_handler(annotation: Any, type_: str) -> None:
-    @get("/")
-    def handler(some_param: annotation) -> None:  # pyright: ignore
-        pass
+def test_annotated_metadata_does_not_shadow_path_param() -> None:
+    # https://github.com/litestar-org/litestar/issues/4804
 
-    with pytest.warns(
-        LitestarDeprecationWarning,
-        match=f"{type_} parameter 'some_param' declared using deprecated annotated 'param: Annotated",
-    ):
-        Litestar([handler])
+    @get("/{foo:int}")
+    async def handler(foo: FromPath[Annotated[int, "arbitrary metadata"]]) -> int:
+        return foo
+
+    with create_test_client([handler], raise_server_exceptions=True) as client:
+        res = client.get("/7")
+        assert res.status_code == 200
+        assert res.json() == 7
 
 
 @pytest.mark.parametrize(
-    "annotation,type_",
+    "annotation",
     [
-        (Annotated[str, _legacy_parameter(query="query")], "query"),
-        (Annotated[str, _legacy_parameter(header="header")], "header"),
-        (Annotated[str, _legacy_parameter(cookie="cookie")], "cookie"),
+        int,
+        # https://github.com/litestar-org/litestar/issues/4804
+        Annotated[int, "arbitrary metadata"],
     ],
 )
-def test_deprecated_annotated_style_dependency(annotation: Any, type_: str) -> None:
-    def dependency(some_param: annotation) -> None:  # pyright: ignore
-        pass
-
-    @get("/", dependencies={"some_dependency": dependency})
-    def handler(some_dependency: None) -> None:
+def test_parameter_without_location_named_like_path_param_raises(annotation: Any) -> None:
+    @get("/{foo:int}")
+    async def handler(foo: annotation) -> None:  # pyright: ignore
         return None
 
-    with pytest.warns(
-        LitestarDeprecationWarning,
-        match=f"{type_} parameter 'some_param' declared using deprecated annotated 'param: Annotated",
+    with pytest.raises(
+        ImproperlyConfiguredException,
+        match=r"handler='handler'\] Missing declaration for parameter 'foo'",
     ):
         Litestar([handler])
 
 
-def test_deprecated_implicit_style_handler() -> None:
-    @get("/query")
-    def query_handler(query_param: str) -> None:
-        pass
+def test_dependency_parameter_without_location_named_like_path_param_raises() -> None:
+    async def provide_foo(foo: int) -> int:
+        return foo
 
-    @get("/{path_param:str}")
-    def path_handler(path_param: str) -> None:
-        pass
+    @get("/{foo:int}", dependencies={"provided": provide_foo})
+    async def handler(provided: NamedDependency[int]) -> int:
+        return provided
 
-    with pytest.warns(
-        LitestarDeprecationWarning, match="query parameter 'query_param' declared using deprecated inferred"
+    with pytest.raises(
+        DIRegistrationError,
+        match=r"^\[paths='/\{foo:int\}', handler='handler', dependencies='provided'\] Parameter 'foo' of provider "
+        r".*\.provide_foo \(.*\) is not marked as a dependency",
     ):
-        Litestar([query_handler])
-
-    with pytest.warns(
-        LitestarDeprecationWarning, match="path parameter 'path_param' declared using deprecated inferred"
-    ):
-        Litestar([path_handler])
+        Litestar([handler])
 
 
-def test_deprecated_implicit_style_dependency() -> None:
-    def query_dependency(query_param: str) -> None:
-        pass
+@pytest.mark.parametrize(
+    "annotation, request_kwargs",
+    [
+        (FromQuery[str], {"params": {"value": "from-request"}}),
+        (FromHeader[str], {"headers": {"value": "from-request"}}),
+        (FromCookie[str], {"headers": {"Cookie": "value=from-request"}}),
+    ],
+)
+def test_marker_named_like_path_param_reads_own_location(annotation: Any, request_kwargs: dict[str, Any]) -> None:
+    @get("/{value:str}")
+    async def handler(value: annotation) -> str:  # pyright: ignore
+        return value  # type: ignore[no-any-return]
 
-    def path_dependency(path_param: str) -> None:
-        pass
+    with create_test_client([handler]) as client:
+        res = client.get("/from-path", **request_kwargs)
+        assert res.status_code == 200
+        assert res.text == "from-request"
 
-    @get("/query", dependencies={"query_d": query_dependency})
-    def query_handler(query_d: None) -> None:
-        pass
 
-    @get("/{path_param:str}", dependencies={"path_d": path_dependency})
-    def path_handler(path_d: None) -> None:
-        pass
+@pytest.mark.parametrize(
+    "annotation, request_kwargs",
+    [
+        (Annotated[str, QueryParameter(name="value")], {"params": {"value": "from-request"}}),
+        (Annotated[str, HeaderParameter(name="value")], {"headers": {"value": "from-request"}}),
+        (Annotated[str, CookieParameter(name="value")], {"headers": {"Cookie": "value=from-request"}}),
+    ],
+)
+def test_aliased_marker_named_like_path_param_reads_own_location(
+    annotation: Any, request_kwargs: dict[str, Any]
+) -> None:
+    @get("/{value:str}")
+    async def handler(value: annotation) -> str:  # pyright: ignore
+        return value  # type: ignore[no-any-return]
 
-    with pytest.warns(
-        LitestarDeprecationWarning, match="query parameter 'query_param' declared using deprecated inferred"
-    ):
-        Litestar([query_handler])
+    with create_test_client([handler]) as client:
+        res = client.get("/from-path", **request_kwargs)
+        assert res.status_code == 200
+        assert res.text == "from-request"
 
-    with pytest.warns(
-        LitestarDeprecationWarning, match="path parameter 'path_param' declared using deprecated inferred"
-    ):
-        Litestar([path_handler])
+
+def test_named_dependency_explicit_marker() -> None:
+
+    @get("/")
+    async def handler(foo: NamedDependency[int] = 1) -> int:
+        return foo
+
+    with create_test_client([handler]) as client:
+        # uses parameter default
+        assert client.get("/").json() == 1
+
+        # isn't implicitly treated as a query parameter
+        schema = client.get("/schema/openapi.json").json()
+        assert schema["paths"]["/"]["get"].get("parameters") is None
+
+
+def test_unmarked_raises() -> None:
+
+    @get("/{foo:int}")
+    async def handler(foo: int) -> int:
+        return foo
+
+    with pytest.raises(ImproperlyConfiguredException):
+        Litestar([handler])

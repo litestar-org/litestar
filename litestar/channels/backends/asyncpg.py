@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, overload
 import asyncpg
 
 from litestar.channels import ChannelsBackend
+from litestar.channels.backends._postgres import validate_channel_names
 from litestar.exceptions import ImproperlyConfiguredException
 
 if TYPE_CHECKING:
@@ -40,20 +41,26 @@ class AsyncPgChannelsBackend(ChannelsBackend):
         self._exit_stack = AsyncExitStack()
         self._connect = make_connection or partial(asyncpg.connect, dsn=dsn)
         self._queue: asyncio.Queue[tuple[str, bytes]] | None = None
+        self._listener_lock = asyncio.Lock()
 
     async def on_startup(self) -> None:
-        self._queue = asyncio.Queue()
-        self._listener_conn = await self._connect()
+        async with self._listener_lock:
+            self._queue = asyncio.Queue()
+            self._listener_conn = await self._connect()
 
     async def on_shutdown(self) -> None:
-        await self._listener_conn.close()
-        self._queue = None
+        async with self._listener_lock:
+            await self._listener_conn.close()
+            self._subscribed_channels.clear()
+            self._queue = None
 
     async def publish(self, data: bytes, channels: Iterable[str]) -> None:
         if self._queue is None:
             raise RuntimeError("Backend not yet initialized. Did you forget to call on_startup?")
 
         dec_data = data.decode("utf-8")
+        channels = list(channels)
+        validate_channel_names(channels)
 
         conn = await self._connect()
         try:
@@ -63,14 +70,19 @@ class AsyncPgChannelsBackend(ChannelsBackend):
             await conn.close()
 
     async def subscribe(self, channels: Iterable[str]) -> None:
-        for channel in set(channels) - self._subscribed_channels:
-            await self._listener_conn.add_listener(channel, self._listener)  # type: ignore[arg-type]
-            self._subscribed_channels.add(channel)
+        requested_channels = set(channels)
+        validate_channel_names(requested_channels)
+        async with self._listener_lock:
+            for channel in requested_channels - self._subscribed_channels:
+                await self._listener_conn.add_listener(channel, self._listener)  # type: ignore[arg-type]
+                self._subscribed_channels.add(channel)
 
     async def unsubscribe(self, channels: Iterable[str]) -> None:
-        for channel in channels:
-            await self._listener_conn.remove_listener(channel, self._listener)  # type: ignore[arg-type]
-        self._subscribed_channels = self._subscribed_channels - set(channels)
+        requested_channels = set(channels)
+        async with self._listener_lock:
+            for channel in requested_channels & self._subscribed_channels:
+                await self._listener_conn.remove_listener(channel, self._listener)  # type: ignore[arg-type]
+                self._subscribed_channels.remove(channel)
 
     async def stream_events(self) -> AsyncGenerator[tuple[str, bytes], None]:
         if self._queue is None:

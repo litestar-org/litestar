@@ -7,7 +7,7 @@ the application:
 .. code-block:: python
 
    from litestar import Controller, Router, Litestar, get
-   from litestar.di import Provide
+   from litestar.di import NamedDependency
 
 
    async def bool_fn() -> bool: ...
@@ -25,30 +25,28 @@ the application:
    class MyController(Controller):
        path = "/controller"
        # on the controller
-       dependencies = {"controller_dependency": Provide(list_fn)}
+       dependencies = {"controller_dependency": list_fn}
 
        # on the route handler
-       @get(path="/handler", dependencies={"local_dependency": Provide(int_fn)})
+       @get(path="/handler", dependencies={"local_dependency": int_fn})
        def my_route_handler(
            self,
-           app_dependency: bool,
-           router_dependency: dict,
-           controller_dependency: list,
-           local_dependency: int,
+           app_dependency: NamedDependency[bool],
+           router_dependency: NamedDependency[dict],
+           controller_dependency: NamedDependency[list],
+           local_dependency: NamedDependency[int],
        ) -> None: ...
 
 
    # on the router
    my_router = Router(
        path="/router",
-       dependencies={"router_dependency": Provide(dict_fn)},
+       dependencies={"router_dependency": dict_fn},
        route_handlers=[MyController],
    )
 
    # on the app
-   app = Litestar(
-       route_handlers=[my_router], dependencies={"app_dependency": Provide(bool_fn)}
-   )
+   app = Litestar(route_handlers=[my_router], dependencies={"app_dependency": bool_fn})
 
 The above example illustrates how dependencies are declared on the different layers of the application.
 
@@ -61,8 +59,8 @@ The above example illustrates how dependencies are declared on the different lay
         :ref:`Signature namespace <signature_namespace>`
 
 Dependencies can be either callables - sync or async functions, methods, or class instances that implement the
-:meth:`object.__call__` method, or classes. These are in turn wrapped inside an instance of the
-:class:`Provide <.di.Provide>` class.
+:meth:`object.__call__` method, or classes. The :func:`provide <.di.provide>` decorator sets options for a
+dependency, such as ``sync_to_thread`` for a sync function.
 
 
 .. include:: /admonitions/sync-to-thread-info.rst
@@ -73,11 +71,12 @@ Pre-requisites and scope
 
 The pre-requisites for dependency injection are these:
 
-
 #. dependencies must be callables.
 #. dependencies can receive kwargs and a ``self`` arg but not positional args.
-#. the kwarg name and the dependency key must be identical.
-#. the dependency must be declared using the ``Provide`` class.
+#. the parameter receiving the dependency must be marked with
+   :data:`~litestar.di.NamedDependency`, and its name must match the dependency key.
+#. the dependency must be declared in ``dependencies``, as a callable under its key or with the ``provide``
+   decorator.
 #. the dependency must be in the *scope* of the handler function.
 
 What is *scope* in this context? Dependencies are **isolated** to the context in which they are declared. Thus, in the
@@ -85,6 +84,9 @@ above example, the ``local_dependency`` can only be accessed within the specific
 The ``controller_dependency`` is available only for route handlers on that specific controller; And the ``router
 dependency`` is available only to the route handlers registered on that particular router. Only the ``app_dependency``
 is available to all route handlers.
+
+.. seealso::
+    :doc:`/topics/explicit_declarations`
 
 .. _yield_dependencies:
 
@@ -196,7 +198,8 @@ can :ref:`inject into route handlers <usage/routing/handlers:"reserved" keyword 
 .. code-block:: python
 
    from litestar import Controller, patch
-   from litestar.di import Provide
+   from litestar.di import NamedDependency
+   from litestar.params import FromPath
    from pydantic import BaseModel, UUID4
 
 
@@ -205,15 +208,15 @@ can :ref:`inject into route handlers <usage/routing/handlers:"reserved" keyword 
        name: str
 
 
-   async def retrieve_db_user(user_id: UUID4) -> User: ...
+   async def retrieve_db_user(user_id: FromPath[UUID4]) -> User: ...
 
 
    class UserController(Controller):
        path = "/user"
-       dependencies = {"user": Provide(retrieve_db_user)}
+       dependencies = {"user": retrieve_db_user}
 
        @patch(path="/{user_id:uuid}")
-       async def get_user(self, user: User) -> User: ...
+       async def get_user(self, user: NamedDependency[User]) -> User: ...
 
 In the above example we have a ``User`` model that we are persisting into a db. The model is fetched using the helper
 method ``retrieve_db_user`` which receives a ``user_id`` kwarg and retrieves the corresponding ``User`` instance.
@@ -232,98 +235,93 @@ very simple:
 .. code-block:: python
 
    from litestar import Controller, get
-   from litestar.di import Provide
+   from litestar.di import NamedDependency
 
 
-   def bool_fn() -> bool: ...
+   async def bool_fn() -> bool: ...
 
 
-   def dict_fn() -> dict: ...
+   async def dict_fn() -> dict: ...
 
 
    class MyController(Controller):
        path = "/controller"
        # on the controller
-       dependencies = {"some_dependency": Provide(dict_fn)}
+       dependencies = {"some_dependency": dict_fn}
 
        # on the route handler
-       @get(path="/handler", dependencies={"some_dependency": Provide(bool_fn)})
+       @get(path="/handler", dependencies={"some_dependency": bool_fn})
        def my_route_handler(
            self,
-           some_dependency: bool,
+           some_dependency: NamedDependency[bool],
        ) -> None: ...
 
 The lower scoped route handler function declares a dependency with the same key as the one declared on the higher scoped
 controller. The lower scoped dependency therefore overrides the higher scoped one.
 
 
-The ``Provide`` class
-----------------------
+The ``provide`` decorator
+-------------------------
 
-The :class:`Provide <.di.Provide>` class is a wrapper used for dependency injection. To inject a callable you must wrap
-it in ``Provide``:
+The :func:`provide <.di.provide>` decorator sets options for a dependency, such as ``sync_to_thread`` for a sync
+function:
 
 .. code-block:: python
 
    from random import randint
    from litestar import get
-   from litestar.di import Provide
+   from litestar.di import NamedDependency, provide
 
 
+   @provide(key="my_dep", sync_to_thread=False)
    def my_dependency() -> int:
        return randint(1, 10)
 
 
-   @get(
-       "/some-path",
-       dependencies={
-           "my_dep": Provide(
-               my_dependency,
-           )
-       },
-   )
-   def my_handler(my_dep: int) -> None: ...
+   @get("/some-path", dependencies=[my_dependency])
+   def my_handler(my_dep: NamedDependency[int]) -> None: ...
 
+``dependencies`` takes decorated functions as a list. ``key`` is the key the dependency is declared under; without it,
+the key is the name of the function.
 
 .. attention::
 
-    If :class:`Provide.use_cache <.di.Provide>` is ``True``, the return value of the function will be memoized the first
-    time it is called and then will be used. There is no sophisticated comparison of kwargs, LRU implementation, etc., so
-    you should be careful when you choose to use this option. Note that dependencies will only be called once per
-    request, even with ``Provide.use_cache`` set to ``False``.
+    ``provide(scope="app")`` keeps the return value of the function for as long as the application runs. Without it, a
+    dependency is called once per request.
 
 
 
 Dependencies within dependencies
 --------------------------------
 
-You can inject dependencies into other dependencies - exactly like you would into regular functions.
+You can inject dependencies into other dependencies, exactly like you would into handler
+functions:
 
 .. code-block:: python
 
    from litestar import Litestar, get
-   from litestar.di import Provide
+   from litestar.di import NamedDependency
    from random import randint
 
 
-   def first_dependency() -> int:
+   async def first_dependency() -> int:
        return randint(1, 10)
 
 
-   def second_dependency(injected_integer: int) -> bool:
+   async def second_dependency(injected_integer: NamedDependency[int]) -> bool:
        return injected_integer % 2 == 0
 
 
    @get("/true-or-false")
-   def true_or_false_handler(injected_bool: bool) -> str:
-       return "its true!" if injected_bool else "nope, its false..."
+   def true_or_false_handler(injected_bool: NamedDependency[bool]) -> str:
+       return "it's true!" if injected_bool else "nope, it's false..."
 
 
    app = Litestar(
        route_handlers=[true_or_false_handler],
        dependencies={
-           "injected_integer": Provide(first_dependency),
-           "injected_bool": Provide(second_dependency),
+           "injected_integer": first_dependency,
+           "injected_bool": second_dependency,
        },
    )
 
@@ -332,40 +330,31 @@ You can inject dependencies into other dependencies - exactly like you would int
    The rules for `dependency overrides`_ apply here as well.
 
 
-The ``Dependency`` function
-----------------------------
+Marking dependencies
+~~~~~~~~~~~~~~~~~~~~~~
 
-Dependency validation
-~~~~~~~~~~~~~~~~~~~~~
+A parameter that should receive an injected dependency is marked with the
+:data:`~litestar.di.NamedDependency` generic. The parameter name is matched against the
+dependency keys in scope, and the type wrapped by ``NamedDependency`` is used to validate
+the injected value:
 
-By default, injected dependency values are validated by Litestar, for example, this application will raise an
-internal server error:
+.. code-block:: python
 
-.. literalinclude:: /examples/dependency_injection/dependency_validation_error.py
-    :caption: Dependency validation error
-    :language: python
-
-
-Dependency validation can be toggled using the :class:`Dependency <litestar.params.Dependency>` function.
-
-.. literalinclude:: /examples/dependency_injection/dependency_skip_validation.py
-    :caption: Dependency validation error
-    :language: python
+   from litestar import get
+   from litestar.di import NamedDependency
 
 
-This may be useful for reasons of efficiency, or if pydantic cannot validate a certain type, but use with caution!
+   async def my_dependency() -> int: ...
 
-Dependency function as a marker
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The :class:`Dependency <litestar.params.Dependency>` function can also be used as a marker that gives us a bit more detail
-about your application.
+   @get("/", dependencies={"my_dep": my_dependency})
+   def handler(my_dep: NamedDependency[int]) -> None: ...
 
 Exclude dependencies with default values from OpenAPI docs
-***********************************************************
++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
 Depending on your application design, it is possible to have a dependency declared in a handler or
-:class:`Provide <.di.Provide>` function that has a default value. If the dependency isn't provided for the route, the
+dependency function that has a default value. If the dependency isn't provided for the route, the
 default should be used by the function.
 
 By declaring the parameter to be a dependency, Litestar knows to exclude it from the docs:
@@ -376,18 +365,23 @@ By declaring the parameter to be a dependency, Litestar knows to exclude it from
 
 
 Early detection if a dependency isn't provided
-***********************************************
+++++++++++++++++++++++++++++++++++++++++++++++
 
-The other side of the same coin is when a dependency isn't provided, and no default is
-specified. Without the :class:`~.params.Dependency` marker, the parameter is treated
-like any other unmarked handler kwarg, i.e. it raises a
-:class:`~.exceptions.LitestarDeprecationWarning` about a missing explicit parameter
-marker, and the route will then fail at request time because no matching query parameter
-was supplied.
-
-Adding :class:`~.params.Dependency` makes the contract explicit and lets Litestar fail
-at application boot rather than at request time:
+A parameter marked with :data:`~litestar.di.NamedDependency` that has no default and no
+provided dependency makes the application fail at startup, not at request time:
 
 .. literalinclude:: /examples/dependency_injection/dependency_non_optional_not_provided.py
    :caption: Dependency not provided error
    :language: python
+
+
+
+Dependency values are not validated
+-----------------------------------
+
+A dependency is passed to the handler as its provider returns it; the value is not checked
+against the parameter's annotation. This handler receives a string:
+
+.. literalinclude:: /examples/dependency_injection/dependency_validation_error.py
+    :caption: A dependency value of another type than annotated
+    :language: python

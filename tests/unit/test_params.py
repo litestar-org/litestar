@@ -1,13 +1,17 @@
+import pickle
 from collections.abc import Generator
+from copy import deepcopy
+from dataclasses import dataclass
 from typing import Annotated, Any, Optional
 
 import pytest
 
 from litestar import Controller, Litestar, MediaType, get, post
-from litestar.di import Provide
+from litestar.di import NamedDependency, Provide
+from litestar.di.exceptions import MissingProviderError
 from litestar.exceptions import ImproperlyConfiguredException
-from litestar.params import Body, Dependency, FromQuery, Parameter, QueryParameter
-from litestar.status_codes import HTTP_200_OK, HTTP_201_CREATED, HTTP_400_BAD_REQUEST, HTTP_500_INTERNAL_SERVER_ERROR
+from litestar.params import Body, FromQuery, KwargDefinition, QueryParameter, SkipValidation
+from litestar.status_codes import HTTP_200_OK, HTTP_201_CREATED, HTTP_400_BAD_REQUEST
 from litestar.testing import TestClient, create_test_client
 
 pytestmark = pytest.mark.filterwarnings("ignore::litestar.exceptions.LitestarDeprecationWarning")
@@ -20,19 +24,6 @@ def test_parsing_of_parameter_as_annotated() -> None:
 
     with create_test_client(handler) as client:
         response = client.get("/")
-        assert response.status_code == HTTP_400_BAD_REQUEST
-
-        response = client.get("/?param=a")
-        assert response.status_code == HTTP_200_OK
-
-
-def test_parsing_of_parameter_as_default() -> None:
-    @get(path="/")
-    def handler(param: str = Parameter(min_length=1)) -> str:
-        return param
-
-    with create_test_client(handler) as client:
-        response = client.get("/?param=")
         assert response.status_code == HTTP_400_BAD_REQUEST
 
         response = client.get("/?param=a")
@@ -52,22 +43,9 @@ def test_parsing_of_body_as_annotated() -> None:
         assert response.status_code == HTTP_201_CREATED
 
 
-def test_parsing_of_body_as_default() -> None:
-    @post(path="/")
-    def handler(data: list[str] = Body(min_items=1)) -> list[str]:
-        return data
-
-    with create_test_client(handler) as client:
-        response = client.post("/", json=[])
-        assert response.status_code == HTTP_400_BAD_REQUEST
-
-        response = client.post("/", json=["a"])
-        assert response.status_code == HTTP_201_CREATED
-
-
 def test_parsing_of_dependency_as_annotated() -> None:
     @get(path="/", dependencies={"dep": Provide(lambda: None, sync_to_thread=False)})
-    def handler(dep: Annotated[int, Dependency(skip_validation=True)]) -> int:
+    def handler(dep: NamedDependency[None]) -> None:
         return dep
 
     with create_test_client(handler) as client:
@@ -75,32 +53,20 @@ def test_parsing_of_dependency_as_annotated() -> None:
         assert response.text == "null"
 
 
-def test_parsing_of_dependency_as_default() -> None:
-    @get(path="/", dependencies={"dep": Provide(lambda: None, sync_to_thread=False)})
-    def handler(dep: int = Dependency(skip_validation=True)) -> int:
-        return dep
-
-    with create_test_client(handler) as client:
-        response = client.get("/")
-        assert response.text == "null"
-
-
-@pytest.mark.parametrize(("default",), [(None,), (13,)])
-def test_dependency_defaults(default: Any) -> None:
+@pytest.mark.parametrize("dependency_default", [None, 13])
+def test_dependency_defaults(dependency_default: Any) -> None:
     @get("/")
-    def handler(
-        value_1: Optional[int] = Dependency(default=default), value_2: Annotated[Optional[int], Dependency()] = default
-    ) -> dict[str, Optional[int]]:
-        return {"value_1": value_1, "value_2": value_2}
+    def handler(value: NamedDependency[Optional[int]] = dependency_default) -> dict[str, Optional[int]]:
+        return {"value": value}
 
     with create_test_client(route_handlers=[handler]) as client:
         resp = client.get("/")
-        assert resp.json() == {"value_1": default, "value_2": default}
+        assert resp.json() == {"value": dependency_default}
 
 
 def test_dependency_non_optional_with_default() -> None:
     @get("/")
-    def handler(value: int = Dependency(default=13)) -> dict[str, int]:
+    def handler(value: NamedDependency[int] = 13) -> dict[str, int]:
         return {"value": value}
 
     with create_test_client(route_handlers=[handler]) as client:
@@ -110,7 +76,7 @@ def test_dependency_non_optional_with_default() -> None:
 
 def test_dependency_no_default() -> None:
     @get(dependencies={"value": Provide(lambda: 13, sync_to_thread=False)})
-    def test(value: int = Dependency()) -> dict[str, int]:
+    def test(value: NamedDependency[int]) -> dict[str, int]:
         return {"value": value}
 
     with create_test_client(route_handlers=[test]) as client:
@@ -120,10 +86,10 @@ def test_dependency_no_default() -> None:
 
 def test_dependency_not_provided_and_no_default() -> None:
     @get()
-    def test(value: int = Dependency()) -> dict[str, int]:
+    def test(value: NamedDependency[int]) -> dict[str, int]:
         return {"value": value}
 
-    with pytest.raises(ImproperlyConfiguredException):
+    with pytest.raises(MissingProviderError, match="has no provider for dependency 'value'"):
         Litestar(route_handlers=[test])
 
 
@@ -137,7 +103,7 @@ def test_dependency_provided_on_controller() -> None:
         dependencies = {"value": Provide(lambda: 13, sync_to_thread=False)}
 
         @get()
-        def test(self, value: int = Dependency()) -> dict[str, int]:
+        def test(self, value: NamedDependency[int]) -> dict[str, int]:
             return {"value": value}
 
     with create_test_client(route_handlers=[C]) as client:
@@ -145,28 +111,9 @@ def test_dependency_provided_on_controller() -> None:
     assert resp.json() == {"value": 13}
 
 
-def test_dependency_skip_validation() -> None:
-    @get("/validated")
-    def validated(value: int = Dependency()) -> dict[str, int]:
-        return {"value": value}
-
-    @get("/skipped")
-    def skipped(value: int = Dependency(skip_validation=True)) -> dict[str, int]:
-        return {"value": value}
-
-    with create_test_client(
-        route_handlers=[validated, skipped], dependencies={"value": Provide(lambda: "str", sync_to_thread=False)}
-    ) as client:
-        validated_resp = client.get("/validated")
-        assert validated_resp.status_code == HTTP_500_INTERNAL_SERVER_ERROR
-        skipped_resp = client.get("/skipped")
-        assert skipped_resp.status_code == HTTP_200_OK
-        assert skipped_resp.json() == {"value": "str"}
-
-
 def test_dependency_skip_validation_with_default() -> None:
     @get("/skipped")
-    def skipped(value: int = Dependency(default=1, skip_validation=True)) -> dict[str, int]:
+    def skipped(value: NamedDependency[SkipValidation[int]] = 1) -> dict[str, int]:
         return {"value": value}
 
     with create_test_client(route_handlers=[skipped]) as client:
@@ -175,9 +122,20 @@ def test_dependency_skip_validation_with_default() -> None:
         assert skipped_resp.json() == {"value": 1}
 
 
+def test_skip_validation_alone_is_not_a_declaration() -> None:
+    # 'SkipValidation' does not declare a parameter source, so a param annotated with
+    # only it should raise the same error as one without any marker
+    @get("/")
+    def handler(value: SkipValidation[int]) -> dict[str, int]:
+        return {"value": value}
+
+    with pytest.raises(ImproperlyConfiguredException, match="Missing declaration for parameter 'value'"):
+        Litestar(route_handlers=[handler])
+
+
 def test_dependency_default_is_not_treated_as_query_parameter() -> None:
     @get("/")
-    def handler(value: int = Dependency(default=42)) -> dict[str, int]:
+    def handler(value: NamedDependency[int] = 42) -> dict[str, int]:
         return {"value": value}
 
     with create_test_client(route_handlers=[handler]) as client:
@@ -194,11 +152,11 @@ def test_dependency_default_does_not_collide_with_query_param_of_same_name() -> 
     the handler's query parameter.
     """
 
-    def provide_value(value: int = Dependency(default=7)) -> int:
+    def provide_value(value: NamedDependency[int] = 7) -> int:
         return value * 10
 
     @get("/", dependencies={"computed": Provide(provide_value, sync_to_thread=False)})
-    def handler(computed: int) -> dict[str, int]:
+    def handler(computed: NamedDependency[int]) -> dict[str, int]:
         return {"computed": computed}
 
     with create_test_client(route_handlers=[handler]) as client:
@@ -216,7 +174,7 @@ def test_dependency_nested_sequence() -> None:
         return Obj(seq)
 
     @get("/obj")
-    def get_obj(obj: Obj) -> list[str]:
+    def get_obj(obj: NamedDependency[Obj]) -> list[str]:
         return obj.seq
 
     @get("/seq")
@@ -370,3 +328,39 @@ def test_not_included_in_schema_param_with_default_value() -> None:
         response = client.get("/")
         assert response.status_code == HTTP_200_OK
         assert response.text == "b"
+
+
+def test_marker_deep_copied_and_pickled_after_use() -> None:
+    marker = QueryParameter(min_length=1)
+
+    @get(path="/")
+    def handler(param: Annotated[str, marker]) -> str:
+        return param
+
+    with create_test_client(handler) as client:
+        assert client.get("/?param=a").status_code == HTTP_200_OK
+
+    assert deepcopy(marker) == marker
+    assert pickle.loads(pickle.dumps(marker)) == marker
+
+
+def test_kwarg_definition_repr_omits_defaults() -> None:
+    assert repr(KwargDefinition()) == "KwargDefinition()"
+    assert repr(QueryParameter(ge=3, name="foo")) == "QueryParameter(ge=3, name='foo')"
+    assert repr(Body(title="foo")) == "BodyKwarg(title='foo')"
+
+
+def test_kwarg_definition_subclass_repr() -> None:
+    @dataclass(frozen=True)
+    class Custom(QueryParameter):
+        scope: str = "foo"
+
+    class WithRepr(QueryParameter):
+        def __repr__(self) -> str:
+            return "custom"
+
+    class Child(WithRepr):
+        pass
+
+    assert repr(Custom(ge=1)) == f"{Custom.__qualname__}(ge=1)"
+    assert repr(Child()) == "custom"

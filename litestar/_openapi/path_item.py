@@ -59,12 +59,15 @@ class PathItemFactory:
         """
         operation_id = self.create_operation_id(route_handler, http_method)
         parameters = create_parameters_for_handler(self.context, route_handler, self.route.path_parameters)
-        signature_fields = route_handler.parsed_fn_signature.parameters
 
         request_body = None
-        if data_field := signature_fields.get("data"):
+        if (data_field := route_handler.parsed_data_field) is not None:
             request_body = create_request_body(
-                self.context, route_handler.handler_id, route_handler.data_dto, data_field
+                self.context,
+                route_handler,
+                route_handler.data_dto,
+                data_field,
+                signature_namespace=route_handler.signature_namespace,
             )
 
         raises_validation_error = bool(data_field or self._path_item.parameters or parameters)

@@ -29,7 +29,8 @@ except ImportError:
 from importlib.metadata import entry_points
 from typing import get_type_hints
 
-from click import ClickException, Context, pass_context
+from click import ClickException, Context, echo, pass_context
+from click.core import ParameterSource
 from rich import get_console
 from rich.table import Table
 from typing_extensions import ParamSpec
@@ -41,6 +42,8 @@ from litestar.utils import envflag, get_name
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Iterable, Sequence
     from types import ModuleType
+
+    from click import Command as BaseCommand
 
     try:
         from rich_click import RichContext
@@ -97,20 +100,50 @@ class LitestarEnv:
     is_app_factory: bool = False
 
     @classmethod
-    def from_env(cls, app_path: str | None, app_dir: Path | None = None) -> LitestarEnv:
+    def from_env(
+        cls,
+        app_path: str | None,
+        app_dir: Path | None = None,
+        env_files: Sequence[Path] = (),
+        load_default_env_file: bool = True,
+    ) -> LitestarEnv:
         """Load environment variables.
 
         If ``python-dotenv`` is installed, use it to populate environment first
+
+        Args:
+            app_path: Module path to the application
+            app_dir: Directory to look for the application in
+            env_files: Files to load environment variables from, instead of the
+                default ``.env`` file. Later files take precedence over earlier ones;
+                variables that are already set in the environment are not overridden
+            load_default_env_file: Whether to load the default ``.env`` file if no
+                ``env_files`` are given. It is taken from ``app_dir`` if it has one,
+                or else from the current working directory or one of its parents
         """
         cwd = Path().cwd() if app_dir is None else app_dir
         cwd_str_path = str(cwd)
         if cwd_str_path not in sys.path:
             sys.path.append(cwd_str_path)
 
-        with contextlib.suppress(ImportError):
-            import dotenv
+        if env_files:
+            try:
+                import dotenv
+            except ImportError as e:
+                raise ClickException("Loading an env file requires 'python-dotenv' to be installed") from e
+            variables: dict[str, str | None] = {}
+            for env_file in env_files:
+                variables.update(dotenv.dotenv_values(env_file))
+            for key, value in variables.items():
+                if value is not None:
+                    os.environ.setdefault(key, value)
+        elif load_default_env_file:
+            with contextlib.suppress(ImportError):
+                import dotenv
 
-            dotenv.load_dotenv()
+                app_dir_dotenv = cwd / ".env"
+                if dotenv_path := app_dir_dotenv if app_dir_dotenv.is_file() else dotenv.find_dotenv(usecwd=True):
+                    dotenv.load_dotenv(dotenv_path)
         app_path = app_path or getenv("LITESTAR_APP")
         app_name = getenv("LITESTAR_APP_NAME") or "Litestar"
         quiet_console = envflag("LITESTAR_QUIET_CONSOLE")
@@ -154,7 +187,7 @@ class LitestarGroup(Group):  # pyright: ignore[reportGeneralTypeIssues]
     def __init__(
         self,
         name: str | None = None,
-        commands: dict[str, Command] | Sequence[Command] | None = None,
+        commands: dict[str, BaseCommand] | Sequence[BaseCommand] | None = None,
         **attrs: Any,
     ) -> None:
         """Init ``LitestarGroup``"""
@@ -168,7 +201,7 @@ class LitestarGroup(Group):  # pyright: ignore[reportGeneralTypeIssues]
         """
         if cmd.callback:
             cmd.callback = _inject_args(cmd.callback)
-        super().add_command(cmd)
+        super().add_command(cmd, name=name)
 
     def command(self, *args: Any, **kwargs: Any) -> Callable[[AnyCallable], Command] | Command:  # type: ignore[override]
         # For some reason, even when copying the overloads + signature from click 1:1, mypy goes haywire
@@ -199,7 +232,7 @@ class LitestarExtensionGroup(LitestarGroup):
     def __init__(
         self,
         name: str | None = None,
-        commands: dict[str, Command] | Sequence[Command] | None = None,
+        commands: dict[str, BaseCommand] | Sequence[BaseCommand] | None = None,
         **attrs: Any,
     ) -> None:
         """Init ``LitestarExtensionGroup``"""
@@ -212,17 +245,44 @@ class LitestarExtensionGroup(LitestarGroup):
             _wrap_commands([command])
             self.add_command(command, entry_point.name)
 
-    def _prepare(self, ctx: Context) -> None:
+    def _export_run_flags(self, ctx: Context, args: Sequence[str]) -> None:
+        if not ctx.args:
+            return
+        command_index = len(args) - len(ctx.args) - 1
+        run_command = self.commands.get("run")
+        if run_command is None or command_index < 0 or args[command_index] != "run":
+            return
+
+        run_ctx = run_command.make_context(
+            "run",
+            list(ctx.args),
+            parent=ctx,
+            resilient_parsing=True,
+            ignore_unknown_options=True,
+            allow_extra_args=True,
+        )
+        if run_ctx.params.get("debug") and run_ctx.get_parameter_source("debug") is ParameterSource.COMMANDLINE:
+            os.environ["LITESTAR_FORCE_DEBUG"] = "1"
+        if run_ctx.params.get("pdb") and run_ctx.get_parameter_source("pdb") is ParameterSource.COMMANDLINE:
+            os.environ["LITESTAR_FORCE_PDB"] = "1"
+
+    def _prepare(self, ctx: Context, args: Sequence[str] = ()) -> None:
         if self._prepare_done:
             return
 
         if isinstance(ctx.obj, LitestarEnv):
             env: LitestarEnv | None = ctx.obj
         else:
+            self._export_run_flags(ctx, args)
             try:
                 app_path = ctx.params.get("app_path")
                 app_dir = ctx.params.get("app_dir")
-                env = ctx.obj = LitestarEnv.from_env(app_path, app_dir)
+                env = ctx.obj = LitestarEnv.from_env(
+                    app_path,
+                    app_dir,
+                    env_files=ctx.params.get("env_files", ()),
+                    load_default_env_file=not ctx.params.get("no_env_file", False),
+                )
             except LitestarCLIException:
                 env = None
 
@@ -232,15 +292,16 @@ class LitestarExtensionGroup(LitestarGroup):
 
         self._prepare_done = True
 
-    def make_context(  # type: ignore[override]
+    def make_context(
         self,
         info_name: str | None,
         args: list[str],
         parent: Context | None = None,
         **extra: Any,
     ) -> Context:
+        raw_args = list(args)
         ctx = super().make_context(info_name, args, parent, **extra)
-        self._prepare(ctx)
+        self._prepare(ctx, raw_args)
         return ctx
 
     def list_commands(self, ctx: Context) -> list[str]:
@@ -559,7 +620,7 @@ def remove_routes_with_patterns(
             check_pattern = re.compile(pattern)
             valid_patterns.append(check_pattern)
         except re.error as e:
-            console.print(f"Error: {e}. Invalid regex pattern supplied: '{pattern}'. Omitting from querying results.")
+            echo(f"Error: {e}. Invalid regex pattern supplied: '{pattern}'. Omitting from querying results.", err=True)
 
     for route in routes:
         checked_pattern_route_matches = []

@@ -1,0 +1,15 @@
+.. change:: Move ``httpx`` to the ``testing`` extra
+    :type: feature
+    :pr: 4950
+    :breaking:
+
+    ``httpx``, used by the test clients, has been moved from the default dependencies
+    to the ``litestar[testing]`` extra, which is included in ``litestar[full]``. The
+    extra went on to replace ``httpx`` with ``httpx2`` altogether, so 3.0 ships no
+    dependency on ``httpx``.
+
+    Importing anything from ``litestar.testing`` without the extra installed now
+    raises a ``MissingDependencyException`` naming the extra to install.
+
+    .. seealso::
+        :doc:`/usage/testing`
