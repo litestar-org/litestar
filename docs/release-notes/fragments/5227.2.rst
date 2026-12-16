@@ -1,0 +1,6 @@
+.. change:: Apply the ``type_decoders`` of a handler to that handler only
+    :type: bugfix
+    :pr: 5227
+
+    Fix a bug that would leak the type decoder of a request parameter to other
+    handlers without that decoder.
