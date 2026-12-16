@@ -15,6 +15,7 @@ from litestar.types.empty import Empty
 from litestar.utils.helpers import get_enum_string_value
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from typing import Optional
 
     from litestar.background_tasks import BackgroundTask, BackgroundTasks
@@ -197,13 +198,14 @@ class Response(Generic[T]):
     """Base Litestar HTTP response class, used as the basis for all other response classes."""
 
     __slots__ = (
+        "_owns_response_type_encoders",
+        "_response_type_encoders",
         "background",
         "content",
         "cookies",
         "encoding",
         "headers",
         "media_type",
-        "response_type_encoders",
         "status_code",
     )
 
@@ -250,11 +252,24 @@ class Response(Generic[T]):
         )
         self.media_type = media_type
         self.status_code = status_code
-        self.response_type_encoders = (
+        self._response_type_encoders: TypeEncodersMap = (
             {**self.type_encoders, **type_encoders}
             if self.type_encoders and type_encoders
             else type_encoders or self.type_encoders or {}
         )
+        self._owns_response_type_encoders = False
+
+    @property
+    def response_type_encoders(self) -> dict[Any, Callable[[Any], Any]]:
+        if not self._owns_response_type_encoders:
+            self._response_type_encoders = dict(self._response_type_encoders)
+            self._owns_response_type_encoders = True
+        return self._response_type_encoders  # type: ignore[return-value]
+
+    @response_type_encoders.setter
+    def response_type_encoders(self, value: TypeEncodersMap) -> None:
+        self._response_type_encoders = dict(value)
+        self._owns_response_type_encoders = True
 
     @overload
     def set_cookie(self, /, cookie: Cookie) -> None: ...
@@ -423,10 +438,10 @@ class Response(Generic[T]):
 
         headers = {**headers, **self.headers} if headers is not None else self.headers
 
-        if type_encoders and self.response_type_encoders and type_encoders is not self.response_type_encoders:
-            type_encoders = {**type_encoders, **self.response_type_encoders}
+        if type_encoders and self._response_type_encoders and type_encoders is not self._response_type_encoders:
+            type_encoders = {**type_encoders, **self._response_type_encoders}
         elif not type_encoders:
-            type_encoders = self.response_type_encoders
+            type_encoders = self._response_type_encoders
 
         media_type = get_enum_string_value(self.media_type or media_type or MediaType.JSON)
 
