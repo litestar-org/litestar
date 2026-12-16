@@ -88,6 +88,17 @@ async def test_expires(store: Store, frozen_datetime: Traveller) -> None:
     assert stored_value is None
 
 
+@pytest.mark.parametrize("store_fixture", ["memory_store", "file_store"])
+@pytest.mark.parametrize("expires_in", [0, timedelta(0)])
+async def test_expires_in_zero_expires_immediately(
+    request: FixtureRequest, store_fixture: str, expires_in: int | timedelta
+) -> None:
+    store = cast("Store", request.getfixturevalue(store_fixture))
+    await store.set("foo", b"bar", expires_in=expires_in)
+
+    assert await store.get("foo") is None
+
+
 @pytest.mark.flaky(reruns=5)
 @pytest.mark.parametrize("renew_for", [10, timedelta(seconds=10)])
 async def test_get_and_renew(store: Store, renew_for: int | timedelta, frozen_datetime: Traveller) -> None:
@@ -134,6 +145,22 @@ async def test_get_and_renew_valkey(valkey_store: ValkeyStore, renew_for: int | 
     stored_value = await valkey_store.get("foo")
 
     assert stored_value is not None
+
+
+@pytest.mark.xdist_group("redis")
+async def test_get_and_renew_redis_timedelta_longer_than_a_day(redis_store: RedisStore) -> None:
+    await redis_store.set("foo", b"bar", expires_in=10)
+
+    assert await redis_store.get("foo", renew_for=timedelta(days=1)) == b"bar"
+    assert await redis_store.expires_in("foo") == pytest.approx(86400, abs=5)
+
+
+@pytest.mark.xdist_group("valkey")
+async def test_get_and_renew_valkey_timedelta_longer_than_a_day(valkey_store: ValkeyStore) -> None:
+    await valkey_store.set("foo", b"bar", expires_in=10)
+
+    assert await valkey_store.get("foo", renew_for=timedelta(days=1)) == b"bar"
+    assert await valkey_store.expires_in("foo") == pytest.approx(86400, abs=5)
 
 
 async def test_delete(store: Store) -> None:
