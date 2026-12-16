@@ -1,0 +1,5 @@
+.. change:: DTO: Answer 400 for invalid form data
+    :type: bugfix
+
+    Invalid URL-encoded or multipart data decoded by a DTO now receives a ``400`` response, as
+    invalid JSON data does, instead of a ``500``.

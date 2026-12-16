@@ -1,0 +1,7 @@
+.. change:: Fix ``ModuleNotFoundError`` when Pydantic or attrs are not installed
+    :type: bugfix
+    :pr: 5183
+    :issue: 5142
+
+    Fix a bug that would raise :exc:`ModuleNotFoundError` when attrs or Pydantic
+    were not installed.
