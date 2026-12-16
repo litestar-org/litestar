@@ -90,8 +90,9 @@ class ASGIRouter:
         scope.setdefault("path_params", {})
 
         path = scope["path"]
-        if root_path := scope.get("root_path", ""):
-            path = path.split(root_path, maxsplit=1)[-1]
+        root_path = scope.get("root_path", "").rstrip("/")
+        if root_path and (path == root_path or path.startswith(f"{root_path}/")):
+            path = path[len(root_path) :]
         normalized_path = normalize_path(path)
 
         try:
@@ -113,7 +114,8 @@ class ASGIRouter:
             scope["route_handler"] = route_handler
             scope["path_template"] = path_template
 
-        if is_asgi_route:
+        if is_asgi_route and not route_handler._injection_setup.takes_dependencies:
+            # nothing is resolved in a context: none of the handler's callables takes dependencies
             await asgi_app(scope, receive, send)
             return
 

@@ -1,0 +1,7 @@
+.. change:: OpenAPI: Document header parameters case insensitively across handlers and dependencies
+    :type: bugfix
+    :pr: 5227
+
+    Fix a bug that would cause header parameters declared with different casings
+    (e.g. ``X-Token`` and ``x-token``) to be documented as two distinct parameters,
+    if one of them was declared in a dependency and one in a handler.

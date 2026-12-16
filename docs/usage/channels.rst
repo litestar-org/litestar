@@ -264,10 +264,10 @@ be used to fetch this :term:`history` and put it into a subscriber's :term:`even
 
 .. note::
     The publication of the :term:`history` happens sequentially, one :term:`channel` and one
-    :term:`event` at a time. This is done to ensure the correct ordering of events and to avoid
-    filling up a :term:`subscriber`'s backlog, which would result in dropped :term:`history` entries. Should the
-    amount of entries exceed the maximum backlog size, the execution will wait until
-    previous events have been processed.
+    :term:`event` at a time, to ensure the correct ordering of events. The entries are put
+    into the :term:`subscriber`'s backlog without waiting for it to be processed, so entries
+    exceeding the maximum backlog size are not kept: with the default limit of 1000 events,
+    only the newest 1000 entries of a :term:`channel` are put into the backlog.
 
    Read more: `Managing backpressure`_
 
@@ -349,9 +349,21 @@ Managing :term:`backpressure`
 -----------------------------
 
 Each subscriber manages its own backlog: A queue of unprocessed :term:`events <event>`.
-By default, this backlog is unlimited in size, allowing it to grow indefinitely. For
-most applications, this should be no issue, but when the recipient consistently can not
-process messages faster than they come in, an application might opt to handle this case.
+By default, this backlog is limited to 1000 events, so that a recipient which
+consistently can not process messages faster than they come in does not make it grow
+indefinitely. The limit can be changed with ``subscriber_max_backlog``; setting it to
+``None`` removes it.
+
+Events are handed to the subscribers at most ``subscriber_max_backlog`` at a time, after
+which they get a chance to process them. A subscriber that processes its backlog without
+waiting, such as one sending to a WebSocket client that reads, therefore receives a burst of
+more events than the limit. A subscriber that has to wait while processing an event, for
+example for a database, receives about as many events of such a burst as its backlog holds.
+
+.. note::
+    The limit applies to each subscriber, and to the events Litestar holds for it. It relies
+    on the ASGI server to stop accepting data for a client that does not read; a server that
+    buffers everything it is asked to send will grow regardless of this limit.
 
 The channels plugin provides two different strategies for managing this :term:`backpressure`:
 
@@ -367,8 +379,9 @@ The channels plugin provides two different strategies for managing this :term:`b
 
     channels = ChannelsPlugin(
         backend=MemoryChannelsBackend(),
-        max_backlog=1000,
-        backlog_strategy="backoff",
+        channels=["foo"],
+        subscriber_max_backlog=1000,
+        subscriber_backlog_strategy="backoff",
     )
 
 .. code-block:: python
@@ -379,8 +392,9 @@ The channels plugin provides two different strategies for managing this :term:`b
 
     channels = ChannelsPlugin(
         backend=MemoryChannelsBackend(),
-        max_backlog=1000,
-        backlog_strategy="dropleft",
+        channels=["foo"],
+        subscriber_max_backlog=1000,
+        subscriber_backlog_strategy="dropleft",
     )
 
 Backends

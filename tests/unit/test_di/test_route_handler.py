@@ -2,28 +2,41 @@ import inspect
 import warnings
 from collections.abc import AsyncGenerator, Generator
 from functools import partial
-from typing import Any, Optional
+from typing import Annotated, Any, Optional
 
 import pytest
 
-from litestar import Controller, Litestar, Request, Router, WebSocket, get, post, websocket, websocket_listener
+from litestar import Controller, Litestar, Request, Router, WebSocket, asgi, get, post, websocket, websocket_listener
 from litestar.config.app import AppConfig
 from litestar.connection import ASGIConnection
 from litestar.datastructures import Headers, ImmutableState, State
 from litestar.di import (
     InjectionParameter,
+    InjectionTarget,
     NamedDependency,
     Provide,
     Provider,
     ProviderKind,
     TypeDependency,
 )
+from litestar.di._route_handler import HandlerInjectionTargets
 from litestar.di.exceptions import DIRegistrationError, MissingProviderError
 from litestar.exceptions import ImproperlyConfiguredException, LitestarDeprecationWarning, LitestarWarning
-from litestar.params import FromPath, FromQuery, JSONBody, QueryParameter, QueryParams, RawBody, RequestCookies
+from litestar.handlers import ASGIRouteHandler, HTTPRouteHandler
+from litestar.params import (
+    FromPath,
+    FromQuery,
+    HeaderParameter,
+    JSONBody,
+    QueryParameter,
+    QueryParams,
+    RawBody,
+    RequestCookies,
+)
 from litestar.plugins import DIPlugin, InitPlugin
+from litestar.security.guards import guard
 from litestar.testing import create_test_client
-from litestar.types import Scope
+from litestar.types import Receive, Scope, Send
 
 
 def test_provide_becomes_provider_with_scope_handler() -> None:
@@ -422,6 +435,25 @@ def test_unused_provider_request_in_websocket_handler() -> None:
             assert socket.receive_text() == "hello"
 
 
+def test_websocket_optional_layer_parameter_nothing_declares_absent_from_request() -> None:
+    async def provide_value() -> str:
+        return "provided"
+
+    @websocket("/", dependencies={"value": provide_value})
+    async def handler(socket: WebSocket, value: NamedDependency[str]) -> None:
+        await socket.accept()
+        await socket.send_text(value)
+        await socket.close()
+
+    with create_test_client(
+        [handler], parameters=[HeaderParameter(name="X-Trace", annotation=str, required=False)], openapi_config=None
+    ) as client:
+        with client.websocket_connect("/") as socket:
+            assert socket.receive_text() == "provided"
+        with client.websocket_connect("/", headers={"X-Trace": "abc"}) as socket:
+            assert socket.receive_text() == "provided"
+
+
 def test_unused_provider_path_parameter_not_in_path() -> None:
     async def provide_user(user_id: FromPath[int]) -> str:
         return f"user {user_id}"
@@ -740,7 +772,9 @@ def test_fn_injection_target_binds_layer_parameter_through_bare_marker() -> None
         [handler], parameters={"limit": QueryParameter(annotation=int, name="page-limit")}, openapi_config=None
     )
 
-    assert app.route_handler_method_map["/"]["GET"]._injection_setup.target.dependencies == (
+    registered = app.route_handler_method_map["/"]["GET"]
+    assert isinstance(registered, HTTPRouteHandler)
+    assert registered._fn_injection_target.dependencies == (
         InjectionParameter(parameter_name="limit", key="query:page-limit", kind=ProviderKind.NAMED),
     )
 
@@ -762,17 +796,22 @@ def test_fn_injection_target_of_partial_omits_bound_marked_parameter(
 
     app = Litestar([get("/")(partial(handler, *args, **kwargs))], openapi_config=None)
 
-    assert app.route_handler_method_map["/"]["GET"]._injection_setup.target.dependencies == (
+    registered = app.route_handler_method_map["/"]["GET"]
+    assert isinstance(registered, HTTPRouteHandler)
+    assert registered._fn_injection_target.dependencies == (
         InjectionParameter(parameter_name="page", key="query:page", kind=ProviderKind.NAMED),
     )
 
 
-def test_unmarked_parameter_bound_by_partial_raises() -> None:
-    async def handler(x: int, page: FromQuery[int]) -> None: ...
+@pytest.mark.parametrize(
+    ("args", "kwargs"), [pytest.param((1,), {}, id="positional"), pytest.param((), {"x": 1}, id="keyword")]
+)
+def test_partial_bound_parameter_needs_no_declaration(args: tuple[Any, ...], kwargs: dict[str, Any]) -> None:
+    async def handler(x: int, page: FromQuery[int]) -> list[int]:
+        return [x, page]
 
-    with pytest.raises(ImproperlyConfiguredException) as exc_info:
-        Litestar([get("/")(partial(handler, x=1))], openapi_config=None)
-    assert exc_info.value.detail == "[paths='/', handler='handler'] Missing declaration for parameter 'x'"
+    with create_test_client([get("/")(partial(handler, *args, **kwargs))], openapi_config=None) as client:
+        assert client.get("/", params={"page": 2}).json() == [1, 2]
 
 
 def test_marked_var_positional_parameter_raises() -> None:
@@ -1118,3 +1157,113 @@ def test_setup_prepares_request_and_handler_context() -> None:
     setup = app.route_handler_method_map["/"]["GET"]._injection_setup
     assert (setup.request_context.registry, setup.request_context.scope) == (setup.registry, "request")
     assert (setup.handler_context.registry, setup.handler_context.scope) == (setup.registry, "handler")
+
+
+def test_instrumented_callable_provider_is_held() -> None:
+    async def provide_user() -> str:
+        return "alice"
+
+    async def audit(user: NamedDependency[str]) -> None: ...
+
+    @get("/", dependencies={"user": provide_user})
+    async def handler() -> None: ...
+
+    app = Litestar([handler], openapi_config=None)
+    registered = app.route_handler_method_map["/"]["GET"]
+    assert "user" not in registered._injection_setup.registry.providers
+
+    injection_targets = HandlerInjectionTargets(registered)
+    injection_targets.instrument_function()
+    target = injection_targets.instrument(audit, kind="hook")
+    setup = injection_targets.create_injection_setup(app, connection_class=Request, accepts_body=False)
+
+    assert target.fn is audit
+    assert setup.registry.providers["user"].fn is provide_user
+    assert setup.request_parameter_definitions == {}
+
+
+def test_instrumented_injection_target_is_kept() -> None:
+    async def audit(user: NamedDependency[str]) -> None: ...
+
+    @get("/")
+    async def handler() -> None: ...
+
+    registered = Litestar([handler], openapi_config=None).route_handler_method_map["/"]["GET"]
+    target = InjectionTarget(audit)
+
+    assert HandlerInjectionTargets(registered).instrument(target, kind="hook") is target
+
+
+def test_instrumented_callable_request_parameter_is_validated_with_handlers() -> None:
+    async def check(token: Annotated[str, HeaderParameter(name="token")]) -> None: ...
+
+    async def audit(limit: FromQuery[int], token: Annotated[str, HeaderParameter(name="token")]) -> None: ...
+
+    @get("/", guards=[guard()(check)])
+    async def handler(offset: FromQuery[int]) -> None: ...
+
+    app = Litestar([handler], openapi_config=None)
+    registered = app.route_handler_method_map["/"]["GET"]
+    injection_targets = HandlerInjectionTargets(registered)
+    registered._instrument_callables(injection_targets)
+    target = injection_targets.instrument(audit, kind="hook")
+    setup = injection_targets.create_injection_setup(app, connection_class=Request, accepts_body=False)
+
+    assert [definition.key for definition in setup.guard_request_parameters] == ["header:token"]
+    assert [definition.key for definition in setup.handler_request_parameters] == ["query:offset", "query:limit"]
+    assert setup.seed_parameters(target) == (("limit", "query:limit"), ("token", "header:token"))
+
+
+def test_instrumented_callable_declaring_body_on_get_handler_raises() -> None:
+    async def audit(data: JSONBody[dict[str, int]]) -> None: ...
+
+    @get("/")
+    async def handler() -> None: ...
+
+    app = Litestar([handler], openapi_config=None)
+    injection_targets = HandlerInjectionTargets(app.route_handler_method_map["/"]["GET"])
+    injection_targets.instrument_function()
+    injection_targets.instrument(audit, kind="hook")
+
+    with pytest.raises(ImproperlyConfiguredException) as exc_info:
+        injection_targets.create_injection_setup(app, connection_class=Request, accepts_body=False)
+
+    assert exc_info.value.detail == (
+        "[paths='/', handler='handler'] Parameter 'data' of hook 'audit' declares the request body, which a handler "
+        "whose methods include 'GET' does not take"
+    )
+
+
+def test_instrumented_callable_declaring_body_on_asgi_handler_raises() -> None:
+    async def audit(data: JSONBody[dict[str, int]]) -> None: ...
+
+    class Handler(ASGIRouteHandler):
+        def _instrument_callables(self, injection_targets: HandlerInjectionTargets) -> None:
+            super()._instrument_callables(injection_targets)
+            injection_targets.instrument(audit, kind="hook")
+
+    @asgi("/mounted", is_mount=True, handler_class=Handler)
+    async def mounted(scope: Scope, receive: Receive, send: Send) -> None: ...
+
+    with pytest.raises(ImproperlyConfiguredException) as exc_info:
+        Litestar([mounted], openapi_config=None)
+
+    assert exc_info.value.detail == (
+        "[paths='/mounted', handler='mounted'] Parameter 'data' of hook 'audit' declares the request body, which a "
+        "handler whose function takes no dependencies does not take"
+    )
+
+
+def test_instrumented_callable_dependency_without_provider_raises() -> None:
+    async def audit(user: NamedDependency[str]) -> None: ...
+
+    @get("/")
+    async def handler() -> None: ...
+
+    app = Litestar([handler], openapi_config=None)
+    registered = app.route_handler_method_map["/"]["GET"]
+    injection_targets = HandlerInjectionTargets(registered)
+    injection_targets.instrument(audit, kind="hook")
+
+    with pytest.raises(MissingProviderError, match="has no provider for dependency 'user'"):
+        injection_targets.create_injection_setup(app, connection_class=Request, accepts_body=False)

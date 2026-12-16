@@ -113,6 +113,15 @@ async def test_created_context_reads_own_seeds_and_seeds_of_parent() -> None:
             assert await request_context.solve_many("config", "user") == (1, 2)
 
 
+async def test_created_context_seeded_after_creation() -> None:
+    registry = DIRegistry("app", [Provider.seed("config", scope="app"), Provider.seed("user", scope="app")])
+
+    async with PreparedDIContext(registry).create(seeds={"config": 1}, allow_lazy_seeds=True) as app_context:
+        app_context.seed({"user": 2})
+
+        assert await app_context.solve_many("config", "user") == (1, 2)
+
+
 async def test_context_nests_in_created_context() -> None:
     registry = DIRegistry("app", [request_value])
     prepared_app = PreparedDIContext(registry)

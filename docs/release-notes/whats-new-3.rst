@@ -150,6 +150,14 @@ For those previously using the ``root_schema_site`` attribute, the migration inv
 be served at the ``/schema`` endpoint is the first plugin listed in the :attr:`OpenAPIConfig.render_plugins`.
 
 
+Removal of the ``DTO_CODEGEN`` experimental feature flag
+--------------------------------------------------------
+
+The ``ExperimentalFeatures.DTO_CODEGEN`` flag has been removed. The DTO codegen backend
+has been enabled by default since ``2.8.0``, so the flag had no effect and only emitted a
+warning. Remove it from ``Litestar(experimental_features=...)``.
+
+
 Removal of the RapiDoc OpenAPI UI plugin
 ----------------------------------------
 
@@ -429,11 +437,14 @@ callable as its only argument and returns another ASGI callable:
 Built-in middleware migrated to ``ASGIMiddleware``
 --------------------------------------------------
 
-Litestar's built-in middleware are being moved from the legacy ``AbstractMiddleware`` and
+Litestar's built-in middleware have been moved from the legacy ``AbstractMiddleware`` and
 ``MiddlewareProtocol`` bases onto :class:`~litestar.middleware.ASGIMiddleware`.
 ``CORSMiddleware``, ``ResponseCacheMiddleware``, ``CSRFMiddleware``,
 ``CompressionMiddleware``, ``AllowedHostsMiddleware``, ``RateLimitMiddleware``,
-``PrometheusMiddleware`` and ``SessionMiddleware`` have made this move.
+``PrometheusMiddleware``, ``SessionMiddleware``,
+``OpenTelemetryInstrumentationMiddleware`` and
+:class:`~litestar.middleware.authentication.AbstractAuthenticationMiddleware` with its
+JWT and session subclasses have made this move.
 ``ResponseCacheMiddleware`` and ``CSRFMiddleware`` have also been moved into
 ``litestar.middleware._internal``, removing them from the public API; for CSRF this
 includes the ``litestar.middleware.csrf`` module and its ``generate_csrf_token`` /
@@ -470,6 +481,28 @@ returns a ``SessionMiddleware`` instance instead of a ``DefineMiddleware``, so
 configurations are still matched against the request path; the new
 ``exclude_path_pattern`` option matches against the handler's path (e.g.
 ``/user/{user_id:int}``) at startup.
+
+Custom authentication middleware built on ``AbstractAuthenticationMiddleware`` keeps
+implementing ``authenticate_request``, but is now registered as an instance instead of
+through ``DefineMiddleware``, and the ``app`` argument is gone from the constructor:
+
+.. code-block:: python
+
+    # before
+    middleware = DefineMiddleware(MyAuthenticationMiddleware, exclude="schema")
+
+    # after
+    middleware = MyAuthenticationMiddleware(exclude="schema")
+
+The ``middleware`` property of :class:`~litestar.security.jwt.JWTAuth`,
+:class:`~litestar.security.jwt.JWTCookieAuth`,
+:class:`~litestar.security.jwt.OAuth2PasswordBearerAuth` and
+:class:`~litestar.security.session_auth.SessionAuth` returns a middleware instance.
+``SessionAuth.on_app_init`` now installs the session middleware and the authentication
+middleware as two application-level middleware; ``SessionAuth.middleware`` returns the
+authentication middleware only. The ``exclude`` patterns of these configurations are
+still matched against the request path; the new ``exclude_path_pattern`` option matches
+against the handler's path (e.g. ``/user/{user_id:int}``) at startup.
 
 Code that composed one of the others directly into an ASGI stack must drop the ``app``
 argument, pass the settings as keyword arguments rather than a configuration object, and
@@ -513,8 +546,102 @@ configured middleware instance to the middleware list instead, e.g.
 patterns are still matched against the request path; the new ``exclude_path_pattern``
 argument matches against the handler's path (e.g. ``/user/{user_id:int}``) at startup.
 
+:class:`~litestar.plugins.opentelemetry.OpenTelemetryInstrumentationMiddleware` keeps its
+:class:`~litestar.plugins.opentelemetry.OpenTelemetryConfig`-based constructor (minus the
+``app`` argument), like ``CompressionMiddleware``. Applications that use
+:class:`~litestar.plugins.opentelemetry.OpenTelemetryPlugin` or
+``middleware=[config.middleware]`` are unaffected. Subclasses set via
+:attr:`~litestar.plugins.opentelemetry.OpenTelemetryConfig.middleware_class` must rename
+``__call__`` to ``handle``.
+
 .. seealso::
     :ref:`asgi-middleware-migration`
+
+
+.. _asgi-middleware-migration:
+
+Removal of ``AbstractMiddleware`` and ``MiddlewareProtocol``
+------------------------------------------------------------
+
+The legacy middleware API has been removed in favour of
+:class:`~litestar.middleware.ASGIMiddleware`:
+
+- ``AbstractMiddleware``, deprecated since 2.15. Subclasses should extend
+  ``ASGIMiddleware`` instead, implementing ``handle`` rather than ``__call__``. Note that
+  ``exclude``, which was matched against the request path, has no direct equivalent:
+  ``exclude_path_pattern`` is matched against the handler's path on application startup,
+  and ``should_bypass_for_scope`` can be used to match the request path.
+- ``MiddlewareProtocol``. Middleware classes that take the next ASGI app in their
+  constructor and implement ``__call__`` keep working without it, but extending
+  ``ASGIMiddleware`` is recommended.
+
+**From MiddlewareProtocol**
+
+.. tab-set::
+
+    .. tab-item:: MiddlewareProtocol
+
+        .. code-block:: python
+
+            from litestar.middleware import MiddlewareProtocol
+            from litestar.types import ASGIApp, Receive, Scope, Send
+
+
+            class MyMiddleware(MiddlewareProtocol):
+                def __init__(self, app: ASGIApp) -> None:
+                    self.app = app
+
+                async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+                    # do stuff
+                    await self.app(scope, receive, send)
+
+    .. tab-item:: ASGIMiddleware
+
+        .. literalinclude:: /examples/middleware/middleware_protocol_migration_new.py
+            :language: python
+
+
+**From AbstractMiddleware**
+
+.. tab-set::
+
+    .. tab-item:: AbstractMiddleware
+
+        .. code-block:: python
+
+            import anyio
+
+            from litestar import Litestar
+            from litestar.middleware import AbstractMiddleware, DefineMiddleware
+            from litestar.types import ASGIApp, Receive, Scope, Scopes, Send
+
+
+            class TimeoutMiddleware(AbstractMiddleware):
+                def __init__(
+                    self,
+                    app: ASGIApp,
+                    timeout: float,
+                    exclude: str | list[str] | None = None,
+                    exclude_opt_key: str | None = None,
+                    scopes: Scopes | None = None,
+                ):
+                    self.timeout = timeout
+                    super().__init__(app=app, exclude=exclude, exclude_opt_key=exclude_opt_key, scopes=scopes)
+
+                async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+                    with anyio.move_on_after(self.timeout):
+                        await self.app(scope, receive, send)
+
+
+            app = Litestar(middleware=[DefineMiddleware(TimeoutMiddleware, timeout=5)])
+
+    .. tab-item:: ASGIMiddleware
+
+        .. literalinclude:: /examples/middleware/abstract_middleware_migration_new.py
+            :language: python
+
+Middleware that isn't a class can keep using a factory function, binding its arguments
+as described in :ref:`passing-arguments-to-middleware`.
 
 
 Removal of ``SerializationPluginProtocol``
@@ -727,3 +854,46 @@ parameter and forward it, because :func:`~.handlers.asgi` always passes it.
 .. seealso::
 
     :ref:`usage/routing/handlers:ASGI route handler considerations`
+
+
+Channels subscriber backlog is limited by default
+--------------------------------------------------
+
+``subscriber_max_backlog`` of :class:`~litestar.channels.plugin.ChannelsPlugin` defaults
+to ``1000`` events. In 2.x the backlog of a subscriber was unlimited, so a recipient that
+did not consume its events, such as a WebSocket client that stopped reading, made it grow
+without bound.
+
+With the default ``backoff`` strategy, new events are dropped for a subscriber while its
+backlog is full. A subscriber that processes its events without waiting still receives a
+burst of more events than the limit; one that has to wait while processing an event
+receives about as many events of such a burst as its backlog holds. Of a history of more
+entries than the limit, the newest are kept.
+
+To get the previous behaviour, remove the limit:
+
+.. code-block:: python
+
+    channels = ChannelsPlugin(backend=..., channels=[...], subscriber_max_backlog=None)
+
+.. seealso::
+
+    :doc:`/usage/channels`
+
+
+Emitting an event without listeners is ignored
+----------------------------------------------
+
+:meth:`Litestar.emit <litestar.app.Litestar.emit>` and
+:meth:`SimpleEventEmitter.emit <litestar.events.SimpleEventEmitter.emit>` no longer raise
+an :exc:`~litestar.exceptions.ImproperlyConfiguredException` if no listener is registered
+for the event ID; the event is dropped. In 2.x, code emitting an optional event, such as
+a plugin, had to know whether the application listened to it.
+
+A misspelled event ID is no longer reported, and a ``try``/``except
+ImproperlyConfiguredException`` around ``emit()`` is now dead code. Define event IDs once,
+for example as constants, to catch typos before runtime.
+
+.. seealso::
+
+    :doc:`/usage/events`

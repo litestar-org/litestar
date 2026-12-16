@@ -1,6 +1,7 @@
 import pickle
 from collections.abc import Generator
 from copy import deepcopy
+from dataclasses import dataclass
 from typing import Annotated, Any, Optional
 
 import pytest
@@ -9,7 +10,7 @@ from litestar import Controller, Litestar, MediaType, get, post
 from litestar.di import NamedDependency, Provide
 from litestar.di.exceptions import MissingProviderError
 from litestar.exceptions import ImproperlyConfiguredException
-from litestar.params import Body, FromQuery, QueryParameter, SkipValidation
+from litestar.params import Body, FromQuery, KwargDefinition, QueryParameter, SkipValidation
 from litestar.status_codes import HTTP_200_OK, HTTP_201_CREATED, HTTP_400_BAD_REQUEST
 from litestar.testing import TestClient, create_test_client
 
@@ -341,3 +342,25 @@ def test_marker_deep_copied_and_pickled_after_use() -> None:
 
     assert deepcopy(marker) == marker
     assert pickle.loads(pickle.dumps(marker)) == marker
+
+
+def test_kwarg_definition_repr_omits_defaults() -> None:
+    assert repr(KwargDefinition()) == "KwargDefinition()"
+    assert repr(QueryParameter(ge=3, name="foo")) == "QueryParameter(ge=3, name='foo')"
+    assert repr(Body(title="foo")) == "BodyKwarg(title='foo')"
+
+
+def test_kwarg_definition_subclass_repr() -> None:
+    @dataclass(frozen=True)
+    class Custom(QueryParameter):
+        scope: str = "foo"
+
+    class WithRepr(QueryParameter):
+        def __repr__(self) -> str:
+            return "custom"
+
+    class Child(WithRepr):
+        pass
+
+    assert repr(Custom(ge=1)) == f"{Custom.__qualname__}(ge=1)"
+    assert repr(Child()) == "custom"
