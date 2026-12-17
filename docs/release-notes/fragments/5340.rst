@@ -1,19 +1,27 @@
-.. change:: ``AppConfig.response_headers`` and ``AppConfig.response_cookies`` are always lists
+.. change:: ``AppConfig`` collections are always lists and dicts
     :type: bugfix
     :breaking:
     :pr: 5340
     :issue: 3305
 
-    :attr:`AppConfig.response_headers <litestar.config.app.AppConfig.response_headers>`
-    and :attr:`AppConfig.response_cookies <litestar.config.app.AppConfig.response_cookies>`
-    are now a ``list`` of :class:`~litestar.datastructures.ResponseHeader` and of
-    :class:`~litestar.datastructures.Cookie`, whichever of the accepted types was
-    passed to :class:`~litestar.app.Litestar`. Previously they held the value as it
-    was passed, so a plugin or ``on_app_init`` hook adding to them raised an
-    :exc:`AttributeError` or a :exc:`TypeError` if the application passed a tuple or
-    a mapping.
+    The collection attributes of :class:`~litestar.config.app.AppConfig` are now
+    typed as ``list`` or ``dict``, and :class:`~litestar.app.Litestar` copies what was
+    passed into them. Previously some held the value as it was passed, so a plugin
+    or ``on_app_init`` hook adding to them raised an :exc:`AttributeError` or a
+    :exc:`TypeError` if the application passed a tuple or a mapping.
 
-    A plugin that expects a mapping in one of these attributes has to be changed to
-    handle a list, and type checkers now reject assigning a mapping or a tuple to
-    them. The sequence passed by the application is copied and no longer modified.
-    The types accepted by :class:`~litestar.app.Litestar` are unchanged.
+    ``response_headers`` and ``response_cookies`` are now a ``list`` of
+    :class:`~litestar.datastructures.ResponseHeader` and of
+    :class:`~litestar.datastructures.Cookie`, also when a mapping was passed.
+    ``parameters`` defaults to an empty ``list`` and keeps the deprecated mapping
+    form as a ``dict`` when one is passed. ``dependency_scopes``,
+    ``exception_handlers``, ``type_decoders``, ``type_encoders``,
+    ``multipart_form_allowed_charsets`` and ``di_check_graph_divergence_ignore`` are
+    copied into a ``list`` or a ``dict``; those defaulting to ``None`` stay ``None``
+    when not set.
+
+    A plugin that expects a mapping in ``response_headers`` or ``response_cookies``,
+    or adds to ``parameters`` as a mapping when the application passed none, has to
+    be changed to handle a list. Type checkers now reject building ``AppConfig`` with,
+    or assigning to these attributes, an abstract collection such as a tuple or a
+    mapping. The types accepted by :class:`~litestar.app.Litestar` are unchanged.

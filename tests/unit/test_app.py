@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import gc
 import inspect
+import re
 import warnings
 import weakref
 from collections.abc import AsyncGenerator, Callable
 from contextlib import AbstractContextManager, asynccontextmanager, nullcontext
 from dataclasses import fields
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock, Mock, PropertyMock
+from uuid import UUID
 
 import pytest
 from click import Group
@@ -29,10 +32,11 @@ from litestar.exceptions import (
     NotFoundException,
 )
 from litestar.handlers import BaseRouteHandler
-from litestar.params import FromPath, JSONBody
+from litestar.params import FromPath, JSONBody, QueryParameter
 from litestar.plugins import CLIPlugin
 from litestar.status_codes import HTTP_200_OK, HTTP_400_BAD_REQUEST, HTTP_500_INTERNAL_SERVER_ERROR
 from litestar.testing import TestClient, create_test_client
+from litestar.types import composite_types
 
 if TYPE_CHECKING:
     from litestar.types import Message, Scope
@@ -236,6 +240,57 @@ def test_on_app_init_mutates_response_headers_and_cookies(response_headers: Any,
         assert response.cookies["a"] == "1"
         assert len(response_headers) == 1
         assert len(response_cookies) == 1
+
+
+def test_app_config_collections_are_concrete() -> None:
+    exception_handlers: dict[int | type[Exception], Any] = {ValueError: lambda request, exc: Response(content=None)}
+    configs: list[AppConfig] = []
+
+    def on_app_init(app_config: AppConfig) -> AppConfig:
+        configs.append(app_config)
+        return app_config
+
+    Litestar(
+        dependency_scopes=("app", "request", "handler"),
+        exception_handlers=exception_handlers,
+        parameters=(QueryParameter(name="q", annotation=str),),
+        type_decoders=((lambda t: False, lambda t, v: v),),
+        type_encoders=MappingProxyType({UUID: str}),
+        multipart_form_allowed_charsets=("utf-8",),
+        di_check_graph_divergence_ignore=(),
+        on_app_init=[on_app_init],
+    )
+
+    config = configs[0]
+    assert type(config.dependency_scopes) is list
+    assert config.exception_handlers is not exception_handlers
+    assert type(config.parameters) is list
+    assert type(config.type_decoders) is list
+    assert type(config.type_encoders) is dict
+    assert type(config.multipart_form_allowed_charsets) is list
+    assert type(config.di_check_graph_divergence_ignore) is list
+
+
+def test_app_config_has_no_abstract_collection_types() -> None:
+    abstract = r"Sequence|Mapping|MutableMapping|Iterable|Collection"
+    aliases = [
+        name for name, value in vars(composite_types).items() if isinstance(value, str) and re.search(abstract, value)
+    ]
+    pattern = re.compile(rf"\b({'|'.join([abstract, *aliases])})\b")
+    assert [f.name for f in fields(AppConfig) if pattern.search(str(f.type))] == []
+
+
+def test_app_config_parameters_default_to_a_list() -> None:
+    configs: list[AppConfig] = []
+
+    def on_app_init(app_config: AppConfig) -> AppConfig:
+        configs.append(app_config)
+        return app_config
+
+    Litestar(on_app_init=[on_app_init])
+
+    assert configs[0].parameters == []
+    assert AppConfig().parameters == []
 
 
 async def test_dont_override_initial_state(create_scope: Callable[..., Scope]) -> None:
