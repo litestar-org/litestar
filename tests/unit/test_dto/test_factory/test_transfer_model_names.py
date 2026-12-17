@@ -667,3 +667,22 @@ def test_subscript_with_a_config_on_a_lambda_handler_has_a_valid_component_key()
     )
 
     assert list(components(handler)) == ["_lambda__UserResponseBody"]
+
+
+def test_subscript_of_a_generic_subscript_with_a_config_is_named_after_its_handler() -> None:
+    read_dto = DataclassDTO[Annotated[T, DTOConfig(exclude={"secret"})]]
+    public_dto = DataclassDTO[Annotated[T, DTOConfig(exclude={"secret", "id"})]]
+
+    @get("/r", return_dto=read_dto[User])
+    async def read() -> User:
+        return User()
+
+    @get("/p", return_dto=public_dto[User])
+    async def public() -> User:
+        return User()
+
+    assert components(read, public) == components(public, read)
+    assert components(read, public) == {
+        "public_UserResponseBody": ["name"],
+        "read_UserResponseBody": ["id", "name"],
+    }

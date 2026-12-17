@@ -98,7 +98,7 @@ class AbstractDTO(Generic[T]):
 
         cls_dict: dict[str, Any] = {
             "config": config,
-            "_subscript_config": subscript_config,
+            "_subscript_config": subscript_config or vars(cls).get("_subscript_config"),
         }
         if not field_definition.is_type_var:
             cls_dict.update(model_type=field_definition.annotation)
