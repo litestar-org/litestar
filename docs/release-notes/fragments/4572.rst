@@ -1,0 +1,6 @@
+.. change:: OpenAPI: Fix request body examples missing from the schema
+    :type: bugfix
+    :issue: 4558
+
+    Fix a bug where ``examples`` passed to :func:`~litestar.params.Body` were not added to the request body's
+    media type in the generated OpenAPI schema.
