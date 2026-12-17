@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import asyncio
-from contextlib import AsyncExitStack
 from functools import partial
 from typing import TYPE_CHECKING, overload
 
 import asyncpg
 
 from litestar.channels import ChannelsBackend
+from litestar.channels.backends._postgres import validate_channel_names
 from litestar.exceptions import ImproperlyConfiguredException
 
 if TYPE_CHECKING:
@@ -37,7 +37,6 @@ class AsyncPgChannelsBackend(ChannelsBackend):
             raise ImproperlyConfiguredException("Need to specify dsn or make_connection")
 
         self._subscribed_channels: set[str] = set()
-        self._exit_stack = AsyncExitStack()
         self._connect = make_connection or partial(asyncpg.connect, dsn=dsn)
         self._queue: asyncio.Queue[tuple[str, bytes]] | None = None
         self._listener_lock = asyncio.Lock()
@@ -58,6 +57,8 @@ class AsyncPgChannelsBackend(ChannelsBackend):
             raise RuntimeError("Backend not yet initialized. Did you forget to call on_startup?")
 
         dec_data = data.decode("utf-8")
+        channels = list(channels)
+        validate_channel_names(channels)
 
         conn = await self._connect()
         try:
@@ -68,6 +69,7 @@ class AsyncPgChannelsBackend(ChannelsBackend):
 
     async def subscribe(self, channels: Iterable[str]) -> None:
         requested_channels = set(channels)
+        validate_channel_names(requested_channels)
         async with self._listener_lock:
             for channel in requested_channels - self._subscribed_channels:
                 await self._listener_conn.add_listener(channel, self._listener)  # type: ignore[arg-type]

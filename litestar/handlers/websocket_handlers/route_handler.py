@@ -5,23 +5,27 @@ from typing import TYPE_CHECKING, Any
 from litestar.connection import WebSocket
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.handlers import BaseRouteHandler
-from litestar.types import AsyncAnyCallable, Empty, ParametersMap
+from litestar.types import Empty
 from litestar.types.builtin_types import NoneType
 from litestar.utils import deprecated
 from litestar.utils.predicates import is_async_callable
+from litestar.utils.scope.state import ScopeState
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
     from litestar import Litestar, Router
-    from litestar._kwargs import KwargsModel
-    from litestar._kwargs.cleanup import DependencyCleanupGroup
+    from litestar.di import InjectionTarget
+    from litestar.di._route_handler import HandlerInjectionTargets
     from litestar.routes import BaseRoute
-    from litestar.types import Dependencies, EmptyType, ExceptionHandler, Guard, Middleware
+    from litestar.types import AsyncAnyCallable, Dependencies, ExceptionHandler, Guard, Middleware, Parameters
 
 
 class WebsocketRouteHandler(BaseRouteHandler):
-    __slots__ = ("_kwargs_model", "_websocket_class")
+    __slots__ = ("_fn_injection_target", "_websocket_class")
+
+    _fn_injection_target: InjectionTarget
+    """The handler's function as an injection target. Set on registration"""
 
     def __init__(
         self,
@@ -36,7 +40,7 @@ class WebsocketRouteHandler(BaseRouteHandler):
         opt: dict[str, Any] | None = None,
         signature_namespace: Mapping[str, Any] | None = None,
         websocket_class: type[WebSocket] | None = None,
-        parameters: ParametersMap | None = None,
+        parameters: Parameters | None = None,
         **kwargs: Any,
     ) -> None:
         """Route handler for WebSocket routes.
@@ -47,7 +51,7 @@ class WebsocketRouteHandler(BaseRouteHandler):
             fn: The handler function
 
                 .. versionadded:: 3.0
-            dependencies: A string keyed mapping of dependency :class:`Provider <.di.Provide>` instances.
+            dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
             exception_handlers: A mapping of status codes and/or exception types to handler functions.
             guards: A sequence of :class:`Guard <.types.Guard>` callables.
             middleware: A sequence of :class:`Middleware <.types.Middleware>`.
@@ -59,11 +63,11 @@ class WebsocketRouteHandler(BaseRouteHandler):
             type_encoders: A mapping of types to callables that transform them into types supported for serialization.
             websocket_class: A custom subclass of :class:`WebSocket <.connection.WebSocket>` to be used as route handler's
                 default websocket class.
-            parameters: A mapping of :func:`Parameter <.params.Parameter>` definitions
+            parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
+                A mapping of them is deprecated.
             **kwargs: Any additional kwarg - will be set in the opt dictionary.
         """
         self._websocket_class = websocket_class
-        self._kwargs_model: KwargsModel | EmptyType = Empty
 
         super().__init__(
             fn=fn,
@@ -109,21 +113,27 @@ class WebsocketRouteHandler(BaseRouteHandler):
         if not self.parsed_fn_signature.return_type.is_subclass_of(NoneType):
             raise ImproperlyConfiguredException(f"{self}: WebSocket handlers must return 'None'")
 
-        if "socket" not in self.parsed_fn_signature.parameters:
-            raise ImproperlyConfiguredException(f"{self}: WebSocket handlers must define a 'socket' parameter")
-
-        for param in ("request", "body", "data"):
-            if param in self.parsed_fn_signature.parameters:
-                raise ImproperlyConfiguredException(
-                    f"{self}: The {param} kwarg is not supported with websocket handlers"
-                )
-
         if not is_async_callable(self.fn):
             raise ImproperlyConfiguredException(f"{self}: WebSocket handler functions must be asynchronous")
 
+    def _instrument_callables(self, injection_targets: HandlerInjectionTargets) -> None:
+        super()._instrument_callables(injection_targets)
+        self._fn_injection_target = injection_targets.instrument_function()
+
     def on_registration(self, route: BaseRoute, app: Litestar) -> None:
         super().on_registration(route=route, app=app)
-        self._kwargs_model = self._create_kwargs_model(path_parameters=route.path_parameters)
+
+        from litestar.di._route_handler import HandlerInjectionTargets
+
+        injection_targets = HandlerInjectionTargets(self)
+        self._instrument_callables(injection_targets)
+        self._injection_setup = setup = injection_targets.create_injection_setup(
+            app, connection_class=self.websocket_class, accepts_body=False
+        )
+        self._validate_guard_request_parameters = self._create_guard_request_parameter_validation(
+            setup.guard_request_parameters
+        )
+        self._validate_request_parameters = self._create_request_parameter_validation(setup.handler_request_parameters)
 
     async def handle(self, connection: WebSocket[Any, Any, Any]) -> None:
         """ASGI app that creates a WebSocket from the passed in args, and then awaits the handler function.
@@ -135,31 +145,25 @@ class WebsocketRouteHandler(BaseRouteHandler):
             None
         """
 
-        handler_kwargs_model = self._kwargs_model
-        if handler_kwargs_model is Empty:
-            raise ImproperlyConfiguredException("handler parameter model not defined")
-
-        if self.guards:
-            await self.authorize_connection(connection=connection)
-
-        parsed_kwargs: dict[str, Any] = {}
-        cleanup_group: DependencyCleanupGroup | None = None
-
-        if handler_kwargs_model.has_kwargs:
-            parsed_kwargs = await handler_kwargs_model.to_kwargs(connection=connection)
-
-            if handler_kwargs_model.dependency_batches:
-                cleanup_group = await handler_kwargs_model.resolve_dependencies(connection, parsed_kwargs)
-
-            parsed_kwargs = self.signature_model.parse_values_from_connection_kwargs(
-                connection=connection, kwargs=parsed_kwargs
-            )
-
-        if cleanup_group:
-            async with cleanup_group:
-                await self.fn(**parsed_kwargs)
-        else:
-            await self.fn(**parsed_kwargs)
+        setup = self._injection_setup
+        # the seeds of the handler context. the validated request parameters
+        # the guards and their dependencies declare, and the socket
+        validate = self._validate_guard_request_parameters
+        seeds: dict[Any, Any] = await validate(connection) if validate else {}
+        for key in setup.connection_seed_keys:
+            seeds[key] = connection
+        try:
+            async with self._create_di_handler_context(connection, seeds) as handler_context:
+                if self.guards:
+                    await self.authorize_connection(connection=connection)
+                if validate := self._validate_request_parameters:
+                    values: dict[Any, Any] = await validate(connection)
+                    handler_context.seed(values)
+                await self.fn(**await handler_context.solve_arguments(self._fn_injection_target))
+        finally:
+            # the handler context holds the connection, which holds the scope state,
+            # forming a reference cycle. clearing this explicitly is a bit faster
+            ScopeState.from_scope(connection.scope).handler_dependency_context = Empty
 
 
 def websocket(
@@ -181,7 +185,7 @@ def websocket(
     Args:
         path: A path fragment for the route handler function or a sequence of path fragments. If not given defaults
             to ``/``
-        dependencies: A string keyed mapping of dependency :class:`Provider <.di.Provide>` instances.
+        dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
         exception_handlers: A mapping of status codes and/or exception types to handler functions.
         guards: A sequence of :class:`Guard <.types.Guard>` callables.
         middleware: A sequence of :class:`Middleware <.types.Middleware>`.
