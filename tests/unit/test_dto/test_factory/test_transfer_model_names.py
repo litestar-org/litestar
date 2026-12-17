@@ -670,14 +670,14 @@ def test_subscript_with_a_config_on_a_lambda_handler_has_a_valid_component_key()
 
 
 def test_subscript_of_a_generic_subscript_with_a_config_is_named_after_its_handler() -> None:
-    read_dto = DataclassDTO[Annotated[T, DTOConfig(exclude={"secret"})]]
-    public_dto = DataclassDTO[Annotated[T, DTOConfig(exclude={"secret", "id"})]]
+    read_dto = DataclassDTO[Annotated[T, DTOConfig(exclude={"secret"})]]  # pyright: ignore[reportGeneralTypeIssues]
+    public_dto = DataclassDTO[Annotated[T, DTOConfig(exclude={"secret", "id"})]]  # pyright: ignore[reportGeneralTypeIssues]
 
-    @get("/r", return_dto=read_dto[User])
+    @get("/r", return_dto=read_dto[User])  # pyright: ignore[reportInvalidTypeArguments]
     async def read() -> User:
         return User()
 
-    @get("/p", return_dto=public_dto[User])
+    @get("/p", return_dto=public_dto[User])  # pyright: ignore[reportInvalidTypeArguments]
     async def public() -> User:
         return User()
 
