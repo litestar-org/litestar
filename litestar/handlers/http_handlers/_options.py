@@ -40,6 +40,6 @@ def create_options_handler(path: str, allow_methods: Iterable[Method], root: Rou
     # merging prepends the root's path, which 'path' already starts with
     handler = HTTPRouteHandler(
         path=path, http_method=[HttpMethod.OPTIONS], include_in_schema=False, sync_to_thread=False, fn=options_handler
-    )._with_changes(root, path=path)
+    ).merge(root, changes={"path": path})
     handler._parsed_fn_signature = ParsedSignature.from_signature(Signature(), {"return": Response})
     return handler
