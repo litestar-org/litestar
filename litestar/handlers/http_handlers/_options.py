@@ -41,5 +41,6 @@ def create_options_handler(path: str, allow_methods: Iterable[Method], root: Rou
     handler = HTTPRouteHandler(
         path=path, http_method=[HttpMethod.OPTIONS], include_in_schema=False, sync_to_thread=False, fn=options_handler
     ).merge(root, changes={"path": path})
+    # the signature is the same for every OPTIONS handler, so skip resolving the closure's type hints for each route
     handler._parsed_fn_signature = ParsedSignature.from_signature(Signature(), {"return": Response})
     return handler
