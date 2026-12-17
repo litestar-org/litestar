@@ -1,9 +1,13 @@
 .. change:: Do not send default error responses as HTML
     :type: bugfix
+    :breaking:
     :pr: 5210
 
     Fix a bug that sent the JSON body of the default exception response with the
     route handler's media type, e.g. ``text/html``, without escaping. Request
-    values echoed in ``detail`` could then be rendered by the browser. The handler's
-    media type is now kept only for ``text/plain`` and JSON media types; the
-    response is sent as ``text/plain`` otherwise.
+    values echoed in ``detail`` could then be rendered by the browser.
+
+    Handlers with a JSON media type still get the JSON body. All other handlers,
+    including those returning ``str``, now get a ``text/plain`` body containing only
+    the ``detail``, without ``status_code`` or ``extra``. Set a JSON media type on
+    the handler or register a custom exception handler to keep them.

@@ -32,8 +32,8 @@ def test_request_parameters_are_validated_before_any_dependency_runs() -> None:
         yield "resource"
 
     @get("/", dependencies={"resource": Provide(provide_resource)})
-    async def handler(resource: NamedDependency[str], page: FromQuery[int]) -> str:
-        return resource
+    async def handler(resource: NamedDependency[str], page: FromQuery[int]) -> list[str]:
+        return [resource]
 
     with TestClient(Litestar([handler], openapi_config=None)) as client:
         response = client.get("/?page=notanint")
