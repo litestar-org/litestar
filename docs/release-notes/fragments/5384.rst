@@ -1,0 +1,4 @@
+.. change:: Faster Redis pub/sub message dispatch
+    :type: misc
+
+    The cost per message no longer grows with the number of subscribed channels.

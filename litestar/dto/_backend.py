@@ -34,6 +34,7 @@ from litestar.dto._types import (
 from litestar.dto.data_structures import DTOData, DTOFieldDefinition
 from litestar.dto.field import Mark
 from litestar.enums import RequestEncodingType
+from litestar.exceptions import SerializationException
 from litestar.params import KwargDefinition
 from litestar.serialization import decode_json, decode_msgpack
 from litestar.types import Empty
@@ -277,14 +278,20 @@ class DTOBackend:
 
         Returns:
             The builtin type parsed into transfer model type.
+
+        Raises:
+            SerializationException: If ``builtins`` is invalid for the transfer model type.
         """
-        return convert(
-            obj=builtins,
-            type=self.annotation,
-            dec_hook=asgi_connection.route_handler.default_deserializer,
-            strict=False,
-            str_keys=True,
-        )
+        try:
+            return convert(
+                obj=builtins,
+                type=self.annotation,
+                dec_hook=asgi_connection.route_handler.default_deserializer,
+                strict=False,
+                str_keys=True,
+            )
+        except msgspec.ValidationError as exc:
+            raise SerializationException(str(exc)) from exc
 
     def populate_data_from_builtins(self, builtins: Any, asgi_connection: ASGIConnection) -> Any:
         """Populate model instance from builtin types.

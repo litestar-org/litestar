@@ -385,7 +385,6 @@ class Litestar(Router):
 
         self.plugins = PluginRegistry(config.plugins)
 
-        self._openapi_schema: OpenAPI | None = None
         self._debug: bool = True
         self.stores: StoreRegistry = (
             config.stores
