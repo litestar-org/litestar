@@ -11,6 +11,9 @@ on:
 jobs:
   main:
     name: Validate PR title
+    # the result depends only on the pull request, not on what it is merged with, so there is
+    # nothing to check again in a merge queue. A skipped required check counts as passed
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/github-script@v9

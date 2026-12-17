@@ -97,7 +97,7 @@ class FormMultiDict(ImmutableMultiDict[Any]):
     """MultiDict for form data."""
 
     @classmethod
-    def from_form_data(cls, form_data: dict[str, list[str] | str | UploadFile]) -> FormMultiDict:
+    def from_form_data(cls, form_data: dict[str, list[str] | str | UploadFile | None]) -> FormMultiDict:
         """Create a FormMultiDict from form data.
 
         Args:
