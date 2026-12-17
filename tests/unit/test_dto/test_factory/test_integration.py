@@ -80,6 +80,105 @@ async def test_multipart_encoded_form_data() -> None:
     await default_file.close()
 
 
+@dataclass
+class OptionalUpload:
+    the_file: Optional[UploadFile]
+
+
+@dataclass
+class OptionalUploads:
+    the_file: Optional[list[UploadFile]]
+
+
+@pytest.mark.parametrize("model", [OptionalUpload, OptionalUploads])
+@pytest.mark.parametrize(
+    "config, field_name",
+    [
+        pytest.param(DTOConfig(), b"the_file", id="default"),
+        pytest.param(DTOConfig(rename_fields={"the_file": "upload"}), b"upload", id="rename-fields"),
+        pytest.param(DTOConfig(rename_strategy="camel"), b"theFile", id="rename-strategy"),
+        pytest.param(DTOConfig(partial=True), b"the_file", id="partial"),
+    ],
+)
+def test_multipart_optional_upload_without_file_submitted(
+    model: type[OptionalUpload | OptionalUploads], config: DTOConfig, field_name: bytes
+) -> None:
+    dto = DataclassDTO[Annotated[model, config]]  # type: ignore[valid-type]
+
+    @post(dto=dto, return_dto=None, signature_namespace={"model": model})
+    async def handler(data: MultipartBody[model]) -> str:  # type: ignore[valid-type]
+        return "none" if data.the_file is None else "file"  # type: ignore[attr-defined]
+
+    with create_test_client(route_handlers=[handler]) as client:
+        # what a browser sends for a file input without a selected file
+        response = client.post(
+            "/",
+            content=(
+                b"--testboundary\r\n"
+                b'Content-Disposition: form-data; name="' + field_name + b'"; filename=""\r\n'
+                b"Content-Type: application/octet-stream\r\n\r\n"
+                b"\r\n"
+                b"--testboundary--\r\n"
+            ),
+            headers={"Content-Type": "multipart/form-data; boundary=testboundary"},
+        )
+        assert response.status_code == 201
+        assert response.text == "none"
+
+
+def test_multipart_required_upload_without_file_submitted() -> None:
+    @dataclass
+    class Payload:
+        file: UploadFile
+
+    @post(dto=DataclassDTO[Payload], return_dto=None, signature_types=[Payload])
+    async def handler(data: MultipartBody[Payload]) -> None: ...
+
+    with create_test_client(route_handlers=[handler]) as client:
+        # what a browser sends for a file input without a selected file
+        response = client.post(
+            "/",
+            content=(
+                b"--testboundary\r\n"
+                b'Content-Disposition: form-data; name="file"; filename=""\r\n'
+                b"Content-Type: application/octet-stream\r\n\r\n"
+                b"\r\n"
+                b"--testboundary--\r\n"
+            ),
+            headers={"Content-Type": "multipart/form-data; boundary=testboundary"},
+        )
+        assert response.status_code == 400
+        assert response.json()["detail"] == "Unsupported type: <class 'NoneType'> - at `$.file`"
+
+
+def test_url_encoded_invalid_value() -> None:
+    @dataclass
+    class Payload:
+        number: int
+
+    @post(dto=DataclassDTO[Payload], return_dto=None, signature_types=[Payload])
+    async def handler(data: URLEncodedBody[Payload]) -> None: ...
+
+    with create_test_client(route_handlers=[handler]) as client:
+        response = client.post("/", data={"number": "abc"})
+        assert response.status_code == 400
+        assert response.json()["detail"] == "Expected `int`, got `str` - at `$.number`"
+
+
+def test_multipart_invalid_value() -> None:
+    @dataclass
+    class Payload:
+        number: int
+
+    @post(dto=DataclassDTO[Payload], return_dto=None, signature_types=[Payload])
+    async def handler(data: MultipartBody[Payload]) -> None: ...
+
+    with create_test_client(route_handlers=[handler]) as client:
+        response = client.post("/", files={"number": (None, "abc")})
+        assert response.status_code == 400
+        assert response.json()["detail"] == "Expected `int`, got `str` - at `$.number`"
+
+
 def test_renamed_field() -> None:
     @dataclass
     class Foo:
@@ -348,8 +447,8 @@ def test_dto_openapi_with_unique_handler_names() -> None:
         response = client.get("/schema/openapi.json")
         schemas = list(response.json()["components"]["schemas"].values())
         assert len(schemas) == 2
-        assert schemas[0]["title"] == "HandlerUniqueModelNameRequestBody"
-        assert schemas[1]["title"] == "HandlerUniqueModelNameResponseBody"
+        assert schemas[0]["title"] == "UniqueModelNameResponseBody"
+        assert schemas[1]["title"] == "handler_UniqueModelNameRequestBody"
 
 
 @dataclass
@@ -376,17 +475,9 @@ def test_dto_openapi_without_unique_handler_names() -> None:
     with create_test_client(route_handlers=[handler, MyController]) as client:
         response = client.get("/schema/openapi.json")
         schemas = list(response.json()["components"]["schemas"].values())
-        assert len(schemas) == 4
-        assert schemas[0]["title"] == "HandlerSharedModelNameRequestBody"
-        assert schemas[1]["title"] == "HandlerSharedModelNameResponseBody"
-        assert (
-            schemas[2]["title"]
-            == "tests.unit.test_dto.test_factory.test_integration.test_dto_openapi_without_unique_handler_names.<locals>.MyController.handlerSharedModelNameRequestBody"
-        )
-        assert (
-            schemas[3]["title"]
-            == "tests.unit.test_dto.test_factory.test_integration.test_dto_openapi_without_unique_handler_names.<locals>.MyController.handlerSharedModelNameResponseBody"
-        )
+        assert len(schemas) == 2
+        assert schemas[0]["title"] == "SharedModelNameResponseBody"
+        assert schemas[1]["title"] == "handler_SharedModelNameRequestBody"
 
 
 def test_url_encoded_form_data_patch_request() -> None:
@@ -594,7 +685,7 @@ def test_dto_response_wrapped_scalar_return_type() -> None:
         schema_response = client.get("/schema/openapi.json")
         schemas = list(schema_response.json()["components"]["schemas"].values())
         assert len(schemas) == 1
-        assert schemas[0]["title"] == "HandlerWrappedUserResponseBody"
+        assert schemas[0]["title"] == "handler_WrappedUserResponseBody"
 
 
 def test_dto_response_wrapped_collection_return_type() -> None:
@@ -609,7 +700,7 @@ def test_dto_response_wrapped_collection_return_type() -> None:
         schema_response = client.get("/schema/openapi.json")
         schemas = list(schema_response.json()["components"]["schemas"].values())
         assert len(schemas) == 1
-        assert schemas[0]["title"] == "HandlerWrappedUserResponseBody"
+        assert schemas[0]["title"] == "handler_WrappedUserResponseBody"
 
 
 def test_schema_required_fields_with_msgspec_dto() -> None:
@@ -849,9 +940,9 @@ app = Litestar(route_handlers=[get_users])
 """
     )
     openapi = cast("Litestar", module.app).openapi_schema
-    schema = openapi.components.schemas["WithCount_litestar.dto._backend.GetUsersUserResponseBody_"]
+    schema = next(schema for name, schema in openapi.components.schemas.items() if name.startswith("WithCount_"))
     assert not_none(schema.properties).keys() == {"count", "data"}
-    model_schema = openapi.components.schemas["GetUsersUserResponseBody"]
+    model_schema = openapi.components.schemas["UserDTOResponseBody"]
     assert not_none(model_schema.properties).keys() == {"id", "name"}
 
 
@@ -891,7 +982,7 @@ app = Litestar(route_handlers=[get_items])
 """)
 
     openapi = cast("Litestar", module.app).openapi_schema
-    schema = openapi.components.schemas["GetItemsItemResponseBody"]
+    schema = openapi.components.schemas["ItemReadDTOResponseBody"]
     assert not_none(schema.properties).keys() == {"id", "name"}
 
 
@@ -946,7 +1037,7 @@ app = Litestar(route_handlers=[create_item, create_item_with_dto])
 
     openapi_schema = module.app.openapi_schema
     item_schema = openapi_schema.components.schemas["Item"]
-    item_with_dto_schema = openapi_schema.components.schemas["CreateItemWithDtoItemRequestBody"]
+    item_with_dto_schema = openapi_schema.components.schemas["ItemRequestBody"]
     assert item_schema.examples == item_with_dto_schema.examples
 
 
