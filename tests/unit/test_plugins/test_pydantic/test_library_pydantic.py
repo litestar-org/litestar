@@ -513,9 +513,9 @@ def test_pydantic_models_inside_dto_transfer_models_are_deferred() -> None:
 
     schemas = components(Litestar([handler, holder]).openapi_schema.to_schema())
 
-    assert set(schemas) == {"HandlerPlainResponseBody", "HolderDcHoldsPlainResponseBody", "Plain"}
-    assert schemas["HandlerPlainResponseBody"]["properties"] == {"x": {"type": "integer"}}
-    assert schemas["HolderDcHoldsPlainResponseBody"]["properties"] == {"plain": {"$ref": f"{PREFIX}Plain"}}
+    assert set(schemas) == {"PlainResponseBody", "DcHoldsPlainResponseBody", "Plain"}
+    assert schemas["PlainResponseBody"]["properties"] == {"x": {"type": "integer"}}
+    assert schemas["DcHoldsPlainResponseBody"]["properties"] == {"plain": {"$ref": f"{PREFIX}Plain"}}
     assert schemas["Plain"] == components(pydantic_document(Plain, request=False))["Plain"]
 
 
@@ -535,7 +535,7 @@ def test_dto_route_keeps_the_model_json_schema_extra() -> None:
     schemas = components(Litestar([with_dto, plain]).openapi_schema.to_schema())
 
     assert FieldExample.model_fields["x"].json_schema_extra == {"example": 1}
-    assert schemas["WithDtoFieldExampleResponseBody"]["properties"]["x"]["examples"] == [1]
+    assert schemas["FieldExampleResponseBody"]["properties"]["x"]["examples"] == [1]
     assert schemas["FieldExample"]["properties"]["x"] == {"example": 1, "title": "X", "type": "integer"}
 
 

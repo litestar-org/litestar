@@ -408,3 +408,43 @@ The example sets up a ``/users`` endpoint where a ``User`` object is returned wr
 
 The ``Response`` object encapsulates the ``User`` object in its ``content`` attribute and allows us to configure the
 response received by the client. In this case, we add a custom header.
+
+OpenAPI schema names
+--------------------
+
+Handlers using the same DTO share its schema, with the name of the schema depending on
+how the DTO is declared:
+
+.. list-table::
+   :header-rows: 1
+
+   * - DTO
+     - Schema
+   * - ``class UserReadDTO(DataclassDTO[User])``
+     - ``UserReadDTOResponseBody``
+   * - ``DataclassDTO[User]``
+     - ``UserResponseBody``
+   * - ``DataclassDTO[Annotated[User, DTOConfig(exclude={"password"})]]``
+     - ``get_user_UserResponseBody``
+
+The last one only differs in its config, so its name includes the first handler it is
+used on to make it unique. That name changes when the handler is renamed, or when
+another handler using the DTO is registered before it.
+
+When schema names must stay fixed, for example for generated clients, create an explicit
+DTO subclass with a distinct name, or with a ``__schema_name__``:
+
+.. code-block:: python
+
+   class UserReadDTO(DataclassDTO[User]):
+       __schema_name__ = "UserRead"
+       config = DTOConfig(exclude={"password"})
+
+``RequestBody`` and ``ResponseBody`` are only added to a ``__schema_name__`` if the
+model has fields that are only read or only written. ``__schema_name__``\ s must be
+unique: reusing one for two DTOs raises an exception when the OpenAPI schema is
+generated.
+
+Schemas of nested models add the name of their corresponding field, e.g.
+``UserResponseBody.address``. DTO classes with the same name are differentiated by their
+module name, and additionally a sequence number if defined in the same module.

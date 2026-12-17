@@ -123,7 +123,7 @@ app = Litestar(route_handlers=[get_user])
     app = cast(Litestar, module.app)
     schema = app.openapi_schema
     assert schema.components.schemas is not None
-    component_schema = schema.components.schemas["GetUserUserResponseBody"]
+    component_schema = schema.components.schemas["DataCollectionDTOResponseBody"]
     assert component_schema.properties is not None
     assert component_schema.properties["id"].description == "This is a test (id description)."
     assert component_schema.properties["id"].exclusive_minimum == 1  # type: ignore[union-attr]
@@ -184,3 +184,19 @@ def test_field_title_and_examples_are_documented() -> None:
 
     (request,) = schemas.values()
     assert request["properties"]["name"] == {"type": "string", "title": "Full name", "examples": ["Ada"]}
+
+
+def test_dtos_over_a_model_forbidding_extra_share_one_transfer_model() -> None:
+    class Model(pydantic_v2.BaseModel):
+        model_config = pydantic_v2.ConfigDict(extra="forbid")
+        a: int = 0
+
+    @post("/a", dto=PydanticDTO[Model], return_dto=None, signature_namespace={"Model": Model})
+    async def create(data: JSONBody[Model]) -> None:
+        return None
+
+    @post("/b", dto=PydanticDTO[Model], return_dto=None, signature_namespace={"Model": Model})
+    async def replace(data: JSONBody[Model]) -> None:
+        return None
+
+    assert list(Litestar([create, replace]).openapi_schema.components.schemas) == ["ModelRequestBody"]

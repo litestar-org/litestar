@@ -766,6 +766,8 @@ class SchemaCreator:
         """
         schema = self.schema_registry.get_schema_for_field_definition(type_)
         schema.title = title or _get_type_schema_name(type_)
+        if qualifier := self.schema_registry.get_qualifier(type_):
+            schema.title = f"{qualifier.rpartition('.')[2]}_{schema.title}"
         schema.required = required
         schema.type = openapi_type
         schema.properties = {k: self.for_field_definition(v) for k, v in property_fields.items()}

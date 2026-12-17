@@ -6,6 +6,7 @@ import itertools
 import pdb  # noqa: T100
 import warnings
 from collections import defaultdict
+from collections.abc import Mapping
 from contextlib import (
     AbstractAsyncContextManager,
     AsyncExitStack,
@@ -21,7 +22,7 @@ from uuid import UUID
 
 from litestar._asgi import ASGIRouter
 from litestar._asgi.utils import get_route_handlers, run_asgi_lifespan, wrap_in_exception_handler
-from litestar._layers.utils import narrow_dependencies
+from litestar._layers.utils import narrow_dependencies, narrow_response_cookies, narrow_response_headers
 from litestar._openapi.plugin import OpenAPIPlugin
 from litestar._openapi.schema_generation import openapi_schema_plugins
 from litestar.config.allowed_hosts import AllowedHostsConfig
@@ -60,7 +61,7 @@ from litestar.utils.predicates import is_async_callable, is_class_and_subclass
 from litestar.utils.warnings import warn_pdb_on_exception
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Callable, Generator, Iterable, Mapping, Sequence
+    from collections.abc import AsyncGenerator, Callable, Generator, Iterable, Sequence
     from typing import Self
 
     from litestar.config.compression import CompressionConfig
@@ -273,8 +274,9 @@ class Litestar(Router):
                 '413 - Request Entity Too Large' error response is returned.
             response_class: A custom subclass of :class:`Response <.response.Response>` to be used as the app's default
                 response.
-            response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>`.
-            response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
+            response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>`, or a mapping of cookie names to values.
+            response_headers: A sequence of :class:`ResponseHeader <.datastructures.ResponseHeader>`, or a mapping of
+                header names to values.
             response_cache_config: Configures caching behavior of the application.
             return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
                 outbound response data.
@@ -326,24 +328,24 @@ class Litestar(Router):
             csrf_config=csrf_config,
             debug=debug,
             dependencies=narrow_dependencies(dependencies),
-            dependency_scopes=dependency_scopes,
+            dependency_scopes=list(dependency_scopes) if dependency_scopes is not None else None,
             dto=dto,
             etag=etag,
             event_emitter_backend=event_emitter_backend,
-            exception_handlers=exception_handlers or {},
+            exception_handlers=dict(exception_handlers or {}),
             guards=list(guards or []),
             include_in_schema=include_in_schema,
             lifespan=list(lifespan or []),
             listeners=list(listeners or []),
             middleware=list(middleware or []),
             multipart_form_part_limit=multipart_form_part_limit,
-            multipart_form_allowed_charsets=multipart_form_allowed_charsets,
+            multipart_form_allowed_charsets=list(multipart_form_allowed_charsets),
             on_shutdown=list(on_shutdown or []),
             on_startup=list(on_startup or []),
             openapi_config=openapi_config,
             opt=dict(opt or {}),
             path=path or "",
-            parameters=parameters or {},
+            parameters=dict(parameters) if isinstance(parameters, Mapping) else list(parameters or []),
             pdb_on_exception=pdb_on_exception,
             debugger_module=debugger_module,
             plugins=self._get_default_plugins(list(plugins or [])),
@@ -351,8 +353,8 @@ class Litestar(Router):
             request_max_body_size=request_max_body_size,
             response_cache_config=response_cache_config or ResponseCacheConfig(),
             response_class=response_class,
-            response_cookies=response_cookies or [],
-            response_headers=response_headers or [],
+            response_cookies=list(narrow_response_cookies(response_cookies)),
+            response_headers=list(narrow_response_headers(response_headers)),
             return_dto=return_dto,
             route_handlers=list(route_handlers) if route_handlers is not None else [],
             security=list(security or []),
@@ -362,12 +364,14 @@ class Litestar(Router):
             stores=stores,
             tags=list(tags or []),
             template_config=template_config,
-            type_encoders=type_encoders,
-            type_decoders=type_decoders,
+            type_encoders=dict(type_encoders) if type_encoders is not None else None,
+            type_decoders=list(type_decoders) if type_decoders is not None else None,
             websocket_class=websocket_class,
             experimental_features=list(experimental_features or []),
             di_check_graph_divergence=di_check_graph_divergence,
-            di_check_graph_divergence_ignore=di_check_graph_divergence_ignore,
+            di_check_graph_divergence_ignore=list(di_check_graph_divergence_ignore)
+            if di_check_graph_divergence_ignore is not None
+            else None,
         )
 
         config.plugins.extend([OpenAPIPlugin(self), *openapi_schema_plugins])
@@ -381,7 +385,6 @@ class Litestar(Router):
 
         self.plugins = PluginRegistry(config.plugins)
 
-        self._openapi_schema: OpenAPI | None = None
         self._debug: bool = True
         self.stores: StoreRegistry = (
             config.stores
@@ -489,7 +492,7 @@ class Litestar(Router):
 
         if config.di_check_graph_divergence:
             check_divergence(
-                (h._injection_setup.registry for h in all_handlers if hasattr(h, "_injection_setup")),
+                (h._injection_setup.registry for h in all_handlers),
                 raise_on_divergence=config.di_check_graph_divergence == "raise",
                 ignore=config.di_check_graph_divergence_ignore,
             )
