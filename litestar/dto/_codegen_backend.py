@@ -10,6 +10,7 @@ import keyword
 import linecache
 import re
 import secrets
+import textwrap
 import unicodedata
 from collections.abc import Callable, Generator, Mapping
 from contextlib import AbstractContextManager, contextmanager, nullcontext
@@ -66,7 +67,7 @@ class TransferFunctionFactory:
         else:
             self.attribute_accessor_name = None
         self._indentation = 1
-        self._body: list[str] = []
+        self._body = ""
         self.names: set[str] = set()
         self.nested_as_dict = nested_as_dict
 
@@ -87,7 +88,7 @@ class TransferFunctionFactory:
         fn_name: str = "func",
     ) -> Callable[[Any], Any]:
         """Wrap the current body contents in a function definition and turn it into a callable object"""
-        source = f"def {fn_name}({source_value_name}):\n{''.join(self._body)} return {return_value_name}"
+        source = f"def {fn_name}({source_value_name}):\n{self._body} return {return_value_name}"
         ctx: dict[str, Any] = {**self._fn_locals}
 
         # add the function to linecache, to get better stacktraces when an error occurs
@@ -106,7 +107,7 @@ class TransferFunctionFactory:
         return ctx["func"]  # type: ignore[no-any-return]
 
     def _add_stmt(self, stmt: str) -> None:
-        self._body.append(f"{' ' * self._indentation}{stmt}\n")
+        self._body += textwrap.indent(stmt + "\n", " " * self._indentation)
 
     @contextmanager
     def _start_block(self, expr: str | None = None) -> Generator[None, None, None]:
