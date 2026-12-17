@@ -149,10 +149,10 @@ def test_create_exception_response_utility_non_http_exception(media_type: MediaT
 @pytest.mark.parametrize(
     "handler_media_type, expected_media_type",
     [
-        (MediaType.HTML, MediaType.JSON),
-        (MediaType.XML, MediaType.JSON),
-        ("image/svg+xml", MediaType.JSON),
-        ("text/html; profile=json", MediaType.JSON),
+        (MediaType.HTML, MediaType.TEXT),
+        (MediaType.XML, MediaType.TEXT),
+        ("image/svg+xml", MediaType.TEXT),
+        ("text/html; profile=json", MediaType.TEXT),
         ("application/vnd.api+json", "application/vnd.api+json"),
     ],
 )
@@ -171,7 +171,7 @@ def test_validation_error_on_html_handler_is_not_served_as_html() -> None:
         response = client.get("/page/%3Csvg%20onload=alert(1)%3E?n=x")
 
     assert response.status_code == HTTP_400_BAD_REQUEST
-    assert response.headers["content-type"] == MediaType.JSON
+    assert response.headers["content-type"].startswith(MediaType.TEXT)
 
 
 def test_missing_dependency_exception() -> None:

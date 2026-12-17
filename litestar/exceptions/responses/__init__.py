@@ -99,7 +99,7 @@ def create_exception_response(request: Request[Any, Any, Any], exc: Exception) -
     except (KeyError, AttributeError):
         media_type = MediaType.JSON
     if media_type != MediaType.TEXT and not MEDIA_TYPE_APPLICATION_JSON_PATTERN.match(media_type):
-        media_type = MediaType.JSON
+        media_type = MediaType.TEXT
 
     content = ExceptionResponseContent(
         status_code=status_code,
