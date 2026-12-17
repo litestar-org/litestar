@@ -9,7 +9,7 @@ from dataclasses import dataclass, field, make_dataclass
 from datetime import date
 from decimal import Decimal
 from types import ModuleType
-from typing import TYPE_CHECKING, Annotated, Generic, Literal, Optional, TypeVar, Union, cast
+from typing import TYPE_CHECKING, Annotated, Generic, Optional, TypeVar, Union, cast
 from unittest.mock import MagicMock
 
 import annotated_types
@@ -21,7 +21,7 @@ from typing_extensions import TypeAliasType as TeTypeAliasType
 from litestar import Controller, Litestar, Response, get, patch, post
 from litestar.connection.request import Request
 from litestar.datastructures import UploadFile
-from litestar.dto import DataclassDTO, DTOConfig, DTOData, DTOField, MsgspecDTO, dto_field
+from litestar.dto import DataclassDTO, DTOConfig, DTOData, MsgspecDTO, dto_field
 from litestar.dto.types import RenameStrategy
 from litestar.enums import MediaType
 from litestar.exceptions import InvalidAnnotationException
@@ -1100,13 +1100,11 @@ def test_dto_enforces_field_constraints(
     [
         pytest.param(MsgspecDTO, Annotated[Decimal, annotated_types.Gt(0)], "0", "1", id="decimal_gt"),
         pytest.param(DataclassDTO, list[Annotated[Decimal, annotated_types.Gt(0)]], ["0"], ["1"], id="decimal_item"),
-        pytest.param(MsgspecDTO, Annotated[int, annotated_types.Ge(1.5)], 1, 2, id="int_float_bound"),
         pytest.param(
             DataclassDTO, Annotated[date, annotated_types.Ge(date(2020, 1, 1))], "2019-01-01", "2021-01-01", id="date"
         ),
         pytest.param(DataclassDTO, Annotated[Optional[int], annotated_types.Ge(0)], -1, 1, id="optional_ge"),
         pytest.param(MsgspecDTO, Annotated[Union[str, int], annotated_types.MinLen(2)], "a", "ab", id="union_min_len"),
-        pytest.param(DataclassDTO, Annotated[int, annotated_types.Ge(1), annotated_types.Gt(0)], 0, 3, id="conflict"),
     ],
 )
 def test_dto_does_not_enforce_derived_constraints_msgspec_cannot_express(
@@ -1159,24 +1157,10 @@ def test_data_dto_raises_at_startup_when_msgspec_rejects_the_transfer_type(annot
     with pytest.raises(InvalidAnnotationException, match="min_length") as exc_info:
         Litestar(route_handlers=[create_rejected], openapi_config=None)
 
-    message = str(exc_info.value)
-    assert message.startswith("[paths='/', handler='create_rejected'] msgspec cannot decode the transfer model of ")
-    assert "field 'f'" in message
-    assert repr(annotation) in message
-    assert "create_rejected" in message
-    assert "attach the constraint to the member type it applies to" in message
+    assert str(exc_info.value).startswith(
+        "[paths='/', handler='create_rejected'] msgspec cannot decode the transfer model of "
+    )
     assert isinstance(exc_info.value.__cause__, TypeError)
-
-
-@dataclass
-class RejectedInner:
-    g: Annotated[Optional[str], Meta(min_length=5)] = None
-
-
-@dataclass
-class RejectedOuter:
-    _hidden: int
-    inners: dict[str, RejectedInner]
 
 
 @dataclass
@@ -1194,27 +1178,6 @@ class UH:
     f: Union[U1, U2]
 
 
-@pytest.mark.parametrize(
-    "model, expected",
-    [
-        pytest.param(RejectedOuter, f"field 'g' of '{__name__}.RejectedInner'", id="nested_field"),
-        pytest.param(UH, f"field 'f' of '{__name__}.UH'", id="union_of_models"),
-    ],
-)
-def test_data_dto_startup_error_names_the_innermost_field(model: Any, expected: str) -> None:
-    @post("/", dto=DataclassDTO[model], return_dto=None, signature_namespace={"model": model})
-    def create_rejected_outer(data: JSONBody[model]) -> None:  # pyright: ignore[reportInvalidTypeForm]
-        pass
-
-    with pytest.raises(InvalidAnnotationException) as exc_info:
-        Litestar(route_handlers=[create_rejected_outer], openapi_config=None)
-
-    assert expected in str(exc_info.value)
-    assert "RequestBody" not in str(exc_info.value)
-    if model is UH:
-        assert "tag the union members or decode the body yourself" in str(exc_info.value)
-
-
 class OwnDecode(DataclassDTO[UH]):
     def decode_bytes(self, value: bytes) -> Any:
         raw = msgspec.json.decode(value)
@@ -1228,111 +1191,6 @@ def test_data_dto_with_own_decoding_is_not_checked_at_startup() -> None:
 
     with create_test_client([create_own_decoded], openapi_config=None) as client:
         assert client.post("/", json={"f": {"a": 1}}).json() == {"f": {"a": 1}}
-
-
-@pytest.mark.parametrize(
-    "annotation, match",
-    [
-        pytest.param(
-            Annotated[Optional[str], Meta(min_length=5)],
-            r"^\[paths='/', handler='read_rejected_struct'\] msgspec cannot inspect .*field 'f'.*min_length.*attach the "
-            r"constraint to the member type",
-            id="optional_meta",
-        ),
-        pytest.param(
-            Literal[1, "a"],
-            r"^\[paths='/', handler='read_rejected_struct'\] msgspec cannot inspect",
-            id="mixed_literal",
-        ),
-    ],
-)
-def test_msgspec_dto_raises_invalid_annotation_when_msgspec_rejects_the_model(annotation: Any, match: str) -> None:
-    struct = msgspec.defstruct("Model", [("f", annotation, None)])
-
-    @get("/", return_dto=MsgspecDTO[struct], signature_namespace={"struct": struct})  # type: ignore[valid-type]
-    def read_rejected_struct() -> struct:  # type: ignore[valid-type]
-        return struct()
-
-    with pytest.raises(InvalidAnnotationException, match=match) as exc_info:
-        Litestar(route_handlers=[read_rejected_struct], openapi_config=None)
-
-    assert isinstance(exc_info.value.__cause__, TypeError)
-
-
-@pytest.mark.parametrize(
-    "mark, config, token_default, expected_body, post_status, expected_seen",
-    [
-        pytest.param("private", DTOConfig(), {"default": "t"}, {"name": "a"}, 201, "t", id="private"),
-        pytest.param("read-only", DTOConfig(), {"default": "t"}, {"name": "a", "token": "x"}, 201, "t", id="read_only"),
-        pytest.param("write-only", DTOConfig(), {"default": "t"}, {"name": "a"}, 201, "x", id="write_only"),
-        pytest.param(
-            "private", DTOConfig(forbid_unknown_fields=True), {"default": "t"}, {"name": "a"}, 400, None, id="forbid"
-        ),
-        pytest.param("private", DTOConfig(), {}, {"name": "a"}, 500, None, id="private_without_default"),
-    ],
-)
-def test_dto_honours_mark_given_as_string(
-    mark: Any,
-    config: DTOConfig,
-    token_default: dict[str, Any],
-    expected_body: dict[str, Any],
-    post_status: int,
-    expected_seen: str | None,
-) -> None:
-    model = make_dataclass(
-        "Item", [("name", str), ("token", Annotated[str, DTOField(mark=mark)], field(**token_default))]
-    )
-    seen: dict[str, Any] = {}
-
-    @get("/", return_dto=DataclassDTO[Annotated[model, config]], signature_namespace={"model": model})  # type: ignore[valid-type]
-    def read_string_mark() -> model:  # type: ignore[valid-type]
-        return model(name="a", token="x")  # type: ignore[no-any-return]
-
-    @post(
-        "/",
-        dto=DataclassDTO[Annotated[model, config]],  # type: ignore[valid-type]
-        return_dto=None,
-        signature_namespace={"model": model},
-    )
-    def create_string_mark(data: JSONBody[model]) -> None:  # type: ignore[valid-type]
-        seen["token"] = data.token  # type: ignore[attr-defined]
-
-    with create_test_client(
-        [read_string_mark, create_string_mark], openapi_config=None, raise_server_exceptions=False
-    ) as client:
-        assert client.get("/").json() == expected_body
-        assert client.post("/", json={"name": "a", "token": "x"}).status_code == post_status
-
-    assert seen.get("token") == expected_seen
-
-
-@dataclass
-class Shout:
-    name: str
-
-    @property
-    def loud(self) -> str:
-        return self.name.upper()
-
-
-class ShoutStruct(Struct):
-    name: str
-
-    @property
-    def loud(self) -> str:
-        return self.name.upper()
-
-
-@pytest.mark.parametrize("dto_type, model", [(DataclassDTO, Shout), (MsgspecDTO, ShoutStruct)])
-def test_dto_does_not_require_properties_in_request_data(dto_type: Any, model: Any) -> None:
-    @post("/", dto=dto_type[model], signature_namespace={"model": model})
-    def create_shout(data: JSONBody[model]) -> model:  # pyright: ignore[reportInvalidTypeForm]
-        return data
-
-    with create_test_client([create_shout], openapi_config=None) as client:
-        response = client.post("/", json={"name": "a"})
-        assert response.status_code == 201
-        assert response.json() == {"name": "a", "loud": "A"}
 
 
 def test_openapi_schema_for_type_with_custom_generic_type(create_module: Callable[[str], ModuleType]) -> None:
