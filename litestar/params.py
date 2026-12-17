@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections.abc import Hashable, Sequence
+from dataclasses import asdict, dataclass, field
 from functools import cached_property
 from reprlib import recursive_repr
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, NewType, TypeAlias, TypeVar
@@ -39,8 +40,6 @@ __all__ = (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
-
     from litestar.openapi.spec.example import Example
     from litestar.openapi.spec.external_documentation import (
         ExternalDocumentation,
@@ -251,7 +250,7 @@ class ParameterKwarg(KwargDefinition, ParameterMarker):
         Returns:
             A hash
         """
-        return hash(type(self))
+        return sum(hash(v) for v in asdict(self).values() if isinstance(v, Hashable))
 
 
 class QueryParameter(ParameterKwarg):
@@ -319,7 +318,7 @@ class BodyKwarg(KwargDefinition, ParameterMarker):
         Returns:
             A hash
         """
-        return hash(type(self))
+        return sum(hash(v) for v in asdict(self).values() if isinstance(v, Hashable))
 
 
 JSONBody: TypeAlias = Annotated[T, BodyKwarg(media_type=RequestEncodingType.JSON)]

@@ -263,9 +263,9 @@ class BaseRouteHandler:
 
         return merge_opts
 
-    def _with_changes(self, *others: Router, **kwargs: Any) -> Self:
+    def _with_changes(self, **kwargs: Any) -> Self:
         """Return a new instance of the handler, replacing attributes specified in **kwargs"""
-        opts = self._get_merge_opts(others)
+        opts = self._get_merge_opts(())
         opts.update(kwargs)
         return type(self)(**opts)
 
