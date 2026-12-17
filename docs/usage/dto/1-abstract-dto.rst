@@ -427,11 +427,12 @@ how the DTO is declared:
    * - ``DataclassDTO[Annotated[User, DTOConfig(exclude={"password"})]]``
      - ``get_user_UserResponseBody``
 
-The last one only differs in its config, so its name includes the handler it is used on
-to make it unique.
+The last one only differs in its config, so its name includes the first handler it is
+used on to make it unique. That name changes when the handler is renamed, or when
+another handler using the DTO is registered before it.
 
-To distinguish schema names, you can create an explicit DTO subclass with a
-``__schema_name__``:
+When schema names must stay fixed, for example for generated clients, create an explicit
+DTO subclass with a distinct name, or with a ``__schema_name__``:
 
 .. code-block:: python
 
