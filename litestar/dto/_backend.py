@@ -4,8 +4,8 @@ back again, to bytes.
 
 from __future__ import annotations
 
-from contextlib import suppress
 from dataclasses import dataclass, replace
+from datetime import datetime, time
 from functools import partial
 from typing import (
     TYPE_CHECKING,
@@ -22,7 +22,6 @@ import msgspec
 from msgspec import UNSET, Struct, UnsetType, convert, defstruct, field
 
 from litestar.dto._codegen_backend import TransferFunctionCache, TransferFunctionFactory
-from litestar.dto._msgspec_rejection import find_rejected_field, rejected_field_message, rejection_hint
 from litestar.dto._types import (
     CollectionType,
     CompositeType,
@@ -167,24 +166,9 @@ class DTOBackend:
             try:
                 msgspec.json.Decoder(self.annotation, strict=False)
             except TypeError as exc:
-                raise InvalidAnnotationException(self._startup_error_message(exc)) from exc
-
-    def _startup_error_message(self, exc: TypeError) -> str:
-        prefix = "msgspec cannot decode the transfer model of"
-        with suppress(Exception):
-            rejected = find_rejected_field(self.model_type, self.parsed_field_definitions, self.transfer_model_type)
-            if rejected is not None:
-                owner, field_definition, field_exc = rejected
-                message = rejected_field_message(
-                    prefix,
-                    self.model_type,
-                    field_definition,
-                    field_exc,
-                    owner=owner,
-                    hint=rejection_hint(field_definition),
-                )
-                return message if self.handler_id is None else f"{message} (handler {self.handler_id!r})"
-        return f"{prefix} {self.model_type.__name__!r}: {exc}"
+                raise InvalidAnnotationException(
+                    f"msgspec cannot decode the transfer model of {self.model_type.__qualname__!r}: {exc}"
+                ) from exc
 
     def _decodes_with_annotation(self) -> bool:
         from litestar.dto.base_dto import AbstractDTO
@@ -817,44 +801,38 @@ def _should_exclude_field(
 
 
 _SCHEMA_META_ATTRIBUTES: Final = ("title", "description", "examples", "extra_json_schema", "extra")
+_NUMERIC_CONSTRAINTS: Final = ("gt", "ge", "lt", "le", "multiple_of")
+_META_ATTRIBUTES: Final = (*_SCHEMA_META_ATTRIBUTES, *_NUMERIC_CONSTRAINTS, "pattern", "min_length", "max_length", "tz")
 
 
-def _msgspec_accepts(annotation: Any, own: tuple[msgspec.Meta, ...], constraint_kwargs: dict[str, Any]) -> bool:
-    try:
-        msgspec.json.Decoder(Annotated[(annotation, *own, msgspec.Meta(**constraint_kwargs))])
-    except (TypeError, ValueError):
-        return False
-    return True
-
-
-def _constraints_for_field_definition(field_definition: FieldDefinition, annotation: Any) -> tuple[msgspec.Meta, ...]:
-    own = tuple(m for m in field_definition.metadata if isinstance(m, msgspec.Meta))
-    derived = {
-        name: value
-        for name, value in _derived_constraint_kwargs(field_definition).items()
-        if all(getattr(m, name) is None for m in own)
-    }
-    if derived and not _msgspec_accepts(annotation, own, derived):
-        derived = {
-            name: value
-            for name, value in derived.items()
-            if name in _SCHEMA_META_ATTRIBUTES or _msgspec_accepts(annotation, own, {name: value})
-        }
-        if not _msgspec_accepts(annotation, own, derived):
-            derived = {name: value for name, value in derived.items() if name in _SCHEMA_META_ATTRIBUTES}
-    return (*own, msgspec.Meta(**derived)) if derived else own
-
-
-def _schema_only_constraints(constraints: tuple[msgspec.Meta, ...]) -> tuple[msgspec.Meta, ...]:
-    return tuple(
-        msgspec.Meta(**schema_attributes)
-        for meta in constraints
-        if (
-            schema_attributes := {
-                name: value for name in _SCHEMA_META_ATTRIBUTES if (value := getattr(meta, name)) is not None
-            }
-        )
+def _supports_constraint(field_definition: FieldDefinition, name: str) -> bool:
+    annotation = field_definition.annotation
+    if name in _SCHEMA_META_ATTRIBUTES:
+        return True
+    if name in _NUMERIC_CONSTRAINTS:
+        return annotation in (int, float)
+    if name == "pattern":
+        return annotation is str
+    if name == "tz":
+        return annotation in (datetime, time)
+    return annotation in (str, bytes, bytearray, memoryview) or (
+        field_definition.is_non_string_collection
+        and not field_definition.is_union
+        and not (field_definition.is_tuple and Ellipsis not in field_definition.args)
     )
+
+
+def _constraints_for_field_definition(
+    field_definition: FieldDefinition, is_data_field: bool
+) -> tuple[msgspec.Meta, ...]:
+    if own := tuple(m for m in field_definition.metadata if isinstance(m, msgspec.Meta)):
+        if is_data_field:
+            return own
+        constraints = {name: value for m in own for name in _META_ATTRIBUTES if (value := getattr(m, name)) is not None}
+    else:
+        constraints = _derived_constraint_kwargs(field_definition)
+    supported = {name: value for name, value in constraints.items() if _supports_constraint(field_definition, name)}
+    return (msgspec.Meta(**supported),) if supported else ()
 
 
 def _create_transfer_model_type_annotation(
@@ -867,18 +845,10 @@ def _create_transfer_model_type_annotation(
     """
     annotation = _create_bare_transfer_model_type_annotation(transfer_type, passthrough_constraints, is_data_field)
     if not passthrough_constraints or not (
-        constraints := _constraints_for_field_definition(transfer_type.field_definition, annotation)
+        constraints := _constraints_for_field_definition(transfer_type.field_definition, is_data_field)
     ):
         return annotation
-    constrained: Any = Annotated[(annotation, *constraints)]
-    if is_data_field:
-        return constrained
-    try:
-        msgspec.json.Decoder(constrained)
-    except TypeError:
-        schema_only = _schema_only_constraints(constraints)
-        return Annotated[(annotation, *schema_only)] if schema_only else annotation
-    return constrained
+    return Annotated[(annotation, *constraints)]
 
 
 def _create_bare_transfer_model_type_annotation(

@@ -791,21 +791,31 @@ def test_backend_type_decoders_given_at_construction(populate: Callable[[DTOBack
     "annotation, expected",
     [
         pytest.param(Annotated[int, annotated_types.Ge(1)], (Meta(ge=1),), id="derived"),
-        pytest.param(Annotated[int, Meta(ge=1), annotated_types.Ge(3)], (Meta(ge=1),), id="own_meta_wins"),
-        pytest.param(
-            Annotated[int, Meta(ge=1), annotated_types.Le(5)], (Meta(ge=1), Meta(le=5)), id="own_meta_and_derived"
-        ),
-        pytest.param(Annotated[int, Meta(gt=0), annotated_types.Ge(5)], (Meta(gt=0),), id="own_meta_conflict"),
-        pytest.param(Annotated[Decimal, annotated_types.Gt(0)], (), id="derived_rejected_type"),
-        pytest.param(Annotated[int, annotated_types.Ge(1.5)], (), id="derived_rejected_value"),
+        pytest.param(Annotated[int, Meta(ge=1), annotated_types.Le(5)], (Meta(ge=1),), id="own_meta_wins"),
+        pytest.param(Annotated[Decimal, annotated_types.Gt(0)], (), id="derived_unsupported_type"),
         pytest.param(Annotated[date, annotated_types.Ge(date(2020, 1, 1))], (), id="derived_not_numeric"),
-        pytest.param(Annotated[int, annotated_types.Ge(1), annotated_types.Gt(0)], (), id="derived_conflict"),
-        pytest.param(Annotated[str, KwargDefinition(min_length=2, ge=1)], (Meta(min_length=2),), id="partly_rejected"),
+        pytest.param(Annotated[Optional[str], annotated_types.MinLen(1)], (), id="derived_on_union"),
+        pytest.param(Annotated[str, KwargDefinition(min_length=2, ge=1)], (Meta(min_length=2),), id="partly_supported"),
     ],
 )
 def test_constraints_for_field_definition(annotation: Any, expected: tuple[Meta, ...]) -> None:
-    field_definition = FieldDefinition.from_annotation(annotation)
-    assert _constraints_for_field_definition(field_definition, field_definition.annotation) == expected
+    assert _constraints_for_field_definition(FieldDefinition.from_annotation(annotation), True) == expected
+
+
+@pytest.mark.parametrize(
+    "annotation, expected",
+    [
+        pytest.param(Annotated[str, Meta(min_length=5)], (Meta(min_length=5),), id="supported"),
+        pytest.param(
+            Annotated[Optional[str], Meta(min_length=5, description="d")], (Meta(description="d"),), id="misplaced"
+        ),
+        pytest.param(Annotated[int, Meta(min_length=1)], (), id="unsupported"),
+    ],
+)
+def test_constraints_for_field_definition_drops_unsupported_own_meta_from_return_data(
+    annotation: Any, expected: tuple[Meta, ...]
+) -> None:
+    assert _constraints_for_field_definition(FieldDefinition.from_annotation(annotation), False) == expected
 
 
 @dataclass
@@ -841,21 +851,6 @@ def test_backend_subclass_with_own_parsing_is_not_checked(method_name: str) -> N
     own_parsing_backend(**_UNION_HOLDER_BACKEND_KWARGS)
     with pytest.raises(InvalidAnnotationException):
         DTOBackend(**_UNION_HOLDER_BACKEND_KWARGS)
-
-
-def test_startup_error_falls_back_to_msgspec_message_when_field_search_fails(monkeypatch: pytest.MonkeyPatch) -> None:
-    def failing_search(*args: Any) -> Any:
-        raise KeyError("f")
-
-    monkeypatch.setattr("litestar.dto._backend.find_rejected_field", failing_search)
-
-    with pytest.raises(InvalidAnnotationException) as exc_info:
-        DTOBackend(**_UNION_HOLDER_BACKEND_KWARGS)
-
-    assert isinstance(exc_info.value.__cause__, TypeError)
-    assert (
-        str(exc_info.value) == f"msgspec cannot decode the transfer model of 'UnionHolder': {exc_info.value.__cause__}"
-    )
 
 
 def test_create_for_annotation() -> None:

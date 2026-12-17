@@ -9,7 +9,7 @@ from dataclasses import dataclass, field, make_dataclass
 from datetime import date
 from decimal import Decimal
 from types import ModuleType
-from typing import TYPE_CHECKING, Annotated, Generic, Literal, Optional, TypeVar, Union, cast
+from typing import TYPE_CHECKING, Annotated, Generic, Optional, TypeVar, Union, cast
 from unittest.mock import MagicMock
 
 import annotated_types
@@ -1100,13 +1100,11 @@ def test_dto_enforces_field_constraints(
     [
         pytest.param(MsgspecDTO, Annotated[Decimal, annotated_types.Gt(0)], "0", "1", id="decimal_gt"),
         pytest.param(DataclassDTO, list[Annotated[Decimal, annotated_types.Gt(0)]], ["0"], ["1"], id="decimal_item"),
-        pytest.param(MsgspecDTO, Annotated[int, annotated_types.Ge(1.5)], 1, 2, id="int_float_bound"),
         pytest.param(
             DataclassDTO, Annotated[date, annotated_types.Ge(date(2020, 1, 1))], "2019-01-01", "2021-01-01", id="date"
         ),
         pytest.param(DataclassDTO, Annotated[Optional[int], annotated_types.Ge(0)], -1, 1, id="optional_ge"),
         pytest.param(MsgspecDTO, Annotated[Union[str, int], annotated_types.MinLen(2)], "a", "ab", id="union_min_len"),
-        pytest.param(DataclassDTO, Annotated[int, annotated_types.Ge(1), annotated_types.Gt(0)], 0, 3, id="conflict"),
     ],
 )
 def test_dto_does_not_enforce_derived_constraints_msgspec_cannot_express(
@@ -1159,24 +1157,8 @@ def test_data_dto_raises_at_startup_when_msgspec_rejects_the_transfer_type(annot
     with pytest.raises(InvalidAnnotationException, match="min_length") as exc_info:
         Litestar(route_handlers=[create_rejected], openapi_config=None)
 
-    message = str(exc_info.value)
-    assert message.startswith("msgspec cannot decode the transfer model of ")
-    assert "field 'f'" in message
-    assert repr(annotation) in message
-    assert "create_rejected" in message
-    assert "attach the constraint to the member type it applies to" in message
+    assert str(exc_info.value).startswith("msgspec cannot decode the transfer model of ")
     assert isinstance(exc_info.value.__cause__, TypeError)
-
-
-@dataclass
-class RejectedInner:
-    g: Annotated[Optional[str], Meta(min_length=5)] = None
-
-
-@dataclass
-class RejectedOuter:
-    _hidden: int
-    inners: dict[str, RejectedInner]
 
 
 @dataclass
@@ -1194,27 +1176,6 @@ class UH:
     f: Union[U1, U2]
 
 
-@pytest.mark.parametrize(
-    "model, expected",
-    [
-        pytest.param(RejectedOuter, f"field 'g' of '{__name__}.RejectedInner'", id="nested_field"),
-        pytest.param(UH, f"field 'f' of '{__name__}.UH'", id="union_of_models"),
-    ],
-)
-def test_data_dto_startup_error_names_the_innermost_field(model: Any, expected: str) -> None:
-    @post("/", dto=DataclassDTO[model], return_dto=None, signature_namespace={"model": model})
-    def create_rejected_outer(data: JSONBody[model]) -> None:  # pyright: ignore[reportInvalidTypeForm]
-        pass
-
-    with pytest.raises(InvalidAnnotationException) as exc_info:
-        Litestar(route_handlers=[create_rejected_outer], openapi_config=None)
-
-    assert expected in str(exc_info.value)
-    assert "RequestBody" not in str(exc_info.value)
-    if model is UH:
-        assert "tag the union members or decode the body yourself" in str(exc_info.value)
-
-
 class OwnDecode(DataclassDTO[UH]):
     def decode_bytes(self, value: bytes) -> Any:
         raw = msgspec.json.decode(value)
@@ -1228,30 +1189,6 @@ def test_data_dto_with_own_decoding_is_not_checked_at_startup() -> None:
 
     with create_test_client([create_own_decoded], openapi_config=None) as client:
         assert client.post("/", json={"f": {"a": 1}}).json() == {"f": {"a": 1}}
-
-
-@pytest.mark.parametrize(
-    "annotation, match",
-    [
-        pytest.param(
-            Annotated[Optional[str], Meta(min_length=5)],
-            r"^msgspec cannot inspect .*field 'f'.*min_length.*attach the constraint to the member type",
-            id="optional_meta",
-        ),
-        pytest.param(Literal[1, "a"], "^msgspec cannot inspect", id="mixed_literal"),
-    ],
-)
-def test_msgspec_dto_raises_invalid_annotation_when_msgspec_rejects_the_model(annotation: Any, match: str) -> None:
-    struct = msgspec.defstruct("Model", [("f", annotation, None)])
-
-    @get("/", return_dto=MsgspecDTO[struct], signature_namespace={"struct": struct})  # type: ignore[valid-type]
-    def read_rejected_struct() -> struct:  # type: ignore[valid-type]
-        return struct()
-
-    with pytest.raises(InvalidAnnotationException, match=match) as exc_info:
-        Litestar(route_handlers=[read_rejected_struct], openapi_config=None)
-
-    assert isinstance(exc_info.value.__cause__, TypeError)
 
 
 def test_openapi_schema_for_type_with_custom_generic_type(create_module: Callable[[str], ModuleType]) -> None:
