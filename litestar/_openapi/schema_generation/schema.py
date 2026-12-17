@@ -32,7 +32,6 @@ from litestar._openapi.schema_generation.utils import (
     get_json_schema_formatted_examples,
 )
 from litestar.datastructures import SecretBytes, SecretString, UploadFile
-from litestar.dto._backend import get_transfer_model_name
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.openapi.spec.enums import OpenAPIFormat, OpenAPIType
 from litestar.openapi.spec.reference import Reference
@@ -154,8 +153,6 @@ def _get_type_schema_name(field_definition: FieldDefinition) -> str:
     """
 
     if name := getattr(field_definition.annotation, "__schema_name__", None):
-        if hasattr(field_definition.annotation, "__transfer_model_scope__"):
-            return get_transfer_model_name(field_definition.annotation)[1]
         return cast("str", name)
 
     name = get_name(field_definition.annotation)
@@ -723,6 +720,8 @@ class SchemaCreator:
         """
         schema = self.schema_registry.get_schema_for_field_definition(type_)
         schema.title = title or _get_type_schema_name(type_)
+        if qualifier := self.schema_registry.get_qualifier(type_):
+            schema.title = f"{qualifier.rpartition('.')[2]}_{schema.title}"
         schema.required = required
         schema.type = openapi_type
         schema.properties = {k: self.for_field_definition(v) for k, v in property_fields.items()}

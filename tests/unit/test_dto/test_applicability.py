@@ -978,7 +978,7 @@ def alias_app(direction: str, annotation: Any, sent: Any) -> Litestar:
         ),
         pytest.param(
             "return",
-            lambda: TypeAliasType("A", "list[Scoped]", type_params=(TypeVar("Scoped"),))[User],  # noqa: F821
+            lambda: TypeAliasType("A", "list[Scoped]", type_params=(TypeVar("Scoped"),))[User],  # noqa: F821  # pyright: ignore[reportGeneralTypeIssues]
             list[User],
             [USER],
             id="generic-string-alias-with-a-type-parameter-outside-its-module",
