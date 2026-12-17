@@ -1,0 +1,5 @@
+.. change:: DTO: Stop requiring computed fields in ``PydanticDTO`` request data
+    :type: bugfix
+
+    ``PydanticDTO`` required a model's computed fields in request data. They are
+    read-only and are no longer part of the inbound model.
