@@ -18,6 +18,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
     Protocol,
+    TypeAlias,
 )
 
 from msgspec import UNSET
@@ -38,7 +39,7 @@ if TYPE_CHECKING:
 
 __all__ = ("TransferFunctionFactory",)
 
-TransferFunctionCache = dict[tuple[Any, ...], Callable[[Any], Any]]
+TransferFunctionCache: TypeAlias = dict[tuple[Any, ...], Callable[[Any], Any]]
 
 IDENTIFIER_PARTS_PATTERN = re.compile(r"\w+")
 
