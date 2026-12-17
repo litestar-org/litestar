@@ -32,11 +32,9 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Generator
     from typing import Any, ClassVar, Self
 
-    from msgspec import Struct
-
     from litestar._openapi.schema_generation import SchemaCreator
     from litestar.connection import ASGIConnection
-    from litestar.dto._types import TransferDTOFieldDefinition
+    from litestar.dto._backend import TransferModelInfo
     from litestar.dto.data_structures import DTOFieldDefinition
     from litestar.handlers.base import BaseRouteHandler
     from litestar.openapi.spec import Reference, Schema
@@ -64,17 +62,15 @@ class AbstractDTO(Generic[T]):
     _decodes_with_backend: ClassVar[bool] = False
     """Whether a DTO overriding :meth:`decode_bytes` or :meth:`decode_builtins` still decodes with its backend."""
     _subscript_config: ClassVar[DTOConfig | None]
-    """Set on the class a subscript creates, ``DataclassDTO[Model]``, to the config it was given, if any. Test for it in
-    the class's own ``__dict__``, as declared subclasses inherit it.
+    """Set on the class a subscript creates, ``DataclassDTO[Model]``, to the config given in it or in the generic
+    subscript it was created from, if any. Test for it in the class's own ``__dict__``, as declared subclasses inherit it.
     """
     _subscripts: ClassVar[WeakValueDictionary[tuple[Any, Any], Any]] = WeakValueDictionary()
     """The classes created by subscripts without a config, by the subscripted class and the model. ``DataclassDTO[Model]``
     is the same class as long as it is in use.
     """
-    _transfer_models: ClassVar[dict[Any, tuple[DTOConfig, tuple[TransferDTOFieldDefinition, ...], type[Struct]]]] = {}
-    """The fields and types of the transfer models, so that handlers using the same DTO have the same types, and the
-    config they were created with
-    """
+    _transfer_model_infos: ClassVar[WeakValueDictionary[Any, TransferModelInfo]] = WeakValueDictionary()
+    """Those in use by a backend, so that handlers using the same DTO have the same transfer model"""
 
     def __init__(self, asgi_connection: ASGIConnection) -> None:
         """Create an AbstractDTOFactory type.
@@ -114,7 +110,7 @@ class AbstractDTO(Generic[T]):
         return dto if subscript_config else cls._subscripts.setdefault((cls, field_definition.annotation), dto)  # type: ignore[no-any-return]
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
-        cls._transfer_models = {}
+        cls._transfer_model_infos = WeakValueDictionary()
         if (config := getattr(cls, "config", None)) and (model_type := getattr(cls, "model_type", None)):
             # it's a concrete class
             cls.config = cls.get_config_for_model_type(config, model_type)

@@ -90,6 +90,105 @@ async def test_multipart_encoded_form_data() -> None:
     await default_file.close()
 
 
+@dataclass
+class OptionalUpload:
+    the_file: Optional[UploadFile]
+
+
+@dataclass
+class OptionalUploads:
+    the_file: Optional[list[UploadFile]]
+
+
+@pytest.mark.parametrize("model", [OptionalUpload, OptionalUploads])
+@pytest.mark.parametrize(
+    "config, field_name",
+    [
+        pytest.param(DTOConfig(), b"the_file", id="default"),
+        pytest.param(DTOConfig(rename_fields={"the_file": "upload"}), b"upload", id="rename-fields"),
+        pytest.param(DTOConfig(rename_strategy="camel"), b"theFile", id="rename-strategy"),
+        pytest.param(DTOConfig(partial=True), b"the_file", id="partial"),
+    ],
+)
+def test_multipart_optional_upload_without_file_submitted(
+    model: type[OptionalUpload | OptionalUploads], config: DTOConfig, field_name: bytes
+) -> None:
+    dto = DataclassDTO[Annotated[model, config]]  # type: ignore[valid-type]
+
+    @post(dto=dto, return_dto=None, signature_namespace={"model": model})
+    async def handler(data: MultipartBody[model]) -> str:  # type: ignore[valid-type]
+        return "none" if data.the_file is None else "file"  # type: ignore[attr-defined]
+
+    with create_test_client(route_handlers=[handler]) as client:
+        # what a browser sends for a file input without a selected file
+        response = client.post(
+            "/",
+            content=(
+                b"--testboundary\r\n"
+                b'Content-Disposition: form-data; name="' + field_name + b'"; filename=""\r\n'
+                b"Content-Type: application/octet-stream\r\n\r\n"
+                b"\r\n"
+                b"--testboundary--\r\n"
+            ),
+            headers={"Content-Type": "multipart/form-data; boundary=testboundary"},
+        )
+        assert response.status_code == 201
+        assert response.text == "none"
+
+
+def test_multipart_required_upload_without_file_submitted() -> None:
+    @dataclass
+    class Payload:
+        file: UploadFile
+
+    @post(dto=DataclassDTO[Payload], return_dto=None, signature_types=[Payload])
+    async def handler(data: MultipartBody[Payload]) -> None: ...
+
+    with create_test_client(route_handlers=[handler]) as client:
+        # what a browser sends for a file input without a selected file
+        response = client.post(
+            "/",
+            content=(
+                b"--testboundary\r\n"
+                b'Content-Disposition: form-data; name="file"; filename=""\r\n'
+                b"Content-Type: application/octet-stream\r\n\r\n"
+                b"\r\n"
+                b"--testboundary--\r\n"
+            ),
+            headers={"Content-Type": "multipart/form-data; boundary=testboundary"},
+        )
+        assert response.status_code == 400
+        assert response.json()["detail"] == "Unsupported type: <class 'NoneType'> - at `$.file`"
+
+
+def test_url_encoded_invalid_value() -> None:
+    @dataclass
+    class Payload:
+        number: int
+
+    @post(dto=DataclassDTO[Payload], return_dto=None, signature_types=[Payload])
+    async def handler(data: URLEncodedBody[Payload]) -> None: ...
+
+    with create_test_client(route_handlers=[handler]) as client:
+        response = client.post("/", data={"number": "abc"})
+        assert response.status_code == 400
+        assert response.json()["detail"] == "Expected `int`, got `str` - at `$.number`"
+
+
+def test_multipart_invalid_value() -> None:
+    @dataclass
+    class Payload:
+        number: int
+
+    @post(dto=DataclassDTO[Payload], return_dto=None, signature_types=[Payload])
+    async def handler(data: MultipartBody[Payload]) -> None: ...
+
+    with create_test_client(route_handlers=[handler]) as client:
+        response = client.post("/", files={"number": (None, "abc")})
+        assert response.status_code == 400
+        assert response.json()["detail"] == "Expected `int`, got `str` - at `$.number`"
+
+
 def test_renamed_field() -> None:
     @dataclass
     class Foo:
