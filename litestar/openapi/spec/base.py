@@ -2,7 +2,10 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, fields, is_dataclass
 from enum import Enum
+from reprlib import recursive_repr
 from typing import TYPE_CHECKING, Any
+
+from litestar.utils.dataclass import repr_without_defaults
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -41,6 +44,17 @@ def _normalize_value(value: Any) -> Any:
 @dataclass
 class BaseSchemaObject:
     """Base class for schema spec objects"""
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Store the inherited ``__repr__`` on the subclass itself, so that ``@dataclass``
+        on the subclass keeps it instead of generating one.
+        """
+        super().__init_subclass__(**kwargs)
+        setattr(cls, "__repr__", cls.__repr__)
+
+    @recursive_repr()
+    def __repr__(self) -> str:
+        return repr_without_defaults(self)
 
     @property
     def _exclude_fields(self) -> set[str]:

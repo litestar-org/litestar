@@ -5,7 +5,7 @@ import contextlib
 from typing import TYPE_CHECKING, Generic
 
 import anyio
-from httpx import AsyncClient
+from httpx2 import USE_CLIENT_DEFAULT, AsyncClient
 
 from litestar.testing.life_span_handler import LifeSpanHandler
 from litestar.testing.transport import ConnectionUpgradeExceptionError, TestClientTransport
@@ -17,8 +17,8 @@ if TYPE_CHECKING:
     from types import TracebackType
     from typing import Self
 
-    from httpx._client import UseClientDefault
-    from httpx._types import (
+    from httpx2._client import UseClientDefault
+    from httpx2._types import (
         AuthTypes,
         CookieTypes,
         HeaderTypes,
@@ -30,15 +30,13 @@ if TYPE_CHECKING:
 from typing import TYPE_CHECKING, Any, TypeVar
 from warnings import warn
 
-from httpx._client import USE_CLIENT_DEFAULT, UseClientDefault
-
 from litestar.testing.client._base import _get_session_data, _prepare_ws_connect_request, _set_session_data
 from litestar.types import ASGIApp
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from httpx._types import (
+    from httpx2._types import (
         CookieTypes,
         HeaderTypes,
         QueryParamTypes,
@@ -85,6 +83,7 @@ class AsyncTestClient(AsyncClient, Generic[T]):
             self._session_backend = session_config._backend_class(config=session_config)
 
         self.exit_stack = contextlib.AsyncExitStack()
+        self._initialized = False
 
         super().__init__(
             base_url=base_url,
@@ -98,7 +97,6 @@ class AsyncTestClient(AsyncClient, Generic[T]):
             ),
             timeout=timeout,
         )
-        # warn on usafe if client not initialized
 
     async def __aenter__(self) -> Self:
         self._tg = await self.exit_stack.enter_async_context(anyio.create_task_group())
@@ -106,6 +104,7 @@ class AsyncTestClient(AsyncClient, Generic[T]):
         await self.exit_stack.enter_async_context(lifespan_handler)
         await super().__aenter__()
         self.exit_stack.push_async_exit(super().__aexit__)
+        self._initialized = True
 
         return self
 
@@ -117,6 +116,7 @@ class AsyncTestClient(AsyncClient, Generic[T]):
     ) -> None:
         try:
             await self.exit_stack.__aexit__(exc_type, exc_value, traceback)
+            self._initialized = False
         except Exception as exc:
             exc = _collapse_exception_groups(exc)
             raise exc

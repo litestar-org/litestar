@@ -5,7 +5,7 @@ import secrets
 import string
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING, Any, Optional, TypeAlias
+from typing import TYPE_CHECKING, Any, Final, Optional, TypeAlias
 from uuid import uuid4
 
 import jwt
@@ -15,13 +15,16 @@ from hypothesis import given, settings
 from hypothesis.strategies import dictionaries, integers, none, one_of, sampled_from, text, timedeltas
 
 from litestar import Litestar, Request, Response, get
-from litestar.security.jwt import JWTAuth, JWTCookieAuth, OAuth2PasswordBearerAuth, Token
+from litestar.params import FromPath
+from litestar.security.jwt import JWTAuth, JWTAuthenticationMiddleware, JWTCookieAuth, OAuth2PasswordBearerAuth, Token
 from litestar.status_codes import HTTP_200_OK, HTTP_201_CREATED, HTTP_401_UNAUTHORIZED
 from litestar.stores.memory import MemoryStore
 from litestar.testing import TestClient, create_test_client
 from tests.models import User, UserFactory
 
 if TYPE_CHECKING:
+    from time_machine import Traveller
+
     from litestar.connection import ASGIConnection
 
 
@@ -114,7 +117,7 @@ async def test_jwt_auth(
     with create_test_client(route_handlers=[my_handler, login_handler, logout_handler]) as client:
         response = client.get("/login")
         assert response.status_code == response_status_code
-        _, _, encoded_token = response.headers.get(auth_header).partition(" ")
+        _, _, encoded_token = response.headers[auth_header].partition(" ")
         assert encoded_token
         decoded_token = Token.decode(encoded_token=encoded_token, secret=token_secret, algorithm=algorithm)
         assert decoded_token.sub == str(user.id)
@@ -295,7 +298,7 @@ async def test_jwt_cookie_auth(
     with create_test_client(route_handlers=[my_handler, login_handler, logout_handler]) as client:
         response = client.get("/login")
         assert response.status_code == response_status_code
-        _, _, encoded_token = response.headers.get(auth_header).partition(" ")
+        _, _, encoded_token = response.headers[auth_header].partition(" ")
         assert encoded_token
         decoded_token = Token.decode(encoded_token=encoded_token, secret=token_secret, algorithm=algorithm)
         assert decoded_token.sub == str(user.id)
@@ -385,7 +388,7 @@ async def test_path_exclusion() -> None:
     )
 
     @get("/north/{value:int}")
-    def north_handler(value: int) -> dict[str, int]:
+    def north_handler(value: FromPath[int]) -> dict[str, int]:
         return {"value": value}
 
     @get("/south")
@@ -409,6 +412,37 @@ async def test_path_exclusion() -> None:
         assert response.status_code == HTTP_401_UNAUTHORIZED
 
 
+@pytest.mark.parametrize(
+    "auth_cls, extra_kwargs",
+    [(JWTAuth, {}), (JWTCookieAuth, {}), (OAuth2PasswordBearerAuth, {"token_url": "/login"})],
+)
+@pytest.mark.parametrize(
+    "exclude_kwargs, second_status",
+    [
+        ({"exclude": ["^/north/1$"]}, HTTP_401_UNAUTHORIZED),
+        ({"exclude_path_pattern": [r"^/north/\{value:int\}$"]}, HTTP_200_OK),
+    ],
+    ids=["request_path", "handler_path"],
+)
+def test_path_exclusion_dynamic_path(
+    auth_cls: Any, extra_kwargs: dict[str, Any], exclude_kwargs: dict[str, Any], second_status: int
+) -> None:
+    async def retrieve_user_handler(_: Token, __: "ASGIConnection") -> None:
+        return None
+
+    jwt_auth = auth_cls(
+        token_secret=secrets.token_hex(), retrieve_user_handler=retrieve_user_handler, **extra_kwargs, **exclude_kwargs
+    )
+
+    @get("/north/{value:int}")
+    def north_handler(value: FromPath[int]) -> dict[str, int]:
+        return {"value": value}
+
+    with create_test_client(route_handlers=[north_handler], on_app_init=[jwt_auth.on_app_init]) as client:
+        assert client.get("/north/1").status_code == HTTP_200_OK
+        assert client.get("/north/2").status_code == second_status
+
+
 def test_jwt_auth_openapi() -> None:
     jwt_auth = JWTAuth[Any](token_secret=secrets.token_hex(), retrieve_user_handler=lambda _: None)  # type: ignore[arg-type, misc]
     assert jwt_auth.openapi_components.to_schema() == {
@@ -417,7 +451,6 @@ def test_jwt_auth_openapi() -> None:
             "BearerToken": {
                 "type": "http",
                 "description": "JWT api-key authentication and authorization.",
-                "name": "Authorization",
                 "scheme": "Bearer",
                 "bearerFormat": "JWT",
             }
@@ -438,7 +471,6 @@ def test_jwt_auth_openapi() -> None:
                 "BearerToken": {
                     "type": "http",
                     "description": "JWT api-key authentication and authorization.",
-                    "name": "Authorization",
                     "scheme": "Bearer",
                     "bearerFormat": "JWT",
                 }
@@ -894,3 +926,75 @@ async def test_jwt_auth_verify_nbf(
 
     response = client.get("/", headers={"Authorization": header})
     assert response.status_code == expected_status_code
+
+
+_LEEWAY: Final = 2
+
+
+@pytest.mark.time_machine(datetime(2026, 9, 3))
+@pytest.mark.parametrize(
+    "seconds, expected_status_code",
+    [
+        pytest.param(_LEEWAY - 1, 200, id="with_leeway"),
+        pytest.param(_LEEWAY, 401, id="at_leeway"),
+        pytest.param(_LEEWAY + 1, 401, id="past_leeway"),
+    ],
+)
+async def test_jwt_auth_leeway(
+    seconds: int,
+    expected_status_code: int,
+    create_jwt_app: CreateJWTApp,
+    frozen_datetime: "Traveller",
+) -> None:
+    # According to RFC 7519 and PyJWT implementation, a token is expired ON OR AFTER (exp + leeway).
+    # So the exact moment it hits the deadline, it must return 401.
+    jwt_auth, client = create_jwt_app(leeway=_LEEWAY)
+
+    header = jwt_auth.format_auth_header(
+        Token(
+            sub="foo",
+            exp=datetime.now(tz=UTC),
+        ).encode(jwt_auth.token_secret, jwt_auth.algorithm),
+    )
+
+    frozen_datetime.shift(seconds)
+
+    response = client.get("/", headers={"Authorization": header})
+    assert response.status_code == expected_status_code
+
+
+def test_middleware_accepts_sync_handlers() -> None:
+    user = UserFactory.build()
+    token_secret = secrets.token_hex()
+    revoked: set[str] = set()
+
+    def retrieve_user_handler(token: Token, _: "ASGIConnection") -> Any:
+        return user if token.sub == str(user.id) else None
+
+    def revoked_token_handler(token: Token, _: "ASGIConnection") -> bool:
+        return token.sub in revoked
+
+    auth_middleware = JWTAuthenticationMiddleware(
+        algorithm="HS256",
+        auth_header="Authorization",
+        exclude=None,
+        exclude_http_methods=None,
+        exclude_opt_key="exclude_from_auth",
+        retrieve_user_handler=retrieve_user_handler,
+        revoked_token_handler=revoked_token_handler,
+        scopes=None,
+        token_secret=token_secret,
+    )
+
+    @get("/")
+    def handler(request: "Request[User, Token, Any]") -> None:
+        assert request.user is user
+
+    encoded = Token(sub=str(user.id), exp=datetime.now(UTC) + timedelta(days=1)).encode(
+        secret=token_secret, algorithm="HS256"
+    )
+
+    with create_test_client(route_handlers=[handler], middleware=[auth_middleware]) as client:
+        assert client.get("/", headers={"Authorization": f"Bearer {encoded}"}).status_code == HTTP_200_OK
+        revoked.add(str(user.id))
+        assert client.get("/", headers={"Authorization": f"Bearer {encoded}"}).status_code == HTTP_401_UNAUTHORIZED

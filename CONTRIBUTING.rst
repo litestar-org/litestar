@@ -7,8 +7,8 @@ Getting Started
 Supported Python Versions
 +++++++++++++++++++++++++
 
-The lowest currently supported version is Python 3.9.
-At a minimum you will need Python 3.9 for code changes and 3.13 if you plan on doing documentation building / changes.
+The lowest currently supported version is Python 3.11.
+At a minimum you will need Python 3.11 for code changes and 3.13 if you plan on doing documentation building / changes.
 
 You can use various tools to manage multiple Python versions on your system including:
 
@@ -71,6 +71,8 @@ Workflow
 #. Clone your fork locally with git
 #. `Set up the environment <#setting-up-the-environment>`_
 #. Make your changes
+#. If your change is user-facing (``feat`` / ``fix`` / ``perf`` / ``refactor``), add a changelog fragment
+   (see `Changelog fragments`_)
 #. (Optional) Run ``pre-commit run --all-files`` to run linters and formatters. This step is optional and will be executed
    automatically by git before you make a commit, but you may want to run it manually in order to apply fixes
 #. Commit your changes to git. We follow `conventional commits <https://www.conventionalcommits.org/>`_
@@ -80,6 +82,41 @@ Workflow
    indicating what it changes. The style of the PR title should also follow
    `conventional commits <https://www.conventionalcommits.org/>`_, and this is enforced using a GitHub action.
 #. Add yourself as a contributor using the `all-contributors bot <https://allcontributors.org/docs/en/bot/usage>`_
+
+Changelog fragments
++++++++++++++++++++
+
+Changelog entries are assembled from *news fragments* at release. Every PR that adds a
+feature or fixes a bug (conventional-commit ``feat`` / ``fix`` / ``perf`` / ``refactor``)
+should include a fragment under ``docs/release-notes/fragments/``.
+
+Create ``docs/release-notes/fragments/<PR_NUMBER>.rst`` with a single ``.. change::``
+directive:
+
+.. code-block:: rst
+
+    .. change:: Short, imperative summary of the change
+        :type: bugfix
+        :issue: 567
+
+        A longer description in reStructuredText.
+
+``:type:`` is one of ``feature``, ``bugfix`` or ``misc``. The entry's ``:pr:`` is taken from
+the file name, and CI fails if that is not the number of the PR that adds the fragment. To
+give the number in the fragment instead, add a ``:pr:`` line under ``:type:``; the file can
+then have any name. ``:issue:`` is optional and takes several numbers separated by spaces.
+For a breaking change, add a ``:breaking:`` line under ``:type:`` and explain how to migrate.
+
+If a single PR introduces several entries, add ``<PR_NUMBER>.1.rst``, ``<PR_NUMBER>.2.rst``,
+and so on.
+
+Preview the assembled changelog without writing anything::
+
+    python tools/changelog_fragments.py draft 3.0.0
+
+Docs-only, chore, CI, or other non-user-facing PRs don't need a fragment — apply the
+``no changelog`` label to bypass the check for a missing fragment. That check is currently
+*advisory* (warn-only) and will become required at the 3.0 final release.
 
 Guidelines for writing code
 ----------------------------
@@ -131,6 +168,19 @@ or ``make coverage``. Due to the nature of pytest-xdist, attaching a debugger is
 straightforward. For debugging, it's recommended to run the tests individually with
 ``pytest <test name>`` or via an IDE, which will skip ``pytest-xdist``.
 
+Benchmarks
+++++++++++
+
+Benchmarks live in ``tests/benchmarks`` and are measured by
+`CodSpeed <https://codspeed.io/litestar-org/litestar>`_ in CI. They are ordinary pytest
+tests, so ``make test`` runs each of them once.
+
+When adding one, drive the app with ``ASGIRunner`` from ``tests/benchmarks/helpers.py``
+rather than ``TestClient``, and assert on the result so it keeps working as a test.
+``pytest-codspeed`` forwards keyword arguments to its own measuring function, so pass the
+call's arguments positionally or wrap it in a ``lambda`` -- a keyword named ``target``,
+``fn``, ``name``, ``uri`` or ``marker_options`` collides with it.
+
 Running type checkers
 +++++++++++++++++++++
 
@@ -142,14 +192,14 @@ enforce type safety. You can run them with:
 - ``make type-check`` to run both
 - ``make lint`` to run pre-commit hooks and type checkers.
 
-Our type checkers are run on Python 3.9 in CI, so you should make sure to run them on the same version locally as well.
+Our type checkers are run on Python 3.11 in CI, so you should make sure to run them on the same version locally as well.
 
 Project documentation
 ---------------------
 
-The documentation is located in the ``/docs`` directory and is written  in
-`reStructuredText <https://docutils.sourceforge.io/rst.html>`_ with the `Sphinx <https://www.sphinx-doc.org/en/master/>`_.
-library. If you're unfamiliar with any of those,
+The documentation is located in the ``/docs`` directory and is written in
+`reStructuredText <https://docutils.sourceforge.io/rst.html>`_ with the
+`Sphinx <https://www.sphinx-doc.org/en/master/>`_ library. If you're unfamiliar with any of those,
 `reStructuredText primer <https://www.sphinx-doc.org/en/master/usage/restructuredtext/basics.html>`_ and
 `Sphinx quickstart <https://www.sphinx-doc.org/en/master/usage/quickstart.html>`_ are recommended reads.
 
@@ -218,7 +268,7 @@ Automatically execute examples
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Our docs include a Sphinx extension that can automatically run requests against example apps
-and include their result in the documentation page when its being built. This only requires 2 steps:
+and include their result in the documentation page when it's being built. This only requires 2 steps:
 
 1. Create an example file with an ``app`` object in it, which is an instance of ``Litestar``
 2. Add a comment in the form of ``# run: /hello`` to the example file
@@ -283,62 +333,49 @@ This is equivalent to:
 Creating a New Release
 ----------------------
 
-#. Checkout the ``main`` branch:
+A release is cut by a maintainer from their own machine, so no workflow needs write access
+to the repository. ``BUMP`` is one of ``patch``, ``minor``, ``major``, ``stable``, ``alpha``,
+``beta`` or ``rc``; pass ``VERSION=4.0.0b1`` instead for an explicit version.
 
-   .. code-block:: shell
-        :caption: Checking out the main branch of the ``litestar`` repository
+#. Run ``make release-preview BUMP=minor``, or the read-only `Release preview workflow
+   <https://github.com/litestar-org/litestar/actions/workflows/release.yml>`_ from the
+   Actions tab. Nothing is written — it reports readiness and previews the changelog entry
+   and the GitHub release notes.
+#. On an up-to-date ``main``, run ``make release-prepare BUMP=minor``. It bumps the version
+   and assembles the changelog in a single commit on a new ``vX.Y.Z`` branch. Each
+   pre-release keeps its own changelog section.
+#. Push that branch and open a pull request against ``main``; the command prints the exact
+   ``git push`` and ``gh pr create`` lines. Review and merge it.
+#. Pull ``main`` and run ``make release-draft``. It creates a **draft** GitHub release whose
+   notes link to the version's changelog in the docs, using your GitHub CLI login or
+   ``GH_TOKEN``. The release points at the commit that set the version, so anything merged
+   after the release PR is left out.
+#. Open the draft release, edit the notes if needed, and click "Publish release". That
+   triggers ``publish.yml``; approve it if prompted and check that it succeeds.
 
-        git checkout main
+To open the release notes with a hand-written section (news, highlights, upgrade notes),
+add ``docs/release-notes/highlights/<version>.md``, for example ``3.0.0.md``, before cutting
+the release. Its Markdown content is placed above the link to the changelog, and the preview
+shows it. The file is read for that exact version only, so a pre-release needs its own file.
 
-#. Run the release preparation script:
+The release notes end with the current sponsors on GitHub, OpenCollective and Polar. The GitHub
+login or ``GH_TOKEN`` needs the ``read:org`` scope, and Polar needs ``POLAR_TOKEN``, an
+organization access token with ``subscriptions:read``. A platform that cannot be read is named in
+the command's output; add its sponsors to the draft by hand.
 
-   .. code-block:: shell
-        :caption: Preparing  a new release
+While a pre-release is pending, a bump may only continue that line (``alpha`` / ``beta`` /
+``rc``) or finish it (``stable``). Pass an explicit ``version`` to override. Versions follow
+`semantic versioning <https://semver.org/>`_, `PEP 440 <https://peps.python.org/pep-0440/>`_
+and the `versioning scheme <https://litestar.dev/about/litestar-releases#version-numbering>`_.
 
-        python tools/prepare_release.py <new version number> --update-version --create-draft-release
+Locally
++++++++
 
-   Replace ``<new version number>`` with the desired version number following the
-   `versioning scheme <https://litestar.dev/about/litestar-releases#version-numbering>`_.
+The same two steps, without touching GitHub:
 
-   This script will:
+.. code-block:: shell
 
-   - Update the version in ``pyproject.toml``
-   - Generate a changelog entry in :doc:`/release-notes/changelog`
-   - Create a draft release on GitHub
+    make release-preview BUMP=patch        # writes nothing; VERSION=3.0.0rc1 also works
+    make release-prepare BUMP=patch        # branch + bump + changelog + commit, no push
 
-#. Review the generated changelog entry in :doc:`/release-notes/changelog` to ensure it looks correct.
-
-#. Commit the changes to ``main``:
-
-   .. code-block:: shell
-        :caption: Committing the changes to the main branch
-
-        git commit -am "chore(release): prepare release vX.Y.Z"
-
-   Replace ``vX.Y.Z`` with the actual version number.
-
-#. Create a new branch for the release:
-
-   .. code-block:: shell
-        :caption: Creating a new branch for the release
-
-        git checkout -b vX.Y.Z
-
-#. Push the changes to a ``vX.Y.Z`` branch:
-
-   .. code-block:: shell
-        :caption: Pushing the changes to the ``vX.Y.Z`` branch
-
-        git push origin vX.Y.Z
-
-#. Open a pull request from the ``vX.Y.Z`` branch to ``main``.
-#. Once the pull request is approved, go to the draft release on GitHub
-   (the release preparation script will provide a link).
-#. Review the release notes in the draft release to ensure they look correct.
-#. If everything looks good, click "Publish release" to make the release official.
-#. Go to the `Release Action <https://github.com/litestar-org/litestar/actions/workflows/publish.yml>`_ and approve
-   the release workflow if necessary.
-#. Check that the release workflow runs successfully.
-
-.. note:: The version number should follow `semantic versioning <https://semver.org/>`_ and
-   `PEP 440 <https://peps.python.org/pep-0440/>`_.
+Then push the branch and open the PR; merging it creates the draft release as above.

@@ -6,7 +6,7 @@ import math
 import warnings
 from typing import TYPE_CHECKING, Any, Generic, cast
 
-from litestar._multipart import parse_content_header, parse_multipart_form
+from litestar._multipart import get_charset_table, parse_content_header, parse_multipart_form
 from litestar._parsers import parse_url_encoded_form_data
 from litestar.connection.base import (
     ASGIConnection,
@@ -24,6 +24,7 @@ from litestar.exceptions import (
     InternalServerException,
     LitestarException,
     LitestarWarning,
+    ValidationException,
 )
 from litestar.exceptions.http_exceptions import RequestEntityTooLarge
 from litestar.serialization import decode_json, decode_msgpack
@@ -208,23 +209,12 @@ class Request(Generic[UserT, AuthT, StateT], ASGIConnection["HTTPRouteHandler", 
                     if body:
                         total_bytes_streamed += len(body)
 
-                        # if a 'content-length' header was set, check if we have
-                        # received more bytes than specified. in most cases this should
-                        # be caught before it hits the application layer and an ASGI
-                        # server (e.g. uvicorn) will not allow this, but since it's not
-                        # forbidden according to the HTTP or ASGI spec, we err on the
-                        # side of caution and still perform this check.
-                        #
-                        # uvicorn documented behaviour for this case:
-                        # https://github.com/encode/uvicorn/blob/fe3910083e3990695bc19c2ef671dd447262ae18/docs/server-behavior.md?plain=1#L11
-                        if announced_content_length:
-                            if total_bytes_streamed > announced_content_length:
-                                raise ClientException("Malformed request")
-
-                        # we don't have a 'content-length' header, likely a chunked
-                        # transfer. we don't really care and simply check if we have
-                        # received more bytes than allowed
-                        elif total_bytes_streamed > max_content_length:
+                        # enforce the request body size limit on actual bytes
+                        # received. content-length validation is intentionally left to
+                        # the ASGI server (e.g. uvicorn) since middleware such as
+                        # request decompression can legitimately cause the streamed
+                        # body to exceed the wire-format content-length.
+                        if total_bytes_streamed > max_content_length:
                             raise RequestEntityTooLarge
 
                         yield body
@@ -268,10 +258,15 @@ class Request(Generic[UserT, AuthT, StateT], ASGIConnection["HTTPRouteHandler", 
             if (form_data := self._connection_state.form) is Empty:
                 content_type, options = self.content_type
                 if content_type == RequestEncodingType.MULTI_PART:
+                    raw = options.get("boundary")
+                    if raw is None:
+                        raise ValidationException("multipart boundary missing in Content-Type")
+                    boundary_bytes = raw.encode()
                     form_data = await parse_multipart_form(
                         stream=self.stream(),
-                        boundary=options.get("boundary", "").encode(),
+                        boundary=boundary_bytes,
                         multipart_form_part_limit=self.app.multipart_form_part_limit,
+                        charsets=get_charset_table(self.app.multipart_form_allowed_charsets),
                     )
                 elif content_type == RequestEncodingType.URL_ENCODED:
                     form_data = parse_url_encoded_form_data(  # type: ignore[assignment]

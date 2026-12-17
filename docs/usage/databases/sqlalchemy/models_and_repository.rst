@@ -41,6 +41,20 @@ and ``UUIDAuditBase`` includes ``updated_at`` and ``created_at`` timestamp colum
 The ``UUID`` will be a native ``UUID``/``GUID`` type on databases that support it such as Postgres.  For other engines without
 a native UUID data type, the UUID is stored as a 16-byte ``BYTES`` or ``RAW`` field.
 
+* :class:`UUIDv6Base <advanced_alchemy.base.UUIDv6Base>`
+* :class:`UUIDv6AuditBase <advanced_alchemy.base.UUIDv6AuditBase>`
+* :class:`UUIDv7Base <advanced_alchemy.base.UUIDv7Base>`
+* :class:`UUIDv7AuditBase <advanced_alchemy.base.UUIDv7AuditBase>`
+
+These work like ``UUIDBase`` and ``UUIDAuditBase``, with a UUID version 6 or 7 primary key. Such UUIDs are sortable
+by creation time, which tends to suit database indexes better than the random version 4 UUIDs of ``UUIDBase``.
+
+.. note::
+
+    Before Python 3.14, generating version 6 and 7 UUIDs needs the
+    `uuid-utils <https://pypi.org/project/uuid-utils/>`_ package, installed with
+    ``pip install 'advanced-alchemy[uuid]'``. Without it, these bases fall back to version 4 UUIDs and log a warning.
+
 * :class:`BigIntBase <advanced_alchemy.base.BigIntBase>`
 * :class:`BigIntAuditBase <advanced_alchemy.base.BigIntAuditBase>`
 
