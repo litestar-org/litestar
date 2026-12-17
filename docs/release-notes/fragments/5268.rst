@@ -4,8 +4,8 @@
     :issue: 4699 5102
 
     Fix a bug where every handler using a DTO added its own copy of the DTO's schemas to
-    the OpenAPI components, under names that were dependant on the handler, and on other
-    applications instances created within the same process.
+    the OpenAPI components, under names that were dependent on the handler, and on other
+    application instances created within the same process.
 
     Handlers using the same DTO now share schemas.
 

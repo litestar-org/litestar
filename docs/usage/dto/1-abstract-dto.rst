@@ -412,7 +412,7 @@ response received by the client. In this case, we add a custom header.
 OpenAPI schema names
 --------------------
 
-Handlers using the same DTO share its schema, with te name of the schema depending on
+Handlers using the same DTO share its schema, with the name of the schema depending on
 how the DTO is declared:
 
 .. list-table::
@@ -427,7 +427,7 @@ how the DTO is declared:
    * - ``DataclassDTO[Annotated[User, DTOConfig(exclude={"password"})]]``
      - ``get_user_UserResponseBody``
 
-The last one only differs in its config, so is name includes the handler it is used on
+The last one only differs in its config, so its name includes the handler it is used on
 to make it unique.
 
 To distinguish schema names, you can create an explicit DTO subclass with a
@@ -441,8 +441,9 @@ To distinguish schema names, you can create an explicit DTO subclass with a
 
 ``RequestBody`` and ``ResponseBody`` are only added to a ``__schema_name__`` if the
 model has fields that are only read or only written. ``__schema_name__``\ s must be
-unique; Reusing them across DTO raises an exception at startup.
+unique: reusing one for two DTOs raises an exception when the OpenAPI schema is
+generated.
 
 Schemas of nested models add the name of their corresponding field, e.g.
 ``UserResponseBody.address``. DTO classes with the same name are differentiated by their
-module name, and additionally a sequence number if defined in the same model.
+module name, and additionally a sequence number if defined in the same module.

@@ -602,3 +602,68 @@ def test_dto_subclass_whose_mixin_skips_init_subclass_is_named_after_itself() ->
         return User()
 
     assert list(components(handler)) == ["ReadUserResponseBody"]
+
+
+def test_dto_config_replaced_after_use_creates_a_new_transfer_model() -> None:
+    class ReadUser(DataclassDTO[User]):
+        config = DTOConfig(exclude={"secret"})
+
+    @get("/", return_dto=ReadUser)
+    async def handler() -> User:
+        return User()
+
+    before = components(handler)
+    ReadUser.config = DTOConfig(exclude={"id"})
+    after = components(handler)
+
+    assert "secret" not in before["ReadUserResponseBody"]
+    assert "secret" in after["ReadUserResponseBody"]
+    assert "id" not in after["ReadUserResponseBody"]
+
+
+def test_dto_does_not_keep_the_models_of_its_handlers() -> None:
+    def use_model_subclass() -> Any:
+        @dataclass
+        class Local(User):
+            x: int = 0
+
+        @get("/", return_dto=UserDTO)
+        async def handler() -> Local:
+            return Local()
+
+        Litestar([handler]).openapi_schema
+        return weakref.ref(Local)
+
+    transfer_models = len(UserDTO._transfer_models)
+    model = use_model_subclass()
+    gc.collect()
+    use_model_subclass()
+
+    assert model() is None
+    assert len(UserDTO._transfer_models) == transfer_models + 1
+
+
+def test_model_with_dotted_type_arguments_in_its_name() -> None:
+    @dataclass
+    class Parametrized:
+        x: int = 0
+
+    Parametrized.__qualname__ = "Parametrized[Outer.Inner]"
+
+    @get("/", return_dto=DataclassDTO[Parametrized])
+    async def handler() -> Parametrized:
+        return Parametrized()
+
+    assert list(components(handler)) == ["Parametrized_Outer.Inner_ResponseBody"]
+
+
+def test_subscript_with_a_config_on_a_lambda_handler_has_a_valid_component_key() -> None:
+    def create() -> User:
+        return User()
+
+    create.__name__ = create.__qualname__ = "<lambda>"
+    handler = get("/", return_dto=DataclassDTO[Annotated[User, DTOConfig(exclude={"secret"})]], sync_to_thread=False)(
+        create
+    )
+
+    assert list(components(handler)) == ["_lambda__UserResponseBody"]

@@ -125,7 +125,7 @@ class SchemaRegistry:
         is_override = _get_component_key_override(field) is not None
         if not is_override and (qualifier := self.get_qualifier(field)):
             *path, prefix = qualifier.replace(".<locals>", "").split(".")
-            name = f"{prefix}_{name}"
+            name = re.sub(INVALID_KEY_CHARACTER_PATTERN, "_", f"{prefix}_{name}")
         key, number = (*path, name), 1
         while (existing_type := self._component_type_map.get(key, field)) != field:
             if is_override:

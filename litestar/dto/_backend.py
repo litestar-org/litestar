@@ -111,7 +111,7 @@ class DTOBackend:
         self.attribute_accessor = dto_factory.attribute_accessor
         self._has_directional_fields = False
         # the types of the transfer model have the key as an attribute, which should not keep the DTO in use
-        self._transfer_model_key = (type(self), ref(dto_factory), model_type, is_data_field)
+        self._transfer_model_key = (type(self), ref(dto_factory), ref(model_type), is_data_field)
         self.parsed_field_definitions, self.transfer_model_type = self._get_transfer_model()
         self.dto_data_type: type[DTOData] | None = None
 
@@ -138,13 +138,19 @@ class DTOBackend:
         have the same type.
         """
         dto, key = self.dto_factory, self._transfer_model_key
+        other_direction = (*key[:-1], not self.is_data_field)
+        if key in dto._transfer_models and dto._transfer_models[key][0] is not dto.config:
+            del dto._transfer_models[key]
+            dto._transfer_models.pop(other_direction, None)
         if key not in dto._transfer_models:
-            transfer_model = self._create_transfer_model()
+            for collected in [k for k in dto._transfer_models if k[2]() is None]:
+                del dto._transfer_models[collected]
+            transfer_model = (dto.config, *self._create_transfer_model())
             dto._transfer_models.setdefault(key, transfer_model)
             if dto.__schema_name__ and not self._has_directional_fields:
                 # the same name in both directions, so the same type
-                dto._transfer_models.setdefault((*key[:-1], not self.is_data_field), transfer_model)
-        return dto._transfer_models[key]
+                dto._transfer_models.setdefault(other_direction, transfer_model)
+        return dto._transfer_models[key][1:]
 
     def _create_transfer_model(self) -> tuple[tuple[TransferDTOFieldDefinition, ...], type[Struct]]:
         _, name = self.dto_factory._get_transfer_model_name(self.model_type)

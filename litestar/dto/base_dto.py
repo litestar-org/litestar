@@ -64,8 +64,10 @@ class AbstractDTO(Generic[T]):
     """The classes created by subscripts without a config, by the subscripted class and the model. ``DataclassDTO[Model]``
     is the same class as long as it is in use.
     """
-    _transfer_models: ClassVar[dict[Any, tuple[tuple[TransferDTOFieldDefinition, ...], type[Struct]]]] = {}
-    """The fields and types of the transfer models, so that handlers using the same DTO have the same types"""
+    _transfer_models: ClassVar[dict[Any, tuple[DTOConfig, tuple[TransferDTOFieldDefinition, ...], type[Struct]]]] = {}
+    """The fields and types of the transfer models, so that handlers using the same DTO have the same types, and the
+    config they were created with
+    """
 
     def __init__(self, asgi_connection: ASGIConnection) -> None:
         """Create an AbstractDTOFactory type.
@@ -132,7 +134,9 @@ class AbstractDTO(Generic[T]):
         is_subscript = "_subscript_config" in vars(cls)
         owner = model_type if is_subscript else cls
         path = f"{owner.__module__}.{owner.__qualname__}".replace(".<locals>", "")
-        module, _, name = path.rpartition(".")
+        owner_path, bracket, type_arguments = path.partition("[")
+        module, _, name = owner_path.rpartition(".")
+        name = f"{name}{bracket}{type_arguments}"
         if cls.__schema_name__:
             module, name = path, cls.__schema_name__
         elif is_subscript:
