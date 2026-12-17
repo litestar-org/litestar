@@ -250,7 +250,7 @@ class ParameterKwarg(KwargDefinition, ParameterMarker):
         Returns:
             A hash
         """
-        return sum(hash(v) for v in asdict(self) if isinstance(v, Hashable))
+        return sum(hash(v) for v in asdict(self).values() if isinstance(v, Hashable))
 
 
 class QueryParameter(ParameterKwarg):
@@ -318,7 +318,7 @@ class BodyKwarg(KwargDefinition, ParameterMarker):
         Returns:
             A hash
         """
-        return sum(hash(v) for v in asdict(self) if isinstance(v, Hashable))
+        return sum(hash(v) for v in asdict(self).values() if isinstance(v, Hashable))
 
 
 JSONBody: TypeAlias = Annotated[T, BodyKwarg(media_type=RequestEncodingType.JSON)]
