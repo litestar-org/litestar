@@ -191,7 +191,14 @@ class TransferFunctionFactory:
         nested_as_dict: bool,
         cache: TransferFunctionCache,
     ) -> Callable[[Any], Any]:
-        key = ("instance", id(field_definitions), id(destination_type), nested_as_dict)
+        key = (
+            "instance",
+            id(field_definitions),
+            id(destination_type),
+            is_data_field,
+            attribute_accessor,
+            nested_as_dict,
+        )
         if key in cache:
             return cache[key]
         factory = cls(
@@ -223,7 +230,7 @@ class TransferFunctionFactory:
         attribute_accessor: Callable[[object, str], Any],
         cache: TransferFunctionCache,
     ) -> Callable[[Any], Any]:
-        key = ("type", id(transfer_type))
+        key = ("type", id(transfer_type), is_data_field, attribute_accessor)
         if key in cache:
             return cache[key]
         factory = cls(
