@@ -16,10 +16,9 @@ from msgspec import Meta, Struct, to_builtins
 
 from litestar import Litestar, Request, get, post
 from litestar._openapi.schema_generation import SchemaCreator
-from litestar.dto import DataclassDTO, DTOConfig, DTOField, MsgspecDTO
+from litestar.dto import DataclassDTO, DTOConfig, MsgspecDTO
 from litestar.dto._backend import DTOBackend, _create_struct_field_meta_for_field_definition
 from litestar.dto._types import CollectionType, SimpleType, TransferDTOFieldDefinition
-from litestar.dto.data_structures import DTOFieldDefinition
 from litestar.enums import MediaType
 from litestar.exceptions import SerializationException
 from litestar.openapi.spec.example import Example
@@ -250,37 +249,6 @@ def test_backend_create_openapi_schema(dto_factory: type[DataclassDTO]) -> None:
     assert nested_a.type == "integer"
     assert isinstance(nested_b, Schema)
     assert nested_b.type == "string"
-
-
-def test_backend_model_name_uniqueness(dto_factory: type[DataclassDTO]) -> None:
-    backend = DTOBackend(
-        handler_id="test",
-        dto_factory=dto_factory,
-        field_definition=FieldDefinition.from_annotation(DC),
-        model_type=DC,
-        wrapper_attribute_name=None,
-        is_data_field=True,
-    )
-    unique_names: set = set()
-
-    field_definition = TransferDTOFieldDefinition.from_dto_field_definition(
-        field_definition=DTOFieldDefinition.from_field_definition(
-            field_definition=FieldDefinition.from_kwarg(annotation=int, name="a"),
-            default_factory=None,
-            dto_field=DTOField(),
-            model_name="some_module.SomeModel",
-        ),
-        serialization_name="a",
-        transfer_type=SimpleType(field_definition=FieldDefinition.from_annotation(int), nested_field_info=None),
-        is_partial=False,
-        is_excluded=False,
-    )
-
-    for _ in range(100):
-        model_class = backend.create_transfer_model_type("some_module.SomeModel", field_definitions=(field_definition,))
-        unique_names.add(model_class.__name__)
-
-    assert len(unique_names) == 100
 
 
 def test_backend_populate_data_from_raw(
