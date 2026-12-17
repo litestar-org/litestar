@@ -2,3 +2,5 @@
     :type: misc
 
     Implicit ``OPTIONS`` handlers are built in one step, which makes application startup faster.
+    Route handlers' ``merge()`` method gains a keyword-only ``changes`` argument to replace attributes on the merged
+    handler.

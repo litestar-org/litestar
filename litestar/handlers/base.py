@@ -270,6 +270,15 @@ class BaseRouteHandler:
         return type(self)(**opts)
 
     def merge(self, *others: Router, changes: dict[str, Any] | None = None) -> Self:
+        """Return a new instance of the handler, merged with ``others``.
+
+        Args:
+            others: The layers to merge the handler with.
+            changes: Attributes to replace on the merged handler.
+
+        Returns:
+            The merged handler.
+        """
         opts = self._get_merge_opts(others)
         if changes:
             opts.update(changes)
