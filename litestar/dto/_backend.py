@@ -4,7 +4,7 @@ back again, to bytes.
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import (
     TYPE_CHECKING,
     Annotated,
@@ -34,6 +34,7 @@ from litestar.dto._types import (
 from litestar.dto.data_structures import DTOData, DTOFieldDefinition
 from litestar.dto.field import Mark
 from litestar.enums import RequestEncodingType
+from litestar.exceptions import SerializationException
 from litestar.params import KwargDefinition
 from litestar.serialization import decode_json, decode_msgpack
 from litestar.types import Empty
@@ -43,7 +44,7 @@ if TYPE_CHECKING:
     from collections.abc import Collection, Mapping, Set
 
     from litestar.connection import ASGIConnection
-    from litestar.dto import AbstractDTO, RenameStrategy
+    from litestar.dto import AbstractDTO, DTOConfig, RenameStrategy
     from litestar.types.serialization import LitestarEncodableType
 
 __all__ = ("DTOBackend",)
@@ -61,11 +62,19 @@ class CompositeTypeHandler(Protocol):
     ) -> CompositeType: ...
 
 
+@dataclass(frozen=True, eq=False)
+class TransferModelInfo:
+    model: type[Struct]
+    field_definitions: tuple[TransferDTOFieldDefinition, ...]
+    config: DTOConfig
+
+
 class DTOBackend:
     __slots__ = (
         "_encode_data",
         "_has_directional_fields",
         "_transfer_function_cache",
+        "_transfer_model_info",
         "_transfer_model_key",
         "_transfer_to_dict",
         "_transfer_to_model_type",
@@ -111,9 +120,19 @@ class DTOBackend:
         self.wrapper_attribute_name: Final[str | None] = wrapper_attribute_name
         self.attribute_accessor = dto_factory.attribute_accessor
         self._has_directional_fields = False
-        # the types of the transfer model have the key as an attribute, which should not keep the DTO in use
-        self._transfer_model_key = (type(self), ref(dto_factory), ref(model_type), is_data_field)
-        self.parsed_field_definitions, self.transfer_model_type = self._get_transfer_model()
+        # what the transfer model depends on. Its types have the key as an attribute, which should not keep the DTO or the
+        # model in use
+        self._transfer_model_key = (
+            type(self),
+            ref(dto_factory),
+            ref(model_type),
+            id(dto_factory.config),
+            dto_factory.__schema_name__,
+            is_data_field,
+        )
+        self._transfer_model_info = self._get_transfer_model_info()
+        self.parsed_field_definitions = self._transfer_model_info.field_definitions
+        self.transfer_model_type = self._transfer_model_info.model
         self.dto_data_type: type[DTOData] | None = None
 
         if field_definition.is_subclass_of(DTOData):
@@ -135,26 +154,19 @@ class DTOBackend:
             field_definition=self.field_definition,
         )
 
-    def _get_transfer_model(self) -> tuple[tuple[TransferDTOFieldDefinition, ...], type[Struct]]:
-        """Return the fields and type of the transfer model. The DTO class keeps them, so that all handlers using the DTO
-        have the same type.
+    def _get_transfer_model_info(self) -> TransferModelInfo:
+        """Return the transfer model and its fields. The DTO class refers to them for as long as a backend uses them, so
+        that all handlers using the DTO have the same transfer model.
         """
         dto, key = self.dto_factory, self._transfer_model_key
-        other_direction = (*key[:-1], not self.is_data_field)
-        if key in dto._transfer_models and dto._transfer_models[key][0] is not dto.config:
-            del dto._transfer_models[key]
-            dto._transfer_models.pop(other_direction, None)
-        if key not in dto._transfer_models:
-            for collected in [k for k in dto._transfer_models if k[2]() is None]:
-                del dto._transfer_models[collected]
-            transfer_model = (dto.config, *self._create_transfer_model())
-            dto._transfer_models.setdefault(key, transfer_model)
+        if (info := dto._transfer_model_infos.get(key)) is None:
+            info = dto._transfer_model_infos.setdefault(key, self._create_transfer_model_info())
             if dto.__schema_name__ and not self._has_directional_fields:
-                # the same name in both directions, so the same type
-                dto._transfer_models.setdefault(other_direction, transfer_model)
-        return dto._transfer_models[key][1:]
+                # the same name in both directions, so the same transfer model
+                dto._transfer_model_infos.setdefault((*key[:-1], not self.is_data_field), info)
+        return info
 
-    def _create_transfer_model(self) -> tuple[tuple[TransferDTOFieldDefinition, ...], type[Struct]]:
+    def _create_transfer_model_info(self) -> TransferModelInfo:
         _, name = self.dto_factory._get_transfer_model_name(self.model_type)
         if self.dto_factory.__schema_name__:
             self._parse_root_model(name)  # sets _has_directional_fields
@@ -164,7 +176,7 @@ class DTOBackend:
         transfer_model_type = self.create_transfer_model_type(name, field_definitions)
         if self.dto_factory.__schema_name__:
             setattr(transfer_model_type, "__schema_component_key__", name)
-        return field_definitions, transfer_model_type
+        return TransferModelInfo(transfer_model_type, field_definitions, self.dto_factory.config)
 
     def _parse_root_model(self, name: str) -> tuple[TransferDTOFieldDefinition, ...]:
         return self.parse_model(
@@ -295,14 +307,20 @@ class DTOBackend:
 
         Returns:
             The builtin type parsed into transfer model type.
+
+        Raises:
+            SerializationException: If ``builtins`` is invalid for the transfer model type.
         """
-        return convert(
-            obj=builtins,
-            type=self.annotation,
-            dec_hook=asgi_connection.route_handler.default_deserializer,
-            strict=False,
-            str_keys=True,
-        )
+        try:
+            return convert(
+                obj=builtins,
+                type=self.annotation,
+                dec_hook=asgi_connection.route_handler.default_deserializer,
+                strict=False,
+                str_keys=True,
+            )
+        except msgspec.ValidationError as exc:
+            raise SerializationException(str(exc)) from exc
 
     def populate_data_from_builtins(self, builtins: Any, asgi_connection: ASGIConnection) -> Any:
         """Populate model instance from builtin types.
