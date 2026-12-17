@@ -1,0 +1,4 @@
+.. change:: Faster construction of implicit ``OPTIONS`` handlers
+    :type: misc
+
+    Implicit ``OPTIONS`` handlers are built in one step, which makes application startup faster.
