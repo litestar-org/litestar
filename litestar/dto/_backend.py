@@ -4,17 +4,17 @@ back again, to bytes.
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import (
     TYPE_CHECKING,
     Annotated,
     Any,
-    ClassVar,
     Final,
     Protocol,
     Union,
     cast,
 )
+from weakref import ref
 
 import msgspec
 from msgspec import UNSET, Struct, UnsetType, convert, defstruct, field
@@ -39,13 +39,12 @@ from litestar.params import KwargDefinition
 from litestar.serialization import decode_json, decode_msgpack
 from litestar.types import Empty
 from litestar.typing import FieldDefinition
-from litestar.utils import unique_name_for_scope
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Mapping, Set
 
     from litestar.connection import ASGIConnection
-    from litestar.dto import AbstractDTO, RenameStrategy
+    from litestar.dto import AbstractDTO, DTOConfig, RenameStrategy
     from litestar.types.serialization import LitestarEncodableType
 
 __all__ = ("DTOBackend",)
@@ -63,9 +62,20 @@ class CompositeTypeHandler(Protocol):
     ) -> CompositeType: ...
 
 
+@dataclass(frozen=True, eq=False)
+class TransferModelInfo:
+    model: type[Struct]
+    field_definitions: tuple[TransferDTOFieldDefinition, ...]
+    config: DTOConfig
+    """Used as part of the cache key"""
+
+
 class DTOBackend:
     __slots__ = (
         "_encode_data",
+        "_has_directional_fields",
+        "_transfer_model_info",
+        "_transfer_model_key",
         "_transfer_to_dict",
         "_transfer_to_model_type",
         "annotation",
@@ -81,8 +91,6 @@ class DTOBackend:
         "transfer_model_type",
         "wrapper_attribute_name",
     )
-
-    _seen_model_names: ClassVar[set[str]] = set()
 
     def __init__(
         self,
@@ -111,16 +119,20 @@ class DTOBackend:
         self.model_type: Final[type[Any]] = model_type
         self.wrapper_attribute_name: Final[str | None] = wrapper_attribute_name
         self.attribute_accessor = dto_factory.attribute_accessor
-
-        self.parsed_field_definitions = self.parse_model(
-            model_type=model_type,
-            exclude=self.dto_factory.config.exclude,
-            include=self.dto_factory.config.include,
-            rename_fields=self.dto_factory.config.rename_fields,
+        self._has_directional_fields = False
+        # the types of the transfer model have the key as an attribute, which should not keep the DTO or the model in use
+        self._transfer_model_key = (
+            type(self),
+            ref(dto_factory),
+            ref(model_type),
+            # creates a new transfer model if the config of the DTO was replaced
+            id(dto_factory.config),
+            dto_factory.__schema_name__,
+            is_data_field,
         )
-        self.transfer_model_type = self.create_transfer_model_type(
-            model_name=model_type.__name__, field_definitions=self.parsed_field_definitions
-        )
+        self._transfer_model_info = self._get_transfer_model_info()
+        self.parsed_field_definitions = self._transfer_model_info.field_definitions
+        self.transfer_model_type = self._transfer_model_info.model
         self.dto_data_type: type[DTOData] | None = None
 
         if field_definition.is_subclass_of(DTOData):
@@ -141,6 +153,39 @@ class DTOBackend:
             field_definition=self.field_definition,
         )
 
+    def _get_transfer_model_info(self) -> TransferModelInfo:
+        """Return the transfer model and its fields. The DTO class refers to them for as long as a backend uses them, so
+        that all handlers using the DTO have the same transfer model.
+        """
+        dto, key = self.dto_factory, self._transfer_model_key
+        if (info := dto._transfer_model_infos.get(key)) is None:
+            info = dto._transfer_model_infos.setdefault(key, self._create_transfer_model_info())
+            if dto.__schema_name__ and not self._has_directional_fields:
+                # the same name in both directions, so the same transfer model
+                dto._transfer_model_infos.setdefault((*key[:-1], not self.is_data_field), info)
+        return info
+
+    def _create_transfer_model_info(self) -> TransferModelInfo:
+        _, name = self.dto_factory._get_transfer_model_name(self.model_type)
+        if self.dto_factory.__schema_name__:
+            self._parse_root_model(name)  # sets _has_directional_fields
+        if self._has_directional_fields or not self.dto_factory.__schema_name__:
+            name = f"{name}{'RequestBody' if self.is_data_field else 'ResponseBody'}"
+        field_definitions = self._parse_root_model(name)
+        transfer_model_type = self.create_transfer_model_type(name, field_definitions)
+        if self.dto_factory.__schema_name__:
+            setattr(transfer_model_type, "__schema_component_key__", name)
+        return TransferModelInfo(transfer_model_type, field_definitions, self.dto_factory.config)
+
+    def _parse_root_model(self, name: str) -> tuple[TransferDTOFieldDefinition, ...]:
+        return self.parse_model(
+            model_type=self.model_type,
+            exclude=self.dto_factory.config.exclude,
+            include=self.dto_factory.config.include,
+            rename_fields=self.dto_factory.config.rename_fields,
+            name=name,
+        )
+
     def parse_model(
         self,
         model_type: Any,
@@ -148,12 +193,18 @@ class DTOBackend:
         include: Set[str],
         rename_fields: dict[str, str],
         nested_depth: int = 0,
+        name: str | None = None,
     ) -> tuple[TransferDTOFieldDefinition, ...]:
         """Reduce :attr:`model_type` to a tuple :class:`TransferDTOFieldDefinition` instances.
+
+        ``name`` is the name of the transfer model of ``model_type``, prefix of the names of its nested transfer models.
+        It defaults to the name of ``model_type``.
 
         Returns:
         Fields for data transfer.
         """
+        if name is None:
+            name = model_type.__name__
         defined_fields = []
         generic_field_definitions = list(FieldDefinition.from_annotation(model_type).generic_types or ())
         for field_definition in self.dto_factory.generate_field_definitions(model_type):
@@ -166,6 +217,7 @@ class DTOBackend:
             if _should_mark_private(field_definition, self.dto_factory.config.underscore_fields_private):
                 field_definition.dto_field.mark = Mark.PRIVATE
 
+            has_directional_fields = self._has_directional_fields
             try:
                 transfer_type = self._create_transfer_type(
                     field_definition=field_definition,
@@ -173,43 +225,29 @@ class DTOBackend:
                     include=include,
                     rename_fields=rename_fields,
                     field_name=field_definition.name,
-                    unique_name=field_definition.model_name,
+                    unique_name=f"{name}.{field_definition.name}",
                     nested_depth=nested_depth,
                 )
             except RecursionError:
                 continue
 
+            is_excluded, is_excluded_in_other_direction = (
+                _should_exclude_field(field_definition, exclude, include, is_data_field)
+                for is_data_field in (self.is_data_field, not self.is_data_field)
+            )
+            if is_excluded and is_excluded_in_other_direction:
+                self._has_directional_fields = has_directional_fields
+            elif is_excluded != is_excluded_in_other_direction:
+                self._has_directional_fields = True
             transfer_field_definition = TransferDTOFieldDefinition.from_dto_field_definition(
                 field_definition=field_definition,
                 serialization_name=rename_fields.get(field_definition.name),
                 transfer_type=transfer_type,
                 is_partial=self.dto_factory.config.partial,
-                is_excluded=_should_exclude_field(
-                    field_definition=field_definition,
-                    exclude=exclude,
-                    include=include,
-                    is_data_field=self.is_data_field,
-                ),
+                is_excluded=is_excluded,
             )
             defined_fields.append(transfer_field_definition)
         return tuple(defined_fields)
-
-    def _create_transfer_model_name(self, model_name: str) -> str:
-        long_name_prefix = self.handler_id.split("::")[0]
-        short_name_prefix = _camelize(long_name_prefix.split(".")[-1], True)
-
-        name_suffix = "RequestBody" if self.is_data_field else "ResponseBody"
-
-        if (short_name := f"{short_name_prefix}{model_name}{name_suffix}") not in self._seen_model_names:
-            name = short_name
-        elif (long_name := f"{long_name_prefix}{model_name}{name_suffix}") not in self._seen_model_names:
-            name = long_name
-        else:
-            name = unique_name_for_scope(long_name, self._seen_model_names)
-
-        self._seen_model_names.add(name)
-
-        return name
 
     def create_transfer_model_type(
         self,
@@ -219,30 +257,20 @@ class DTOBackend:
         """Create a model for data transfer.
 
         Args:
-            model_name: name for the type that should be unique across all transfer types.
+            model_name: name of the transfer model.
             field_definitions: field definitions for the container type.
 
         Returns:
             A ``BackendT`` class.
         """
-        # Only apply the custom __schema_name__ to the root transfer model.
-        # Nested models get their own generated name to avoid child $refs
-        # pointing to the parent's schema.
-        # model_name only equals model_type.__name__ for the root model.
-        # Nested models have a different name, so __schema_name__ won't
-        # override their generated schema name.
-        if model_name == self.model_type.__name__ and self.dto_factory.__schema_name__:
-            struct_name = self.dto_factory.__schema_name__
-        else:
-            struct_name = self._create_transfer_model_name(model_name)
-
         struct = _create_struct_for_field_definitions(
-            model_name=struct_name,
+            model_name=model_name,
+            module=self.dto_factory._get_transfer_model_name(self.model_type)[0],
             field_definitions=field_definitions,
             rename_strategy=self.dto_factory.config.rename_strategy,
             forbid_unknown_fields=self.dto_factory.config.forbid_unknown_fields,
         )
-        setattr(struct, "__schema_name__", struct_name)
+        setattr(struct, "__schema_group__", self._transfer_model_key)
         return struct
 
     def parse_raw(self, raw: bytes, asgi_connection: ASGIConnection) -> Struct | Collection[Struct]:
@@ -422,13 +450,12 @@ class DTOBackend:
             if nested_depth == self.dto_factory.config.max_nested_depth:
                 raise RecursionError
 
-            unique_name = f"{unique_name}{field_definition.raw.__name__}"
-
             nested_field_definitions = self.parse_model(
                 model_type=field_definition.annotation,
                 exclude=exclude,
                 include=include,
                 rename_fields=rename_fields,
+                name=unique_name,
                 nested_depth=nested_depth + 1,
             )
 
@@ -454,7 +481,7 @@ class DTOBackend:
             exclude=exclude,
             include=include,
             field_name="0",
-            unique_name=f"{unique_name}_0",
+            unique_name=unique_name,
             nested_depth=nested_depth,
             rename_fields=rename_fields,
         )
@@ -477,7 +504,7 @@ class DTOBackend:
             exclude=exclude,
             include=include,
             field_name="0",
-            unique_name=f"{unique_name}_0",
+            unique_name=unique_name,
             nested_depth=nested_depth,
             rename_fields=rename_fields,
         )
@@ -486,7 +513,7 @@ class DTOBackend:
             exclude=exclude,
             include=include,
             field_name="1",
-            unique_name=f"{unique_name}_1",
+            unique_name=unique_name,
             nested_depth=nested_depth,
             rename_fields=rename_fields,
         )
@@ -512,7 +539,7 @@ class DTOBackend:
                 exclude=exclude,
                 include=include,
                 field_name=str(i),
-                unique_name=f"{unique_name}_{i}",
+                unique_name=unique_name,
                 nested_depth=nested_depth,
                 rename_fields=rename_fields,
             )
@@ -539,7 +566,7 @@ class DTOBackend:
                 exclude=exclude,
                 include=include,
                 field_name=str(i),
-                unique_name=f"{unique_name}_{i}",
+                unique_name=unique_name,
                 nested_depth=nested_depth,
                 rename_fields=rename_fields,
             )
@@ -550,13 +577,6 @@ class DTOBackend:
             inner_types=inner_types,
             has_nested=any(t.has_nested for t in inner_types),
         )
-
-
-def _camelize(value: str, capitalize_first_letter: bool) -> str:
-    return "".join(
-        word if index == 0 and not capitalize_first_letter else word.capitalize()
-        for index, word in enumerate(value.split("_"))
-    )
 
 
 def _filter_nested_field(field_name_set: Set[str], field_name: str) -> Set[str]:
@@ -614,6 +634,7 @@ def _create_struct_field_meta_for_field_definition(field_definition: TransferDTO
 def _create_struct_for_field_definitions(
     *,
     model_name: str,
+    module: str,
     field_definitions: tuple[TransferDTOFieldDefinition, ...],
     rename_strategy: RenameStrategy | dict[str, str] | None,
     forbid_unknown_fields: bool,
@@ -644,6 +665,7 @@ def _create_struct_for_field_definitions(
     return defstruct(
         model_name,
         struct_fields,
+        module=module,
         frozen=True,
         kw_only=True,
         rename=rename_strategy,

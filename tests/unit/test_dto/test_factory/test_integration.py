@@ -447,8 +447,8 @@ def test_dto_openapi_with_unique_handler_names() -> None:
         response = client.get("/schema/openapi.json")
         schemas = list(response.json()["components"]["schemas"].values())
         assert len(schemas) == 2
-        assert schemas[0]["title"] == "HandlerUniqueModelNameRequestBody"
-        assert schemas[1]["title"] == "HandlerUniqueModelNameResponseBody"
+        assert schemas[0]["title"] == "UniqueModelNameResponseBody"
+        assert schemas[1]["title"] == "handler_UniqueModelNameRequestBody"
 
 
 @dataclass
@@ -475,17 +475,9 @@ def test_dto_openapi_without_unique_handler_names() -> None:
     with create_test_client(route_handlers=[handler, MyController]) as client:
         response = client.get("/schema/openapi.json")
         schemas = list(response.json()["components"]["schemas"].values())
-        assert len(schemas) == 4
-        assert schemas[0]["title"] == "HandlerSharedModelNameRequestBody"
-        assert schemas[1]["title"] == "HandlerSharedModelNameResponseBody"
-        assert (
-            schemas[2]["title"]
-            == "tests.unit.test_dto.test_factory.test_integration.test_dto_openapi_without_unique_handler_names.<locals>.MyController.handlerSharedModelNameRequestBody"
-        )
-        assert (
-            schemas[3]["title"]
-            == "tests.unit.test_dto.test_factory.test_integration.test_dto_openapi_without_unique_handler_names.<locals>.MyController.handlerSharedModelNameResponseBody"
-        )
+        assert len(schemas) == 2
+        assert schemas[0]["title"] == "SharedModelNameResponseBody"
+        assert schemas[1]["title"] == "handler_SharedModelNameRequestBody"
 
 
 def test_url_encoded_form_data_patch_request() -> None:
@@ -693,7 +685,7 @@ def test_dto_response_wrapped_scalar_return_type() -> None:
         schema_response = client.get("/schema/openapi.json")
         schemas = list(schema_response.json()["components"]["schemas"].values())
         assert len(schemas) == 1
-        assert schemas[0]["title"] == "HandlerWrappedUserResponseBody"
+        assert schemas[0]["title"] == "handler_WrappedUserResponseBody"
 
 
 def test_dto_response_wrapped_collection_return_type() -> None:
@@ -708,7 +700,7 @@ def test_dto_response_wrapped_collection_return_type() -> None:
         schema_response = client.get("/schema/openapi.json")
         schemas = list(schema_response.json()["components"]["schemas"].values())
         assert len(schemas) == 1
-        assert schemas[0]["title"] == "HandlerWrappedUserResponseBody"
+        assert schemas[0]["title"] == "handler_WrappedUserResponseBody"
 
 
 def test_schema_required_fields_with_msgspec_dto() -> None:
@@ -948,9 +940,9 @@ app = Litestar(route_handlers=[get_users])
 """
     )
     openapi = cast("Litestar", module.app).openapi_schema
-    schema = openapi.components.schemas["WithCount_litestar.dto._backend.GetUsersUserResponseBody_"]
+    schema = next(schema for name, schema in openapi.components.schemas.items() if name.startswith("WithCount_"))
     assert not_none(schema.properties).keys() == {"count", "data"}
-    model_schema = openapi.components.schemas["GetUsersUserResponseBody"]
+    model_schema = openapi.components.schemas["UserDTOResponseBody"]
     assert not_none(model_schema.properties).keys() == {"id", "name"}
 
 
@@ -990,7 +982,7 @@ app = Litestar(route_handlers=[get_items])
 """)
 
     openapi = cast("Litestar", module.app).openapi_schema
-    schema = openapi.components.schemas["GetItemsItemResponseBody"]
+    schema = openapi.components.schemas["ItemReadDTOResponseBody"]
     assert not_none(schema.properties).keys() == {"id", "name"}
 
 
@@ -1045,7 +1037,7 @@ app = Litestar(route_handlers=[create_item, create_item_with_dto])
 
     openapi_schema = module.app.openapi_schema
     item_schema = openapi_schema.components.schemas["Item"]
-    item_with_dto_schema = openapi_schema.components.schemas["CreateItemWithDtoItemRequestBody"]
+    item_with_dto_schema = openapi_schema.components.schemas["ItemRequestBody"]
     assert item_schema.examples == item_with_dto_schema.examples
 
 
