@@ -1,0 +1,5 @@
+.. change:: Hash parameter and body markers by their values
+    :type: bugfix
+
+    Fix a bug where :class:`~litestar.params.ParameterKwarg` and :class:`~litestar.params.BodyKwarg`
+    hashed their field names instead of their field values, so every instance had the same hash.
