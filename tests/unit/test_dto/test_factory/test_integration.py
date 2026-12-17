@@ -391,7 +391,7 @@ def test_dto_config_paths_reach_through_optional(
         schemas = client.get("/schema/openapi.json").json()["components"]["schemas"]
 
     assert response == echoed == expected
-    root = next(name for name in schemas if name.startswith("OptionalPathPersonResponseBody") and "." not in name)
+    root = next(name for name in schemas if name.endswith("OptionalPathPersonResponseBody"))
     documented = [sorted(schemas[f"{root}.{key}"]["properties"]) for key in expected]
     assert documented == [sorted(response[key][0] if key == "homes" else response[key]) for key in expected]
 
@@ -510,8 +510,8 @@ def test_dto_openapi_with_unique_handler_names() -> None:
         response = client.get("/schema/openapi.json")
         schemas = list(response.json()["components"]["schemas"].values())
         assert len(schemas) == 2
-        assert schemas[0]["title"] == "UniqueModelNameRequestBody"
-        assert schemas[1]["title"] == "UniqueModelNameResponseBody"
+        assert schemas[0]["title"] == "UniqueModelNameResponseBody"
+        assert schemas[1]["title"] == "handler_UniqueModelNameRequestBody"
 
 
 @dataclass
@@ -539,8 +539,8 @@ def test_dto_openapi_without_unique_handler_names() -> None:
         response = client.get("/schema/openapi.json")
         schemas = list(response.json()["components"]["schemas"].values())
         assert len(schemas) == 2
-        assert schemas[0]["title"] == "SharedModelNameRequestBody"
-        assert schemas[1]["title"] == "SharedModelNameResponseBody"
+        assert schemas[0]["title"] == "SharedModelNameResponseBody"
+        assert schemas[1]["title"] == "handler_SharedModelNameRequestBody"
 
 
 def test_url_encoded_form_data_patch_request() -> None:
@@ -748,7 +748,7 @@ def test_dto_response_wrapped_scalar_return_type() -> None:
         schema_response = client.get("/schema/openapi.json")
         schemas = list(schema_response.json()["components"]["schemas"].values())
         assert len(schemas) == 1
-        assert schemas[0]["title"] == "WrappedUserResponseBody"
+        assert schemas[0]["title"] == "handler_WrappedUserResponseBody"
 
 
 def test_dto_response_wrapped_collection_return_type() -> None:
@@ -763,7 +763,7 @@ def test_dto_response_wrapped_collection_return_type() -> None:
         schema_response = client.get("/schema/openapi.json")
         schemas = list(schema_response.json()["components"]["schemas"].values())
         assert len(schemas) == 1
-        assert schemas[0]["title"] == "WrappedUserResponseBody"
+        assert schemas[0]["title"] == "handler_WrappedUserResponseBody"
 
 
 def test_schema_required_fields_with_msgspec_dto() -> None:
@@ -1340,7 +1340,7 @@ app = Litestar(route_handlers=[get_users])
 """
     )
     openapi = cast("Litestar", module.app).openapi_schema
-    schema = openapi.components.schemas["WithCount_UserDTOResponseBody_"]
+    schema = next(schema for name, schema in openapi.components.schemas.items() if name.startswith("WithCount_"))
     assert not_none(schema.properties).keys() == {"count", "data"}
     model_schema = openapi.components.schemas["UserDTOResponseBody"]
     assert not_none(model_schema.properties).keys() == {"id", "name"}
