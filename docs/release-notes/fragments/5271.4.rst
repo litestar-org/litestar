@@ -6,7 +6,7 @@
     Constraints from ``msgspec.Meta``, ``annotated_types`` or parameter definitions are
     now enforced on every part of a field's type where msgspec can express them, also for
     partial DTOs; violating requests get a ``400``. An inbound DTO raises
-    :exc:`~litestar.exceptions.DTOTransferTypeError` at startup, naming the field,
+    :exc:`~litestar.exceptions.DTOTransferTypeError` at startup
     for a ``Meta`` msgspec does not support where it is placed, such as
     ``Annotated[Optional[str], Meta(min_length=1)]``, and for an untagged union of models.
     See :ref:`usage/dto/1-abstract-dto:Constraints`.

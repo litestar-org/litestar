@@ -154,37 +154,27 @@ M5 = Meta(min_length=5)
 
 
 @pytest.mark.parametrize(
-    "annotation, passthrough_constraints, is_data_field, expected",
+    "annotation, passthrough_constraints, expected",
     [
-        (list[Annotated[str, M5]], True, True, list[Annotated[str, M5]]),
+        (list[Annotated[str, M5]], True, list[Annotated[str, M5]]),
         (
             dict[Annotated[str, M5], Annotated[int, Meta(ge=1)]],
-            True,
             True,
             dict[Annotated[str, M5], Annotated[int, Meta(ge=1)]],
         ),
         (
             list[Annotated[DataModel, Meta(description="d")]],
             True,
-            True,
             list[Annotated[TransferModel, Meta(description="d")]],
         ),
-        (dict[Annotated[str, M5], Annotated[int, Meta(ge=1)]], False, True, dict[str, int]),
-        (
-            list[Annotated[int, Meta(min_length=1, description="d")]],
-            True,
-            False,
-            list[Annotated[int, Meta(description="d")]],
-        ),
-        (list[Annotated[int, Meta(min_length=1)]], True, False, list[int]),
-        (list[Annotated[str, M5]], True, False, list[Annotated[str, M5]]),
+        (dict[Annotated[str, M5], Annotated[int, Meta(ge=1)]], False, dict[str, int]),
     ],
 )
 def test_create_transfer_model_type_annotation_member_meta(
-    annotation: Any, passthrough_constraints: bool, is_data_field: bool, expected: Any
+    annotation: Any, passthrough_constraints: bool, expected: Any
 ) -> None:
     transfer_type = _transfer_type(FieldDefinition.from_annotation(annotation))
-    assert _create_transfer_model_type_annotation(transfer_type, passthrough_constraints, is_data_field) == expected
+    assert _create_transfer_model_type_annotation(transfer_type, passthrough_constraints) == expected
 
 
 def test_should_mark_private_underscore_fields_private_true() -> None:
