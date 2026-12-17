@@ -15,7 +15,6 @@ import msgspec
 
 from litestar.dto._applicability import _without_type_aliases, build_schema_annotation, resolve_dto_target
 from litestar.dto._backend import DTOBackend
-from litestar.dto._msgspec_rejection import qualified_name
 from litestar.dto.config import DTOConfig
 from litestar.dto.data_structures import DTOData
 from litestar.dto.types import RenameStrategy
@@ -311,7 +310,7 @@ class AbstractDTO(Generic[T]):
                     msgspec.json.Decoder(backend.annotation, strict=False)
                 except TypeError as decoder_exc:
                     raise DTOTransferTypeError(
-                        f"msgspec cannot describe the transfer model of {qualified_name(backend.model_type)!r}: {exc}"
+                        f"msgspec cannot describe the transfer model of {backend.model_type.__qualname__!r}: {exc}"
                     ) from decoder_exc
             raise
 

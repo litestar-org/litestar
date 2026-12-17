@@ -640,7 +640,9 @@ def test_request_backend_sharing_a_response_model_checks_its_own_at_startup(resp
     def write(data: JSONBody[Unenforceable]) -> None:
         return None
 
-    with pytest.raises(DTOTransferTypeError, match=r"handler='write'\] msgspec cannot decode .* field 'x'"):
+    with pytest.raises(
+        DTOTransferTypeError, match=r"handler='write'\] msgspec cannot decode the transfer model of 'Unenforceable'"
+    ):
         Litestar([read, write] if response_first else [write, read])
 
 

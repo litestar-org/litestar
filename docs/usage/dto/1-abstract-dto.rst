@@ -44,9 +44,6 @@ configuration.
 Fields marked as ``"private"`` or ``"read-only"`` will not be parsed from client data into the user model, and
 ``"private"`` fields are never serialized into return data.
 
-A mark can also be declared in the annotation with :class:`DTOField <litestar.dto.field.DTOField>`, as a
-:class:`Mark <litestar.dto.field.Mark>` member or as its string value: ``Annotated[str, DTOField(mark="private")]``.
-
 .. literalinclude:: /examples/data_transfer_objects/factory/marking_fields.py
     :caption: Marking fields
     :language: python
@@ -177,10 +174,10 @@ validated. Data returned from a handler is not validated.
 
 A ``msgspec.Meta`` stays where it is written. If msgspec does not support it there, as in
 ``Annotated[str | None, Meta(min_length=2)]``, a DTO for inbound data raises
-:exc:`~litestar.exceptions.DTOTransferTypeError` at startup, naming the field: attach it to the member, as
+:exc:`~litestar.exceptions.DTOTransferTypeError` at startup with msgspec's error: attach it to the member, as
 ``nickname`` does. Other constraints are enforced where msgspec can express them, and not otherwise, such as ``gt`` on
-a ``Decimal``; a ``msgspec.Meta`` wins over a conflicting one. DTO classes that decode the request body themselves, by
-overriding ``decode_bytes`` or ``decode_builtins``, are not checked at startup.
+a ``Decimal``; a ``msgspec.Meta`` replaces the other constraints of the type it is attached to. DTO classes that
+decode the request body themselves, by overriding ``decode_bytes`` or ``decode_builtins``, are not checked at startup.
 
 Nested fields
 -------------
