@@ -621,26 +621,97 @@ def test_dto_config_replaced_after_use_creates_a_new_transfer_model() -> None:
     assert "id" not in after["ReadUserResponseBody"]
 
 
-def test_dto_does_not_keep_the_models_of_its_handlers() -> None:
-    def use_model_subclass() -> Any:
+def test_replaced_config_applies_to_both_directions() -> None:
+    class UserDTO(DataclassDTO[User]):
+        config = DTOConfig(exclude={"secret"})
+
+    @post("/", dto=UserDTO, return_dto=None)
+    async def create(data: JSONBody[User]) -> None:
+        return None
+
+    @get("/", return_dto=UserDTO)
+    async def read() -> User:
+        return User()
+
+    @put("/", dto=UserDTO, return_dto=None)
+    async def replace(data: JSONBody[User]) -> None:
+        return None
+
+    app = Litestar([read])
+    UserDTO.config = DTOConfig(exclude={"id"})
+
+    assert app.openapi_schema
+    assert components(create, read, replace) == {
+        "UserDTORequestBody": ["name", "secret"],
+        "UserDTOResponseBody": ["name", "secret"],
+    }
+
+
+def test_replaced_config_of_a_dto_with_a_schema_name() -> None:
+    class NamedDTO(DataclassDTO[Account]):
+        __schema_name__ = "Account"
+
+    @post("/", dto=NamedDTO, return_dto=None)
+    async def create(data: JSONBody[Account]) -> None:
+        return None
+
+    @get("/", return_dto=NamedDTO)
+    async def read() -> Account:
+        return Account()
+
+    app = Litestar([read])
+    NamedDTO.config = DTOConfig(exclude={"id"})
+
+    assert app.openapi_schema
+    assert components(create, read) == {"Account": ["name"]}
+
+
+def test_schema_name_set_after_use() -> None:
+    class ReadUser(DataclassDTO[User]):
+        pass
+
+    @get("/", return_dto=ReadUser)
+    async def handler() -> User:
+        return User()
+
+    app = Litestar([handler])
+    ReadUser.__schema_name__ = "UserOut"
+
+    assert app.openapi_schema
+    assert list(components(handler)) == ["UserOut"]
+
+
+def test_transfer_models_are_freed_with_their_application() -> None:
+    class ReadUser(DataclassDTO[User]):
+        pass
+
+    class ReadNode(DataclassDTO[Node]):
+        pass
+
+    def use_dtos() -> Any:
         @dataclass
         class Local(User):
             x: int = 0
 
-        @get("/", return_dto=UserDTO)
-        async def handler() -> Local:
+        @get("/user", return_dto=ReadUser)
+        async def get_user() -> Local:
             return Local()
 
-        Litestar([handler]).openapi_schema
+        @get("/node", return_dto=ReadNode)
+        async def get_node() -> Node:
+            return Node()
+
+        app = Litestar([get_user, get_node])
+        assert app.openapi_schema
+        assert len(ReadUser._transfer_model_infos) == len(ReadNode._transfer_model_infos) == 1
         return weakref.ref(Local)
 
-    transfer_models = len(UserDTO._transfer_models)
-    model = use_model_subclass()
+    model = use_dtos()
     gc.collect()
-    use_model_subclass()
 
     assert model() is None
-    assert len(UserDTO._transfer_models) == transfer_models + 1
+    assert not ReadUser._transfer_model_infos
+    assert not ReadNode._transfer_model_infos
 
 
 def test_model_with_dotted_type_arguments_in_its_name() -> None:
