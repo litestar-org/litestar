@@ -450,44 +450,42 @@ response received by the client. In this case, we add a custom header.
 OpenAPI schema names
 --------------------
 
-The schema of a DTO is named after the DTO:
+Handlers using the same DTO share its schema, with the name of the schema depending on
+how the DTO is declared:
 
-- A DTO class is named after the class, or its ``__schema_name__``: ``class UserReadDTO(DataclassDTO[User])`` gives
-  ``UserReadDTOResponseBody``.
-- A DTO without a class of its own, such as ``DataclassDTO[User]``, is named after its model: ``UserResponseBody``.
+.. list-table::
+   :header-rows: 1
 
-Handlers using the same DTO share one schema. Two DTOs without a class are the same when they are written with the
-same DTO class, model and :class:`DTOConfig <litestar.dto.config.DTOConfig>` instance, or without a config. Configs are
-not compared: two equal ``DTOConfig(...)`` written in two places give two schemas.
+   * - DTO
+     - Schema
+   * - ``class UserReadDTO(DataclassDTO[User])``
+     - ``UserReadDTOResponseBody``
+   * - ``DataclassDTO[User]``
+     - ``UserResponseBody``
+   * - ``DataclassDTO[Annotated[User, DTOConfig(exclude={"password"})]]``
+     - ``get_user_UserResponseBody``
+
+The last one only differs in its config, so its name includes the first handler it is
+used on to make it unique. That name changes when the handler is renamed, or when
+another handler using the DTO is registered before it.
+
+When schema names must stay fixed, for example for generated clients, create an explicit
+DTO subclass with a distinct name, or with a ``__schema_name__``:
 
 .. code-block:: python
 
-   from typing import Annotated
+   class UserReadDTO(DataclassDTO[User]):
+       __schema_name__ = "UserRead"
+       config = DTOConfig(exclude={"password"})
 
-   from litestar import patch, post
-   from litestar.dto import DataclassDTO, DTOConfig, DTOData
-   from litestar.params import FromPath, JSONBody
+``RequestBody`` and ``ResponseBody`` are only added to a ``__schema_name__`` if the
+model has fields that are only read or only written. ``__schema_name__``\ s must be
+unique: reusing one for two DTOs raises an exception when the OpenAPI schema is
+generated.
 
-
-   @post("/users", dto=DataclassDTO[Annotated[User, DTOConfig(exclude={"id"})]], return_dto=None)
-   async def create_user(data: JSONBody[DTOData[User]]) -> User: ...
-
-
-   @patch("/users/{user_id:int}", dto=DataclassDTO[Annotated[User, DTOConfig(partial=True)]], return_dto=None)
-   async def update_user(user_id: FromPath[int], data: JSONBody[DTOData[User]]) -> User: ...
-
-Both DTOs would be named ``UserRequestBody``, so each is named after its handler instead:
-``create_user_UserRequestBody`` and ``update_user_UserRequestBody``. With ``create_user`` alone the schema is named
-``UserRequestBody``, and adding ``update_user`` renames it, even if ``update_user`` is excluded from the schema. A
-``DataclassDTO[User]`` without a config keeps its name.
-
-Adding handlers can change these names again: handlers with the same name add their module or controller, and a DTO
-used by several handlers takes the first of them by module and name.
-
-When schema names must stay fixed, for example for generated clients, declare DTO classes with distinct names, or set
-``__schema_name__``. Two DTO classes with the same name are told apart by their module, or by their handler when they
-are in the same module. A ``__schema_name__`` is used as it is, with ``RequestBody`` or ``ResponseBody`` appended when
-the model has fields that are only read or only written.
+Schemas of nested models add the name of their corresponding field, e.g.
+``UserResponseBody.address``. DTO classes with the same name are differentiated by their
+module name, and additionally a sequence number if defined in the same module.
 
 Using a DTO outside a request
 -----------------------------

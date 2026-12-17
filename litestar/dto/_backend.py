@@ -4,7 +4,6 @@ back again, to bytes.
 
 from __future__ import annotations
 
-import string
 from contextlib import suppress
 from dataclasses import replace
 from functools import partial
@@ -17,6 +16,7 @@ from typing import (
     Union,
     cast,
 )
+from weakref import ref
 
 import msgspec
 from msgspec import UNSET, Struct, UnsetType, convert, defstruct, field
@@ -37,12 +37,11 @@ from litestar.dto._types import (
 from litestar.dto.data_structures import DTOData, DTOFieldDefinition
 from litestar.dto.field import Mark
 from litestar.enums import RequestEncodingType
-from litestar.exceptions import DTOTransferTypeError, ImproperlyConfiguredException, SerializationException
+from litestar.exceptions import DTOTransferTypeError, SerializationException
 from litestar.params import BodyKwarg, KwargDefinition
 from litestar.serialization import decode_json, decode_msgpack, default_deserializer
 from litestar.types import Empty
 from litestar.typing import FieldDefinition
-from litestar.utils import unique_name_for_scope
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Mapping, Set
@@ -52,9 +51,7 @@ if TYPE_CHECKING:
     from litestar.types import TypeDecodersSequence
     from litestar.types.serialization import LitestarEncodableType
 
-__all__ = ("DTOBackend", "TransferModelRegistry")
-
-_NAME_CHARACTERS = frozenset(f"{string.ascii_letters}{string.digits}_")
+__all__ = ("DTOBackend",)
 
 
 class CompositeTypeHandler(Protocol):
@@ -69,101 +66,13 @@ class CompositeTypeHandler(Protocol):
     ) -> CompositeType: ...
 
 
-class TransferModelScope:
-    """The transfer model of one DTO, the handlers using it, and whether its name includes a handler"""
-
-    __slots__ = ("dto_factory", "is_qualified", "owners", "transfer_model")
-
-    def __init__(self, dto_factory: type[AbstractDTO]) -> None:
-        self.dto_factory = dto_factory
-        self.is_qualified = False
-        self.owners: list[str] = []
-        self.transfer_model: tuple[tuple[TransferDTOFieldDefinition, ...], type[Struct]] | None = None
-
-
-class TransferModelRegistry:
-    """The DTO transfer models of an application, by name"""
-
-    __slots__ = ("_anonymous", "_handler_names", "_models", "_scopes")
-
-    def __init__(self) -> None:
-        self._handler_names: dict[str, str] = {}
-        self._models: dict[
-            tuple[str, str], tuple[Any, type[AbstractDTO], tuple[TransferDTOFieldDefinition, ...], type[Struct]]
-        ] = {}
-        self._scopes: dict[tuple[str, str], list[TransferModelScope]] = {}
-        self._anonymous: dict[Any, TransferModelScope] = {}
-
-    def get_scope(self, key: Any, dto_factory: type[AbstractDTO], handler_id: str) -> TransferModelScope:
-        """Return the scope of a DTO without a ``__schema_name__``, with the handler added to its owners."""
-        scope = self._anonymous.setdefault(key, TransferModelScope(dto_factory))
-        if handler_id not in self._handler_names:
-            name = handler_id.split("::", maxsplit=1)[0].replace(".<locals>", "")
-            taken = self._handler_names.values()
-            self._handler_names[handler_id] = unique_name_for_scope(name, taken) if name in taken else name
-        scope.owners.append(self._handler_names[handler_id])
-        return scope
-
-    def add_scope(self, scope: TransferModelScope, module: str, names: Set[str]) -> None:
-        """Register the names of the transfer models of a DTO without a ``__schema_name__``."""
-        for name in names:
-            self._scopes.setdefault((module, name), []).append(scope)
-            self._qualify_clashing((module, name))
-
-    def _qualify_clashing(self, name: tuple[str, str]) -> None:
-        """Qualify by handler the DTOs that share a name.
-
-        A DTO class or a subscription without a config keeps the name, unless a ``__schema_name__`` or another of
-        them has it too. Subscriptions with a config do not keep it.
-        """
-        scopes = self._scopes.get(name, ())
-        configured = [
-            _is_anonymous(scope.dto_factory) and scope.dto_factory._subscript_config is not None for scope in scopes
-        ]
-        is_taken = name in self._models or configured.count(False) > 1
-        for scope, is_configured in zip(scopes, configured, strict=True):
-            if is_taken or (is_configured and len(scopes) > 1):
-                scope.is_qualified = True
-
-    def get_or_add(
-        self,
-        key: Any,
-        dto_factory: type[AbstractDTO],
-        field_definitions: tuple[TransferDTOFieldDefinition, ...],
-        transfer_model_type: type[Struct],
-        names: Set[str],
-    ) -> tuple[tuple[TransferDTOFieldDefinition, ...], type[Struct]]:
-        """Return the transfer model registered under the module and name of ``transfer_model_type``, registering it
-        under ``names``, its name and those of its nested transfer models, if it is new.
-
-        Raises:
-            ImproperlyConfiguredException: If a transfer model of another DTO is registered under one of the names.
-        """
-        module, root_name = transfer_model_type.__module__, _get_schema_name(transfer_model_type)
-        if (registered := self._models.get((module, root_name))) is not None and registered[0] == key:
-            return registered[2], registered[3]
-        for name in sorted({root_name, *names}):
-            if (registered := self._models.get((module, name))) is not None:
-                raise ImproperlyConfiguredException(
-                    f"DTO transfer model name {name!r} is used for two different transfer models, by "
-                    f"'{registered[1].__module__}.{registered[1].__qualname__}' and "
-                    f"'{dto_factory.__module__}.{dto_factory.__qualname__}'. Set another '__schema_name__' on one "
-                    "of them."
-                )
-            self._models[module, name] = (key, dto_factory, field_definitions, transfer_model_type)
-            self._qualify_clashing((module, name))
-        return field_definitions, transfer_model_type
-
-
 class DTOBackend:
     __slots__ = (
-        "_direction_suffix",
         "_encode_data",
         "_has_directional_fields",
         "_passes_none",
-        "_scope",
         "_transfer_function_cache",
-        "_transfer_model_names",
+        "_transfer_model_key",
         "_transfer_to_dict",
         "_transfer_to_model_type",
         "annotation",
@@ -190,7 +99,6 @@ class DTOBackend:
         wrapper_attribute_name: str | None,
         handler_id: str | None = None,
         *,
-        transfer_models: TransferModelRegistry | None = None,
         type_decoders: TypeDecodersSequence | None = None,
     ) -> None:
         """Create dto backend instance.
@@ -203,7 +111,6 @@ class DTOBackend:
             wrapper_attribute_name: If the data that DTO should operate upon is wrapped in a generic datastructure,
                 this is the name of the attribute that the data is stored in.
             handler_id: The name of the handler that this backend is for, if any.
-            transfer_models: The transfer models of the application, shared by the backends that build the same one.
             type_decoders: Type decoders used when data is parsed without a connection.
         """
         self.dto_factory: Final[type[AbstractDTO]] = dto_factory
@@ -214,41 +121,11 @@ class DTOBackend:
         self.model_type: Final[type[Any]] = model_type
         self.wrapper_attribute_name: Final[str | None] = wrapper_attribute_name
         self.attribute_accessor = dto_factory.attribute_accessor
-        self._transfer_model_names: set[str] = set()
-        self._direction_suffix: Final[str] = "RequestBody" if is_data_field else "ResponseBody"
         self._has_directional_fields = False
         self._passes_none = False
-
-        key = (_dto_identity(dto_factory), model_type, is_data_field)
-        self._scope = None
-        if transfer_models is not None and handler_id is not None and not dto_factory.__schema_name__:
-            self._scope = transfer_models.get_scope(key, dto_factory, handler_id)
-        self.parsed_field_definitions: tuple[TransferDTOFieldDefinition, ...]
-        self.transfer_model_type: type[Struct]
-        if self._scope is not None and self._scope.transfer_model is not None:
-            self.parsed_field_definitions, self.transfer_model_type = self._scope.transfer_model
-        else:
-            name = self._create_transfer_model_name()
-            self.parsed_field_definitions = self._parse_root_model(name)
-            if self.dto_factory.__schema_name__ and self._has_directional_fields:
-                name = f"{name}{self._direction_suffix}"
-                self._transfer_model_names.clear()
-                self.parsed_field_definitions = self._parse_root_model(name)
-            self.transfer_model_type = self.create_transfer_model_type(
-                model_name=name, field_definitions=self.parsed_field_definitions
-            )
-            if transfer_models is not None and self._scope is not None:
-                self._scope.transfer_model = (self.parsed_field_definitions, self.transfer_model_type)
-                names = {_get_schema_name(self.transfer_model_type), *self._transfer_model_names}
-                transfer_models.add_scope(self._scope, self.transfer_model_type.__module__, names)
-            elif transfer_models is not None:
-                self.parsed_field_definitions, self.transfer_model_type = transfer_models.get_or_add(
-                    key=key[:2],
-                    dto_factory=dto_factory,
-                    field_definitions=self.parsed_field_definitions,
-                    transfer_model_type=self.transfer_model_type,
-                    names=self._transfer_model_names,
-                )
+        # the types of the transfer model have the key as an attribute, which should not keep the DTO in use
+        self._transfer_model_key = (type(self), ref(dto_factory), ref(model_type), is_data_field)
+        self.parsed_field_definitions, self.transfer_model_type = self._get_transfer_model()
         self.dto_data_type: type[DTOData] | None = None
 
         if field_definition.is_subclass_of(DTOData):
@@ -311,6 +188,37 @@ class DTOBackend:
             for name in ("parse_raw", "parse_builtins", "populate_data_from_raw", "populate_data_from_builtins")
         )
 
+    def _get_transfer_model(self) -> tuple[tuple[TransferDTOFieldDefinition, ...], type[Struct]]:
+        """Return the fields and type of the transfer model. The DTO class keeps them, so that all handlers using the DTO
+        have the same type.
+        """
+        dto, key = self.dto_factory, self._transfer_model_key
+        other_direction = (*key[:-1], not self.is_data_field)
+        if key in dto._transfer_models and dto._transfer_models[key][0] is not dto.config:
+            del dto._transfer_models[key]
+            dto._transfer_models.pop(other_direction, None)
+        if key not in dto._transfer_models:
+            for collected in [k for k in dto._transfer_models if k[2]() is None]:
+                del dto._transfer_models[collected]
+            transfer_model = (dto.config, *self._create_transfer_model())
+            dto._transfer_models.setdefault(key, transfer_model)
+            if dto.__schema_name__ and not self._has_directional_fields:
+                # the same name in both directions, so the same type
+                dto._transfer_models.setdefault(other_direction, transfer_model)
+        return dto._transfer_models[key][1:]
+
+    def _create_transfer_model(self) -> tuple[tuple[TransferDTOFieldDefinition, ...], type[Struct]]:
+        _, name = self.dto_factory._get_transfer_model_name(self.model_type)
+        if self.dto_factory.__schema_name__:
+            self._parse_root_model(name)  # sets _has_directional_fields
+        if self._has_directional_fields or not self.dto_factory.__schema_name__:
+            name = f"{name}{'RequestBody' if self.is_data_field else 'ResponseBody'}"
+        field_definitions = self._parse_root_model(name)
+        transfer_model_type = self.create_transfer_model_type(name, field_definitions)
+        if self.dto_factory.__schema_name__:
+            setattr(transfer_model_type, "__schema_component_key__", name)
+        return field_definitions, transfer_model_type
+
     def _parse_root_model(self, name: str) -> tuple[TransferDTOFieldDefinition, ...]:
         return self.parse_model(
             model_type=self.model_type,
@@ -332,13 +240,13 @@ class DTOBackend:
         """Reduce :attr:`model_type` to a tuple :class:`TransferDTOFieldDefinition` instances.
 
         ``name`` is the name of the transfer model of ``model_type``, prefix of the names of its nested transfer models.
-        It defaults to the name of the root transfer model.
+        It defaults to the name of ``model_type``.
 
         Returns:
         Fields for data transfer.
         """
         if name is None:
-            name = self._create_transfer_model_name()
+            name = model_type.__name__
         defined_fields = []
         generic_field_definitions = list(FieldDefinition.from_annotation(model_type).generic_types or ())
         for field_definition in self.dto_factory.generate_field_definitions(model_type):
@@ -359,20 +267,15 @@ class DTOBackend:
                     include=include,
                     rename_fields=rename_fields,
                     field_name=field_definition.name,
-                    unique_name=f"{name}.{_escape(field_definition.name)}",
+                    unique_name=f"{name}.{field_definition.name}",
                     nested_depth=nested_depth,
                 )
             except RecursionError:
                 continue
 
-            is_excluded = _should_exclude_field(
-                field_definition=field_definition, exclude=exclude, include=include, is_data_field=self.is_data_field
-            )
-            is_excluded_in_other_direction = _should_exclude_field(
-                field_definition=field_definition,
-                exclude=exclude,
-                include=include,
-                is_data_field=not self.is_data_field,
+            is_excluded, is_excluded_in_other_direction = (
+                _should_exclude_field(field_definition, exclude, include, is_data_field)
+                for is_data_field in (self.is_data_field, not self.is_data_field)
             )
             if is_excluded and is_excluded_in_other_direction:
                 self._has_directional_fields = has_directional_fields
@@ -388,22 +291,6 @@ class DTOBackend:
             defined_fields.append(transfer_field_definition)
         return tuple(defined_fields)
 
-    def _create_transfer_model_name(self) -> str:
-        if self.dto_factory.__schema_name__:
-            return self.dto_factory.__schema_name__
-        if _is_anonymous(self.dto_factory):
-            from litestar.dto.base_dto import AbstractDTO
-
-            subscripted = self.dto_factory.__bases__[0]
-            while _is_anonymous(subscripted):
-                subscripted = subscripted.__bases__[0]
-            prefix = "" if AbstractDTO in subscripted.__bases__ else _escape(subscripted.__name__)
-            return f"{prefix}{_escape(self.model_type.__name__)}{self._direction_suffix}"
-        name = _escape(self.dto_factory.__name__)
-        if self.model_type != getattr(self.dto_factory, "model_type", self.model_type):
-            name += _escape(self.model_type.__name__)
-        return f"{name}{self._direction_suffix}"
-
     def create_transfer_model_type(
         self,
         model_name: str,
@@ -418,21 +305,15 @@ class DTOBackend:
         Returns:
             A ``BackendT`` class.
         """
-        if model_name in self._transfer_model_names:
-            model_name = unique_name_for_scope(model_name, self._transfer_model_names)
-        self._transfer_model_names.add(model_name)
-
-        owner = self.model_type if _is_anonymous(self.dto_factory) else self.dto_factory
         struct = _create_struct_for_field_definitions(
             model_name=model_name,
-            module=f"{__name__}.{owner.__module__}",
+            module=self.dto_factory._get_transfer_model_name(self.model_type)[0],
             field_definitions=field_definitions,
             rename_strategy=self.dto_factory.config.rename_strategy,
             forbid_unknown_fields=self.dto_factory.config.forbid_unknown_fields,
             is_data_field=self.is_data_field,
         )
-        setattr(struct, "__schema_name__", model_name)
-        setattr(struct, "__transfer_model_scope__", self._scope)
+        setattr(struct, "__schema_group__", self._transfer_model_key)
         return struct
 
     def parse_raw(
@@ -604,16 +485,6 @@ class DTOBackend:
             return self._create_collection_type
         return None
 
-    def _has_nested(self, field_definition: FieldDefinition) -> bool:
-        return self.dto_factory.detect_nested_field(field_definition) or any(
-            self._has_nested(inner_type) for inner_type in field_definition.inner_types
-        )
-
-    def _create_inner_name(self, name: str, field_definition: FieldDefinition, index: int) -> str:
-        if sum(self._has_nested(inner_type) for inner_type in field_definition.inner_types) > 1:
-            return f"{name}.{index}"
-        return name
-
     def _create_transfer_type(
         self,
         field_definition: FieldDefinition,
@@ -698,7 +569,7 @@ class DTOBackend:
             exclude=exclude,
             include=include,
             field_name="0",
-            unique_name=self._create_inner_name(unique_name, field_definition, 0),
+            unique_name=unique_name,
             nested_depth=nested_depth,
             rename_fields=rename_fields,
         )
@@ -707,7 +578,7 @@ class DTOBackend:
             exclude=exclude,
             include=include,
             field_name="1",
-            unique_name=self._create_inner_name(unique_name, field_definition, 1),
+            unique_name=unique_name,
             nested_depth=nested_depth,
             rename_fields=rename_fields,
         )
@@ -733,7 +604,7 @@ class DTOBackend:
                 exclude=exclude,
                 include=include,
                 field_name=str(i),
-                unique_name=self._create_inner_name(unique_name, field_definition, i),
+                unique_name=unique_name,
                 nested_depth=nested_depth,
                 rename_fields=rename_fields,
             )
@@ -760,7 +631,7 @@ class DTOBackend:
                 exclude=exclude,
                 include=include,
                 field_name=str(i),
-                unique_name=self._create_inner_name(unique_name, field_definition, i),
+                unique_name=unique_name,
                 nested_depth=nested_depth,
                 rename_fields=rename_fields,
             )
@@ -771,33 +642,6 @@ class DTOBackend:
             inner_types=inner_types,
             has_nested=any(t.has_nested for t in inner_types),
         )
-
-
-def _escape(name_part: str) -> str:
-    return "".join(character if character in _NAME_CHARACTERS else f"_{ord(character):x}" for character in name_part)
-
-
-def _is_anonymous(dto_factory: type[AbstractDTO]) -> bool:
-    return "_subscript_config" in vars(dto_factory)
-
-
-def _dto_identity(dto_factory: type[AbstractDTO]) -> Any:
-    if _is_anonymous(dto_factory):
-        return dto_factory.__bases__[0], id(dto_factory._subscript_config)
-    return dto_factory
-
-
-def _get_schema_name(transfer_model_type: type[Struct]) -> str:
-    return getattr(transfer_model_type, "__schema_name__", transfer_model_type.__name__)
-
-
-def get_transfer_model_name(model: Any) -> tuple[list[str], str]:
-    """Return the name of ``model`` in the OpenAPI schema, and the module path of the handler it is qualified by."""
-    scope = getattr(model, "__transfer_model_scope__", None)
-    if scope is None or not scope.is_qualified:
-        return [], model.__qualname__
-    *modules, handler = min(scope.owners).split(".")
-    return modules, f"{handler}_{model.__qualname__}"
 
 
 def _filter_nested_field(field_name_set: Set[str], field_name: str) -> Set[str]:

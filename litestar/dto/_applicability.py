@@ -112,9 +112,7 @@ def resolve_return_backend(
 def _create_backend(
     dto: "type[AbstractDTO[Any]]", field_definition: FieldDefinition, handler: "BaseRouteHandler", app: "Litestar"
 ) -> "DTOBackend":
-    return dto.create_for_field_definition(
-        field_definition=field_definition, handler_id=handler.handler_id, transfer_models=app._dto_transfer_models
-    )
+    return dto.create_for_field_definition(field_definition=field_definition, handler_id=handler.handler_id)
 
 
 def _without_optional(field_definition: FieldDefinition | None) -> FieldDefinition | None:
