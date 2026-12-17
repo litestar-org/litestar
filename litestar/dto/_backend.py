@@ -67,6 +67,7 @@ class TransferModelInfo:
     model: type[Struct]
     field_definitions: tuple[TransferDTOFieldDefinition, ...]
     config: DTOConfig
+    """Used as part of the cache key"""
 
 
 class DTOBackend:
@@ -120,12 +121,12 @@ class DTOBackend:
         self.wrapper_attribute_name: Final[str | None] = wrapper_attribute_name
         self.attribute_accessor = dto_factory.attribute_accessor
         self._has_directional_fields = False
-        # what the transfer model depends on. Its types have the key as an attribute, which should not keep the DTO or the
-        # model in use
+        # the types of the transfer model have the key as an attribute, which should not keep the DTO or the model in use
         self._transfer_model_key = (
             type(self),
             ref(dto_factory),
             ref(model_type),
+            # creates a new transfer model if the config of the DTO was replaced
             id(dto_factory.config),
             dto_factory.__schema_name__,
             is_data_field,
