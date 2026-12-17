@@ -162,7 +162,7 @@ def test_dto_class_holds_no_handler_state() -> None:
             (cls, name): copy.copy(value)
             for cls in dto_type.__mro__
             for name, value in vars(cls).items()
-            if isinstance(value, (dict, list, set)) and name != "_transfer_models"
+            if isinstance(value, (dict, list, set))
         }
 
     state_before = class_state()
