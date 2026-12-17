@@ -8,7 +8,7 @@ import pytest
 from pytest_mock import MockerFixture
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from litestar import Litestar, Request, Response, WebSocket, get, websocket
+from litestar import Litestar, MediaType, Request, Response, WebSocket, get, websocket
 from litestar.exceptions import HTTPException, InternalServerException, LitestarException, ValidationException
 from litestar.exceptions.responses._debug_response import get_symbol_name
 from litestar.middleware._internal.exceptions.middleware import (
@@ -355,7 +355,8 @@ def test_get_symbol_name_where_type_doesnt_support_bool() -> None:
         assert get_symbol_name(frame) == "Test.method"
 
 
-def test_serialize_custom_types() -> None:
+@pytest.mark.parametrize("media_type", list(MediaType))
+def test_serialize_custom_types(media_type: MediaType) -> None:
     # ensure type encoders are passed down to the created response so custom types that
     # might end up as part of a ValidationException are handled properly
     # https://github.com/litestar-org/litestar/issues/2867
@@ -364,13 +365,17 @@ def test_serialize_custom_types() -> None:
         def __init__(self, value: str) -> None:
             self.value = value
 
-    @get()
+    @get(media_type=media_type)
     def handler() -> None:
         raise ValidationException(extra={"foo": Foo("bar")})
 
     with create_test_client([handler], type_encoders={Foo: lambda f: f.value}) as client:
         res = client.get("/")
-        assert res.json()["extra"] == {"foo": "bar"}
+        assert res.status_code == HTTP_400_BAD_REQUEST
+        if media_type == MediaType.JSON:
+            assert res.json()["extra"] == {"foo": "bar"}
+        else:
+            assert res.text == "Bad Request"
 
 
 async def test_exception_handler_middleware_response_already_started(scope: HTTPScope) -> None:
