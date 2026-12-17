@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from litestar._openapi.schema_generation import SchemaCreator
+from litestar._openapi.schema_generation.utils import get_formatted_examples
 from litestar.enums import RequestEncodingType
 from litestar.openapi.spec.media_type import OpenAPIMediaType
 from litestar.openapi.spec.request_body import RequestBody
@@ -15,6 +16,7 @@ if TYPE_CHECKING:
     from litestar._openapi.datastructures import OpenAPIContext
     from litestar.dto import AbstractDTO
     from litestar.handlers.base import BaseRouteHandler
+    from litestar.openapi.spec import Example, Reference
     from litestar.typing import FieldDefinition
 
 
@@ -55,4 +57,11 @@ def create_request_body(
     else:
         schema = schema_creator.for_field_definition(data_field)
 
-    return RequestBody(required=required, content={media_type: OpenAPIMediaType(schema=schema)})
+    examples: dict[str, Example | Reference] | None = None
+    if isinstance(data_field.kwarg_definition, BodyKwarg) and data_field.kwarg_definition.examples:
+        examples = dict(get_formatted_examples(data_field, data_field.kwarg_definition.examples))
+
+    return RequestBody(
+        required=required,
+        content={media_type: OpenAPIMediaType(schema=schema, examples=examples)},
+    )

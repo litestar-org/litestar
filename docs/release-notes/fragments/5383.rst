@@ -1,0 +1,4 @@
+.. change:: Faster start of server-sent event streams
+    :type: misc
+
+    Send the event stream preamble without a worker thread.

@@ -6,7 +6,7 @@ from collections import defaultdict
 from functools import lru_cache, partial
 from typing import TYPE_CHECKING, Any, cast
 
-from litestar._multipart import get_charset_table, parse_multipart_form
+from litestar._multipart import get_charset_table, get_file, get_files, parse_multipart_form
 from litestar._parsers import (
     parse_query_string,
     parse_url_encoded_form_data,
@@ -123,6 +123,7 @@ async def _extract_multipart(
     field_definition: FieldDefinition,
     is_data_optional: bool,
     data_dto: type[AbstractDTO] | None,
+    file_getter: Callable[[dict[str, Any]], Any] | None,
 ) -> Any:
     multipart_form_part_limit = (
         body_kwarg_multipart_form_part_limit
@@ -141,32 +142,32 @@ async def _extract_multipart(
     else:
         form_values = scope_state.form
 
+    if not form_values and (is_data_optional or field_definition.is_non_string_sequence):
+        return None if is_data_optional else Empty
+
+    if file_getter:
+        value = file_getter(form_values)
+        return Empty if value is None and not is_data_optional else value
+
     if field_definition.is_non_string_sequence:
         values = list(form_values.values())
-        if isinstance(values[0], list) and (
-            field_definition.has_inner_subclass_of(UploadFile)
-            or (field_definition.is_optional and field_definition.inner_types[0].is_non_string_sequence)
+        if (
+            isinstance(values[0], list)
+            and field_definition.is_optional
+            and field_definition.inner_types[0].is_non_string_sequence
         ):
             return values[0]
 
         return values
 
-    if field_definition.is_simple_type and field_definition.annotation is UploadFile and form_values:
-        return next(v for v in form_values.values() if isinstance(v, UploadFile))
-
-    if not form_values and is_data_optional:
-        return None
-
     if data_dto:
         return data_dto(connection).decode_builtins(form_values)
 
+    # TODO: Get the list fields from the OpenAPI schema plugins, also for URL encoded forms and DTOs, where a
+    # list field sent once is not received as a list. get_type_hints raises for an optional model and for a
+    # Pydantic model using types local to a function, which results in a 500
     for name, tp in field_definition.get_type_hints().items():
         value = form_values.get(name)
-        if value == "" and is_optional_union(tp):
-            inner: Any = make_non_optional_union(tp)
-            if isinstance(inner, type) and issubclass(inner, UploadFile):
-                form_values[name] = None  # pyright: ignore[reportArgumentType]
-                continue
         if (
             value is not None
             and not isinstance(value, list)
@@ -193,12 +194,20 @@ def create_multipart_extractor(
     Returns:
         An extractor function.
     """
+    file_getter = None
+    for body_type in field_definition.inner_types if is_data_optional else (field_definition,):
+        if body_type.is_subclass_of(UploadFile):
+            file_getter = get_file
+        elif body_type.is_non_string_sequence and body_type.has_inner_subclass_of(UploadFile):
+            file_getter = get_files
+
     extract_multipart = partial(
         _extract_multipart,
         body_kwarg_multipart_form_part_limit=body_kwarg.multipart_form_part_limit,
         is_data_optional=is_data_optional,
         data_dto=data_dto,
         field_definition=field_definition,
+        file_getter=file_getter,
     )
 
     return cast("Callable[[ASGIConnection[Any, Any, Any, Any]], Coroutine[Any, Any, Any]]", extract_multipart)
