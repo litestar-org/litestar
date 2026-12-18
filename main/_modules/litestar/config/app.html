@@ -524,7 +524,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="21">    <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.config.cors</span><span class="w"> </span><span class="kn">import</span> <span class="n">CORSConfig</span>
 </span><span data-line="22">    <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.config.csrf</span><span class="w"> </span><span class="kn">import</span> <span class="n">CSRFConfig</span>
 </span><span data-line="23">    <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.connection</span><span class="w"> </span><span class="kn">import</span> <span class="n">Request</span><span class="p">,</span> <span class="n">WebSocket</span>
-</span><span data-line="24">    <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.datastructures</span><span class="w"> </span><span class="kn">import</span> <span class="n">CacheControlHeader</span><span class="p">,</span> <span class="n">Cookie</span><span class="p">,</span> <span class="n">ETag</span><span class="p">,</span> <span class="n">ResponseHeader</span>
+</span><span data-line="24">    <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.datastructures</span><span class="w"> </span><span class="kn">import</span> <span class="n">CacheControlHeader</span><span class="p">,</span> <span class="n">Cookie</span><span class="p">,</span> <span class="n">ETag</span><span class="p">,</span> <span class="n">ResponseHeader</span><span class="p">,</span> <span class="n">UploadFile</span>
 </span><span data-line="25">    <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.di</span><span class="w"> </span><span class="kn">import</span> <span class="n">DependencyKey</span><span class="p">,</span> <span class="n">Provide</span><span class="p">,</span> <span class="n">Provider</span>
 </span><span data-line="26">    <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.dto</span><span class="w"> </span><span class="kn">import</span> <span class="n">AbstractDTO</span>
 </span><span data-line="27">    <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.events.emitter</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseEventEmitterBackend</span>
@@ -719,45 +719,48 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="214"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A list of tuples, each composed of a predicate testing for type identity and a msgspec hook for deserialization.&quot;&quot;&quot;</span>
 </span><span data-line="215">    <span class="n">type_encoders</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Any</span><span class="p">],</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
 </span><span data-line="216"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A dictionary of types to callables that transform them into types supported for serialization.&quot;&quot;&quot;</span>
-</span><span data-line="217">    <span class="n">websocket_class</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">WebSocket</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
-</span><span data-line="218"><span class="w">    </span><span class="sd">&quot;&quot;&quot;An optional subclass of :class:`WebSocket &lt;.connection.WebSocket&gt;` to use for websocket connections.&quot;&quot;&quot;</span>
-</span><span data-line="219">    <span class="n">multipart_form_part_limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="mi">1000</span><span class="p">)</span>
-</span><span data-line="220"><span class="w">    </span><span class="sd">&quot;&quot;&quot;The maximal number of allowed parts in a multipart/formdata request. This limit is intended to protect from</span>
-</span><span data-line="221"><span class="sd">    DoS attacks.&quot;&quot;&quot;</span>
-</span><span data-line="222">    <span class="n">multipart_form_allowed_charsets</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span>
-</span><span data-line="223">        <span class="n">default_factory</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">DEFAULT_MULTIPART_FORM_ALLOWED_CHARSETS</span><span class="p">)</span>
-</span><span data-line="224">    <span class="p">)</span>
-</span><span data-line="225"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Charsets accepted for multipart/formdata text fields; others are rejected with a 400. Fields without a charset</span>
-</span><span data-line="226"><span class="sd">    are decoded as UTF-8.&quot;&quot;&quot;</span>
-</span><span data-line="227">    <span class="n">experimental_features</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ExperimentalFeatures</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="228">
-</span><span data-line="229">    <span class="n">di_check_graph_divergence</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;warn&quot;</span><span class="p">,</span> <span class="s2">&quot;raise&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;warn&quot;</span>
-</span><span data-line="230"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Check the DI graph for divergences in sub-dependencies, which may result in unexpected value isolation.</span>
-</span><span data-line="231"><span class="sd">    Check :func:`~litestar.di.check_divergence` for details.  If ``warn``, warn about findings. If ``raise``,</span>
-</span><span data-line="232"><span class="sd">    raise an exception instead.</span>
-</span><span data-line="233"><span class="sd">    &quot;&quot;&quot;</span>
-</span><span data-line="234">    <span class="n">di_check_graph_divergence_ignore</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">DependencyKey</span> <span class="o">|</span> <span class="n">Provider</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="235"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Dependency keys or provider instances to ignore when running the DI graph divergence check&quot;&quot;&quot;</span>
-</span><span data-line="236">
+</span><span data-line="217">    <span class="n">upload_file_class</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">UploadFile</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+</span><span data-line="218"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A custom subclass of :class:`UploadFile &lt;.datastructures.UploadFile&gt;` to use in multipart form uploads</span>
+</span><span data-line="219"><span class="sd">    &quot;&quot;&quot;</span>
+</span><span data-line="220">    <span class="n">websocket_class</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">WebSocket</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+</span><span data-line="221"><span class="w">    </span><span class="sd">&quot;&quot;&quot;An optional subclass of :class:`WebSocket &lt;.connection.WebSocket&gt;` to use for websocket connections.&quot;&quot;&quot;</span>
+</span><span data-line="222">    <span class="n">multipart_form_part_limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="mi">1000</span><span class="p">)</span>
+</span><span data-line="223"><span class="w">    </span><span class="sd">&quot;&quot;&quot;The maximal number of allowed parts in a multipart/formdata request. This limit is intended to protect from</span>
+</span><span data-line="224"><span class="sd">    DoS attacks.&quot;&quot;&quot;</span>
+</span><span data-line="225">    <span class="n">multipart_form_allowed_charsets</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span>
+</span><span data-line="226">        <span class="n">default_factory</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">DEFAULT_MULTIPART_FORM_ALLOWED_CHARSETS</span><span class="p">)</span>
+</span><span data-line="227">    <span class="p">)</span>
+</span><span data-line="228"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Charsets accepted for multipart/formdata text fields; others are rejected with a 400. Fields without a charset</span>
+</span><span data-line="229"><span class="sd">    are decoded as UTF-8.&quot;&quot;&quot;</span>
+</span><span data-line="230">    <span class="n">experimental_features</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ExperimentalFeatures</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="231">
+</span><span data-line="232">    <span class="n">di_check_graph_divergence</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;warn&quot;</span><span class="p">,</span> <span class="s2">&quot;raise&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;warn&quot;</span>
+</span><span data-line="233"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Check the DI graph for divergences in sub-dependencies, which may result in unexpected value isolation.</span>
+</span><span data-line="234"><span class="sd">    Check :func:`~litestar.di.check_divergence` for details.  If ``warn``, warn about findings. If ``raise``,</span>
+</span><span data-line="235"><span class="sd">    raise an exception instead.</span>
+</span><span data-line="236"><span class="sd">    &quot;&quot;&quot;</span>
+</span><span data-line="237">    <span class="n">di_check_graph_divergence_ignore</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">DependencyKey</span> <span class="o">|</span> <span class="n">Provider</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="238"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Dependency keys or provider instances to ignore when running the DI graph divergence check&quot;&quot;&quot;</span>
+</span><span data-line="239">
 <div class="viewcode-block" id="AppConfig.__post_init__">
 <a class="viewcode-back" href="../../../reference/config.html#litestar.config.app.AppConfig.__post_init__">[docs]</a>
-</span><span data-line="237">    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="238"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Normalize the allowed hosts to be a config or None.</span>
-</span><span data-line="239">
-</span><span data-line="240"><span class="sd">        Returns:</span>
-</span><span data-line="241"><span class="sd">            Optional config.</span>
-</span><span data-line="242"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="243">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">allowed_hosts</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">allowed_hosts</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
-</span><span data-line="244">            <span class="bp">self</span><span class="o">.</span><span class="n">allowed_hosts</span> <span class="o">=</span> <span class="n">AllowedHostsConfig</span><span class="p">(</span><span class="n">allowed_hosts</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">allowed_hosts</span><span class="p">)</span></div>
+</span><span data-line="240">    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="241"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Normalize the allowed hosts to be a config or None.</span>
+</span><span data-line="242">
+</span><span data-line="243"><span class="sd">        Returns:</span>
+</span><span data-line="244"><span class="sd">            Optional config.</span>
+</span><span data-line="245"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="246">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">allowed_hosts</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">allowed_hosts</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+</span><span data-line="247">            <span class="bp">self</span><span class="o">.</span><span class="n">allowed_hosts</span> <span class="o">=</span> <span class="n">AllowedHostsConfig</span><span class="p">(</span><span class="n">allowed_hosts</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">allowed_hosts</span><span class="p">)</span></div>
 </div>
 
-</span><span data-line="245">
-</span><span data-line="246">
+</span><span data-line="248">
+</span><span data-line="249">
 <div class="viewcode-block" id="ExperimentalFeatures">
 <a class="viewcode-back" href="../../../reference/config.html#litestar.config.app.ExperimentalFeatures">[docs]</a>
-</span><span data-line="247"><span class="k">class</span><span class="w"> </span><span class="nc">ExperimentalFeatures</span><span class="p">(</span><span class="n">enum</span><span class="o">.</span><span class="n">StrEnum</span><span class="p">):</span>
-</span><span data-line="248">    <span class="n">FUTURE</span> <span class="o">=</span> <span class="s2">&quot;FUTURE&quot;</span>
-</span><span data-line="249"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Enable future features that may be considered breaking or changing.&quot;&quot;&quot;</span></div>
+</span><span data-line="250"><span class="k">class</span><span class="w"> </span><span class="nc">ExperimentalFeatures</span><span class="p">(</span><span class="n">enum</span><span class="o">.</span><span class="n">StrEnum</span><span class="p">):</span>
+</span><span data-line="251">    <span class="n">FUTURE</span> <span class="o">=</span> <span class="s2">&quot;FUTURE&quot;</span>
+</span><span data-line="252"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Enable future features that may be considered breaking or changing.&quot;&quot;&quot;</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">

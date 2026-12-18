@@ -466,6 +466,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#litestar.controller.Controller.signature_types"><code class="docutils literal notranslate">signature_types</span></code></a></li>
 <li><a class="reference internal" href="#litestar.controller.Controller.type_decoders"><code class="docutils literal notranslate">type_decoders</span></code></a></li>
 <li><a class="reference internal" href="#litestar.controller.Controller.type_encoders"><code class="docutils literal notranslate">type_encoders</span></code></a></li>
+<li><a class="reference internal" href="#litestar.controller.Controller.upload_file_class"><code class="docutils literal notranslate">upload_file_class</span></code></a></li>
 <li><a class="reference internal" href="#litestar.controller.Controller.websocket_class"><code class="docutils literal notranslate">websocket_class</span></code></a></li>
 <li><a class="reference internal" href="#litestar.controller.Controller.__init__"><code class="docutils literal notranslate">__init__()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.controller.Controller.dto"><code class="docutils literal notranslate">dto</span></code></a></li>
@@ -698,6 +699,12 @@ handlers under the controller.</p>
 <dt class="sig sig-object py" id="litestar.controller.Controller.type_encoders">
 <span class="sig-name descname"><span class="pre">type_encoders</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="types.html#litestar.types.TypeEncodersMap" title="litestar.types.TypeEncodersMap"><span class="pre">TypeEncodersMap</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><a class="headerlink" href="#litestar.controller.Controller.type_encoders" title="Link to this definition">¶</a></dt>
 <dd><p>A mapping of types to callables that transform them into types supported for serialization.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.controller.Controller.upload_file_class">
+<span class="sig-name descname"><span class="pre">upload_file_class</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="openapi/spec.html#litestar.openapi.spec.Schema.type" title="litestar.openapi.spec.Schema.type"><span class="pre">type</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="datastructures/index.html#litestar.datastructures.UploadFile" title="litestar.datastructures.UploadFile"><span class="pre">UploadFile</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><a class="headerlink" href="#litestar.controller.Controller.upload_file_class" title="Link to this definition">¶</a></dt>
+<dd><p>A custom subclass of <a class="reference internal" href="datastructures/index.html#litestar.datastructures.UploadFile" title="litestar.datastructures.UploadFile"><code class="xref py py-class docutils literal notranslate"><span class="pre">UploadFile</span></code></a> to use in multipart form uploads</p>
 </dd></dl>
 
 <dl class="py attribute">

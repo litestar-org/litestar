@@ -239,6 +239,17 @@ Finally, you can also access the files as a list without the filenames:
             :language: python
             :lines: 100-137
 
+Customising UploadFile
+^^^^^^^^^^^^^^^^^^^^^^
+
+:class:`UploadFile <.datastructures.UploadFile>` can be customised via ``upload_file_class``. It defaults to
+:class:`UploadFile <.datastructures.UploadFile>`, but can be set to any subclass of it, to be used for file uploads.
+``upload_file_class`` can be set on the application, a router, a controller and
+a route handler, with the one closest to the route handler being used.
+
+.. literalinclude:: /examples/request_data/custom_upload_file.py
+    :language: python
+
 MessagePack data
 ----------------
 

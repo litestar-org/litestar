@@ -789,57 +789,58 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="267">                        <span class="n">boundary</span><span class="o">=</span><span class="n">boundary_bytes</span><span class="p">,</span>
 </span><span data-line="268">                        <span class="n">multipart_form_part_limit</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">multipart_form_part_limit</span><span class="p">,</span>
 </span><span data-line="269">                        <span class="n">charsets</span><span class="o">=</span><span class="n">get_charset_table</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">multipart_form_allowed_charsets</span><span class="p">),</span>
-</span><span data-line="270">                    <span class="p">)</span>
-</span><span data-line="271">                <span class="k">elif</span> <span class="n">content_type</span> <span class="o">==</span> <span class="n">RequestEncodingType</span><span class="o">.</span><span class="n">URL_ENCODED</span><span class="p">:</span>
-</span><span data-line="272">                    <span class="n">form_data</span> <span class="o">=</span> <span class="n">parse_url_encoded_form_data</span><span class="p">(</span>  <span class="c1"># type: ignore[assignment]</span>
-</span><span data-line="273">                        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">body</span><span class="p">(),</span>
-</span><span data-line="274">                    <span class="p">)</span>
-</span><span data-line="275">                <span class="k">else</span><span class="p">:</span>
-</span><span data-line="276">                    <span class="n">form_data</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="277">
-</span><span data-line="278">                <span class="bp">self</span><span class="o">.</span><span class="n">_connection_state</span><span class="o">.</span><span class="n">form</span> <span class="o">=</span> <span class="n">form_data</span>  <span class="c1"># pyright: ignore[reportAttributeAccessIssue]</span>
-</span><span data-line="279">            <span class="bp">self</span><span class="o">.</span><span class="n">_form</span> <span class="o">=</span> <span class="n">FormMultiDict</span><span class="o">.</span><span class="n">from_form_data</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="s2">&quot;dict[str, Any]&quot;</span><span class="p">,</span> <span class="n">form_data</span><span class="p">))</span>
-</span><span data-line="280">
-</span><span data-line="281">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_form</span></div>
+</span><span data-line="270">                        <span class="n">upload_file_class</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">route_handler</span><span class="o">.</span><span class="n">upload_file_class</span><span class="p">,</span>
+</span><span data-line="271">                    <span class="p">)</span>
+</span><span data-line="272">                <span class="k">elif</span> <span class="n">content_type</span> <span class="o">==</span> <span class="n">RequestEncodingType</span><span class="o">.</span><span class="n">URL_ENCODED</span><span class="p">:</span>
+</span><span data-line="273">                    <span class="n">form_data</span> <span class="o">=</span> <span class="n">parse_url_encoded_form_data</span><span class="p">(</span>  <span class="c1"># type: ignore[assignment]</span>
+</span><span data-line="274">                        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">body</span><span class="p">(),</span>
+</span><span data-line="275">                    <span class="p">)</span>
+</span><span data-line="276">                <span class="k">else</span><span class="p">:</span>
+</span><span data-line="277">                    <span class="n">form_data</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="278">
+</span><span data-line="279">                <span class="bp">self</span><span class="o">.</span><span class="n">_connection_state</span><span class="o">.</span><span class="n">form</span> <span class="o">=</span> <span class="n">form_data</span>  <span class="c1"># pyright: ignore[reportAttributeAccessIssue]</span>
+</span><span data-line="280">            <span class="bp">self</span><span class="o">.</span><span class="n">_form</span> <span class="o">=</span> <span class="n">FormMultiDict</span><span class="o">.</span><span class="n">from_form_data</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="s2">&quot;dict[str, Any]&quot;</span><span class="p">,</span> <span class="n">form_data</span><span class="p">))</span>
+</span><span data-line="281">
+</span><span data-line="282">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_form</span></div>
 
-</span><span data-line="282">
+</span><span data-line="283">
 <div class="viewcode-block" id="Request.send_push_promise">
 <a class="viewcode-back" href="../../../reference/connection.html#litestar.connection.Request.send_push_promise">[docs]</a>
-</span><span data-line="283">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_push_promise</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">raise_if_unavailable</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="284"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Send a push promise.</span>
-</span><span data-line="285">
-</span><span data-line="286"><span class="sd">        This method requires the `http.response.push` extension to be sent from the ASGI server.</span>
-</span><span data-line="287">
-</span><span data-line="288"><span class="sd">        Args:</span>
-</span><span data-line="289"><span class="sd">            path: Path to send the promise to.</span>
-</span><span data-line="290"><span class="sd">            raise_if_unavailable: Raise an exception if server push is not supported by</span>
-</span><span data-line="291"><span class="sd">                the server</span>
-</span><span data-line="292">
-</span><span data-line="293"><span class="sd">        Returns:</span>
-</span><span data-line="294"><span class="sd">            None</span>
-</span><span data-line="295"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="296">        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">supports_push_promise</span><span class="p">:</span>
-</span><span data-line="297">            <span class="k">if</span> <span class="n">raise_if_unavailable</span><span class="p">:</span>
-</span><span data-line="298">                <span class="k">raise</span> <span class="n">LitestarException</span><span class="p">(</span><span class="s2">&quot;Attempted to send a push promise but the server does not support it&quot;</span><span class="p">)</span>
-</span><span data-line="299">
-</span><span data-line="300">            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
-</span><span data-line="301">                <span class="s2">&quot;Attempted to send a push promise but the server does not support it. In a future version, this will &quot;</span>
-</span><span data-line="302">                <span class="s2">&quot;raise an exception. To enable this behaviour in the current version, set raise_if_unavailable=True. &quot;</span>
-</span><span data-line="303">                <span class="s2">&quot;To prevent this behaviour, make sure that the server you are using supports the &#39;http.response.push&#39; &quot;</span>
-</span><span data-line="304">                <span class="s2">&quot;ASGI extension, or check this dynamically via &quot;</span>
-</span><span data-line="305">                <span class="s2">&quot;:attr:`~litestar.connection.Request.supports_push_promise`&quot;</span><span class="p">,</span>
-</span><span data-line="306">                <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
-</span><span data-line="307">                <span class="n">category</span><span class="o">=</span><span class="n">LitestarWarning</span><span class="p">,</span>
-</span><span data-line="308">            <span class="p">)</span>
-</span><span data-line="309">
-</span><span data-line="310">            <span class="k">return</span>
-</span><span data-line="311">
-</span><span data-line="312">        <span class="n">raw_headers</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="313">            <span class="p">(</span><span class="n">header_name</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">&quot;latin-1&quot;</span><span class="p">),</span> <span class="n">value</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">&quot;latin-1&quot;</span><span class="p">))</span>
-</span><span data-line="314">            <span class="k">for</span> <span class="n">header_name</span> <span class="ow">in</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="o">&amp;</span> <span class="n">SERVER_PUSH_HEADERS</span><span class="p">)</span>
-</span><span data-line="315">            <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">getall</span><span class="p">(</span><span class="n">header_name</span><span class="p">,</span> <span class="p">[])</span>
-</span><span data-line="316">        <span class="p">]</span>
-</span><span data-line="317">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">send</span><span class="p">({</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;http.response.push&quot;</span><span class="p">,</span> <span class="s2">&quot;path&quot;</span><span class="p">:</span> <span class="n">path</span><span class="p">,</span> <span class="s2">&quot;headers&quot;</span><span class="p">:</span> <span class="n">raw_headers</span><span class="p">})</span></div>
+</span><span data-line="284">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_push_promise</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">raise_if_unavailable</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="285"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Send a push promise.</span>
+</span><span data-line="286">
+</span><span data-line="287"><span class="sd">        This method requires the `http.response.push` extension to be sent from the ASGI server.</span>
+</span><span data-line="288">
+</span><span data-line="289"><span class="sd">        Args:</span>
+</span><span data-line="290"><span class="sd">            path: Path to send the promise to.</span>
+</span><span data-line="291"><span class="sd">            raise_if_unavailable: Raise an exception if server push is not supported by</span>
+</span><span data-line="292"><span class="sd">                the server</span>
+</span><span data-line="293">
+</span><span data-line="294"><span class="sd">        Returns:</span>
+</span><span data-line="295"><span class="sd">            None</span>
+</span><span data-line="296"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="297">        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">supports_push_promise</span><span class="p">:</span>
+</span><span data-line="298">            <span class="k">if</span> <span class="n">raise_if_unavailable</span><span class="p">:</span>
+</span><span data-line="299">                <span class="k">raise</span> <span class="n">LitestarException</span><span class="p">(</span><span class="s2">&quot;Attempted to send a push promise but the server does not support it&quot;</span><span class="p">)</span>
+</span><span data-line="300">
+</span><span data-line="301">            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+</span><span data-line="302">                <span class="s2">&quot;Attempted to send a push promise but the server does not support it. In a future version, this will &quot;</span>
+</span><span data-line="303">                <span class="s2">&quot;raise an exception. To enable this behaviour in the current version, set raise_if_unavailable=True. &quot;</span>
+</span><span data-line="304">                <span class="s2">&quot;To prevent this behaviour, make sure that the server you are using supports the &#39;http.response.push&#39; &quot;</span>
+</span><span data-line="305">                <span class="s2">&quot;ASGI extension, or check this dynamically via &quot;</span>
+</span><span data-line="306">                <span class="s2">&quot;:attr:`~litestar.connection.Request.supports_push_promise`&quot;</span><span class="p">,</span>
+</span><span data-line="307">                <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+</span><span data-line="308">                <span class="n">category</span><span class="o">=</span><span class="n">LitestarWarning</span><span class="p">,</span>
+</span><span data-line="309">            <span class="p">)</span>
+</span><span data-line="310">
+</span><span data-line="311">            <span class="k">return</span>
+</span><span data-line="312">
+</span><span data-line="313">        <span class="n">raw_headers</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="314">            <span class="p">(</span><span class="n">header_name</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">&quot;latin-1&quot;</span><span class="p">),</span> <span class="n">value</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">&quot;latin-1&quot;</span><span class="p">))</span>
+</span><span data-line="315">            <span class="k">for</span> <span class="n">header_name</span> <span class="ow">in</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="o">&amp;</span> <span class="n">SERVER_PUSH_HEADERS</span><span class="p">)</span>
+</span><span data-line="316">            <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">getall</span><span class="p">(</span><span class="n">header_name</span><span class="p">,</span> <span class="p">[])</span>
+</span><span data-line="317">        <span class="p">]</span>
+</span><span data-line="318">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">send</span><span class="p">({</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;http.response.push&quot;</span><span class="p">,</span> <span class="s2">&quot;path&quot;</span><span class="p">:</span> <span class="n">path</span><span class="p">,</span> <span class="s2">&quot;headers&quot;</span><span class="p">:</span> <span class="n">raw_headers</span><span class="p">})</span></div>
 </div>
 
 </span></pre></div>
