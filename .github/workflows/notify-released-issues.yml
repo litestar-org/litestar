@@ -20,8 +20,10 @@ jobs:
 
       - name: Get released issues
         id: get-released-issues
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run:
-          echo "issues=$(python ./.github/workflows/notify_released_issues/get_closed_issues.py ${{ inputs.release_tag }})" >> "$GITHUB_OUTPUT"
+          echo "issues=$(python ./.github/workflows/notify_released_issues/get_closed_issues.py "$RELEASE_TAG")" >> "$GITHUB_OUTPUT"
 
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
