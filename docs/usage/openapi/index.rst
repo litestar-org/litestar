@@ -23,13 +23,15 @@ handler decorators.
 Default schemas
 ---------------
 
-By default, the generated OpenAPI schema is available at the following endpoints, relative to the configured ``openapi_path`` (which defaults to ``/schema``):
+The generated schema is served as JSON at ``/openapi.json``, relative to
+:attr:`OpenAPIConfig.path <litestar.openapi.OpenAPIConfig.path>`. With the default path, this is
+``/schema/openapi.json``. Use this URL to import the schema into third party tools, such as the Scalar API client or
+Postman.
 
-- ``/openapi.json``: The schema in JSON format.
-- ``/openapi.yaml``: The schema in YAML format.
-- ``/openapi.yml``: An alias for the YAML schema.
-
-These endpoints are particularly useful for importing the schema into 3rd party tools, such as the Scalar API client or Postman.
+To also serve the schema as YAML at ``/openapi.yaml`` and ``/openapi.yml``, add
+:class:`YamlRenderPlugin <litestar.openapi.plugins.YamlRenderPlugin>` to
+:attr:`OpenAPIConfig.render_plugins <litestar.openapi.OpenAPIConfig.render_plugins>`. This requires the
+``litestar[yaml]`` extra.
 
 .. toctree::
 
