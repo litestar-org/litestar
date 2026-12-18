@@ -43,6 +43,6 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: ./.github/workflows/notify-released-issues.yml
+    uses: $/.github/workflows/notify-released-issues.yml
     with:
       release_tag: ${{ github.event.release.tag_name }}
