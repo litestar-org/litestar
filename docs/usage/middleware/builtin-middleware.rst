@@ -327,7 +327,9 @@ Client-side sessions
 ^^^^^^^^^^^^^^^^^^^^
 
 Client side sessions are available through the :class:`~litestar.middleware.session.client_side.ClientSideSessionBackend`,
-which offers strong AES-CGM encryption security best practices while support cookie splitting.
+which offers strong AES-GCM encryption security best practices. The whole session is stored in a single
+cookie of at most 4096 bytes, the size browsers are required to support: use server-side sessions to
+store more data.
 
 .. important::
 
