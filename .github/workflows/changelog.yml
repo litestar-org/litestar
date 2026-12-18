@@ -5,6 +5,9 @@ on:
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]
   merge_group:
 
+permissions:
+  contents: read
+
 jobs:
   check-fragment:
     name: Check changelog fragment

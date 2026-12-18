@@ -8,6 +8,10 @@ on:
       - main
       - v3.0
 
+permissions:
+  issues: write
+  pull-requests: read
+
 jobs:
   close_and_notify:
     name: Close issues and notify

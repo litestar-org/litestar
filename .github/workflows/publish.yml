@@ -5,6 +5,8 @@ on:
     types: [published]
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
 
   publish-release:
@@ -38,6 +40,9 @@ jobs:
   notify-issues:
     needs: publish-release
     name: Notify issues
+    permissions:
+      contents: read
+      issues: write
     uses: ./.github/workflows/notify-released-issues.yml
     with:
       release_tag: ${{ github.event.release.tag_name }}
