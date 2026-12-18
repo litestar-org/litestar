@@ -147,7 +147,7 @@ jobs:
 
       - name: Install typing-extensions
         if: ${{ matrix.typing-extensions != 'latest' }}
-        run: uv pip install typing-extensions=="${{ matrix.typing-extensions }}"
+        run: uv pip install typing-extensions=="${{ matrix.typing-extensions }}" anyio --upgrade-package anyio
 
       - name: Install typing-extensions
         if: ${{ matrix.typing-extensions == 'latest' }}
