@@ -149,6 +149,20 @@ class MutableScopeHeaders(MutableMapping):
         """
         self.headers.append((key.lower().encode("latin-1"), value.encode("latin-1")))
 
+    def setdefaults(self, defaults: Mapping[str, str]) -> None:
+        """Add the headers of ``defaults`` that are not set yet.
+
+        Args:
+            defaults: A mapping of header keys to values.
+
+        Returns:
+            None.
+        """
+        names = {name.lower() for name, _ in self.headers}
+        for key, value in defaults.items():
+            if (name := key.lower().encode("latin-1")) not in names:
+                self.headers.append((name, value.encode("latin-1")))
+
     def getall(self, key: str, default: list[str] | None = None) -> list[str]:
         """Get all values of a header.
 

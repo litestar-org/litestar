@@ -437,13 +437,15 @@ callable as its only argument and returns another ASGI callable:
 Built-in middleware migrated to ``ASGIMiddleware``
 --------------------------------------------------
 
-Litestar's built-in middleware are being moved from the legacy ``AbstractMiddleware`` and
+Litestar's built-in middleware have been moved from the legacy ``AbstractMiddleware`` and
 ``MiddlewareProtocol`` bases onto :class:`~litestar.middleware.ASGIMiddleware`.
 ``CORSMiddleware``, ``CSRFMiddleware``, ``CompressionMiddleware``,
-``AllowedHostsMiddleware``, ``RateLimitMiddleware``, ``PrometheusMiddleware`` and
-``SessionMiddleware`` have made this move. ``CSRFMiddleware`` has also been moved into
-``litestar.middleware._internal``, removing it from the public API; this includes the
-``litestar.middleware.csrf`` module and its ``generate_csrf_token`` /
+``AllowedHostsMiddleware``, ``RateLimitMiddleware``, ``PrometheusMiddleware``,
+``SessionMiddleware``, ``OpenTelemetryInstrumentationMiddleware`` and
+:class:`~litestar.middleware.authentication.AbstractAuthenticationMiddleware` with its
+JWT and session subclasses have made this move. ``CSRFMiddleware`` has also been moved
+into ``litestar.middleware._internal``, removing it from the public API; this includes
+the ``litestar.middleware.csrf`` module and its ``generate_csrf_token`` /
 ``generate_csrf_hash`` helpers. ``ResponseCacheMiddleware`` is removed; the route handler
 does the caching.
 
@@ -476,6 +478,28 @@ returns a ``SessionMiddleware`` instance instead of a ``DefineMiddleware``, so
 configurations are still matched against the request path; the new
 ``exclude_path_pattern`` option matches against the handler's path (e.g.
 ``/user/{user_id:int}``) at startup.
+
+Custom authentication middleware built on ``AbstractAuthenticationMiddleware`` keeps
+implementing ``authenticate_request``, but is now registered as an instance instead of
+through ``DefineMiddleware``, and the ``app`` argument is gone from the constructor:
+
+.. code-block:: python
+
+    # before
+    middleware = DefineMiddleware(MyAuthenticationMiddleware, exclude="schema")
+
+    # after
+    middleware = MyAuthenticationMiddleware(exclude="schema")
+
+The ``middleware`` property of :class:`~litestar.security.jwt.JWTAuth`,
+:class:`~litestar.security.jwt.JWTCookieAuth`,
+:class:`~litestar.security.jwt.OAuth2PasswordBearerAuth` and
+:class:`~litestar.security.session_auth.SessionAuth` returns a middleware instance.
+``SessionAuth.on_app_init`` now installs the session middleware and the authentication
+middleware as two application-level middleware; ``SessionAuth.middleware`` returns the
+authentication middleware only. The ``exclude`` patterns of these configurations are
+still matched against the request path; the new ``exclude_path_pattern`` option matches
+against the handler's path (e.g. ``/user/{user_id:int}``) at startup.
 
 Code that composed one of the others directly into an ASGI stack must drop the ``app``
 argument, pass the settings as keyword arguments rather than a configuration object, and
@@ -519,8 +543,102 @@ configured middleware instance to the middleware list instead, e.g.
 patterns are still matched against the request path; the new ``exclude_path_pattern``
 argument matches against the handler's path (e.g. ``/user/{user_id:int}``) at startup.
 
+:class:`~litestar.plugins.opentelemetry.OpenTelemetryInstrumentationMiddleware` keeps its
+:class:`~litestar.plugins.opentelemetry.OpenTelemetryConfig`-based constructor (minus the
+``app`` argument), like ``CompressionMiddleware``. Applications that use
+:class:`~litestar.plugins.opentelemetry.OpenTelemetryPlugin` or
+``middleware=[config.middleware]`` are unaffected. Subclasses set via
+:attr:`~litestar.plugins.opentelemetry.OpenTelemetryConfig.middleware_class` must rename
+``__call__`` to ``handle``.
+
 .. seealso::
     :ref:`asgi-middleware-migration`
+
+
+.. _asgi-middleware-migration:
+
+Removal of ``AbstractMiddleware`` and ``MiddlewareProtocol``
+------------------------------------------------------------
+
+The legacy middleware API has been removed in favour of
+:class:`~litestar.middleware.ASGIMiddleware`:
+
+- ``AbstractMiddleware``, deprecated since 2.15. Subclasses should extend
+  ``ASGIMiddleware`` instead, implementing ``handle`` rather than ``__call__``. Note that
+  ``exclude``, which was matched against the request path, has no direct equivalent:
+  ``exclude_path_pattern`` is matched against the handler's path on application startup,
+  and ``should_bypass_for_scope`` can be used to match the request path.
+- ``MiddlewareProtocol``. Middleware classes that take the next ASGI app in their
+  constructor and implement ``__call__`` keep working without it, but extending
+  ``ASGIMiddleware`` is recommended.
+
+**From MiddlewareProtocol**
+
+.. tab-set::
+
+    .. tab-item:: MiddlewareProtocol
+
+        .. code-block:: python
+
+            from litestar.middleware import MiddlewareProtocol
+            from litestar.types import ASGIApp, Receive, Scope, Send
+
+
+            class MyMiddleware(MiddlewareProtocol):
+                def __init__(self, app: ASGIApp) -> None:
+                    self.app = app
+
+                async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+                    # do stuff
+                    await self.app(scope, receive, send)
+
+    .. tab-item:: ASGIMiddleware
+
+        .. literalinclude:: /examples/middleware/middleware_protocol_migration_new.py
+            :language: python
+
+
+**From AbstractMiddleware**
+
+.. tab-set::
+
+    .. tab-item:: AbstractMiddleware
+
+        .. code-block:: python
+
+            import anyio
+
+            from litestar import Litestar
+            from litestar.middleware import AbstractMiddleware, DefineMiddleware
+            from litestar.types import ASGIApp, Receive, Scope, Scopes, Send
+
+
+            class TimeoutMiddleware(AbstractMiddleware):
+                def __init__(
+                    self,
+                    app: ASGIApp,
+                    timeout: float,
+                    exclude: str | list[str] | None = None,
+                    exclude_opt_key: str | None = None,
+                    scopes: Scopes | None = None,
+                ):
+                    self.timeout = timeout
+                    super().__init__(app=app, exclude=exclude, exclude_opt_key=exclude_opt_key, scopes=scopes)
+
+                async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+                    with anyio.move_on_after(self.timeout):
+                        await self.app(scope, receive, send)
+
+
+            app = Litestar(middleware=[DefineMiddleware(TimeoutMiddleware, timeout=5)])
+
+    .. tab-item:: ASGIMiddleware
+
+        .. literalinclude:: /examples/middleware/abstract_middleware_migration_new.py
+            :language: python
+
+Middleware that isn't a class can keep using a factory function, binding its arguments
+as described in :ref:`passing-arguments-to-middleware`.
 
 
 Removal of ``SerializationPluginProtocol``

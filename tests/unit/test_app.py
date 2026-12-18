@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import gc
 import inspect
+import re
 import warnings
 import weakref
 from collections.abc import AsyncGenerator, Callable
 from contextlib import AbstractContextManager, asynccontextmanager, nullcontext
 from dataclasses import fields
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock, Mock, PropertyMock
+from uuid import UUID
 
 import pytest
 from click import Group
@@ -18,7 +21,7 @@ from pytest_mock import MockerFixture
 from litestar import Litestar, MediaType, Request, Response, get, post
 from litestar.config.app import AppConfig, ExperimentalFeatures
 from litestar.config.response_cache import ResponseCacheConfig
-from litestar.datastructures import MutableScopeHeaders, State
+from litestar.datastructures import Cookie, MutableScopeHeaders, ResponseHeader, State
 from litestar.di import NamedDependency, Provider
 from litestar.di.exceptions import DivergenceError, DivergenceWarning
 from litestar.events.emitter import SimpleEventEmitter
@@ -29,10 +32,11 @@ from litestar.exceptions import (
     NotFoundException,
 )
 from litestar.handlers import BaseRouteHandler
-from litestar.params import FromPath, JSONBody
+from litestar.params import FromPath, JSONBody, QueryParameter
 from litestar.plugins import CLIPlugin
 from litestar.status_codes import HTTP_200_OK, HTTP_400_BAD_REQUEST, HTTP_500_INTERNAL_SERVER_ERROR
 from litestar.testing import TestClient, create_test_client
+from litestar.types import composite_types
 
 if TYPE_CHECKING:
     from litestar.types import Message, Scope
@@ -120,6 +124,28 @@ def test_set_env_flags(
     assert getattr(app, app_attr) is expected_value
 
 
+@pytest.mark.parametrize(
+    "env_name,app_attr", [("LITESTAR_FORCE_DEBUG", "debug"), ("LITESTAR_FORCE_PDB", "pdb_on_exception")]
+)
+@pytest.mark.parametrize(
+    "env_value,app_value,expected_value", [("1", False, True), ("1", None, True), ("0", False, False)]
+)
+@pytest.mark.filterwarnings("ignore::litestar.utils.warnings.LitestarWarning:")
+def test_force_env_flags(
+    monkeypatch: MonkeyPatch,
+    env_value: str,
+    app_value: bool | None,
+    expected_value: bool,
+    env_name: str,
+    app_attr: str,
+) -> None:
+    monkeypatch.setenv(env_name, env_value)
+
+    app = Litestar(**{app_attr: app_value})  # type: ignore[arg-type]
+
+    assert getattr(app, app_attr) is expected_value
+
+
 def test_warn_pdb_on_exception() -> None:
     with pytest.warns(LitestarWarning, match="Debugger"):
         Litestar(pdb_on_exception=True)
@@ -175,6 +201,96 @@ def test_set_state() -> None:
 
     app = Litestar(state=State({"a": "b", "c": "d"}), on_app_init=[modify_state_in_hook])
     assert app.state._state == {"a": "b", "c": "D", "e": "f"}
+
+
+@pytest.mark.parametrize(
+    "response_headers, response_cookies",
+    [
+        (None, None),
+        ([ResponseHeader(name="a", value="1")], [Cookie(key="a", value="1")]),
+        ((ResponseHeader(name="a", value="1"),), (Cookie(key="a", value="1"),)),
+        ({"a": "1"}, {"a": "1"}),
+    ],
+    ids=["none", "list", "tuple", "mapping"],
+)
+def test_on_app_init_mutates_response_headers_and_cookies(response_headers: Any, response_cookies: Any) -> None:
+    def add_header_and_cookie(app_config: AppConfig) -> AppConfig:
+        assert type(app_config.response_headers) is list
+        assert type(app_config.response_cookies) is list
+        app_config.response_headers.extend([ResponseHeader(name="b", value="2")])
+        app_config.response_cookies.append(Cookie(key="b", value="2"))
+        return app_config
+
+    @get("/")
+    def handler() -> None:
+        return None
+
+    with create_test_client(
+        [handler],
+        response_headers=response_headers,
+        response_cookies=response_cookies,
+        on_app_init=[add_header_and_cookie],
+    ) as client:
+        response = client.get("/")
+
+    assert response.headers["b"] == "2"
+    assert response.cookies["b"] == "2"
+    if response_headers is not None:
+        assert response.headers["a"] == "1"
+        assert response.cookies["a"] == "1"
+        assert len(response_headers) == 1
+        assert len(response_cookies) == 1
+
+
+def test_app_config_collections_are_concrete() -> None:
+    exception_handlers: dict[int | type[Exception], Any] = {ValueError: lambda request, exc: Response(content=None)}
+    configs: list[AppConfig] = []
+
+    def on_app_init(app_config: AppConfig) -> AppConfig:
+        configs.append(app_config)
+        return app_config
+
+    Litestar(
+        dependency_scopes=("app", "request", "handler"),
+        exception_handlers=exception_handlers,
+        parameters=(QueryParameter(name="q", annotation=str),),
+        type_decoders=((lambda t: False, lambda t, v: v),),
+        type_encoders=MappingProxyType({UUID: str}),
+        multipart_form_allowed_charsets=("utf-8",),
+        di_check_graph_divergence_ignore=(),
+        on_app_init=[on_app_init],
+    )
+
+    config = configs[0]
+    assert type(config.dependency_scopes) is list
+    assert config.exception_handlers is not exception_handlers
+    assert type(config.parameters) is list
+    assert type(config.type_decoders) is list
+    assert type(config.type_encoders) is dict
+    assert type(config.multipart_form_allowed_charsets) is list
+    assert type(config.di_check_graph_divergence_ignore) is list
+
+
+def test_app_config_has_no_abstract_collection_types() -> None:
+    abstract = r"Sequence|Mapping|MutableMapping|Iterable|Collection"
+    aliases = [
+        name for name, value in vars(composite_types).items() if isinstance(value, str) and re.search(abstract, value)
+    ]
+    pattern = re.compile(rf"\b({'|'.join([abstract, *aliases])})\b")
+    assert [f.name for f in fields(AppConfig) if pattern.search(str(f.type))] == []
+
+
+def test_app_config_parameters_default_to_a_list() -> None:
+    configs: list[AppConfig] = []
+
+    def on_app_init(app_config: AppConfig) -> AppConfig:
+        configs.append(app_config)
+        return app_config
+
+    Litestar(on_app_init=[on_app_init])
+
+    assert configs[0].parameters == []
+    assert AppConfig().parameters == []
 
 
 async def test_dont_override_initial_state(create_scope: Callable[..., Scope]) -> None:

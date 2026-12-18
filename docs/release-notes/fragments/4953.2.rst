@@ -1,0 +1,8 @@
+.. change:: Stop caching responses of handlers that do not enable caching
+    :type: bugfix
+    :pr: 4953
+
+    A handler without ``cache`` had its responses written to the store, on every
+    request and without expiry, when it shared a path with a handler that set it,
+    e.g. a ``POST`` next to a cached ``GET``. These entries were never read and are no
+    longer written.

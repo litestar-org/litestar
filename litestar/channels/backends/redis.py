@@ -145,6 +145,7 @@ class RedisChannelsPubSubBackend(RedisChannelsBackend):
         milliseconds.
         """
 
+        prefix = self._make_key("")
         while True:
             await self._has_subscribed.wait()
             message = await self._pub_sub.get_message(
@@ -159,8 +160,8 @@ class RedisChannelsPubSubBackend(RedisChannelsBackend):
             # the unsubscribe will happen immediately after requesting it, so we could
             # receive a message on a channel that, from a client's perspective, it's not
             # subscribed to anymore
-            if key in self._pub_sub.channels.keys() - self._pub_sub.pending_unsubscribe_channels:
-                yield key.decode().removeprefix(self._make_key("")), data
+            if key in self._pub_sub.channels and key not in self._pub_sub.pending_unsubscribe_channels:
+                yield key.decode().removeprefix(prefix), data
 
     async def get_history(self, channel: str, limit: int | None = None) -> list[bytes]:
         """Not implemented"""
