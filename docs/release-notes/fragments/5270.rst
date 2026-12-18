@@ -1,0 +1,20 @@
+.. change:: DTO: Use a DTO backend without a request
+    :type: feature
+    :breaking:
+
+    Add :meth:`~litestar.dto.base_dto.AbstractDTO.create_for_annotation`, which
+    returns a backend that decodes and encodes data with no application or request,
+    e.g. ``UserDTO.create_for_annotation(JSONBody[User])``. Raw data is read as JSON
+    unless a ``media_type`` is passed, and ``type_decoders`` can be given when the
+    backend is created.
+
+    .. important::
+
+        ``handler_id`` of ``DTOBackend.__init__`` and
+        :meth:`~litestar.dto.base_dto.AbstractDTO.create_for_field_definition` is now
+        optional, and moved after ``wrapper_attribute_name`` in ``DTOBackend.__init__``.
+        Both take a keyword-only ``type_decoders``, which ``create_for_field_definition``
+        passes to the backend. ``DTOBackend.parse_raw`` and
+        ``DTOBackend.populate_data_from_raw`` take a ``media_type``, and
+        ``populate_data_from_raw`` passes it to ``parse_raw``. Custom backends overriding
+        these methods need to accept the new arguments
