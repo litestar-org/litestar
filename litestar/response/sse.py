@@ -165,8 +165,8 @@ class ASGIStreamingSSEResponse(ASGIStreamingResponse):
         stop_event = anyio.Event()
 
         async with anyio.create_task_group() as tg:
-            tg.start_soon(partial(self._listen_for_disconnect, tg.cancel_scope, receive))
-            tg.start_soon(self._ping, send, stop_event)
+            _ = tg.start_soon(partial(self._listen_for_disconnect, tg.cancel_scope, receive))
+            _ = tg.start_soon(self._ping, send, stop_event)
 
             async for chunk in self.iterator:
                 data = chunk if isinstance(chunk, bytes) else chunk.encode(self.encoding)

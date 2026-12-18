@@ -123,7 +123,7 @@ class ASGIStreamingResponse(ASGIResponse):
         """
 
         async with create_task_group() as task_group:
-            task_group.start_soon(partial(self._stream, send))
+            _ = task_group.start_soon(partial(self._stream, send))
             await self._listen_for_disconnect(cancel_scope=task_group.cancel_scope, receive=receive)
 
 

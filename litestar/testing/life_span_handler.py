@@ -36,7 +36,7 @@ class LifeSpanHandler:
 
             self._tg = await exit_stack.enter_async_context(anyio.create_task_group())
             with anyio.CancelScope() as cs:
-                self._tg.start_soon(self.lifespan, cs)
+                _ = self._tg.start_soon(self.lifespan, cs)
                 await self.wait_startup()
             exit_stack.push_async_callback(self.wait_shutdown)
             self._exit_stack = exit_stack.pop_all()
