@@ -1,0 +1,6 @@
+.. change:: DTO: ``MsgspecDTO.generate_field_definitions`` keeps the parsed ``kwarg_definition``
+    :type: misc
+    :breaking:
+
+    :meth:`~litestar.dto.msgspec_dto.MsgspecDTO.generate_field_definitions` keeps the
+    ``kwarg_definition`` parsed from the annotation instead of one built from ``msgspec.Meta``.
