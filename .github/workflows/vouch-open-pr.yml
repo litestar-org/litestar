@@ -32,9 +32,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: |
-            .github/workflows/vouch
-            .github/VOUCHED.td
+          sparse-checkout: .github/workflows/vouch
           sparse-checkout-cone-mode: false
 
       - name: Parse command and check permissions
@@ -192,29 +190,15 @@ jobs:
         if: steps.prepare.outputs.proceed == 'true' && steps.prepare.outputs.needs_list == 'true'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
-          SAME_REPO: ${{ steps.prepare.outputs.same_repo }}
           VOUCH_OWNER: ${{ steps.prepare.outputs.vouch_owner }}
           VOUCH_REPO: ${{ steps.prepare.outputs.vouch_repo }}
           VOUCH_FILE: ${{ steps.prepare.outputs.vouch_file }}
         with:
           github-token: ${{ steps.read_token.outputs.token || steps.fallback_token.outputs.token || secrets.GITHUB_TOKEN }}
           script: |
-            const fs = require("node:fs");
             const td = require("./.github/workflows/vouch/trustdown.js");
-
-            if (process.env.SAME_REPO !== "true") {
-              core.setSecret(process.env.VOUCH_REPO);
-              core.setSecret(`${process.env.VOUCH_OWNER}/${process.env.VOUCH_REPO}`);
-            }
-
             let content = "";
-            if (process.env.SAME_REPO === "true") {
-              if (!fs.existsSync(process.env.VOUCH_FILE)) {
-                core.setFailed("Configured vouch list file not found.");
-                return;
-              }
-              content = fs.readFileSync(process.env.VOUCH_FILE, "utf8");
-            } else {
+            try {
               const { data } = await github.rest.repos.getContent({
                 owner: process.env.VOUCH_OWNER,
                 repo: process.env.VOUCH_REPO,
@@ -225,6 +209,12 @@ jobs:
                 return;
               }
               content = Buffer.from(data.content.replace(/\n/g, ""), "base64").toString("utf8");
+            } catch (err) {
+              if (err.status === 404) {
+                core.setFailed("Configured vouch list file not found.");
+                return;
+              }
+              throw err;
             }
 
             const records = td.parseTrustdown(content);
@@ -265,6 +255,7 @@ jobs:
               const requiredIssue = process.env.REQUIRED_ISSUE;
               const messages = {
                 expired: "Your temporary vouch has expired. Ask a maintainer to extend it before running `!open-pr`.",
+                invalid: "Your vouch entry could not be validated. Ask a maintainer to update it before running `!open-pr`.",
                 wrong_repo: "Your current vouch is scoped to a different repository.",
                 wrong_issue: `Your current vouch is scoped to issue #${requiredIssue}. Run \`!open-pr\` on #${requiredIssue} instead.`,
                 unknown: "Opening a pull request with `!open-pr` requires a maintainer vouch first. See `CONTRIBUTING.rst`.",
@@ -301,7 +292,7 @@ jobs:
             }
 
             const parsed = td.parseOpenPrCommand(context.payload.comment.body);
-            const userBody = parsed && parsed.valid ? parsed.body : "";
+            const userBody = td.stripVouchedAuthorMarkers(parsed && parsed.valid ? parsed.body : "");
             const bodyParts = [];
             if (userBody) {
               bodyParts.push(userBody);

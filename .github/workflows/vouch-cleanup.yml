@@ -16,6 +16,7 @@ concurrency:
 
 permissions:
   contents: read
+  issues: read
   pull-requests: read
 
 jobs:
@@ -28,9 +29,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: |
-            .github/workflows/vouch
-            .github/VOUCHED.td
+          sparse-checkout: .github/workflows/vouch
           sparse-checkout-cone-mode: false
 
       - name: Resolve config, merged PRs, vouched authors, and linked issues
@@ -46,20 +45,14 @@ jobs:
           script: |
             const td = require("./.github/workflows/vouch/trustdown.js");
             const baseBranch = String(context.ref || "").replace(/^refs\/heads\//, "") || "main";
-
-            const pushShas = [];
-            const pushShaSet = new Set();
-            const addSha = (sha) => {
-              const value = String(sha || "").trim();
-              if (value && !pushShaSet.has(value)) {
-                pushShaSet.add(value);
-                pushShas.push(value);
-              }
-            };
-            addSha(context.sha);
-            for (const commit of (context.payload.commits || []).slice(-20).reverse()) {
-              addSha(commit && commit.id);
-            }
+            const pushShaSet = new Set(
+              [
+                context.sha,
+                ...(context.payload.commits || []).slice(-20).reverse().map((c) => c && c.id),
+              ]
+                .map((s) => String(s || "").trim())
+                .filter(Boolean),
+            );
 
             const matchedByNumber = new Map();
             const recordMatches = (prs) => {
@@ -77,7 +70,10 @@ jobs:
               }
             };
 
-            for (const sha of pushShas.slice(0, 20)) {
+            let lookupAttempts = 0;
+            let lookupFailures = 0;
+            for (const sha of [...pushShaSet].slice(0, 20)) {
+              lookupAttempts += 1;
               try {
                 const { data } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
                   owner: context.repo.owner,
@@ -87,11 +83,13 @@ jobs:
                 });
                 recordMatches(data);
               } catch (err) {
+                lookupFailures += 1;
                 core.info(`Could not list PRs for commit ${sha.slice(0, 8)}: ${err.message}`);
               }
             }
 
             if (matchedByNumber.size === 0) {
+              lookupAttempts += 1;
               try {
                 const { data } = await github.rest.pulls.list({
                   owner: context.repo.owner,
@@ -104,13 +102,21 @@ jobs:
                 });
                 recordMatches(data);
               } catch (err) {
+                lookupFailures += 1;
                 core.info(`Could not query recently closed PRs: ${err.message}`);
               }
             }
 
+            if (matchedByNumber.size === 0 && lookupAttempts > 0 && lookupFailures === lookupAttempts) {
+              core.setFailed("Could not resolve merged pull requests for this push.");
+              return;
+            }
+
             const candidates = [];
             for (const pr of matchedByNumber.values()) {
-              const vouchedAuthor = td.extractVouchedAuthor(pr.body);
+              // Update this bot login check if vouch-open-pr.yml stops using GITHUB_TOKEN.
+              const isVouchBotPr = pr.user && pr.user.login === "github-actions[bot]";
+              const vouchedAuthor = isVouchBotPr ? td.extractVouchedAuthor(pr.body) : null;
               const author = vouchedAuthor || (pr.user && pr.user.login) || "";
               if (!author) {
                 continue;
@@ -224,47 +230,31 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
           CANDIDATES: ${{ steps.config.outputs.candidates }}
-          SAME_REPO: ${{ steps.config.outputs.same_repo }}
           VOUCH_OWNER: ${{ steps.config.outputs.vouch_owner }}
           VOUCH_REPO: ${{ steps.config.outputs.vouch_repo }}
           VOUCH_FILE: ${{ steps.config.outputs.vouch_file }}
         with:
           github-token: ${{ steps.read_token.outputs.token || steps.fallback_token.outputs.token || secrets.GITHUB_TOKEN }}
           script: |
-            const fs = require("node:fs");
             const td = require("./.github/workflows/vouch/trustdown.js");
-
-            if (process.env.SAME_REPO !== "true") {
-              core.setSecret(process.env.VOUCH_REPO);
-              core.setSecret(`${process.env.VOUCH_OWNER}/${process.env.VOUCH_REPO}`);
-            }
-
             let text = "";
-            if (process.env.SAME_REPO === "true") {
-              if (!fs.existsSync(process.env.VOUCH_FILE)) {
+            try {
+              const { data } = await github.rest.repos.getContent({
+                owner: process.env.VOUCH_OWNER,
+                repo: process.env.VOUCH_REPO,
+                path: process.env.VOUCH_FILE,
+              });
+              if (Array.isArray(data) || typeof data.content !== "string") {
                 core.setOutput("should_remove", "false");
                 return;
               }
-              text = fs.readFileSync(process.env.VOUCH_FILE, "utf8");
-            } else {
-              try {
-                const { data } = await github.rest.repos.getContent({
-                  owner: process.env.VOUCH_OWNER,
-                  repo: process.env.VOUCH_REPO,
-                  path: process.env.VOUCH_FILE,
-                });
-                if (Array.isArray(data) || typeof data.content !== "string") {
-                  core.setOutput("should_remove", "false");
-                  return;
-                }
-                text = Buffer.from(data.content.replace(/\n/g, ""), "base64").toString("utf8");
-              } catch (err) {
-                if (err.status === 404) {
-                  core.setOutput("should_remove", "false");
-                  return;
-                }
-                throw err;
+              text = Buffer.from(data.content.replace(/\n/g, ""), "base64").toString("utf8");
+            } catch (err) {
+              if (err.status === 404) {
+                core.setOutput("should_remove", "false");
+                return;
               }
+              throw err;
             }
 
             const candidates = JSON.parse(process.env.CANDIDATES || "[]");
@@ -306,7 +296,6 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
           CANDIDATES: ${{ steps.config.outputs.candidates }}
-          SAME_REPO: ${{ steps.config.outputs.same_repo }}
           VOUCH_OWNER: ${{ steps.config.outputs.vouch_owner }}
           VOUCH_REPO: ${{ steps.config.outputs.vouch_repo }}
           VOUCH_FILE: ${{ steps.config.outputs.vouch_file }}
@@ -317,11 +306,6 @@ jobs:
             const td = require("./.github/workflows/vouch/trustdown.js");
             const owner = process.env.VOUCH_OWNER;
             const repo = process.env.VOUCH_REPO;
-            if (process.env.SAME_REPO !== "true") {
-              core.setSecret(repo);
-              core.setSecret(`${owner}/${repo}`);
-            }
-
             const filePath = process.env.VOUCH_FILE;
             const candidates = JSON.parse(process.env.CANDIDATES || "[]");
 
