@@ -138,6 +138,7 @@ async def _extract_multipart(
             multipart_form_part_limit=multipart_form_part_limit,
             type_decoders=connection.route_handler.type_decoders,
             charsets=get_charset_table(connection.app.multipart_form_allowed_charsets),
+            upload_file_class=connection.route_handler.upload_file_class,
         )
     else:
         form_values = scope_state.form
