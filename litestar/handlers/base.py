@@ -518,7 +518,12 @@ class BaseRouteHandler:
         """
         if not definitions:
             return None
-        return create_request_param_validaton_fn(definitions, data_dto=data_dto, type_decoders=self.type_decoders)
+        return create_request_param_validaton_fn(
+            definitions,
+            data_dto=data_dto,
+            type_decoders=self.type_decoders,
+            data_passes_none=bool(data_dto and self._dto_data_backend and self._dto_data_backend._passes_none),
+        )
 
     def _create_guard_request_parameter_validation(
         self, definitions: Collection[RequestParameterDefinition]
