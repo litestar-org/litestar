@@ -26,8 +26,8 @@ Application Exceptions
 ----------------------
 
 For application exceptions, Litestar uses the class :class:`~litestar.exceptions.http_exceptions.HTTPException`,
-which inherits from :class:`~litestar.exceptions.LitestarException`. This exception will be serialized
-into a JSON response of the following schema:
+which inherits from :class:`~litestar.exceptions.LitestarException`. For handlers with a JSON media type,
+this exception will be serialized into a JSON response of the following schema:
 
 .. code-block:: json
 
@@ -96,7 +96,8 @@ If a subclass the exception is an :exc:`HTTPException`, the response will have t
 status code set on that exception, and default to ``500 - "Internal Server Error"``
 otherwise.
 
-The exception handlers will respect the handler's media type, and but fall back to JSON.
+Error responses are sent as JSON for handlers with a JSON media type, and as plain text
+containing only the ``detail`` otherwise.
 
 The following handler for instance will default to ``MediaType.TEXT`` so the exception will be raised as text.
 

@@ -110,12 +110,12 @@ def test_parameter_of_other_request_name_does_not_replace_sequence_parameter() -
 
 def test_parameter_of_other_kind_does_not_replace_sequence_parameter() -> None:
     @get("/")
-    async def handler(token: FromHeader[str]) -> str:
-        return token
+    async def handler(token: FromHeader[str]) -> list[str]:
+        return [token]
 
     layer_parameters = [QueryParameter(name="token", annotation=str)]
     with TestClient(Litestar([handler], parameters=layer_parameters, openapi_config=None)) as client:
-        assert client.get("/?token=q", headers={"token": "h"}).text == "h"
+        assert client.get("/?token=q", headers={"token": "h"}).json() == ["h"]
         without_layer_parameter = client.get("/", headers={"token": "h"})
 
     assert without_layer_parameter.json()["extra"] == [

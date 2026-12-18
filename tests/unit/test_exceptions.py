@@ -17,6 +17,7 @@ from litestar.exceptions.responses._debug_response import (
     create_html_response_content,
     create_plain_text_response_content,
 )
+from litestar.params import FromPath, FromQuery
 from litestar.status_codes import HTTP_400_BAD_REQUEST, HTTP_500_INTERNAL_SERVER_ERROR
 from litestar.testing import RequestFactory, create_test_client
 
@@ -118,7 +119,7 @@ def test_create_exception_response_utility_litestar_http_exception(media_type: M
     if media_type == MediaType.JSON:
         assert response.content == {"status_code": 400, "detail": "litestar http exception", "extra": ["any"]}
     else:
-        assert response.content == b'{"status_code":400,"detail":"litestar http exception","extra":["any"]}'
+        assert response.content == "litestar http exception"
 
 
 @pytest.mark.parametrize("media_type", [MediaType.JSON, MediaType.TEXT])
@@ -129,7 +130,10 @@ def test_create_exception_response_utility_starlette_http_exception(media_type: 
 
     with create_test_client(handler) as client:
         response = client.get("/", headers={"Accept": media_type})
-        assert response.json() == {"status_code": 400, "detail": "Bad Request"}
+        if media_type == MediaType.JSON:
+            assert response.json() == {"status_code": 400, "detail": "Bad Request"}
+        else:
+            assert response.text == "Bad Request"
 
 
 @pytest.mark.parametrize("media_type", [MediaType.JSON, MediaType.TEXT])
@@ -142,7 +146,40 @@ def test_create_exception_response_utility_non_http_exception(media_type: MediaT
     if media_type == MediaType.JSON:
         assert response.content == {"status_code": 500, "detail": "Internal Server Error"}
     else:
-        assert response.content == b'{"status_code":500,"detail":"Internal Server Error"}'
+        assert response.content == "Internal Server Error"
+
+
+@pytest.mark.parametrize(
+    "handler_media_type, expected_media_type, expected_body",
+    [
+        (MediaType.HTML, MediaType.TEXT, b"<script>"),
+        (MediaType.XML, MediaType.TEXT, b"<script>"),
+        ("image/svg+xml", MediaType.TEXT, b"<script>"),
+        ("text/html; profile=json", MediaType.TEXT, b"<script>"),
+        ("application/vnd.api+json", "application/vnd.api+json", b'{"status_code":400,"detail":"<script>"}'),
+        ("", MediaType.JSON, b'{"status_code":400,"detail":"<script>"}'),
+    ],
+)
+def test_create_exception_response_media_type(
+    handler_media_type: str, expected_media_type: str, expected_body: bytes
+) -> None:
+    request = RequestFactory(handler_kwargs={"media_type": handler_media_type}).get()
+    response = create_exception_response(request=request, exc=ValidationException("<script>"))
+    assert response.media_type == expected_media_type
+    assert response.render(response.content, response.media_type) == expected_body
+
+
+def test_validation_error_on_html_handler_is_not_served_as_html() -> None:
+    @get("/page/{name:str}", media_type=MediaType.HTML, sync_to_thread=False)
+    def handler(name: FromPath[str], n: FromQuery[int]) -> str:
+        return name
+
+    with create_test_client(handler) as client:
+        response = client.get("/page/%3Csvg%20onload=alert(1)%3E?n=x")
+
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.headers["content-type"].startswith(MediaType.TEXT)
+    assert response.text == "Validation failed for GET /page/<svg onload=alert(1)>?n=x"
 
 
 def test_missing_dependency_exception() -> None:

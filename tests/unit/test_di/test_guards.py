@@ -141,8 +141,8 @@ def test_guard_request_parameter_is_validated_before_guards_run(url: str, report
         calls.append("second")
 
     @get("/", guards=[first, second])
-    async def handler() -> str:
-        return "ok"
+    async def handler() -> list[str]:
+        return ["ok"]
 
     @asgi("/mounted", is_mount=True, guards=[first, second])
     async def mounted(scope: Scope, receive: Receive, send: Send) -> None: ...
@@ -240,8 +240,8 @@ def test_provider_takes_request_parameter_validated_after_guards() -> None:
         events.append("before_request")
 
     @get("/", guards=[check], dependencies={"page": provide_page}, before_request=before_request)
-    async def handler(page: NamedDependency[int]) -> str:
-        return str(page)
+    async def handler(page: NamedDependency[int]) -> int:
+        return page
 
     with TestClient(Litestar([handler], openapi_config=None)) as client:
         assert client.get("/?limit=5").text == "5"
