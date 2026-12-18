@@ -1,0 +1,9 @@
+.. change:: DTO: Unions of several types
+    :type: feature
+    :breaking:
+
+    A DTO no longer handles an optional union of several types holding its model, such as
+    ``User | int | None``, through its first member: it fails at startup. A return value
+    annotated with a union of generic wrappers holding the model in one attribute, such as
+    ``Page[User] | Cursor[User]``, is handled, and the OpenAPI schema of optional and nested
+    generic wrappers shows the filtered model, which changes their component names.

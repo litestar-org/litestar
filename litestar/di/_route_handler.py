@@ -20,7 +20,7 @@ from litestar.di.context import PreparedDIContext
 from litestar.di.exceptions import DIRegistrationError, MissingProviderError
 from litestar.di.provider import InjectionTarget, Provider, _bound_keywords_of_partial, _CallableForm
 from litestar.di.registry import DIRegistry
-from litestar.exceptions import ImproperlyConfiguredException, LitestarDeprecationWarning
+from litestar.exceptions import DTOFactoryException, ImproperlyConfiguredException, LitestarDeprecationWarning
 from litestar.params import QueryParams, RawBody, RequestCookies
 from litestar.routes.base import BaseRoute
 from litestar.types import Scope
@@ -58,9 +58,7 @@ class HandlerInjectionTargets:
             handler: The handler
         """
         self._handler = handler
-        self._error_prefix = HandlerErrorPrefix(
-            handler=handler.name or handler.handler_name, paths=sorted(handler.paths)
-        )
+        self._error_prefix = HandlerErrorPrefix.for_handler(handler)
         self._function: InjectionTarget | None = None
         # each with the prefix of the error messages about it: the guards, and the function with the other targets
         self._guards: list[tuple[HandlerErrorPrefix, InjectionTarget]] = []
@@ -464,6 +462,11 @@ class HandlerErrorPrefix:
     callable_: tuple[str, str] | None = None
     """The kind and the name of the callable the message is about, if it is not the handler's function"""
 
+    @classmethod
+    def for_handler(cls, handler: BaseRouteHandler) -> HandlerErrorPrefix:
+        """Return the prefix naming ``handler`` by its ``name`` option, or its function's name, and its paths."""
+        return cls(handler=handler.name or handler.handler_name, paths=sorted(handler.paths))
+
     def format(self, msg: str | None = None) -> str:
         paths = ",".join(sorted(self.paths))
         out = f"[paths={paths!r}, handler={self.handler!r}"
@@ -490,6 +493,23 @@ class HandlerErrorPrefix:
             raise ImproperlyConfiguredException(new_msg) from exc
         except DIRegistrationError as exc:
             raise DIRegistrationError(self.format(str(exc))) from exc
+
+    @contextlib.contextmanager
+    def wrap_dto_exception(self) -> Generator[None]:
+        """Prefix the message of a :class:`~litestar.exceptions.DTOFactoryException` raised in the block and re-raise
+        the same exception, keeping its class, attributes and traceback.
+        """
+        try:
+            yield
+        except DTOFactoryException as exc:
+            detail = exc.detail
+            if not detail:
+                exc.detail = self.format()
+                raise
+            prefixed = self.format(detail)
+            exc.detail = prefixed
+            exc.args = tuple(arg.replace(detail, prefixed, 1) if isinstance(arg, str) else arg for arg in exc.args)
+            raise
 
 
 def _has_handler_scope(declaration: Provider | Provide | AnyCallable) -> bool:

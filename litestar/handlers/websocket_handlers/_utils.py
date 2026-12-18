@@ -57,10 +57,12 @@ def create_handle_send(
     json_encoder = JsonEncoder(enc_hook=listener.default_serializer)
 
     if return_dto := listener.return_dto:
+        skip_none = listener._dto_return_backend is not None and listener._dto_return_backend._passes_none
 
         async def handle_send(socket: WebSocket, data: Any) -> None:
-            encoded_data = return_dto(socket).data_to_encodable_type(data)
-            data = json_encoder.encode(encoded_data)
+            if data is None and skip_none:
+                return
+            data = json_encoder.encode(return_dto(socket).data_to_encodable_type(data))
             await socket.send_data(data=data, mode=listener._send_mode)
 
     elif listener.parsed_return_field.is_subclass_of((str, bytes)) or (
@@ -82,7 +84,7 @@ def create_handle_send(
 
 
 class ListenerHandler:
-    __slots__ = ("_can_send_data", "_fn", "_listener", "_pass_socket")
+    __slots__ = ("_can_send_data", "_fn", "_listener", "_pass_socket", "_wrapped_fn")
 
     def __init__(
         self,
@@ -92,6 +94,7 @@ class ListenerHandler:
         namespace: dict[str, Any],
     ) -> None:
         self._can_send_data = not parsed_signature.return_type.is_subclass_of(NoneType)
+        self._wrapped_fn = fn
         self._fn = ensure_async_callable(fn)
         self._listener = listener
         self._pass_socket = "socket" in parsed_signature.parameters

@@ -1157,7 +1157,9 @@ def test_data_dto_raises_at_startup_when_msgspec_rejects_the_transfer_type(annot
     with pytest.raises(InvalidAnnotationException, match="min_length") as exc_info:
         Litestar(route_handlers=[create_rejected], openapi_config=None)
 
-    assert str(exc_info.value).startswith("msgspec cannot decode the transfer model of ")
+    assert str(exc_info.value).startswith(
+        "[paths='/', handler='create_rejected'] msgspec cannot decode the transfer model of "
+    )
     assert isinstance(exc_info.value.__cause__, TypeError)
 
 
