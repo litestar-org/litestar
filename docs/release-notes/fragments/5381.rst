@@ -1,0 +1,4 @@
+.. change:: Raise ``NotFoundException`` once for unknown paths
+    :type: misc
+
+    An unknown path no longer raises a second ``NotFoundException`` chained to the first.

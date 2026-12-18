@@ -21,6 +21,7 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
   "Programming Language :: Python",
   "Topic :: Internet :: WWW/HTTP",
   "Topic :: Software Development :: Libraries",
@@ -36,15 +37,11 @@ classifiers = [
 ]
 dependencies = [
   "anyio>=3",
-  "httpx>=0.22",
   "msgspec>=0.19.0",
   "multidict>=6.0.2",
   "typing-extensions",
-  "click",
-  "rich>=13.0.0",
-  "rich-click<1.9",
+  "typing-extensions>=4.14.0; python_version >= \"3.15\"",
   "multipart>=1.3.1",
-  "sniffio>=1.3.1",
 ]
 
 [project.optional-dependencies]
@@ -54,7 +51,7 @@ brotli = ["brotli"]
 zstd = [
     "backports-zstd>=1.3.0; python_version < '3.14'",
 ]
-cli = ["jsbeautifier", "uvicorn[standard]"]
+cli = ["click", "jsbeautifier", "rich>=13.0.0", "rich-click>=1.9.9", "uvicorn[standard]"]
 cryptography = ["cryptography"]
 full = [
   """litestar[annotated-types, \
@@ -74,6 +71,7 @@ full = [
     redis, \
     sqlalchemy, \
     standard, \
+    testing, \
     valkey, \
     htmx, \
     yaml, \
@@ -92,10 +90,10 @@ pydantic = ["pydantic>=2", "email-validator", "pydantic-extra-types"]
 redis = ["redis[hiredis]>=4.4.4,!=5.3.*"]  # 5.3.0 introduced some issues with the channels plugin; need to investigate
 sqlalchemy = ["advanced-alchemy @ git+https://github.com/litestar-org/advanced-alchemy.git@main"]
 standard = [
+  "litestar[cli]",
   "jinja2",
-  "jsbeautifier",
-  "uvicorn[standard]",
 ]
+testing = ["httpx2>=2.9.1"]
 valkey = ["valkey[libvalkey]>=6.0.2"]
 yaml = ["pyyaml"]
 
@@ -136,18 +134,16 @@ dev = [
   "hypothesis",
   "python-dotenv",
   "starlette",
-  "trio",
   "aiosqlite",
   "duckdb-engine",
   "asyncpg>=0.29.0",
-  "psycopg[pool,binary]>=3.1.10,<3.2; python_version < \"3.13\"",
-  "psycopg[pool]<3.2.4; python_version >= \"3.13\"",  # Bug in 3.2.4: https://github.com/psycopg/psycopg/issues/1128
+  "psycopg[pool,binary]>=3.2.4; python_version < \"3.13\"",
+  "psycopg[pool]>=3.2.4; python_version >= \"3.13\"",
   "psycopg2-binary",
   "psutil>=5.9.8",
   "hypercorn>=0.16.0",
   "daphne>=4.0.0",
   "opentelemetry-sdk",
-  "httpx-sse",
   "structlog",
 ]
 
@@ -164,15 +160,15 @@ docs = [
   #    "litestar-sphinx-theme @ {root:uri}/../litestar-sphinx-theme", # only needed when working on the theme
   "litestar-sphinx-theme @ git+https://github.com/litestar-org/litestar-sphinx-theme.git@v3",
   "asyncpg",
-  "psycopg[pool,binary]>=3.1.10,<3.2; python_version < \"3.13\"",
-  "psycopg[pool]<3.2; python_version >= \"3.13\"",  # Bug in 3.2.4: https://github.com/psycopg/psycopg/issues/1128
+  "psycopg[pool,binary]>=3.2.4; python_version < \"3.13\"",
+  "psycopg[pool]>=3.2.4; python_version >= \"3.13\"",
 ]
 linting = [
   "ruff>=0.11.5",
   "mypy",
   "pre-commit",
   "slotscheck",
-  "codecov-cli",
+  "codecov-cli; python_version < '3.15'",
   "pyright>=1.1.403",
   "asyncpg-stubs",
   "types-beautifulsoup4",
@@ -181,10 +177,12 @@ linting = [
   "types-psutil",
 ]
 test = [
+  "litestar[testing]",
   "aiohttp>=3.11.14",
   "covdefaults",
   "pytest>=8.4",
   "pytest-asyncio>0.24.0",
+  "pytest-codspeed>=5.0.3",
   "pytest-cov",
   "pytest-lazy-fixtures",
   "pytest-mock",
@@ -201,7 +199,7 @@ requires = ["hatchling"]
 
 [tool.coverage.run]
 concurrency = ["multiprocessing", "thread"]
-omit = ["*/tests/*", "*/litestar/_kwargs/types.py"]
+omit = ["*/tests/*"]
 parallel = true
 plugins = ["covdefaults"]
 source = ["litestar"]
@@ -218,30 +216,26 @@ filterwarnings = [
   "error",
   # https://github.com/pytest-dev/pytest-asyncio/issues/724
   "default:.*socket.socket:pytest.PytestUnraisableExceptionWarning",
-  "ignore::trio.TrioDeprecationWarning:anyio._backends._trio*:",
   "ignore::DeprecationWarning:pkg_resources.*",
   "ignore::DeprecationWarning:google.rpc",
   "ignore::DeprecationWarning:google.gcloud",
   "ignore::DeprecationWarning:google.iam",
   "ignore::DeprecationWarning:google",
   "ignore::DeprecationWarning:sphinxcontrib",
-  "ignore:.*'copy_scope' not set:DeprecationWarning",
   "ignore:.*Deprecated in litestar:DeprecationWarning",
-  "ignore:.*Call to deprecated reset:DeprecationWarning", # redis
   "ignore:`general_plain_validator_function`:DeprecationWarning::",
-  # this is coming from rich_click itself, nothing we can do about that for now:
-  "ignore: 'RichMultiCommand':DeprecationWarning::",
-  "ignore: Python Debugger on exception enabled:litestar.exceptions.LitestarWarning:",
+  "ignore: Python Debugger on exception enabled:UserWarning:",
   "ignore: datetime.datetime.utcnow:DeprecationWarning:time_machine",
   "ignore:Use of deprecated default '__check_model__':DeprecationWarning:polyfactory:",
-  "ignore:Registering routes.*:litestar.exceptions.base_exceptions.LitestarWarning",
+  "ignore:Registering routes.*:UserWarning",
   "ignore::pytest.PytestUnraisableExceptionWarning:", # ignore temporarily until the underlying issue can be fixed, which requires the new async-aware test client
 ]
 markers = [
   "sqlalchemy_integration: SQLAlchemy integration tests",
   "server_integration: Test integration with ASGI server",
+  "benchmark: CodSpeed benchmark (see tests/benchmarks)",
 ]
-testpaths = ["tests", "docs/examples/testing"]
+testpaths = ["tests", "tools/tests", "docs/examples/testing"]
 xfail_strict = true
 
 [tool.mypy]
@@ -253,7 +247,8 @@ enable_error_code = [
   "possibly-undefined",
   "redundant-self",
 ]
-packages = ["litestar", "tests"]
+enable_incomplete_feature = ["TypeForm"]
+packages = ["litestar", "tests", "docs.examples"]
 plugins = ["pydantic.mypy"]
 python_version = "3.11"
 
@@ -280,10 +275,6 @@ disallow_untyped_decorators = false
 module = ["tests.unit.test_kwargs.test_reserved_kwargs_injection"]
 
 [[tool.mypy.overrides]]
-module = ["tests.unit.test_contrib.test_repository"]
-strict_equality = false
-
-[[tool.mypy.overrides]]
 disable_error_code = "index, union-attr"
 module = ["tests.unit.test_plugins.test_pydantic.test_openapi"]
 
@@ -295,7 +286,6 @@ module = [
   "jsbeautifier.*",
   "pytimeparse.*",
   "importlib_resources",
-  "exceptiongroup",
   "zstandard",
   "zstandard.*"
 ]
@@ -303,8 +293,6 @@ module = [
 [[tool.mypy.overrides]]
 module = [
   "litestar.plugins.pydantic.*",
-  "tests.unit.test_contrib.test_pydantic.*",
-  "tests.unit.test_contrib.test_sqlalchemy",
   "tests.unit.test_logging.test_logging_config",
   "litestar.openapi.spec.base",
   "litestar.utils.helpers",
@@ -322,7 +310,6 @@ warn_unused_ignores = false
 init_forbid_extra = true
 init_typed = true
 warn_required_dynamic_aliases = true
-warn_untyped_fields = true
 
 [tool.pyright]
 disableBytesTypePromotions = true
@@ -343,7 +330,7 @@ exclude = [
   "**/.venv/**",
   "**/.*"
 ]
-include = ["litestar", "tests"]
+include = ["litestar", "tests", "docs/examples"]
 pythonVersion = "3.11"
 reportUnnecessaryTypeIgnoreComment = true
 
@@ -359,8 +346,6 @@ exclude-classes = """
   |(^litestar.dto.base_dto:AbstractDTO)
   |(^litestar.dto.data_structures:DTOData)
   |(^litestar.middleware.session.base:BaseSessionBackend)
-  |(^litestar.pagination:ClassicPagination)
-  |(^litestar.pagination:CursorPagination)
   |(^litestar.response.base:Response)
   |(^litestar.testing.client.base:BaseTestClient)
   |(^litestar.testing.life_span_handler:LifeSpanHandler)
@@ -499,9 +484,11 @@ known-first-party = ["litestar", "tests", "examples"]
   "UP045",
   "RUF043",
 ]
+"tools/tests/**/*.*" = ["S"]
 "tests/unit/test_openapi/test_typescript_converter/test_converter.py" = ["W293"]
 "tests/unit/test_typing.py" = ["UP006", "UP035"]
 "tools/**/*.*" = ["D", "ARG", "EM", "TRY", "G", "FBT"]
+"tools/changelog_fragments.py" = ["S603", "S607", "T201"]
 "tools/prepare_release.py" = ["S603", "S607"]
 "tests/*" = ["PLC0415", "UP045"]
 

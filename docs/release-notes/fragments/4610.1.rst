@@ -1,0 +1,17 @@
+.. change:: Remove default exception handler for all unhandled exceptions
+    :type: feature
+    :breaking:
+    :pr: 4610
+
+    Remove the default exception handler for all unhandled exceptions. Unhandled
+    exceptions will now be re-raised, for the server to handle.
+    "Unhandled exceptions" in this context means any exception for which no custom
+    exception handler exist, and that does not derive from :exc:`LitestarException`
+    or :exc:`HTTPException`.
+
+    .. important::
+
+        Your application's runtime behaviour won't change in terms of *if*
+        exceptions get handled. The main difference will be that, for an unhandled
+        exception, it will be the ASGI server that creates a
+        ``500 - Internal Server Error`` response, instead of Litestar
