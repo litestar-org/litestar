@@ -209,6 +209,15 @@ class Response(Generic[T]):
 
     content: T
     type_encoders: Optional[TypeEncodersMap] = None  # noqa: UP045
+    is_cacheable: ClassVar[bool] = True
+    """Whether a route handler with ``cache`` set caches responses of this class. Not inherited: a subclass is not
+    cacheable unless it sets ``is_cacheable = True`` itself.
+    """
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        if "is_cacheable" not in cls.__dict__:
+            cls.is_cacheable = False
 
     def __init__(
         self,

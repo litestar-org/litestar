@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 from enum import Enum
+from inspect import isawaitable
 from typing import TYPE_CHECKING, AnyStr, cast
 
-from msgspec.msgpack import decode as _decode_msgpack_plain
-
 from litestar._layers.utils import narrow_response_cookies, narrow_response_headers
+from litestar._response_cache import (
+    create_cache_entry,
+    get_cache_entry,
+    get_cache_key,
+    is_cacheable,
+    response_from_cache_entry,
+    store_cache_entry,
+)
 from litestar.connection import Request
 from litestar.datastructures import CacheControlHeader, ETag, FormMultiDict, Header
 from litestar.datastructures.response_header import ResponseHeader
@@ -54,6 +61,7 @@ from litestar.types.builtin_types import NoneType
 from litestar.utils import deprecated as litestar_deprecated
 from litestar.utils import ensure_async_callable
 from litestar.utils.empty import value_or_default
+from litestar.utils.helpers import get_enum_string_value
 from litestar.utils.predicates import is_async_callable, is_class_and_subclass
 from litestar.utils.scope.state import ScopeState
 from litestar.utils.warnings import warn_implicit_sync_to_thread, warn_sync_to_thread_with_async_callable
@@ -63,6 +71,7 @@ if TYPE_CHECKING:
     from typing import Any
 
     from litestar import Litestar, Router
+    from litestar._response_cache import CacheEntry
     from litestar.background_tasks import BackgroundTask, BackgroundTasks
     from litestar.config.response_cache import CACHE_FOREVER
     from litestar.datastructures.cookie import Cookie
@@ -747,40 +756,31 @@ class HTTPRouteHandler(BaseRouteHandler):
         else:
             # the function takes seeds only: nothing of it is resolved in a context
             kwargs = {name: seeds[key] for name, key in self._fn_seed_parameters}
-        if self.cache:
-            if cached_response := await self._get_cached_response(request=request):
-                return cached_response
-            ScopeState.from_scope(request.scope).do_cache = True
+        if not self.cache:
+            response_data = self.fn(**kwargs) if self.has_sync_callable else await self.fn(**kwargs)
+            return await self.to_response(data=response_data, request=request)
+
+        cache_key = get_cache_key(self, request)
+        if (cached_response := await self._get_cached_response(request, cache_key)) is not None:
+            return cached_response
         response_data = self.fn(**kwargs) if self.has_sync_callable else await self.fn(**kwargs)
-        return await self.to_response(data=response_data, request=request)
+        response, cache_entry = await self._to_response_and_cache_entry(data=response_data, request=request)
+        if cache_entry is None:
+            return response
 
-    async def _get_cached_response(self, request: Request) -> ASGIApp | None:
-        """Retrieve and un-pickle the cached response, if existing.
+        async def store_and_send_response(scope: Scope, receive: Receive, send: Send) -> None:
+            await store_cache_entry(self, request, cache_key, cache_entry)
+            await response(scope, receive, send)
 
-        Args:
-            request: The :class:`Request <litestar.connection.Request>` instance
+        return store_and_send_response
 
-        Returns:
-            A cached response instance, if existing.
-        """
-
-        cache_config = request.app.response_cache_config
-        cache_key = (self.cache_key_builder or cache_config.key_builder)(request)
-        store = cache_config.get_store_from_app(request.app)
-
-        if not (cached_response_data := await store.get(key=cache_key)):
+    async def _get_cached_response(self, request: Request, cache_key: str) -> ASGIApp | None:
+        """Return the response rebuilt from the cache entry stored under ``cache_key``, if there is one."""
+        if (cache_entry := await get_cache_entry(request, cache_key)) is None:
             return None
 
-        # we use the regular msgspec.msgpack.decode here since we don't need any of
-        # the added decoders
-        messages = _decode_msgpack_plain(cached_response_data)
-
-        async def cached_response(scope: Scope, receive: Receive, send: Send) -> None:
-            ScopeState.from_scope(scope).is_cached = True
-            for message in messages:
-                await send(message)
-
-        return cached_response
+        response_handler = cast("Callable[..., Awaitable[ASGIApp]]", self._response_type_handler)
+        return await response_handler(data=response_from_cache_entry(cache_entry), request=request)
 
     async def to_response(self, data: Any, request: Request) -> ASGIApp:
         """Return a :class:`Response <.response.Response>` from the handler by resolving and calling it.
@@ -802,3 +802,44 @@ class HTTPRouteHandler(BaseRouteHandler):
         )
 
         return await handler(data=data, request=request)
+
+    async def _to_response_and_cache_entry(self, data: Any, request: Request) -> tuple[ASGIApp, CacheEntry | None]:
+        """Return a response like :meth:`to_response` and, if the response can be cached, its cache entry.
+
+        The cache entry holds what ``to_asgi_response`` of the response returns without the headers and cookies of
+        the route handler. The returned response is built from the entry, as it is for a cached one.
+        """
+        if isawaitable(data):
+            data = await data
+
+        if type(self).to_response is not HTTPRouteHandler.to_response or (
+            callable(data) and not isinstance(data, Response)
+        ):
+            return await self.to_response(data=data, request=request), None
+
+        if return_dto_type := self.return_dto:
+            data = return_dto_type(request).data_to_encodable_type(data)
+
+        media_type = get_enum_string_value(self.media_type)
+        response: Response[Any] = (
+            data
+            if isinstance(data, Response)
+            else self.response_class(
+                content=data, media_type=media_type, status_code=self.status_code, type_encoders=self.type_encoders
+            )
+        )
+        response_handler = cast("Callable[..., Awaitable[ASGIApp]]", self._response_type_handler)
+
+        if is_cacheable(response):
+            asgi_response = response.to_asgi_response(
+                request=request,
+                media_type=media_type,
+                status_code=self.status_code,
+                type_encoders=self.type_encoders,
+            )
+            if (cache_entry := create_cache_entry(response, asgi_response)) is not None:
+                return await response_handler(
+                    data=response_from_cache_entry(cache_entry, asgi_response.background), request=request
+                ), cache_entry
+
+        return await response_handler(data=response, request=request), None
