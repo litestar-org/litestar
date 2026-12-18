@@ -89,22 +89,9 @@ class ASGIRouter:
         """
         scope.setdefault("path_params", {})
 
-        path = scope["path"]
-        root_path = scope.get("root_path", "").rstrip("/")
-        if root_path and (path == root_path or path.startswith(f"{root_path}/")):
-            path = path[len(root_path) :]
-        normalized_path = normalize_path(path)
-
         try:
-            try:
-                host = next((value for name, value in scope["headers"] if name == b"host"), None)
-                if host is not None and not is_valid_host(host):
-                    raise ClientException("Invalid host header")
-            except KeyError:
-                pass
-
             asgi_app, route_handler, scope["path"], scope["path_params"], path_template, is_asgi_route = (
-                self.handle_routing(path=normalized_path, method=scope.get("method"))
+                self.resolve_route(scope)
             )
         except Exception:
             ScopeState.from_scope(scope).exception_handlers = self._app_exception_handlers
@@ -126,6 +113,35 @@ class ASGIRouter:
             )
         async with route_handler._create_di_request_context(app_context, scope):
             await asgi_app(scope, receive, send)
+
+    def resolve_route(self, scope: Scope) -> tuple[ASGIApp, RouteHandlerType, str, dict[str, Any], str, bool]:
+        """Route a request without modifying its scope.
+
+        Args:
+            scope: The ASGI connection scope.
+
+        Returns:
+            The ASGI app, route handler, resolved path, path parameters, route template, and whether the route is an
+            ASGI route.
+
+        Raises:
+            ClientException: If the host header is invalid.
+            NotFoundException: If no route matches the path.
+            MethodNotAllowedException: If the matched route does not support the method.
+        """
+        path = scope["path"]
+        root_path = scope.get("root_path", "").rstrip("/")
+        if root_path and (path == root_path or path.startswith(f"{root_path}/")):
+            path = path[len(root_path) :]
+
+        try:
+            host = next((value for name, value in scope["headers"] if name == b"host"), None)
+            if host is not None and not is_valid_host(host):
+                raise ClientException("Invalid host header")
+        except KeyError:
+            pass
+
+        return self.handle_routing(path=normalize_path(path), method=scope.get("method"))
 
     def _handle_routing(
         self, path: str, method: Method | None
