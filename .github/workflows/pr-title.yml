@@ -7,16 +7,25 @@ on:
       - opened
       - edited
       - synchronize
+      - reopened
+      - ready_for_review
+
+permissions:
+  pull-requests: read
 
 jobs:
   main:
     name: Validate PR title
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/github-script@v9
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           script: |
-            const title = context.payload.pull_request.title;
+            if (!context.payload.pull_request) {
+              core.info("No pull_request payload; skipping.");
+              return;
+            }
+            const title = context.payload.pull_request.title.trim();
 
             const types = [
                 "build",
