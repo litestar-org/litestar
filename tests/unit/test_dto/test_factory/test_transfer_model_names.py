@@ -553,10 +553,9 @@ def test_schema_name_of_a_dto_is_kept_if_a_model_has_it() -> None:
     async def read_address() -> Address:
         return Address()
 
-    module = __name__.replace(".", "_")
     assert components(read_user, read_address) == {
         "Address": ["id", "name", "secret"],
-        f"{module}_Address": ["city", "street"],
+        "Address_2": ["city", "street"],
     }
 
 

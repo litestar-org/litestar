@@ -1,0 +1,6 @@
+.. change:: Stop ``PydanticDTO`` from removing keys from a model field's ``json_schema_extra``
+    :type: bugfix
+
+    Fix a bug where a ``PydanticDTO`` would remove the DTO field marker and the
+    ``example`` key from the ``json_schema_extra`` of a pydantic model field, changing
+    the model's own field information.
