@@ -1,5 +1,6 @@
+import secrets
 from os import environ
-from typing import Any, Optional
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, EmailStr
@@ -7,6 +8,7 @@ from pydantic import BaseModel, EmailStr
 from litestar import Litestar, Request, Response, get, post
 from litestar.connection import ASGIConnection
 from litestar.openapi.config import OpenAPIConfig
+from litestar.params import JSONBody
 from litestar.security.jwt import JWTCookieAuth, Token
 
 
@@ -28,14 +30,14 @@ MOCK_DB: dict[str, User] = {}
 # Notes:
 # - 'User' can be any arbitrary value you decide upon.
 # - The callable can be either sync or async - both will work.
-async def retrieve_user_handler(token: "Token", connection: "ASGIConnection[Any, Any, Any, Any]") -> Optional[User]:
+async def retrieve_user_handler(token: "Token", connection: "ASGIConnection[Any, Any, Any, Any]") -> User | None:
     # logic here to retrieve the user instance
     return MOCK_DB.get(token.sub)
 
 
 jwt_cookie_auth = JWTCookieAuth[User](
     retrieve_user_handler=retrieve_user_handler,
-    token_secret=environ.get("JWT_SECRET", "abcd123"),
+    token_secret=environ.get("JWT_SECRET", secrets.token_hex()),
     # we are specifying which endpoints should be excluded from authentication. In this case the login endpoint
     # and our openAPI docs.
     exclude=["/login", "/schema"],
@@ -46,7 +48,7 @@ jwt_cookie_auth = JWTCookieAuth[User](
 
 # Given an instance of 'JWTCookieAuth' we can create a login handler function:
 @post("/login")
-async def login_handler(data: "User") -> "Response[User]":
+async def login_handler(data: "JSONBody[User]") -> "Response[User]":
     MOCK_DB[str(data.id)] = data
     return jwt_cookie_auth.login(identifier=str(data.id), response_body=data)
 

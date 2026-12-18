@@ -12,7 +12,6 @@ API reference
     cli
     config
     connection
-    contrib/index
     controller
     concurrency
     data_extractors
@@ -24,10 +23,8 @@ API reference
     exceptions
     file_system
     handlers
-    logging/index
     middleware/index
     openapi/index
-    pagination
     params
     plugins/index
     repository/index

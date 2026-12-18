@@ -10,8 +10,6 @@ from typing import TYPE_CHECKING, Any
 
 import anyio
 
-from litestar.exceptions import ImproperlyConfiguredException
-
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from types import TracebackType
@@ -59,7 +57,7 @@ class BaseEventEmitterBackend(AsyncContextManager["BaseEventEmitterBackend"], AB
 class SimpleEventEmitter(BaseEventEmitterBackend):
     """Event emitter the works only in the current process"""
 
-    __slots__ = ("_exit_stack", "_queue", "_receive_stream", "_send_stream")
+    __slots__ = ("_exit_stack", "_queue", "_send_stream")
 
     def __init__(self, listeners: Sequence[EventListener]) -> None:
         """Create an event emitter instance.
@@ -68,7 +66,6 @@ class SimpleEventEmitter(BaseEventEmitterBackend):
             listeners: A list of listeners.
         """
         super().__init__(listeners=listeners)
-        self._receive_stream: MemoryObjectReceiveStream | None = None
         self._send_stream: MemoryObjectSendStream | None = None
         self._exit_stack: AsyncExitStack | None = None
 
@@ -83,11 +80,11 @@ class SimpleEventEmitter(BaseEventEmitterBackend):
                 fn, args, kwargs = item
                 if kwargs:
                     fn = partial(fn, **kwargs)
-                task_group.start_soon(fn, *args)  # pyright: ignore[reportGeneralTypeIssues]
+                task_group.start_soon(fn, *args)
 
     async def __aenter__(self) -> SimpleEventEmitter:
         self._exit_stack = AsyncExitStack()
-        send_stream, receive_stream = anyio.create_memory_object_stream(math.inf)  # type: ignore[var-annotated]
+        send_stream, receive_stream = anyio.create_memory_object_stream(math.inf)
         self._send_stream = send_stream
         task_group = anyio.create_task_group()
 
@@ -123,8 +120,5 @@ class SimpleEventEmitter(BaseEventEmitterBackend):
         if not (self._send_stream and self._exit_stack):
             raise RuntimeError("Emitter not initialized")
 
-        if listeners := self.listeners.get(event_id):
-            for listener in listeners:
-                self._send_stream.send_nowait((listener.fn, args, kwargs))
-            return
-        raise ImproperlyConfiguredException(f"no event listeners are registered for event ID: {event_id}")
+        for listener in self.listeners.get(event_id, ()):
+            self._send_stream.send_nowait((listener.fn, args, kwargs))

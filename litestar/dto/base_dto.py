@@ -1,3 +1,5 @@
+# pyright: reportUnnecessaryTypeIgnoreComment=false
+
 from __future__ import annotations
 
 import dataclasses
@@ -5,17 +7,17 @@ import typing
 from abc import abstractmethod
 from collections.abc import Collection
 from inspect import getmodule
-from typing import TYPE_CHECKING, Callable, Generic, TypeVar, get_type_hints
-
-from typing_extensions import NotRequired, TypedDict
+from typing import TYPE_CHECKING, Generic, TypeVar, get_type_hints
+from weakref import WeakValueDictionary
 
 from litestar.dto._backend import DTOBackend
-from litestar.dto._codegen_backend import DTOCodegenBackend
 from litestar.dto.config import DTOConfig
 from litestar.dto.data_structures import DTOData
 from litestar.dto.types import RenameStrategy
 from litestar.enums import RequestEncodingType
+from litestar.exceptions import ImproperlyConfiguredException
 from litestar.exceptions.dto_exceptions import InvalidAnnotationException
+from litestar.params import BodyKwarg
 from litestar.response.base import Response
 from litestar.types.builtin_types import NoneType
 from litestar.types.composite_types import TypeEncodersMap
@@ -23,25 +25,20 @@ from litestar.typing import FieldDefinition
 from litestar.utils.signature import ParsedSignature
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Generator
-    from typing import Any, ClassVar
-
-    from typing_extensions import Self
+    from collections.abc import Callable, Collection, Generator
+    from typing import Any, ClassVar, Self
 
     from litestar._openapi.schema_generation import SchemaCreator
     from litestar.connection import ASGIConnection
+    from litestar.dto._backend import TransferModelInfo
     from litestar.dto.data_structures import DTOFieldDefinition
+    from litestar.handlers.base import BaseRouteHandler
     from litestar.openapi.spec import Reference, Schema
     from litestar.types.serialization import LitestarEncodableType
 
 __all__ = ("AbstractDTO",)
 
 T = TypeVar("T")
-
-
-class _BackendDict(TypedDict):
-    data_backend: NotRequired[DTOBackend]
-    return_backend: NotRequired[DTOBackend]
 
 
 class AbstractDTO(Generic[T]):
@@ -56,8 +53,17 @@ class AbstractDTO(Generic[T]):
     attribute_accessor: Callable[[object, str], Any] = getattr
     """:func:`getattr` like callable to access attributes on the data source"""
 
-    _dto_backends: ClassVar[dict[str, _BackendDict]] = {}
     __schema_name__: ClassVar[None | str] = None
+    _subscript_config: ClassVar[DTOConfig | None]
+    """Set on the class a subscript creates, ``DataclassDTO[Model]``, to the config given in it or in the generic
+    subscript it was created from, if any. Test for it in the class's own ``__dict__``, as declared subclasses inherit it.
+    """
+    _subscripts: ClassVar[WeakValueDictionary[tuple[Any, Any], Any]] = WeakValueDictionary()
+    """The classes created by subscripts without a config, by the subscripted class and the model. ``DataclassDTO[Model]``
+    is the same class as long as it is in use.
+    """
+    _transfer_model_infos: ClassVar[WeakValueDictionary[Any, TransferModelInfo]] = WeakValueDictionary()
+    """Those in use by a backend, so that handlers using the same DTO have the same transfer model"""
 
     def __init__(self, asgi_connection: ASGIConnection) -> None:
         """Create an AbstractDTOFactory type.
@@ -79,20 +85,25 @@ class AbstractDTO(Generic[T]):
             raise InvalidAnnotationException("Forward references are not supported as type argument to DTO")
 
         # if a configuration is not provided, and the type narrowing is a type var, we don't want to create a subclass
-        config = cls.get_dto_config_from_annotated_type(field_definition)
+        config = subscript_config = cls.get_dto_config_from_annotated_type(field_definition)
 
         if not config:
             if field_definition.is_type_var:
                 return cls
             config = cls.config if hasattr(cls, "config") else DTOConfig()
 
-        cls_dict: dict[str, Any] = {"config": config, "_type_backend_map": {}, "_handler_backend_map": {}}
+        cls_dict: dict[str, Any] = {
+            "config": config,
+            "_subscript_config": subscript_config or vars(cls).get("_subscript_config"),
+        }
         if not field_definition.is_type_var:
             cls_dict.update(model_type=field_definition.annotation)
 
-        return type(f"{cls.__name__}[{annotation}]", (cls,), cls_dict)  # pyright: ignore
+        dto: Any = type(f"{cls.__name__}[{annotation}]", (cls,), cls_dict)
+        return dto if subscript_config else cls._subscripts.setdefault((cls, field_definition.annotation), dto)  # type: ignore[no-any-return]
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
+        cls._transfer_model_infos = WeakValueDictionary()
         if (config := getattr(cls, "config", None)) and (model_type := getattr(cls, "model_type", None)):
             # it's a concrete class
             cls.config = cls.get_config_for_model_type(config, model_type)
@@ -110,20 +121,42 @@ class AbstractDTO(Generic[T]):
         """
         return config
 
+    @classmethod
+    def _get_transfer_model_name(cls, model_type: Any) -> tuple[str, str]:
+        """Return the module and name of the transfer models for ``model_type``, the name without their direction.
+
+        The module includes the class or function the DTO is defined in. A subscript is named after the model.
+        """
+        is_subscript = "_subscript_config" in vars(cls)
+        owner = model_type if is_subscript else cls
+        path = f"{owner.__module__}.{owner.__qualname__}".replace(".<locals>", "")
+        owner_path, bracket, type_arguments = path.partition("[")
+        module, _, name = owner_path.rpartition(".")
+        name = f"{name}{bracket}{type_arguments}"
+        if cls.__schema_name__:
+            module, name = path, cls.__schema_name__
+        elif is_subscript:
+            # WriteDTO[Model] and PatchDTO[Model] are told apart by the name of the generic DTO class
+            declared = next(dto for dto in cls.__mro__ if "_subscript_config" not in vars(dto))
+            return module, name if AbstractDTO in declared.__bases__ else f"{declared.__name__}{name}"
+        if model_type != getattr(cls, "model_type", model_type):
+            name = f"{name}{model_type.__name__}"
+        return module, name
+
     def decode_builtins(self, value: dict[str, Any]) -> Any:
         """Decode a dictionary of Python values into an the DTO's datatype."""
 
-        backend = self._dto_backends[self.asgi_connection.route_handler.handler_id]["data_backend"]  # pyright: ignore
+        backend = self.asgi_connection.route_handler._dto_data_backend
         return backend.populate_data_from_builtins(value, self.asgi_connection)
 
     def decode_bytes(self, value: bytes) -> Any:
         """Decode a byte string into an the DTO's datatype."""
 
-        backend = self._dto_backends[self.asgi_connection.route_handler.handler_id]["data_backend"]  # pyright: ignore
+        backend = self.asgi_connection.route_handler._dto_data_backend
         return backend.populate_data_from_raw(value, self.asgi_connection)
 
     def data_to_encodable_type(self, data: T | Collection[T]) -> LitestarEncodableType:
-        backend = self._dto_backends[self.asgi_connection.route_handler.handler_id]["return_backend"]  # pyright: ignore
+        backend = self.asgi_connection.route_handler._dto_return_backend
         return backend.encode_data(data)
 
     @classmethod
@@ -171,67 +204,64 @@ class AbstractDTO(Generic[T]):
         field_definition: FieldDefinition,
         handler_id: str,
         backend_cls: type[DTOBackend] | None = None,
-    ) -> None:
-        """Creates a DTO subclass for a field definition.
+    ) -> DTOBackend:
+        """Creates a DTO backend for a field definition.
 
         Args:
-            field_definition: A :class:`FieldDefinition <litestar.typing.FieldDefinition>` instance.
+            field_definition: A :class:`FieldDefinition <litestar.typing.FieldDefinition>` instance. Declared as a
+                body, e.g. ``JSONBody[Model]``, it is the data the handler receives, otherwise the data it returns.
             handler_id: ID of the route handler for which to create a DTO instance.
             backend_cls: Alternative DTO backend class to use
 
         Returns:
-            None
+            The DTO backend, to be stored on the route handler.
         """
 
-        if handler_id not in cls._dto_backends:
-            cls._dto_backends[handler_id] = {}
+        is_data_field = isinstance(field_definition.kwarg_definition, BodyKwarg)
+        model_type_field_definition = cls.resolve_model_type(field_definition=field_definition)
+        wrapper_attribute_name: str | None = None
 
-        backend_context = cls._dto_backends[handler_id]
-        key = "data_backend" if field_definition.name == "data" else "return_backend"
+        if not model_type_field_definition.is_subclass_of(cls.model_type):
+            if resolved_generic_result := cls.resolve_generic_wrapper_type(
+                field_definition=model_type_field_definition
+            ):
+                model_type_field_definition, field_definition, wrapper_attribute_name = resolved_generic_result
+            else:
+                raise InvalidAnnotationException(
+                    f"DTO narrowed with '{cls.model_type}', handler type is '{field_definition.annotation}'"
+                )
 
-        if key not in backend_context:
-            model_type_field_definition = cls.resolve_model_type(field_definition=field_definition)
-            wrapper_attribute_name: str | None = None
+        if backend_cls is None:
+            backend_cls = DTOBackend
 
-            if not model_type_field_definition.is_subclass_of(cls.model_type):
-                if resolved_generic_result := cls.resolve_generic_wrapper_type(
-                    field_definition=model_type_field_definition
-                ):
-                    model_type_field_definition, field_definition, wrapper_attribute_name = resolved_generic_result
-                else:
-                    raise InvalidAnnotationException(
-                        f"DTO narrowed with '{cls.model_type}', handler type is '{field_definition.annotation}'"
-                    )
-
-            if backend_cls is None:
-                backend_cls = DTOCodegenBackend if cls.config.experimental_codegen_backend is not False else DTOBackend
-
-            backend_context[key] = backend_cls(  # type: ignore[literal-required]
-                dto_factory=cls,
-                field_definition=field_definition,
-                model_type=model_type_field_definition.annotation,
-                wrapper_attribute_name=wrapper_attribute_name,
-                is_data_field=field_definition.name == "data",
-                handler_id=handler_id,
-            )
+        return backend_cls(
+            dto_factory=cls,
+            field_definition=field_definition,
+            model_type=model_type_field_definition.annotation,
+            wrapper_attribute_name=wrapper_attribute_name,
+            is_data_field=is_data_field,
+            handler_id=handler_id,
+        )
 
     @classmethod
     def create_openapi_schema(
-        cls, field_definition: FieldDefinition, handler_id: str, schema_creator: SchemaCreator
+        cls, field_definition: FieldDefinition, route_handler: BaseRouteHandler, schema_creator: SchemaCreator
     ) -> Reference | Schema:
         """Create an OpenAPI request body.
 
         Args:
-            field_definition: A parsed type annotation that represents the annotation used on the handler.
-            handler_id: ID of the route handler for which to create a DTO instance.
+            field_definition: A parsed type annotation that represents the annotation used on the handler. Declared
+                as a body, e.g. ``JSONBody[Model]``, it is the data the handler receives, otherwise the data it
+                returns.
+            route_handler: The route handler holding the DTO backend.
             schema_creator: A factory for creating schemas. Has a ``for_field_definition()`` method that accepts a
                 :class:`~litestar.typing.FieldDefinition` instance.
 
         Returns:
             OpenAPI request body.
         """
-        key = "data_backend" if field_definition.name == "data" else "return_backend"
-        backend = cls._dto_backends[handler_id][key]  # type: ignore[literal-required]
+        is_data_field = isinstance(field_definition.kwarg_definition, BodyKwarg)
+        backend: DTOBackend = route_handler._dto_data_backend if is_data_field else route_handler._dto_return_backend  # type: ignore[assignment]
 
         if backend.wrapper_attribute_name and not field_definition.is_subclass_of(Response):
             # The DTO has been built for a handler that has a DTO supported type wrapped in a generic type.
@@ -246,6 +276,17 @@ class AbstractDTO(Generic[T]):
             annotation = field_definition.safe_generic_origin[generic_args]
         else:
             annotation = backend.annotation
+
+        if cls.__schema_name__:
+            other = schema_creator.schema_registry.schema_names.setdefault(cls.__schema_name__, cls)
+            if other is not cls:
+                raise ImproperlyConfiguredException(
+                    f"The '__schema_name__' of a DTO must be unique: {cls.__schema_name__!r} is used by {other} and {cls}"
+                )
+        elif vars(cls).get("_subscript_config"):
+            # only its config tells this DTO apart from others for the same model, so it is named after a handler: the
+            # first one in the schema that uses it
+            schema_creator.schema_registry.qualifiers.setdefault(backend._transfer_model_key, str(route_handler))
 
         return schema_creator.for_field_definition(
             FieldDefinition.from_annotation(annotation, kwarg_definition=field_definition.kwarg_definition)
@@ -306,7 +347,10 @@ class AbstractDTO(Generic[T]):
     def get_property_fields(cls, model_type: type[Any]) -> dict[str, FieldDefinition]:
         return {
             name: dataclasses.replace(
-                ParsedSignature.from_fn(attr.fget, cls.get_model_namespace(model_type)).return_type,
+                ParsedSignature.from_property(
+                    attr,
+                    cls.get_model_namespace(model_type),
+                ).return_type,
                 name=name,
             )
             for name, attr in vars(model_type).items()
@@ -330,7 +374,7 @@ class AbstractDTO(Generic[T]):
 
         return {
             k: FieldDefinition.from_kwarg(annotation=v, name=k)
-            for k, v in get_type_hints(model_type, localns=namespace, include_extras=True).items()  # pyright: ignore
+            for k, v in get_type_hints(model_type, localns=namespace, include_extras=True).items()
         }
 
     @staticmethod

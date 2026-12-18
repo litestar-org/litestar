@@ -1,9 +1,10 @@
-from enum import Enum
+from enum import StrEnum, unique
 
 __all__ = ("OpenAPIFormat", "OpenAPIType")
 
 
-class OpenAPIFormat(str, Enum):
+@unique
+class OpenAPIFormat(StrEnum):
     """Formats extracted from: https://datatracker.ietf.org/doc/html/draft-bhutton-json-schema-validation-00#page-13"""
 
     DATE = "date"
@@ -22,14 +23,15 @@ class OpenAPIFormat(str, Enum):
     URI_TEMPLATE = "uri-template"
     JSON_POINTER = "json-pointer"
     RELATIVE_JSON_POINTER = "relative-json-pointer"
-    IRI = "iri-reference"
-    IRI_REFERENCE = "iri-reference"  # noqa: PIE796
+    IRI = "iri"
+    IRI_REFERENCE = "iri-reference"
     UUID = "uuid"
     REGEX = "regex"
     BINARY = "binary"
 
 
-class OpenAPIType(str, Enum):
+@unique
+class OpenAPIType(StrEnum):
     """An OopenAPI type."""
 
     ARRAY = "array"

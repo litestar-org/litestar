@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import sys
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from pathlib import Path
 from shutil import rmtree
-from typing import TYPE_CHECKING, Callable, Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast
 
 import pytest
 from _pytest.fixtures import FixtureRequest
@@ -32,6 +33,13 @@ if TYPE_CHECKING:
 @pytest.fixture(autouse=True)
 def reset_litestar_app_env(monkeypatch: MonkeyPatch) -> None:
     monkeypatch.delenv("LITESTAR_APP", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def unset_uvicorn_env(monkeypatch: MonkeyPatch) -> None:
+    for name in os.environ:
+        if name.startswith("UVICORN_"):
+            monkeypatch.delenv(name)
 
 
 @pytest.fixture()

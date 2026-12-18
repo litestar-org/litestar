@@ -1,12 +1,13 @@
 from os import environ
-from typing import Any, Optional
-from uuid import UUID
+from typing import Any
+from uuid import UUID, uuid4
 
 from pydantic import BaseModel, EmailStr
 
 from litestar import Litestar, Request, Response, get, post
 from litestar.connection import ASGIConnection
 from litestar.openapi.config import OpenAPIConfig
+from litestar.params import JSONBody
 from litestar.security.jwt import JWTAuth, Token
 
 
@@ -29,7 +30,7 @@ BLOCKLIST: dict[str, str] = {}
 # Notes:
 # - 'User' can be any arbitrary value you decide upon.
 # - The callable can be either sync or async - both will work.
-async def retrieve_user_handler(token: Token, connection: "ASGIConnection[Any, Any, Any, Any]") -> Optional[User]:
+async def retrieve_user_handler(token: Token, connection: "ASGIConnection[Any, Any, Any, Any]") -> User | None:
     # logic here to retrieve the user instance
     return MOCK_DB.get(token.sub)
 
@@ -58,11 +59,16 @@ jwt_auth = JWTAuth[User](
 
 # Given an instance of 'JWTAuth' we can create a login handler function:
 @post("/login")
-async def login_handler(data: User) -> Response[User]:
+async def login_handler(data: JSONBody[User]) -> Response[User]:
     MOCK_DB[str(data.id)] = data
     # you can do whatever you want to update the response instance here
     # e.g. response.set_cookie(...)
-    return jwt_auth.login(identifier=str(data.id), token_extras={"email": data.email}, response_body=data)
+    return jwt_auth.login(
+        identifier=str(data.id),
+        token_unique_jwt_id=uuid4().hex,
+        token_extras={"email": data.email},
+        response_body=data,
+    )
 
 
 # Also we can create a logout

@@ -1,6 +1,9 @@
+# pyright: reportUnnecessaryTypeIgnoreComment=false
+
 from __future__ import annotations
 
 import inspect
+import json
 import multiprocessing
 import os
 import subprocess
@@ -14,11 +17,13 @@ try:
     import rich_click as click
 except ImportError:
     import click  # type: ignore[no-redef]
+from click.core import ParameterSource
 from rich.tree import Tree
 
 from litestar.app import DEFAULT_OPENAPI_CONFIG
 from litestar.cli._utils import (
     UVICORN_INSTALLED,
+    LitestarCLIException,
     LitestarEnv,
     console,
     create_ssl_files,
@@ -52,6 +57,46 @@ def _server_lifespan(app: Litestar) -> Iterator[None]:
             exit_stack.enter_context(manager)  # type: ignore[arg-type]
 
         yield
+
+
+_UVICORN_OPTIONS_IGNORED_FROM_ENV = frozenset(
+    {
+        "app",
+        "app_dir",
+        "host",
+        "port",
+        "reload",
+        "reload_dirs",
+        "reload_includes",
+        "reload_excludes",
+        "reload_delay",
+        "workers",
+    }
+)
+
+
+def _uvicorn_options_from_env() -> dict[str, Any]:
+    """Return the options uvicorn's own CLI reads from ``UVICORN_*`` environment variables,
+    except those ``litestar run`` always sets itself.
+    """
+    from click import BadParameter, Context
+    from uvicorn.main import main as uvicorn_command
+
+    ctx = Context(uvicorn_command, auto_envvar_prefix="UVICORN")
+    options: dict[str, Any] = {}
+    for param in uvicorn_command.params:
+        if param.name is None or not param.expose_value or param.name in _UVICORN_OPTIONS_IGNORED_FROM_ENV:
+            continue
+        try:
+            if (value := param.value_from_envvar(ctx)) is not None:
+                options[param.name] = param.type_cast_value(ctx, value)
+        except BadParameter as e:
+            raise LitestarCLIException(
+                f"Invalid value for environment variable 'UVICORN_{param.name.upper()}': {e.message}"
+            ) from e
+    if "headers" in options:
+        options["headers"] = [header.split(":", 1) for header in options["headers"]]
+    return options
 
 
 def _convert_uvicorn_args(args: dict[str, Any]) -> list[str]:
@@ -287,14 +332,15 @@ def run_command(
 
     if callable(ctx.obj):
         ctx.obj = ctx.obj()
-    else:
-        if debug:
-            ctx.obj.app.debug = True
-        if pdb:
-            ctx.obj.app.pdb_on_exception = True
 
     env: LitestarEnv = ctx.obj
     app = env.app
+
+    for option, param, enabled in (("--debug", "debug", app.debug), ("--pdb", "pdb", app.pdb_on_exception)):
+        if not enabled and ctx.get_parameter_source(param) is ParameterSource.COMMANDLINE:
+            console.print(
+                f"[yellow]'{option}' has no effect: the application was created before it could be applied[/]"
+            )
 
     reload = reload or bool(reload_dir) or bool(reload_include) or bool(reload_exclude)
     workers = wc
@@ -305,26 +351,33 @@ def run_command(
         else validate_ssl_file_paths(ssl_certfile, ssl_keyfile)
     )
 
+    run_in_process = workers == 1 and not reload
+    uvicorn_options_from_env = _uvicorn_options_from_env() if run_in_process else {}
+
     if not quiet_console and isatty():
         console.rule("[yellow]Starting server process", align="left")
         show_app_info(app)
     with _server_lifespan(app):
-        if workers == 1 and not reload:
+        if run_in_process:
             import uvicorn
 
             # A guard statement at the beginning of this function prevents uvicorn from being unbound
             # See "reportUnboundVariable in:
             # https://microsoft.github.io/pyright/#/configuration?id=type-check-diagnostics-settings
-            uvicorn.run(  # pyright: ignore
-                app=env.app_path,
-                host=host,
-                port=port,
-                fd=fd,
-                uds=uds,
-                factory=env.is_app_factory,
-                ssl_certfile=certfile_path,
-                ssl_keyfile=keyfile_path,
-            )
+            uvicorn_options: dict[str, Any] = {
+                "app": env.app_path,
+                "host": host,
+                "port": port,
+                "fd": fd,
+                "uds": uds,
+                "factory": env.is_app_factory,
+                "ssl_certfile": certfile_path,
+                "ssl_keyfile": keyfile_path,
+            }
+            for name, value in uvicorn_options_from_env.items():
+                if not uvicorn_options.get(name):
+                    uvicorn_options[name] = value
+            uvicorn.run(**uvicorn_options)
         else:
             # invoke uvicorn in a subprocess to be able to use the --reload flag. see
             # https://github.com/litestar-org/litestar/issues/1191 and https://github.com/encode/uvicorn/issues/1045
@@ -353,7 +406,17 @@ def run_command(
 @click.command(name="routes")
 @click.option("--schema", help="Include schema routes", is_flag=True, default=False, type=click.BOOL)
 @click.option("--exclude", help="routes to exclude via regex", type=str, is_flag=False, multiple=True)
-def routes_command(app: Litestar, exclude: tuple[str, ...], schema: bool) -> None:  # pragma: no cover
+@click.option(
+    "--format",
+    "output_format",
+    help="Output format",
+    type=click.Choice(["tree", "json"]),
+    default="tree",
+    show_default=True,
+)
+def routes_command(
+    app: Litestar, exclude: tuple[str, ...], schema: bool, output_format: str
+) -> None:  # pragma: no cover
     """Display information about the application's routes."""
 
     sorted_routes = sorted(app.routes, key=lambda r: r.path)
@@ -363,7 +426,37 @@ def routes_command(app: Litestar, exclude: tuple[str, ...], schema: bool) -> Non
     if exclude is not None:
         sorted_routes = remove_routes_with_patterns(sorted_routes, exclude)
 
-    console.print(_RouteTree(sorted_routes))
+    if output_format == "json":
+        click.echo(_routes_to_json(sorted_routes))
+    else:
+        console.print(_RouteTree(sorted_routes))
+
+
+def _routes_to_json(routes: list[HTTPRoute | ASGIRoute | WebSocketRoute]) -> str:
+    result: list[dict[str, Any]] = []
+    for route in routes:
+        if isinstance(route, HTTPRoute):
+            result.extend(
+                {
+                    "path": route.path,
+                    "methods": sorted(handler.http_methods),
+                    "handler": handler.handler_name,
+                    "name": handler.name,
+                    "type": "http",
+                }
+                for handler in route.route_handlers
+            )
+        else:
+            result.append(
+                {
+                    "path": route.path,
+                    "methods": [],
+                    "handler": route.route_handler.handler_name,
+                    "name": route.route_handler.name,
+                    "type": "websocket" if isinstance(route, WebSocketRoute) else "asgi",
+                }
+            )
+    return json.dumps(result, indent=2)
 
 
 class _RouteTree(Tree):

@@ -5,8 +5,8 @@ import secrets
 import sys
 from collections.abc import Sequence
 from dataclasses import asdict
-from datetime import datetime, timedelta, timezone
-from typing import Any
+from datetime import UTC, datetime, timedelta
+from typing import Any, Final
 from uuid import uuid4
 
 import jwt
@@ -17,6 +17,8 @@ from hypothesis.strategies import datetimes
 from litestar.exceptions import ImproperlyConfiguredException, NotAuthorizedException
 from litestar.security.jwt import Token
 from litestar.security.jwt.token import JWTDecodeOptions
+
+_LEEWAY: Final = 2
 
 
 @pytest.mark.parametrize("algorithm", ["HS256", "HS384", "HS512"])
@@ -36,7 +38,7 @@ def test_token(
     token_secret = secrets.token_hex()
     token = Token(
         sub=secrets.token_hex(),
-        exp=(datetime.now(timezone.utc) + timedelta(minutes=30)),
+        exp=(datetime.now(UTC) + timedelta(minutes=30)),
         aud=token_audience,
         iss=token_issuer,
         jti=token_unique_jwt_id,
@@ -53,18 +55,6 @@ def test_token(
         (
             "nope",
             "1",
-        ),
-        (
-            "HS256",
-            "",
-        ),
-        (
-            None,
-            None,
-        ),
-        (
-            "HS256",
-            None,
         ),
         (
             "",
@@ -84,14 +74,14 @@ def test_encode_validation(algorithm: str, secret: str) -> None:
     with pytest.raises(ImproperlyConfiguredException):
         Token(
             sub="123",
-            exp=(datetime.now(timezone.utc) + timedelta(seconds=30)),
-        ).encode(algorithm="nope", secret=secret)
+            exp=(datetime.now(UTC) + timedelta(seconds=30)),
+        ).encode(algorithm=algorithm, secret=secret)
 
 
 def test_decode_validation() -> None:
     token = Token(
         sub="123",
-        exp=(datetime.now(timezone.utc) + timedelta(seconds=30)),
+        exp=(datetime.now(UTC) + timedelta(seconds=30)),
     )
     algorithm = "HS256"
     secret = uuid4().hex
@@ -149,10 +139,10 @@ def test_sub_validation() -> None:
 def test_extra_fields() -> None:
     raw_token = {
         "sub": secrets.token_hex(),
-        "iat": datetime.now(timezone.utc),
+        "iat": datetime.now(UTC),
         "azp": "extra value",
         "email": "thetest@test.com",
-        "exp": (datetime.now(timezone.utc) + timedelta(seconds=30)),
+        "exp": (datetime.now(UTC) + timedelta(seconds=30)),
     }
     token_secret = secrets.token_hex()
     encoded_token = jwt.encode(payload=raw_token, key=token_secret, algorithm="HS256")
@@ -162,13 +152,75 @@ def test_extra_fields() -> None:
 
     raw_token = {
         "sub": secrets.token_hex(),
-        "iat": datetime.now(timezone.utc),
-        "exp": (datetime.now(timezone.utc) + timedelta(seconds=30)),
+        "iat": datetime.now(UTC),
+        "exp": (datetime.now(UTC) + timedelta(seconds=30)),
     }
     token_secret = secrets.token_hex()
     encoded_token = jwt.encode(payload=raw_token, key=token_secret, algorithm="HS256")
     token = Token.decode(encoded_token=encoded_token, secret=token_secret, algorithm="HS256")
     assert token.extras == {}
+
+
+@pytest.mark.parametrize(
+    ("raw_token_data", "decode_kwargs"),
+    [
+        (
+            {
+                "sub": "foo",
+                "iat": datetime.now(UTC),
+            },
+            {"verify_exp": False},
+        ),
+        (
+            {
+                "sub": "foo",
+                "exp": datetime.now(UTC) + timedelta(days=1),
+            },
+            {},
+        ),
+        (
+            {
+                "exp": datetime.now(UTC) + timedelta(days=1),
+                "iat": datetime.now(UTC),
+            },
+            {"verify_exp": False},
+        ),
+    ],
+)
+def test_missing_required_claims_raise_not_authorized(
+    raw_token_data: dict[str, Any], decode_kwargs: dict[str, Any]
+) -> None:
+    token_secret = secrets.token_hex()
+    encoded_token = jwt.encode(payload=raw_token_data, key=token_secret, algorithm="HS256")
+
+    with pytest.raises(NotAuthorizedException):
+        Token.decode(
+            encoded_token=encoded_token,
+            secret=token_secret,
+            algorithm="HS256",
+            **decode_kwargs,
+        )
+
+
+def test_invalid_datetime_claim_raises_not_authorized() -> None:
+    token_secret = secrets.token_hex()
+    encoded_token = jwt.encode(
+        payload={
+            "sub": "foo",
+            "exp": "not-a-timestamp",
+            "iat": datetime.now(UTC),
+        },
+        key=token_secret,
+        algorithm="HS256",
+    )
+
+    with pytest.raises(NotAuthorizedException):
+        Token.decode(
+            encoded_token=encoded_token,
+            secret=token_secret,
+            algorithm="HS256",
+            verify_exp=False,
+        )
 
 
 @pytest.mark.parametrize("audience", [None, ["foo", "bar"]])
@@ -183,7 +235,7 @@ def test_strict_aud_with_multiple_audiences_raises(audience: str | list[str]) ->
         )
 
 
-@pytest.mark.parametrize("audience", ["foo", ["foo", "bar"]])
+@pytest.mark.parametrize("audience", ["foo", ["foo"]])
 def test_strict_aud_with_one_element_sequence(audience: str | list[str]) -> None:
     # when validating with strict audience, PyJWT requires that the 'audience' parameter
     # is passed as a string - one element lists are not allowed. Since we allow these
@@ -194,7 +246,7 @@ def test_strict_aud_with_one_element_sequence(audience: str | list[str]) -> None
         encoded,
         secret=secret,
         algorithm="HS256",
-        audience=["foo"],
+        audience=audience,
         strict_audience=True,
     )
 
@@ -236,9 +288,10 @@ def test_custom_decode_payload() -> None:
             encoded_token: str,
             secret: str | bytes,
             algorithms: list[str],
-            issuer: list[str] | None = None,
+            issuer: str | Sequence[str] | None = None,
             audience: str | Sequence[str] | None = None,
             options: JWTDecodeOptions | None = None,
+            leeway: int = 0,
         ) -> Any:
             payload = super().decode_payload(
                 encoded_token=encoded_token,
@@ -262,3 +315,94 @@ def test_token_encode_includes_custom_headers() -> None:
     assert header["alg"] == "HS256"
     assert "kid" in header
     assert header["kid"] == custom_headers["kid"]
+
+
+@pytest.mark.parametrize("issuer", [None, "text", ["list", "of", "values"]])
+def test_token_issuer(issuer: str | list[str] | None) -> None:
+    iss = issuer[0] if isinstance(issuer, list) else issuer
+    secret = secrets.token_hex()
+    encoded = Token(
+        exp=datetime.now() + timedelta(days=1),
+        sub="foo",
+        iss=iss,
+    ).encode(secret, "HS256")
+
+    token = Token.decode(
+        encoded,
+        secret=secret,
+        algorithm="HS256",
+        issuer=issuer,
+    )
+
+    assert token.iss == iss
+
+
+def test_leeway_exp() -> None:
+    token_secret = secrets.token_hex()
+    raw_token = {
+        "sub": secrets.token_hex(),
+        "iat": (datetime.now(UTC) - timedelta(seconds=30)),
+        "exp": (datetime.now(UTC) - timedelta(seconds=1)),
+    }
+    encoded_token = jwt.encode(payload=raw_token, key=token_secret, algorithm="HS256")
+    token = Token.decode(encoded_token=encoded_token, secret=token_secret, algorithm="HS256", leeway=_LEEWAY)
+    assert token.sub == raw_token["sub"]
+    assert token.extras == {}
+
+    with pytest.raises(NotAuthorizedException):
+        Token.decode(encoded_token=encoded_token, secret=token_secret, algorithm="HS256")
+
+
+def test_leeway_iat() -> None:
+    token_secret = secrets.token_hex()
+    raw_token = {
+        "sub": secrets.token_hex(),
+        "iat": (datetime.now(UTC) + timedelta(seconds=1)),
+        "exp": (datetime.now(UTC) + timedelta(seconds=30)),
+    }
+    encoded_token = jwt.encode(payload=raw_token, key=token_secret, algorithm="HS256")
+    token = Token.decode(encoded_token=encoded_token, secret=token_secret, algorithm="HS256", leeway=_LEEWAY)
+    assert token.sub == raw_token["sub"]
+    assert token.extras == {}
+
+    with pytest.raises(NotAuthorizedException):
+        Token.decode(encoded_token=encoded_token, secret=token_secret, algorithm="HS256")
+
+
+@pytest.mark.parametrize(
+    "reserved_claim",
+    [
+        pytest.param({"__leeway__": 9999}, id="claim"),
+        pytest.param({"extras": {"__leeway__": 9999}}, id="extras"),
+    ],
+)
+def test_leeway_with_extras(reserved_claim: dict[str, Any]) -> None:
+    token_secret = secrets.token_hex()
+    raw_token = {
+        "sub": secrets.token_hex(),
+        "iat": (datetime.now(UTC) - timedelta(seconds=30)),
+        "exp": (datetime.now(UTC) + timedelta(seconds=30)),
+        **reserved_claim,
+    }
+    encoded_token = jwt.encode(payload=raw_token, key=token_secret, algorithm="HS256")
+
+    with pytest.raises(NotAuthorizedException) as exc_info:
+        Token.decode(encoded_token=encoded_token, secret=token_secret, algorithm="HS256", leeway=_LEEWAY)
+
+    assert isinstance(exc_info.value.__cause__, ImproperlyConfiguredException)
+    assert "is a reserved key" in str(exc_info.value.__cause__)
+
+
+def test_leeway_is_not_encoded_into_extras() -> None:
+    token_secret = secrets.token_hex()
+    token = Token(
+        sub=secrets.token_hex(),
+        exp=(datetime.now(UTC) + timedelta(seconds=30)),
+        extras={"__leeway__": _LEEWAY},
+    )
+    assert token.extras == {}
+
+    encoded_token = token.encode(token_secret, "HS256")
+    payload = jwt.decode(encoded_token, token_secret, algorithms=["HS256"])
+    assert "__leeway__" not in payload.get("extras", {})
+    assert Token.decode(encoded_token=encoded_token, secret=token_secret, algorithm="HS256").extras == {}
