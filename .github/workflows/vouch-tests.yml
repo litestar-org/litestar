@@ -1,0 +1,31 @@
+name: "Vouch - Tests"
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/vouch/**"
+      - ".github/workflows/vouch-tests.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/vouch/**"
+      - ".github/workflows/vouch-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Run Trustdown unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out vouch helper
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/workflows/vouch
+          sparse-checkout-cone-mode: false
+
+      - name: Run Trustdown tests
+        run: node --test .github/workflows/vouch/trustdown.test.js

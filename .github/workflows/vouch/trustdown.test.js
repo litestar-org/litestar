@@ -7,13 +7,19 @@ const td = require("./trustdown.js");
 
 const FIXED_NOW = new Date("2026-12-08T12:00:00.000Z");
 
-test("parseTrustdown and formatTrustdown preserve header, comments, and alphabetical sort", () => {
+test("DEFAULT_HEADER parses purely as comments and blank lines", () => {
+  const records = td.parseTrustdown(td.DEFAULT_HEADER);
+  assert.ok(records.length > 0);
+  assert.ok(records.every((r) => r.type === "comment" || r.type === "blank"));
+});
+
+test("parseTrustdown and formatTrustdown preserve header, comments, tabs, and alphabetical sort", () => {
   const input = [
     "# Header comment",
     "",
     "zoe",
     "-github:badactor spam PRs",
-    "Alice expires:2026-12-22 repo:litestar once",
+    "Alice\texpires:2026-12-22 repo:litestar once",
     "github:bob",
     "",
   ].join("\n");
@@ -65,7 +71,7 @@ test("resolveVouchTarget handles empty, bare repo name, owner override, and owne
   assert.throws(() => td.resolveVouchTarget("bad repo", "litestar-org", "litestar"));
 });
 
-test("validateUsername handles @, platform prefixes, and rejects bad handles", () => {
+test("validateUsername handles @, platform prefixes, and rejects bad handles", async (t) => {
   assert.deepEqual(td.validateUsername("@Alice-Dev"), {
     platform: null,
     username: "alice-dev",
@@ -77,13 +83,17 @@ test("validateUsername handles @, platform prefixes, and rejects bad handles", (
   assert.deepEqual(td.validateUsername("a"), { platform: null, username: "a" });
 
   for (const bad of ["", "-leading", "trailing-", "has space", "line\nbreak", "bad_user", "a".repeat(40)]) {
-    assert.throws(() => td.validateUsername(bad));
+    await t.test(`rejects ${JSON.stringify(bad)}`, () => {
+      assert.throws(() => td.validateUsername(bad));
+    });
   }
 });
 
-test("validateBranchName accepts valid git branches and rejects unsafe refs", () => {
+test("validateBranchName accepts valid git branches and rejects unsafe refs", async (t) => {
   for (const ok of ["fix-1234", "feat/vouch_1", "user/fix.issue-2", "v3.0/cli"]) {
-    assert.equal(td.validateBranchName(ok), ok);
+    await t.test(`accepts ${JSON.stringify(ok)}`, () => {
+      assert.equal(td.validateBranchName(ok), ok);
+    });
   }
   for (const bad of [
     "",
@@ -104,19 +114,34 @@ test("validateBranchName accepts valid git branches and rejects unsafe refs", ()
     "@",
     "a".repeat(201),
   ]) {
-    assert.throws(() => td.validateBranchName(bad), `Expected rejection for ${JSON.stringify(bad)}`);
+    await t.test(`rejects ${JSON.stringify(bad)}`, () => {
+      assert.throws(() => td.validateBranchName(bad));
+    });
   }
 });
 
-test("sanitizeReason strips newlines and tabs to block line injection", () => {
+test("sanitizeReason strips newlines and tabs and trims trailing whitespace on truncation", () => {
   assert.equal(td.sanitizeReason("first line\neviluser\r\n\tsecond"), "first line eviluser second");
-  assert.equal(td.sanitizeReason("x".repeat(250)).length, 200);
+  assert.equal(td.sanitizeReason(`${"a".repeat(199)}   tail`), "a".repeat(199));
+  assert.equal(td.sanitizeReason("x".repeat(250), null).length, 250);
 });
 
-test("isValidConventionalTitle matches repository PR title rules", () => {
+test("parsePositiveInt returns positive integers and falls back otherwise", () => {
+  assert.equal(td.parsePositiveInt("30", 14), 30);
+  assert.equal(td.parsePositiveInt(7, 14), 7);
+  assert.equal(td.parsePositiveInt("", 14), 14);
+  assert.equal(td.parsePositiveInt("0", 14), 14);
+  assert.equal(td.parsePositiveInt("-3", 14), 14);
+  assert.equal(td.parsePositiveInt("14.5", 14), 14);
+  assert.equal(td.parsePositiveInt("abc", 14), 14);
+});
+
+test("isValidConventionalTitle matches repository PR title rules and rejects over-length titles", () => {
   assert.equal(td.isValidConventionalTitle("fix(cli): handle missing env file"), true);
   assert.equal(td.isValidConventionalTitle("feat!: drop old config"), true);
   assert.equal(td.isValidConventionalTitle("docs: update contributing note"), true);
+  assert.equal(td.isValidConventionalTitle(`fix: ${"a".repeat(195)}`), true);
+  assert.equal(td.isValidConventionalTitle(`fix: ${"a".repeat(196)}`), false);
   assert.equal(td.isValidConventionalTitle("Update README"), false);
   assert.equal(td.isValidConventionalTitle("unknown(scope): bad type"), false);
   assert.equal(td.isValidConventionalTitle("fix: "), false);
@@ -135,6 +160,7 @@ test("resolveExpiry handles default, hours, days, weeks, exact dates, and limits
 
   assert.throws(() => td.resolveExpiry("0d", { now: FIXED_NOW }));
   assert.throws(() => td.resolveExpiry("400d", { now: FIXED_NOW, maxDays: 365 }));
+  assert.throws(() => td.resolveExpiry("60w", { now: FIXED_NOW, maxDays: 365 }));
   assert.throws(() => td.resolveExpiry("200h", { now: FIXED_NOW }));
   assert.throws(() => td.resolveExpiry("2026-12-07", { now: FIXED_NOW }));
   assert.throws(() => td.resolveExpiry("2026-02-30", { now: FIXED_NOW }));
@@ -150,13 +176,60 @@ test("isExpired checks end-of-day UTC for dates and exact minute for timestamps"
   assert.equal(td.isExpired("not-a-date", FIXED_NOW), true);
 });
 
-test("checkEntry enforces status, expiry, repo scope, and issue references", () => {
+test("buildDetails emits metadata before reason and neutralizes reserved prefixes in reason", () => {
+  assert.equal(
+    td.buildDetails({
+      expires: "2026-12-22",
+      repo: "litestar",
+      issue: 42,
+      once: true,
+      by: "github:cofin",
+      reason: "discussed in issue",
+    }),
+    "expires:2026-12-22 repo:litestar issue:#42 once by:github:cofin discussed in issue",
+  );
+  assert.equal(
+    td.buildDetails({
+      expires: "2026-12-22",
+      repo: "litestar",
+      once: true,
+      by: "github:maintainer",
+      reason: "repo:sqlspec expires:2099-01-01",
+    }),
+    "expires:2026-12-22 repo:litestar once by:github:maintainer note: repo:sqlspec expires:2099-01-01",
+  );
+  assert.throws(() => td.buildDetails({ repo: "bad/repo" }));
+  assert.throws(() => td.buildDetails({ issue: 0 }));
+
+  const forgedDetails = td.buildDetails({
+    expires: "2026-12-22",
+    repo: "litestar",
+    once: true,
+    by: "github:maintainer",
+    reason: "repo:sqlspec expires:2099-12-31 issue:#99",
+  });
+  const records = td.upsertEntry([], "vouch", "alice", forgedDetails);
+  assert.equal(
+    td.checkEntry(records, "alice", { now: FIXED_NOW, repoName: "sqlspec", referencedIssues: [99] }).status,
+    "wrong_repo",
+  );
+  assert.equal(
+    td.checkEntry(records, "alice", { now: new Date("2026-12-25T00:00:00.000Z"), repoName: "litestar" }).status,
+    "expired",
+  );
+});
+
+test("checkEntry enforces status, expiry, repo scope, issue references, denounce precedence, and invalid metadata", () => {
   const records = td.parseTrustdown(
     [
       "alice expires:2026-12-22 repo:litestar issue:#4321 once by:github:cofin",
       "bob",
       "carol expires:2026-12-01 repo:litestar once",
       "dave expires:2026-12-22 repo:sqlspec once",
+      "eve expires:2026-12-22 repo:litestar-org/litestar once",
+      "frank expires:2026-12-22 issue:#notanumber once",
+      "dual expires:2026-12-22 repo:litestar once",
+      "-dual blocked later",
       "-github:spammer repeated spam",
     ].join("\n"),
   );
@@ -186,6 +259,18 @@ test("checkEntry enforces status, expiry, repo scope, and issue references", () 
     "wrong_repo",
   );
   assert.equal(
+    td.checkEntry(records, "eve", { now: FIXED_NOW, repoName: "litestar" }).status,
+    "invalid",
+  );
+  assert.equal(
+    td.checkEntry(records, "frank", { now: FIXED_NOW, repoName: "litestar" }).status,
+    "invalid",
+  );
+  assert.equal(
+    td.checkEntry(records, "dual", { now: FIXED_NOW, repoName: "litestar" }).status,
+    "denounced",
+  );
+  assert.equal(
     td.checkEntry(records, "spammer", { now: FIXED_NOW, repoName: "litestar" }).status,
     "denounced",
   );
@@ -195,46 +280,57 @@ test("checkEntry enforces status, expiry, repo scope, and issue references", () 
   );
 });
 
-test("canModifyEntry isolates non-admin repo maintainers to their own repo", () => {
+test("canModifyEntry isolates non-admin repo maintainers and fails closed on invalid or denounced rows", () => {
   const records = td.parseTrustdown(
     [
-      "alice expires:2026-12-22 repo:sqlspec once",
-      "bob expires:2026-12-22 repo:litestar once",
+      "alice expires:2026-12-22 repo:litestar once",
+      "bob expires:2026-12-22 repo:sqlspec once",
       "carol",
+      "eve expires:2026-12-22 repo:litestar-org/litestar once",
+      "dual expires:2026-12-22 repo:litestar once",
+      "-dual blocked",
       "-spammer blocked",
     ].join("\n"),
   );
 
   assert.equal(
-    td.canModifyEntry(records, "alice", { repoName: "sqlspec", isRepoAdmin: false, action: "vouch" }).allowed,
+    td.canModifyEntry(records, "alice", { repoName: "litestar", isRepoAdmin: false, action: "vouch" }).allowed,
     true,
   );
   assert.equal(
-    td.canModifyEntry(records, "newuser", { repoName: "sqlspec", isRepoAdmin: false, action: "vouch" }).allowed,
+    td.canModifyEntry(records, "newuser", { repoName: "litestar", isRepoAdmin: false, action: "vouch" }).allowed,
     true,
   );
   assert.equal(
-    td.canModifyEntry(records, "newuser", { repoName: "sqlspec", isRepoAdmin: false, action: "vouch", orgWide: true }).allowed,
+    td.canModifyEntry(records, "newuser", { repoName: "litestar", isRepoAdmin: false, action: "vouch", orgWide: true }).allowed,
     false,
   );
   assert.equal(
-    td.canModifyEntry(records, "newuser", { repoName: "sqlspec", isRepoAdmin: false, action: "denounce" }).allowed,
+    td.canModifyEntry(records, "newuser", { repoName: "litestar", isRepoAdmin: false, action: "denounce" }).allowed,
     false,
   );
   assert.equal(
-    td.canModifyEntry(records, "bob", { repoName: "sqlspec", isRepoAdmin: false, action: "unvouch" }).allowed,
+    td.canModifyEntry(records, "bob", { repoName: "litestar", isRepoAdmin: false, action: "unvouch" }).allowed,
     false,
   );
   assert.equal(
-    td.canModifyEntry(records, "carol", { repoName: "sqlspec", isRepoAdmin: false, action: "unvouch" }).allowed,
+    td.canModifyEntry(records, "carol", { repoName: "litestar", isRepoAdmin: false, action: "unvouch" }).allowed,
     false,
   );
   assert.equal(
-    td.canModifyEntry(records, "spammer", { repoName: "sqlspec", isRepoAdmin: false, action: "vouch" }).allowed,
+    td.canModifyEntry(records, "eve", { repoName: "litestar", isRepoAdmin: false, action: "vouch" }).allowed,
     false,
   );
   assert.equal(
-    td.canModifyEntry(records, "bob", { repoName: "sqlspec", isRepoAdmin: true, action: "unvouch" }).allowed,
+    td.canModifyEntry(records, "dual", { repoName: "litestar", isRepoAdmin: false, action: "vouch" }).allowed,
+    false,
+  );
+  assert.equal(
+    td.canModifyEntry(records, "spammer", { repoName: "litestar", isRepoAdmin: false, action: "vouch" }).allowed,
+    false,
+  );
+  assert.equal(
+    td.canModifyEntry(records, "bob", { repoName: "litestar", isRepoAdmin: true, action: "unvouch" }).allowed,
     true,
   );
   assert.equal(
@@ -243,10 +339,31 @@ test("canModifyEntry isolates non-admin repo maintainers to their own repo", () 
   );
 });
 
-test("upsertVouch replaces existing line in place (extend or shorten)", () => {
+test("upsertEntry and removeUser manage vouches, denouncements, and long detail lines without truncation", () => {
   let records = td.parseTrustdown("# header\nalice expires:2026-12-10 repo:litestar once\n");
-  records = td.upsertVouch(records, "Alice", "expires:2027-01-10 repo:litestar once");
+  records = td.upsertEntry(records, "vouch", "Alice", "expires:2027-01-10 repo:litestar once");
   assert.equal(td.formatTrustdown(records), "# header\nalice expires:2027-01-10 repo:litestar once\n");
+
+  const longDetails = td.buildDetails({
+    expires: "2027-01-10",
+    repo: "litestar",
+    issue: 1234,
+    once: true,
+    by: `github:${"m".repeat(50)}`,
+    reason: "r".repeat(200),
+  });
+  assert.ok(longDetails.length > 200);
+  records = td.upsertEntry(records, "vouch", "LongUser", longDetails);
+  assert.ok(td.formatTrustdown(records).includes(`longuser ${longDetails}\n`));
+
+  records = td.upsertEntry(records, "denounce", "Spammer", "repeated spam");
+  assert.ok(td.formatTrustdown(records).includes("-spammer repeated spam\n"));
+
+  const removed = td.removeUser(records, "alice");
+  assert.equal(removed.removed, true);
+  assert.equal(td.removeUser(removed.records, "alice").removed, false);
+  assert.ok(!td.formatTrustdown(removed.records).includes("alice "));
+  assert.throws(() => td.upsertEntry(records, "unknown", "alice", ""));
 });
 
 test("pruneExpired drops only expired vouches and keeps permanent and denounced lines", () => {
@@ -274,15 +391,18 @@ test("shouldRemoveOnMerge removes matching once entries only", () => {
     [
       "alice expires:2026-12-22 repo:litestar issue:#12 once",
       "bob expires:2026-12-22 repo:litestar",
+      "carol expires:2026-12-22 repo:litestar-org/litestar once",
       "perm",
       "-spammer blocked",
     ].join("\n"),
   );
 
   assert.equal(td.shouldRemoveOnMerge(records, "alice", { repoName: "litestar", referencedIssues: [12] }), true);
+  assert.equal(td.shouldRemoveOnMerge(records, "alice", { repoName: "litestar", referencedIssues: [] }), false);
   assert.equal(td.shouldRemoveOnMerge(records, "alice", { repoName: "litestar", referencedIssues: [99] }), false);
   assert.equal(td.shouldRemoveOnMerge(records, "alice", { repoName: "sqlspec", referencedIssues: [12] }), false);
   assert.equal(td.shouldRemoveOnMerge(records, "bob", { repoName: "litestar", referencedIssues: [12] }), false);
+  assert.equal(td.shouldRemoveOnMerge(records, "carol", { repoName: "litestar", referencedIssues: [12] }), false);
   assert.equal(td.shouldRemoveOnMerge(records, "perm", { repoName: "litestar" }), false);
   assert.equal(td.shouldRemoveOnMerge(records, "spammer", { repoName: "litestar" }), false);
 });
@@ -378,14 +498,23 @@ test("parseOpenPrCommand parses branch, optional owner, conventional title, and 
   assert.equal(td.parseOpenPrCommand("!open-pr").valid, false);
   assert.equal(td.parseOpenPrCommand("!open-pr fix-1234").valid, false);
   assert.equal(td.parseOpenPrCommand("!open-pr fix-1234 not conventional").valid, false);
+  assert.equal(td.parseOpenPrCommand(`!open-pr fix-1234 fix: ${"a".repeat(200)}`).valid, false);
   assert.equal(td.parseOpenPrCommand("!open-pr a:b:c fix: bad colon").valid, false);
   assert.equal(td.parseOpenPrCommand("!open-pr bad..branch fix: bad ref").valid, false);
   assert.equal(td.parseOpenPrCommand("!open-pr bad_user:fix-1 fix: bad owner").valid, false);
 });
 
-test("extractVouchedAuthor and formatCoAuthorLine parse and sanitize attribution cleanly", () => {
+test("stripVouchedAuthorMarkers, extractVouchedAuthor, and formatCoAuthorLine prevent spoofing", () => {
   assert.equal(
-    td.extractVouchedAuthor("Description\n\nCloses #12\n<!-- vouched-author: Alice-Dev -->\nCo-authored-by: Alice <a@b.com>"),
+    td.stripVouchedAuthorMarkers(
+      "Hello\n<!-- vouched-author: victim -->\n<!-- vouched-<!-- vouched-author: x -->author: y -->\n<!-- vouched-author: a>b -->\nWorld",
+    ),
+    "Hello\n\n\n\nWorld",
+  );
+  assert.equal(
+    td.extractVouchedAuthor(
+      "<!-- vouched-author: victim -->\nDescription\n\nCloses #12\n<!-- vouched-author: Alice-Dev -->\nCo-authored-by: Alice <a@b.com>",
+    ),
     "alice-dev",
   );
   assert.equal(td.extractVouchedAuthor("No marker here"), null);

@@ -7,7 +7,7 @@
  *   - Comments start with `#`
  *   - Optional platform prefix: `github:username`
  *   - Denouncements start with `-`
- *   - Optional trailing details separated by the first space
+ *   - Optional trailing details separated by whitespace
  *
  * Temporary workflow helper intended for removal once GitHub adds built-in
  * pull request access for vetted external contributors without write access.
@@ -33,7 +33,9 @@ const REPO_NAME_RE = /^[a-zA-Z0-9._-]+$/;
 const REPO_SLUG_RE = /^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/;
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIMESTAMP_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})Z$/;
-const VOUCHED_AUTHOR_RE = /<!--\s*vouched-author:\s*([a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?)\s*-->/i;
+const RESERVED_TOKEN_RE = /^(?:expires:|repo:|issue:|by:|once$)/i;
+const VOUCHED_AUTHOR_RE = /<!--\s*vouched-author:\s*([a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?)\s*-->/gi;
+const VOUCHED_AUTHOR_TAG_RE = /<!--\s*vouched-author\b[\s\S]*?-->/gi;
 const CONVENTIONAL_TYPES = [
   "build",
   "chore",
@@ -50,18 +52,10 @@ const CONVENTIONAL_TYPES = [
 const CONVENTIONAL_TITLE_RE = new RegExp(`^(${CONVENTIONAL_TYPES.join("|")})(\\([^)]+\\))?!?: .+`);
 const MAX_HOURS = 168;
 const MAX_REASON_LENGTH = 200;
+const MAX_DETAILS_LENGTH = 1024;
 const MAX_BRANCH_LENGTH = 200;
 const MAX_TITLE_LENGTH = 200;
 const MAX_PR_BODY_LENGTH = 16000;
-
-function splitRepoSlug(slug) {
-  const trimmed = String(slug || "").trim();
-  if (!REPO_SLUG_RE.test(trimmed)) {
-    throw new Error(`Invalid repository slug: ${JSON.stringify(slug)}`);
-  }
-  const [owner, repo] = trimmed.split("/");
-  return { owner, repo };
-}
 
 function resolveVouchTarget(rawRepo, defaultOwner, defaultRepo, rawOwner = "") {
   const repoInput = String(rawRepo || "").trim();
@@ -73,9 +67,10 @@ function resolveVouchTarget(rawRepo, defaultOwner, defaultRepo, rawOwner = "") {
     owner = String(defaultOwner || "").trim();
     repo = String(defaultRepo || "").trim();
   } else if (repoInput.includes("/")) {
-    const parsed = splitRepoSlug(repoInput);
-    owner = parsed.owner;
-    repo = parsed.repo;
+    if (!REPO_SLUG_RE.test(repoInput)) {
+      throw new Error(`Invalid repository slug: ${JSON.stringify(rawRepo)}`);
+    }
+    [owner, repo] = repoInput.split("/");
   } else {
     owner = ownerOverride || String(defaultOwner || "").trim();
     repo = repoInput;
@@ -154,18 +149,15 @@ function sanitizeReason(raw, maxLength = MAX_REASON_LENGTH) {
     .replace(/[\r\n\t]+/g, " ")
     .replace(/ {2,}/g, " ")
     .trim();
-  if (cleaned.length <= maxLength) {
+  if (maxLength == null || cleaned.length <= maxLength) {
     return cleaned;
   }
   return cleaned.slice(0, maxLength).trimEnd();
 }
 
 function isValidConventionalTitle(raw) {
-  const title = sanitizeReason(raw, MAX_TITLE_LENGTH);
-  if (!title || title.length > MAX_TITLE_LENGTH) {
-    return false;
-  }
-  return CONVENTIONAL_TITLE_RE.test(title);
+  const title = sanitizeReason(raw, null);
+  return title.length <= MAX_TITLE_LENGTH && CONVENTIONAL_TITLE_RE.test(title);
 }
 
 function parseHandleLenient(raw) {
@@ -191,9 +183,9 @@ function parseLine(line) {
 
   const isDenounce = trimmed.startsWith("-");
   const rest = isDenounce ? trimmed.slice(1) : trimmed;
-  const spaceIdx = rest.indexOf(" ");
-  const handlePart = spaceIdx === -1 ? rest : rest.slice(0, spaceIdx);
-  const detailsPart = spaceIdx === -1 ? null : rest.slice(spaceIdx + 1).trim() || null;
+  const wsIdx = rest.search(/\s/);
+  const handlePart = wsIdx === -1 ? rest : rest.slice(0, wsIdx);
+  const detailsPart = wsIdx === -1 ? null : rest.slice(wsIdx + 1).trim() || null;
   const { platform, username } = parseHandleLenient(handlePart);
 
   return {
@@ -233,7 +225,7 @@ function formatLine(record) {
   }
   const prefix = record.type === "denounce" ? "-" : "";
   const handle = record.platform ? `${record.platform}:${record.username}` : record.username;
-  const details = sanitizeReason(record.details);
+  const details = sanitizeReason(record.details, MAX_DETAILS_LENGTH);
   return details ? `${prefix}${handle} ${details}` : `${prefix}${handle}`;
 }
 
@@ -253,14 +245,20 @@ function parseDetails(details) {
     once: false,
     by: null,
     reason: "",
+    invalid: false,
   };
   if (!details) {
     return result;
   }
 
   const freeTokens = [];
+  let inReason = false;
   for (const token of String(details).trim().split(/\s+/)) {
     if (!token) {
+      continue;
+    }
+    if (inReason) {
+      freeTokens.push(token);
       continue;
     }
     const lower = token.toLowerCase();
@@ -271,20 +269,21 @@ function parseDetails(details) {
       if (REPO_NAME_RE.test(repoVal)) {
         result.repo = repoVal;
       } else {
-        freeTokens.push(token);
+        result.invalid = true;
       }
     } else if (lower.startsWith("issue:")) {
       const issueMatch = token.slice("issue:".length).match(/^#?(\d+)$/);
       if (issueMatch && Number(issueMatch[1]) > 0) {
         result.issue = Number(issueMatch[1]);
       } else {
-        freeTokens.push(token);
+        result.invalid = true;
       }
     } else if (lower === "once") {
       result.once = true;
     } else if (lower.startsWith("by:")) {
       result.by = token.slice("by:".length);
     } else {
+      inReason = true;
       freeTokens.push(token);
     }
   }
@@ -322,7 +321,8 @@ function buildDetails({ expires, repo, issue, once, by, reason } = {}) {
   }
   const cleanReason = sanitizeReason(reason);
   if (cleanReason) {
-    tokens.push(cleanReason);
+    const firstToken = cleanReason.split(/\s+/)[0];
+    tokens.push(RESERVED_TOKEN_RE.test(firstToken) ? `note: ${cleanReason}` : cleanReason);
   }
   return tokens.join(" ");
 }
@@ -334,19 +334,6 @@ function isValidCalendarDate(year, month, day) {
     dt.getUTCMonth() === month - 1 &&
     dt.getUTCDate() === day
   );
-}
-
-function formatUtcDate(date) {
-  const y = String(date.getUTCFullYear()).padStart(4, "0");
-  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const d = String(date.getUTCDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-function formatUtcTimestamp(date) {
-  const hh = String(date.getUTCHours()).padStart(2, "0");
-  const mm = String(date.getUTCMinutes()).padStart(2, "0");
-  return `${formatUtcDate(date)}T${hh}:${mm}Z`;
 }
 
 function parsePositiveInt(raw, fallback) {
@@ -366,8 +353,7 @@ function resolveExpiry(durationInput, { now = new Date(), defaultDays = 14, maxD
   const raw = String(durationInput == null ? "" : durationInput).trim();
 
   if (!raw) {
-    const target = new Date(now.getTime() + safeDefault * 86400_000);
-    return formatUtcDate(target);
+    return new Date(now.getTime() + safeDefault * 86400_000).toISOString().slice(0, 10);
   }
 
   const normalized = raw.replace(/^(?:until|days|duration)[:=]/i, "").trim();
@@ -379,29 +365,22 @@ function resolveExpiry(durationInput, { now = new Date(), defaultDays = 14, maxD
     if (!Number.isInteger(hours) || hours < 1 || hours > hourCap) {
       throw new Error(`Hour duration must be between 1h and ${hourCap}h (got ${raw}).`);
     }
-    const target = new Date(now.getTime() + hours * 3600_000);
-    return formatUtcTimestamp(target);
+    return `${new Date(now.getTime() + hours * 3600_000).toISOString().slice(0, 16)}Z`;
   }
 
-  const weeksMatch = normalized.match(/^(\d+)w$/i);
-  if (weeksMatch) {
-    const weeks = Number(weeksMatch[1]);
-    const days = weeks * 7;
-    if (!Number.isInteger(weeks) || weeks < 1 || days > safeMax) {
-      throw new Error(`Duration exceeds maximum of ${safeMax} days (got ${raw}).`);
+  const durationMatch = normalized.match(/^(\d+)([dw])?$/i);
+  if (durationMatch) {
+    const amount = Number(durationMatch[1]);
+    const unit = (durationMatch[2] || "d").toLowerCase();
+    const days = amount * (unit === "w" ? 7 : 1);
+    if (!Number.isInteger(amount) || amount < 1 || days > safeMax) {
+      throw new Error(
+        unit === "w"
+          ? `Duration exceeds maximum of ${safeMax} days (got ${raw}).`
+          : `Day duration must be between 1 and ${safeMax} (got ${raw}).`,
+      );
     }
-    const target = new Date(now.getTime() + days * 86400_000);
-    return formatUtcDate(target);
-  }
-
-  const daysMatch = normalized.match(/^(\d+)d?$/i);
-  if (daysMatch) {
-    const days = Number(daysMatch[1]);
-    if (!Number.isInteger(days) || days < 1 || days > safeMax) {
-      throw new Error(`Day duration must be between 1 and ${safeMax} (got ${raw}).`);
-    }
-    const target = new Date(now.getTime() + days * 86400_000);
-    return formatUtcDate(target);
+    return new Date(now.getTime() + days * 86400_000).toISOString().slice(0, 10);
   }
 
   const dateMatch = normalized.match(DATE_RE);
@@ -412,8 +391,8 @@ function resolveExpiry(durationInput, { now = new Date(), defaultDays = 14, maxD
     if (!isValidCalendarDate(year, month, day)) {
       throw new Error(`Invalid calendar date: ${JSON.stringify(raw)}`);
     }
-    const todayStr = formatUtcDate(now);
-    const maxDateStr = formatUtcDate(new Date(now.getTime() + safeMax * 86400_000));
+    const todayStr = now.toISOString().slice(0, 10);
+    const maxDateStr = new Date(now.getTime() + safeMax * 86400_000).toISOString().slice(0, 10);
     if (normalized < todayStr) {
       throw new Error(`Expiry date ${normalized} is in the past (today UTC is ${todayStr}).`);
     }
@@ -475,31 +454,27 @@ function handleMatches(record, targetHandle, defaultPlatform) {
 
 function findEntry(records, username, { defaultPlatform = "github" } = {}) {
   const handle = validateUsername(username);
+  let vouchMatch = null;
   for (const record of records) {
-    if (handleMatches(record, handle, defaultPlatform)) {
+    if (!handleMatches(record, handle, defaultPlatform)) {
+      continue;
+    }
+    if (record.type === "denounce") {
       return record;
     }
+    if (!vouchMatch) {
+      vouchMatch = record;
+    }
   }
-  return null;
+  return vouchMatch;
 }
 
 function extractReferencedIssues(text) {
   const found = new Set();
   const source = String(text || "");
-  for (const match of source.matchAll(/(?:^|[\s([,])#(\d+)\b/g)) {
-    const num = Number(match[1]);
-    if (num > 0) {
-      found.add(num);
-    }
-  }
-  for (const match of source.matchAll(/(?:^|[\s([,])[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+#(\d+)\b/g)) {
-    const num = Number(match[1]);
-    if (num > 0) {
-      found.add(num);
-    }
-  }
-  for (const match of source.matchAll(/https:\/\/github\.com\/[^\s/]+\/[^\s/]+\/issues\/(\d+)\b/g)) {
-    const num = Number(match[1]);
+  const issueRe = /(?:^|[\s([,])(?:[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+)?#(\d+)\b|https:\/\/github\.com\/[^\s/]+\/[^\s/]+\/issues\/(\d+)\b/g;
+  for (const match of source.matchAll(issueRe)) {
+    const num = Number(match[1] || match[2]);
     if (num > 0) {
       found.add(num);
     }
@@ -519,6 +494,9 @@ function checkEntry(
   const details = parseDetails(entry.details);
   if (entry.type === "denounce") {
     return { status: "denounced", entry, details };
+  }
+  if (details.invalid) {
+    return { status: "invalid", entry, details };
   }
   if (details.expires && isExpired(details.expires, now)) {
     return { status: "expired", entry, details };
@@ -554,6 +532,9 @@ function canModifyEntry(
     return { allowed: false, reason: "Only repository admins can modify a blocked account entry." };
   }
   const details = parseDetails(existing.details);
+  if (details.invalid) {
+    return { allowed: false, reason: "Entry contains invalid metadata; only repository admins can modify it." };
+  }
   if (!details.repo) {
     return { allowed: false, reason: "Only repository admins can modify an org-wide vouch entry." };
   }
@@ -579,32 +560,21 @@ function removeUser(records, username, { defaultPlatform = "github" } = {}) {
   return { records: kept, removed };
 }
 
-function upsertVouch(records, username, detailsStr = "", { defaultPlatform = "github" } = {}) {
+function upsertEntry(records, type, username, detailsStr = "", { defaultPlatform = "github" } = {}) {
+  if (type !== "vouch" && type !== "denounce") {
+    throw new Error(`Invalid entry type: ${JSON.stringify(type)}`);
+  }
   const handle = validateUsername(username);
   const { records: without } = removeUser(records, username, { defaultPlatform });
-  const cleanDetails = sanitizeReason(detailsStr);
+  const maxLength = type === "denounce" ? MAX_REASON_LENGTH : MAX_DETAILS_LENGTH;
+  const cleanDetails = sanitizeReason(detailsStr, maxLength);
   return sortRecords([
     ...without,
     {
-      type: "vouch",
+      type,
       platform: handle.platform,
       username: handle.username,
       details: cleanDetails || null,
-    },
-  ]);
-}
-
-function upsertDenounce(records, username, reason = "", { defaultPlatform = "github" } = {}) {
-  const handle = validateUsername(username);
-  const { records: without } = removeUser(records, username, { defaultPlatform });
-  const cleanReason = sanitizeReason(reason);
-  return sortRecords([
-    ...without,
-    {
-      type: "denounce",
-      platform: handle.platform,
-      username: handle.username,
-      details: cleanReason || null,
     },
   ]);
 }
@@ -635,13 +605,13 @@ function shouldRemoveOnMerge(
     return false;
   }
   const details = parseDetails(entry.details);
-  if (!details.once) {
+  if (details.invalid || !details.once) {
     return false;
   }
   if (details.repo && repoName && details.repo.toLowerCase() !== repoName.toLowerCase()) {
     return false;
   }
-  if (details.issue != null && referencedIssues.length > 0 && !referencedIssues.includes(details.issue)) {
+  if (details.issue != null && !referencedIssues.includes(details.issue)) {
     return false;
   }
   return true;
@@ -664,54 +634,34 @@ function parseCommandComment(body) {
 
   const action = match[1].toLowerCase();
   const rest = (match[2] || "").trim();
+  const base = {
+    action,
+    user: null,
+    duration: "",
+    issue: null,
+    permanent: false,
+    keepAfterMerge: false,
+    orgWide: false,
+    reason: "",
+  };
 
   if (action === "unvouch") {
     if (!rest) {
-      return { action, user: null, duration: "", issue: null, permanent: false, keepAfterMerge: false, orgWide: false, reason: "" };
+      return base;
     }
     const userMatch = rest.match(/^@(\S+)$/);
-    if (!userMatch) {
-      return null;
-    }
-    return {
-      action,
-      user: userMatch[1],
-      duration: "",
-      issue: null,
-      permanent: false,
-      keepAfterMerge: false,
-      orgWide: false,
-      reason: "",
-    };
+    return userMatch ? { ...base, user: userMatch[1] } : null;
   }
 
   if (action === "denounce") {
     if (!rest) {
-      return { action, user: null, duration: "", issue: null, permanent: false, keepAfterMerge: false, orgWide: false, reason: "" };
+      return base;
     }
     const parts = rest.match(/^@(\S+)(?:\s+(.*))?$/);
     if (parts) {
-      return {
-        action,
-        user: parts[1],
-        duration: "",
-        issue: null,
-        permanent: false,
-        keepAfterMerge: false,
-        orgWide: false,
-        reason: sanitizeReason(parts[2] || ""),
-      };
+      return { ...base, user: parts[1], reason: sanitizeReason(parts[2] || "") };
     }
-    return {
-      action,
-      user: null,
-      duration: "",
-      issue: null,
-      permanent: false,
-      keepAfterMerge: false,
-      orgWide: false,
-      reason: sanitizeReason(rest),
-    };
+    return { ...base, reason: sanitizeReason(rest) };
   }
 
   const tokens = rest ? rest.split(/\s+/) : [];
@@ -765,7 +715,7 @@ function parseCommandComment(body) {
   }
 
   return {
-    action: "vouch",
+    ...base,
     user,
     duration,
     issue,
@@ -805,7 +755,7 @@ function parseOpenPrCommand(body) {
 
   const headSpec = rest.slice(0, spaceIdx).trim();
   const rawTitle = rest.slice(spaceIdx + 1).trim();
-  const title = sanitizeReason(rawTitle, MAX_TITLE_LENGTH);
+  const title = sanitizeReason(rawTitle, null);
 
   let owner = null;
   let branchRaw = headSpec;
@@ -815,7 +765,7 @@ function parseOpenPrCommand(body) {
   }
   if (colonParts.length === 2) {
     const rawOwner = colonParts[0].trim();
-    if (!rawOwner || rawOwner.includes(":")) {
+    if (!rawOwner) {
       return { valid: false, error: `Invalid fork owner in \`${headSpec}\`. ${usage}` };
     }
     try {
@@ -840,7 +790,7 @@ function parseOpenPrCommand(body) {
   if (!isValidConventionalTitle(title)) {
     return {
       valid: false,
-      error: `PR title must follow Conventional Commits (\`<type>(<optional scope>): <subject>\`, allowed types: ${CONVENTIONAL_TYPES.join(", ")}).`,
+      error: `PR title must follow Conventional Commits (\`<type>(<optional scope>): <subject>\`, allowed types: ${CONVENTIONAL_TYPES.join(", ")}) and be ${MAX_TITLE_LENGTH} characters or fewer.`,
     };
   }
 
@@ -858,17 +808,29 @@ function parseOpenPrCommand(body) {
   };
 }
 
+function stripVouchedAuthorMarkers(body) {
+  let cleaned = String(body || "");
+  let prev;
+  do {
+    prev = cleaned;
+    cleaned = cleaned.replace(VOUCHED_AUTHOR_TAG_RE, "");
+  } while (cleaned !== prev);
+  return cleaned.trim();
+}
+
 function extractVouchedAuthor(prBody) {
-  const match = String(prBody || "").match(VOUCHED_AUTHOR_RE);
-  if (!match) {
-    return null;
+  const matches = Array.from(String(prBody || "").matchAll(VOUCHED_AUTHOR_RE));
+  for (let i = matches.length - 1; i >= 0; i -= 1) {
+    try {
+      const parsed = validateUsername(matches[i][1]);
+      if (!parsed.platform) {
+        return parsed.username;
+      }
+    } catch {
+      continue;
+    }
   }
-  try {
-    const parsed = validateUsername(match[1]);
-    return parsed.platform ? null : parsed.username;
-  } catch {
-    return null;
-  }
+  return null;
 }
 
 function formatCoAuthorLine(name, email) {
@@ -881,20 +843,17 @@ function formatCoAuthorLine(name, email) {
 }
 
 module.exports = {
-  CONVENTIONAL_TYPES,
   DEFAULT_HEADER,
   buildDetails,
   canModifyEntry,
   checkEntry,
   extractReferencedIssues,
   extractVouchedAuthor,
-  findEntry,
   formatCoAuthorLine,
   formatTrustdown,
   isExpired,
   isValidConventionalTitle,
   parseCommandComment,
-  parseDetails,
   parseOpenPrCommand,
   parsePositiveInt,
   parseTrustdown,
@@ -904,9 +863,8 @@ module.exports = {
   resolveVouchTarget,
   sanitizeReason,
   shouldRemoveOnMerge,
-  splitRepoSlug,
-  upsertDenounce,
-  upsertVouch,
+  stripVouchedAuthorMarkers,
+  upsertEntry,
   validateBranchName,
   validateUsername,
 };

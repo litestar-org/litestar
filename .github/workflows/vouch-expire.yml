@@ -25,9 +25,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: |
-            .github/workflows/vouch
-            .github/VOUCHED.td
+          sparse-checkout: .github/workflows/vouch
           sparse-checkout-cone-mode: false
 
       - name: Resolve target repository
@@ -104,49 +102,32 @@ jobs:
         id: inspect
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
-          SAME_REPO: ${{ steps.config.outputs.same_repo }}
           VOUCH_OWNER: ${{ steps.config.outputs.vouch_owner }}
           VOUCH_REPO: ${{ steps.config.outputs.vouch_repo }}
           VOUCH_FILE: ${{ steps.config.outputs.vouch_file }}
         with:
           github-token: ${{ steps.read_token.outputs.token || steps.fallback_token.outputs.token || secrets.GITHUB_TOKEN }}
           script: |
-            const fs = require("node:fs");
             const td = require("./.github/workflows/vouch/trustdown.js");
-
-            if (process.env.SAME_REPO !== "true") {
-              core.setSecret(process.env.VOUCH_REPO);
-              core.setSecret(`${process.env.VOUCH_OWNER}/${process.env.VOUCH_REPO}`);
-            }
-
             let text = "";
-            if (process.env.SAME_REPO === "true") {
-              if (!fs.existsSync(process.env.VOUCH_FILE)) {
-                core.info("No local vouch list found; skipping.");
+            try {
+              const { data } = await github.rest.repos.getContent({
+                owner: process.env.VOUCH_OWNER,
+                repo: process.env.VOUCH_REPO,
+                path: process.env.VOUCH_FILE,
+              });
+              if (Array.isArray(data) || typeof data.content !== "string") {
                 core.setOutput("has_expired", "false");
                 return;
               }
-              text = fs.readFileSync(process.env.VOUCH_FILE, "utf8");
-            } else {
-              try {
-                const { data } = await github.rest.repos.getContent({
-                  owner: process.env.VOUCH_OWNER,
-                  repo: process.env.VOUCH_REPO,
-                  path: process.env.VOUCH_FILE,
-                });
-                if (Array.isArray(data) || typeof data.content !== "string") {
-                  core.setOutput("has_expired", "false");
-                  return;
-                }
-                text = Buffer.from(data.content.replace(/\n/g, ""), "base64").toString("utf8");
-              } catch (err) {
-                if (err.status === 404) {
-                  core.info("Vouch list not created yet; skipping.");
-                  core.setOutput("has_expired", "false");
-                  return;
-                }
-                throw err;
+              text = Buffer.from(data.content.replace(/\n/g, ""), "base64").toString("utf8");
+            } catch (err) {
+              if (err.status === 404) {
+                core.info("Vouch list not created yet; skipping.");
+                core.setOutput("has_expired", "false");
+                return;
               }
+              throw err;
             }
 
             const { pruned } = td.pruneExpired(td.parseTrustdown(text), new Date());
@@ -180,7 +161,6 @@ jobs:
         if: steps.inspect.outputs.has_expired == 'true'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
-          SAME_REPO: ${{ steps.config.outputs.same_repo }}
           VOUCH_OWNER: ${{ steps.config.outputs.vouch_owner }}
           VOUCH_REPO: ${{ steps.config.outputs.vouch_repo }}
           VOUCH_FILE: ${{ steps.config.outputs.vouch_file }}
@@ -191,11 +171,6 @@ jobs:
             const td = require("./.github/workflows/vouch/trustdown.js");
             const owner = process.env.VOUCH_OWNER;
             const repo = process.env.VOUCH_REPO;
-            if (process.env.SAME_REPO !== "true") {
-              core.setSecret(repo);
-              core.setSecret(`${owner}/${repo}`);
-            }
-
             const filePath = process.env.VOUCH_FILE;
 
             for (let attempt = 1; attempt <= 3; attempt += 1) {
