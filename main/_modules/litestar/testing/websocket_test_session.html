@@ -519,510 +519,511 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="16">    <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">AsyncGenerator</span>
 </span><span data-line="17">    <span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">TracebackType</span>
 </span><span data-line="18">
-</span><span data-line="19">    <span class="kn">from</span><span class="w"> </span><span class="nn">anyio.streams.memory</span><span class="w"> </span><span class="kn">import</span> <span class="n">MemoryObjectReceiveStream</span>
-</span><span data-line="20">
-</span><span data-line="21">    <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.testing.client.sync_client</span><span class="w"> </span><span class="kn">import</span> <span class="n">TestClient</span>
-</span><span data-line="22">    <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.types</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-</span><span data-line="23">        <span class="n">ASGIApp</span><span class="p">,</span>
-</span><span data-line="24">        <span class="n">WebSocketDisconnectEvent</span><span class="p">,</span>
-</span><span data-line="25">        <span class="n">WebSocketReceiveMessage</span><span class="p">,</span>
-</span><span data-line="26">        <span class="n">WebSocketScope</span><span class="p">,</span>
-</span><span data-line="27">        <span class="n">WebSocketSendMessage</span><span class="p">,</span>
-</span><span data-line="28">    <span class="p">)</span>
-</span><span data-line="29">
+</span><span data-line="19">    <span class="kn">from</span><span class="w"> </span><span class="nn">anyio.from_thread</span><span class="w"> </span><span class="kn">import</span> <span class="n">BlockingPortal</span>
+</span><span data-line="20">    <span class="kn">from</span><span class="w"> </span><span class="nn">anyio.streams.memory</span><span class="w"> </span><span class="kn">import</span> <span class="n">MemoryObjectReceiveStream</span>
+</span><span data-line="21">
+</span><span data-line="22">    <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.testing.client.sync_client</span><span class="w"> </span><span class="kn">import</span> <span class="n">TestClient</span>
+</span><span data-line="23">    <span class="kn">from</span><span class="w"> </span><span class="nn">litestar.types</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+</span><span data-line="24">        <span class="n">ASGIApp</span><span class="p">,</span>
+</span><span data-line="25">        <span class="n">WebSocketDisconnectEvent</span><span class="p">,</span>
+</span><span data-line="26">        <span class="n">WebSocketReceiveMessage</span><span class="p">,</span>
+</span><span data-line="27">        <span class="n">WebSocketScope</span><span class="p">,</span>
+</span><span data-line="28">        <span class="n">WebSocketSendMessage</span><span class="p">,</span>
+</span><span data-line="29">    <span class="p">)</span>
 </span><span data-line="30">
-</span><span data-line="31"><span class="n">__all__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;AsyncWebSocketTestSession&quot;</span><span class="p">,</span> <span class="s2">&quot;WebSocketTestSession&quot;</span><span class="p">)</span>
-</span><span data-line="32">
+</span><span data-line="31">
+</span><span data-line="32"><span class="n">__all__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;AsyncWebSocketTestSession&quot;</span><span class="p">,</span> <span class="s2">&quot;WebSocketTestSession&quot;</span><span class="p">)</span>
 </span><span data-line="33">
+</span><span data-line="34">
 <div class="viewcode-block" id="WebSocketTestSession">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.WebSocketTestSession">[docs]</a>
-</span><span data-line="34"><span class="k">class</span><span class="w"> </span><span class="nc">WebSocketTestSession</span><span class="p">:</span>
+</span><span data-line="35"><span class="k">class</span><span class="w"> </span><span class="nc">WebSocketTestSession</span><span class="p">:</span>
 <div class="viewcode-block" id="WebSocketTestSession.__init__">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.WebSocketTestSession.__init__">[docs]</a>
-</span><span data-line="35">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
-</span><span data-line="36">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="37">        <span class="n">client</span><span class="p">:</span> <span class="n">TestClient</span><span class="p">[</span><span class="n">Any</span><span class="p">],</span>
-</span><span data-line="38">        <span class="n">scope</span><span class="p">:</span> <span class="n">WebSocketScope</span><span class="p">,</span>
-</span><span data-line="39">        <span class="n">portal</span><span class="p">:</span> <span class="n">anyio</span><span class="o">.</span><span class="n">abc</span><span class="o">.</span><span class="n">BlockingPortal</span><span class="p">,</span>
-</span><span data-line="40">        <span class="n">connect_timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="41">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="42">        <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span> <span class="o">=</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">ExitStack</span><span class="p">()</span>
-</span><span data-line="43">        <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span> <span class="o">=</span> <span class="n">portal</span>
-</span><span data-line="44">        <span class="bp">self</span><span class="o">.</span><span class="n">_client</span> <span class="o">=</span> <span class="n">client</span>
-</span><span data-line="45">        <span class="bp">self</span><span class="o">.</span><span class="n">_scope</span> <span class="o">=</span> <span class="n">scope</span>
-</span><span data-line="46">        <span class="bp">self</span><span class="o">.</span><span class="n">_connect_timeout</span> <span class="o">=</span> <span class="n">connect_timeout</span></div>
+</span><span data-line="36">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+</span><span data-line="37">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="38">        <span class="n">client</span><span class="p">:</span> <span class="n">TestClient</span><span class="p">[</span><span class="n">Any</span><span class="p">],</span>
+</span><span data-line="39">        <span class="n">scope</span><span class="p">:</span> <span class="n">WebSocketScope</span><span class="p">,</span>
+</span><span data-line="40">        <span class="n">portal</span><span class="p">:</span> <span class="n">BlockingPortal</span><span class="p">,</span>
+</span><span data-line="41">        <span class="n">connect_timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="42">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="43">        <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span> <span class="o">=</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">ExitStack</span><span class="p">()</span>
+</span><span data-line="44">        <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span> <span class="o">=</span> <span class="n">portal</span>
+</span><span data-line="45">        <span class="bp">self</span><span class="o">.</span><span class="n">_client</span> <span class="o">=</span> <span class="n">client</span>
+</span><span data-line="46">        <span class="bp">self</span><span class="o">.</span><span class="n">_scope</span> <span class="o">=</span> <span class="n">scope</span>
+</span><span data-line="47">        <span class="bp">self</span><span class="o">.</span><span class="n">_connect_timeout</span> <span class="o">=</span> <span class="n">connect_timeout</span></div>
 
-</span><span data-line="47">
-</span><span data-line="48">    <span class="nd">@contextlib</span><span class="o">.</span><span class="n">asynccontextmanager</span>
-</span><span data-line="49">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_run_session</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AsyncGenerator</span><span class="p">[</span><span class="n">AsyncWebSocketTestSession</span><span class="p">]:</span>
-</span><span data-line="50">        <span class="k">async</span> <span class="k">with</span> <span class="p">(</span>
-</span><span data-line="51">            <span class="n">anyio</span><span class="o">.</span><span class="n">create_task_group</span><span class="p">()</span> <span class="k">as</span> <span class="n">tg</span><span class="p">,</span>
-</span><span data-line="52">            <span class="n">AsyncWebSocketTestSession</span><span class="p">(</span>
-</span><span data-line="53">                <span class="n">app</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_client</span><span class="o">.</span><span class="n">app</span><span class="p">,</span>
-</span><span data-line="54">                <span class="n">scope</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_scope</span><span class="p">,</span>
-</span><span data-line="55">                <span class="n">connect_timeout</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_connect_timeout</span><span class="p">,</span>
-</span><span data-line="56">                <span class="n">tg</span><span class="o">=</span><span class="n">tg</span><span class="p">,</span>
-</span><span data-line="57">            <span class="p">)</span> <span class="k">as</span> <span class="n">session</span><span class="p">,</span>
-</span><span data-line="58">        <span class="p">):</span>
-</span><span data-line="59">            <span class="k">yield</span> <span class="n">session</span>
-</span><span data-line="60">
-</span><span data-line="61">    <span class="k">def</span><span class="w"> </span><span class="fm">__enter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">WebSocketTestSession</span><span class="p">:</span>
-</span><span data-line="62">        <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">ExitStack</span><span class="p">()</span> <span class="k">as</span> <span class="n">exit_stack</span><span class="p">:</span>
-</span><span data-line="63">            <span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span> <span class="o">=</span> <span class="n">exit_stack</span><span class="o">.</span><span class="n">enter_context</span><span class="p">(</span>
-</span><span data-line="64">                <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">wrap_async_context_manager</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_run_session</span><span class="p">))</span>
-</span><span data-line="65">            <span class="p">)</span>
-</span><span data-line="66">
-</span><span data-line="67">            <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span> <span class="o">=</span> <span class="n">exit_stack</span><span class="o">.</span><span class="n">pop_all</span><span class="p">()</span>
-</span><span data-line="68">
-</span><span data-line="69">            <span class="k">return</span> <span class="bp">self</span>
-</span><span data-line="70">
-</span><span data-line="71">    <span class="k">def</span><span class="w"> </span><span class="fm">__exit__</span><span class="p">(</span>
-</span><span data-line="72">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="73">        <span class="n">exc_type</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="ne">BaseException</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="74">        <span class="n">exc_value</span><span class="p">:</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="75">        <span class="n">traceback</span><span class="p">:</span> <span class="n">TracebackType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="76">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="77">        <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span><span class="o">.</span><span class="fm">__exit__</span><span class="p">(</span><span class="n">exc_type</span><span class="p">,</span> <span class="n">exc_value</span><span class="p">,</span> <span class="n">traceback</span><span class="p">)</span>
-</span><span data-line="78">
-</span><span data-line="79">    <span class="nd">@property</span>
-</span><span data-line="80">    <span class="k">def</span><span class="w"> </span><span class="nf">accepted_subprotocol</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="81">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">accepted_subprotocol</span>
-</span><span data-line="82">
-</span><span data-line="83">    <span class="nd">@property</span>
-</span><span data-line="84">    <span class="k">def</span><span class="w"> </span><span class="nf">extra_headers</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">bytes</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">]]:</span>
-</span><span data-line="85">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">extra_headers</span>
-</span><span data-line="86">
-</span><span data-line="87">    <span class="nd">@property</span>
-</span><span data-line="88">    <span class="k">def</span><span class="w"> </span><span class="nf">scope</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">WebSocketScope</span><span class="p">:</span>
-</span><span data-line="89">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">scope</span>
-</span><span data-line="90">
+</span><span data-line="48">
+</span><span data-line="49">    <span class="nd">@contextlib</span><span class="o">.</span><span class="n">asynccontextmanager</span>
+</span><span data-line="50">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_run_session</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AsyncGenerator</span><span class="p">[</span><span class="n">AsyncWebSocketTestSession</span><span class="p">]:</span>
+</span><span data-line="51">        <span class="k">async</span> <span class="k">with</span> <span class="p">(</span>
+</span><span data-line="52">            <span class="n">anyio</span><span class="o">.</span><span class="n">create_task_group</span><span class="p">()</span> <span class="k">as</span> <span class="n">tg</span><span class="p">,</span>
+</span><span data-line="53">            <span class="n">AsyncWebSocketTestSession</span><span class="p">(</span>
+</span><span data-line="54">                <span class="n">app</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_client</span><span class="o">.</span><span class="n">app</span><span class="p">,</span>
+</span><span data-line="55">                <span class="n">scope</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_scope</span><span class="p">,</span>
+</span><span data-line="56">                <span class="n">connect_timeout</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_connect_timeout</span><span class="p">,</span>
+</span><span data-line="57">                <span class="n">tg</span><span class="o">=</span><span class="n">tg</span><span class="p">,</span>
+</span><span data-line="58">            <span class="p">)</span> <span class="k">as</span> <span class="n">session</span><span class="p">,</span>
+</span><span data-line="59">        <span class="p">):</span>
+</span><span data-line="60">            <span class="k">yield</span> <span class="n">session</span>
+</span><span data-line="61">
+</span><span data-line="62">    <span class="k">def</span><span class="w"> </span><span class="fm">__enter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">WebSocketTestSession</span><span class="p">:</span>
+</span><span data-line="63">        <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">ExitStack</span><span class="p">()</span> <span class="k">as</span> <span class="n">exit_stack</span><span class="p">:</span>
+</span><span data-line="64">            <span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span> <span class="o">=</span> <span class="n">exit_stack</span><span class="o">.</span><span class="n">enter_context</span><span class="p">(</span>
+</span><span data-line="65">                <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">wrap_async_context_manager</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_run_session</span><span class="p">))</span>
+</span><span data-line="66">            <span class="p">)</span>
+</span><span data-line="67">
+</span><span data-line="68">            <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span> <span class="o">=</span> <span class="n">exit_stack</span><span class="o">.</span><span class="n">pop_all</span><span class="p">()</span>
+</span><span data-line="69">
+</span><span data-line="70">            <span class="k">return</span> <span class="bp">self</span>
+</span><span data-line="71">
+</span><span data-line="72">    <span class="k">def</span><span class="w"> </span><span class="fm">__exit__</span><span class="p">(</span>
+</span><span data-line="73">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="74">        <span class="n">exc_type</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="ne">BaseException</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="75">        <span class="n">exc_value</span><span class="p">:</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="76">        <span class="n">traceback</span><span class="p">:</span> <span class="n">TracebackType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="77">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="78">        <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span><span class="o">.</span><span class="fm">__exit__</span><span class="p">(</span><span class="n">exc_type</span><span class="p">,</span> <span class="n">exc_value</span><span class="p">,</span> <span class="n">traceback</span><span class="p">)</span>
+</span><span data-line="79">
+</span><span data-line="80">    <span class="nd">@property</span>
+</span><span data-line="81">    <span class="k">def</span><span class="w"> </span><span class="nf">accepted_subprotocol</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="82">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">accepted_subprotocol</span>
+</span><span data-line="83">
+</span><span data-line="84">    <span class="nd">@property</span>
+</span><span data-line="85">    <span class="k">def</span><span class="w"> </span><span class="nf">extra_headers</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">bytes</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">]]:</span>
+</span><span data-line="86">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">extra_headers</span>
+</span><span data-line="87">
+</span><span data-line="88">    <span class="nd">@property</span>
+</span><span data-line="89">    <span class="k">def</span><span class="w"> </span><span class="nf">scope</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">WebSocketScope</span><span class="p">:</span>
+</span><span data-line="90">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">scope</span>
+</span><span data-line="91">
 <div class="viewcode-block" id="WebSocketTestSession.send">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.WebSocketTestSession.send">[docs]</a>
-</span><span data-line="91">    <span class="k">def</span><span class="w"> </span><span class="nf">send</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">mode</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="s2">&quot;binary&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="n">encoding</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;utf-8&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="92"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends a &quot;receive&quot; event. This is the inverse of the ASGI send method.</span>
-</span><span data-line="93">
-</span><span data-line="94"><span class="sd">        Args:</span>
-</span><span data-line="95"><span class="sd">            data: Either a string or a byte string.</span>
-</span><span data-line="96"><span class="sd">            mode: The key to use - ``text`` or ``bytes``</span>
-</span><span data-line="97"><span class="sd">            encoding: The encoding to use when encoding or decoding data.</span>
-</span><span data-line="98">
-</span><span data-line="99"><span class="sd">        Returns:</span>
-</span><span data-line="100"><span class="sd">            None.</span>
-</span><span data-line="101"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="102">        <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">send</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">mode</span><span class="p">,</span> <span class="n">encoding</span><span class="p">)</span></div>
+</span><span data-line="92">    <span class="k">def</span><span class="w"> </span><span class="nf">send</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">mode</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="s2">&quot;binary&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="n">encoding</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;utf-8&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="93"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends a &quot;receive&quot; event. This is the inverse of the ASGI send method.</span>
+</span><span data-line="94">
+</span><span data-line="95"><span class="sd">        Args:</span>
+</span><span data-line="96"><span class="sd">            data: Either a string or a byte string.</span>
+</span><span data-line="97"><span class="sd">            mode: The key to use - ``text`` or ``bytes``</span>
+</span><span data-line="98"><span class="sd">            encoding: The encoding to use when encoding or decoding data.</span>
+</span><span data-line="99">
+</span><span data-line="100"><span class="sd">        Returns:</span>
+</span><span data-line="101"><span class="sd">            None.</span>
+</span><span data-line="102"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="103">        <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">send</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">mode</span><span class="p">,</span> <span class="n">encoding</span><span class="p">)</span></div>
 
-</span><span data-line="103">
+</span><span data-line="104">
 <div class="viewcode-block" id="WebSocketTestSession.send_text">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.WebSocketTestSession.send_text">[docs]</a>
-</span><span data-line="104">    <span class="k">def</span><span class="w"> </span><span class="nf">send_text</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">encoding</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;utf-8&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="105"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends the data using the ``text`` key.</span>
-</span><span data-line="106">
-</span><span data-line="107"><span class="sd">        Args:</span>
-</span><span data-line="108"><span class="sd">            data: Data to send.</span>
-</span><span data-line="109"><span class="sd">            encoding: Encoding to use.</span>
-</span><span data-line="110">
-</span><span data-line="111"><span class="sd">        Returns:</span>
-</span><span data-line="112"><span class="sd">            None</span>
-</span><span data-line="113"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="114">        <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">send_text</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">encoding</span><span class="p">)</span></div>
+</span><span data-line="105">    <span class="k">def</span><span class="w"> </span><span class="nf">send_text</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">encoding</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;utf-8&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="106"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends the data using the ``text`` key.</span>
+</span><span data-line="107">
+</span><span data-line="108"><span class="sd">        Args:</span>
+</span><span data-line="109"><span class="sd">            data: Data to send.</span>
+</span><span data-line="110"><span class="sd">            encoding: Encoding to use.</span>
+</span><span data-line="111">
+</span><span data-line="112"><span class="sd">        Returns:</span>
+</span><span data-line="113"><span class="sd">            None</span>
+</span><span data-line="114"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="115">        <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">send_text</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">encoding</span><span class="p">)</span></div>
 
-</span><span data-line="115">
+</span><span data-line="116">
 <div class="viewcode-block" id="WebSocketTestSession.send_bytes">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.WebSocketTestSession.send_bytes">[docs]</a>
-</span><span data-line="116">    <span class="k">def</span><span class="w"> </span><span class="nf">send_bytes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">encoding</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;utf-8&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="117"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends the data using the ``bytes`` key.</span>
-</span><span data-line="118">
-</span><span data-line="119"><span class="sd">        Args:</span>
-</span><span data-line="120"><span class="sd">            data: Data to send.</span>
-</span><span data-line="121"><span class="sd">            encoding: Encoding to use.</span>
-</span><span data-line="122">
-</span><span data-line="123"><span class="sd">        Returns:</span>
-</span><span data-line="124"><span class="sd">            None</span>
-</span><span data-line="125"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="126">        <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">send_bytes</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">encoding</span><span class="p">)</span></div>
+</span><span data-line="117">    <span class="k">def</span><span class="w"> </span><span class="nf">send_bytes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">encoding</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;utf-8&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="118"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends the data using the ``bytes`` key.</span>
+</span><span data-line="119">
+</span><span data-line="120"><span class="sd">        Args:</span>
+</span><span data-line="121"><span class="sd">            data: Data to send.</span>
+</span><span data-line="122"><span class="sd">            encoding: Encoding to use.</span>
+</span><span data-line="123">
+</span><span data-line="124"><span class="sd">        Returns:</span>
+</span><span data-line="125"><span class="sd">            None</span>
+</span><span data-line="126"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="127">        <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">send_bytes</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">encoding</span><span class="p">)</span></div>
 
-</span><span data-line="127">
+</span><span data-line="128">
 <div class="viewcode-block" id="WebSocketTestSession.send_json">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.WebSocketTestSession.send_json">[docs]</a>
-</span><span data-line="128">    <span class="k">def</span><span class="w"> </span><span class="nf">send_json</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">mode</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="s2">&quot;binary&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;text&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="129"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends the given data as JSON.</span>
-</span><span data-line="130">
-</span><span data-line="131"><span class="sd">        Args:</span>
-</span><span data-line="132"><span class="sd">            data: The data to send.</span>
-</span><span data-line="133"><span class="sd">            mode: Either ``text`` or ``binary``</span>
-</span><span data-line="134">
-</span><span data-line="135"><span class="sd">        Returns:</span>
-</span><span data-line="136"><span class="sd">            None</span>
-</span><span data-line="137"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="138">        <span class="bp">self</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">encode_json</span><span class="p">(</span><span class="n">data</span><span class="p">),</span> <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">)</span></div>
+</span><span data-line="129">    <span class="k">def</span><span class="w"> </span><span class="nf">send_json</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">mode</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="s2">&quot;binary&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;text&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="130"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends the given data as JSON.</span>
+</span><span data-line="131">
+</span><span data-line="132"><span class="sd">        Args:</span>
+</span><span data-line="133"><span class="sd">            data: The data to send.</span>
+</span><span data-line="134"><span class="sd">            mode: Either ``text`` or ``binary``</span>
+</span><span data-line="135">
+</span><span data-line="136"><span class="sd">        Returns:</span>
+</span><span data-line="137"><span class="sd">            None</span>
+</span><span data-line="138"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="139">        <span class="bp">self</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">encode_json</span><span class="p">(</span><span class="n">data</span><span class="p">),</span> <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">)</span></div>
 
-</span><span data-line="139">
+</span><span data-line="140">
 <div class="viewcode-block" id="WebSocketTestSession.send_msgpack">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.WebSocketTestSession.send_msgpack">[docs]</a>
-</span><span data-line="140">    <span class="k">def</span><span class="w"> </span><span class="nf">send_msgpack</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="141"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends the given data as MessagePack.</span>
-</span><span data-line="142">
-</span><span data-line="143"><span class="sd">        Args:</span>
-</span><span data-line="144"><span class="sd">            data: The data to send.</span>
-</span><span data-line="145">
-</span><span data-line="146"><span class="sd">        Returns:</span>
-</span><span data-line="147"><span class="sd">            None</span>
-</span><span data-line="148"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="149">        <span class="bp">self</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">encode_msgpack</span><span class="p">(</span><span class="n">data</span><span class="p">),</span> <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;binary&quot;</span><span class="p">)</span></div>
+</span><span data-line="141">    <span class="k">def</span><span class="w"> </span><span class="nf">send_msgpack</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="142"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends the given data as MessagePack.</span>
+</span><span data-line="143">
+</span><span data-line="144"><span class="sd">        Args:</span>
+</span><span data-line="145"><span class="sd">            data: The data to send.</span>
+</span><span data-line="146">
+</span><span data-line="147"><span class="sd">        Returns:</span>
+</span><span data-line="148"><span class="sd">            None</span>
+</span><span data-line="149"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="150">        <span class="bp">self</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">encode_msgpack</span><span class="p">(</span><span class="n">data</span><span class="p">),</span> <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;binary&quot;</span><span class="p">)</span></div>
 
-</span><span data-line="150">
+</span><span data-line="151">
 <div class="viewcode-block" id="WebSocketTestSession.close">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.WebSocketTestSession.close">[docs]</a>
-</span><span data-line="151">    <span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">code</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">WS_1000_NORMAL_CLOSURE</span><span class="p">,</span> <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="152"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends an &#39;websocket.disconnect&#39; event.</span>
-</span><span data-line="153">
-</span><span data-line="154"><span class="sd">        Args:</span>
-</span><span data-line="155"><span class="sd">            code: status code for closing the connection.</span>
-</span><span data-line="156"><span class="sd">            reason: Reason for closure</span>
-</span><span data-line="157">
-</span><span data-line="158"><span class="sd">        Returns:</span>
-</span><span data-line="159"><span class="sd">            None.</span>
-</span><span data-line="160"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="161">        <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">close</span><span class="p">,</span> <span class="n">code</span><span class="p">,</span> <span class="n">reason</span><span class="p">)</span></div>
+</span><span data-line="152">    <span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">code</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">WS_1000_NORMAL_CLOSURE</span><span class="p">,</span> <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="153"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends an &#39;websocket.disconnect&#39; event.</span>
+</span><span data-line="154">
+</span><span data-line="155"><span class="sd">        Args:</span>
+</span><span data-line="156"><span class="sd">            code: status code for closing the connection.</span>
+</span><span data-line="157"><span class="sd">            reason: Reason for closure</span>
+</span><span data-line="158">
+</span><span data-line="159"><span class="sd">        Returns:</span>
+</span><span data-line="160"><span class="sd">            None.</span>
+</span><span data-line="161"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="162">        <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">close</span><span class="p">,</span> <span class="n">code</span><span class="p">,</span> <span class="n">reason</span><span class="p">)</span></div>
 
-</span><span data-line="162">
+</span><span data-line="163">
 <div class="viewcode-block" id="WebSocketTestSession.receive">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.WebSocketTestSession.receive">[docs]</a>
-</span><span data-line="163">    <span class="k">def</span><span class="w"> </span><span class="nf">receive</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">WebSocketSendMessage</span><span class="p">:</span>
-</span><span data-line="164"><span class="w">        </span><span class="sd">&quot;&quot;&quot;This is the base receive method.</span>
-</span><span data-line="165">
-</span><span data-line="166"><span class="sd">        Args:</span>
-</span><span data-line="167"><span class="sd">            block: Block until a message is received</span>
-</span><span data-line="168"><span class="sd">            timeout: If ``block`` is ``True``, block at most ``timeout`` seconds</span>
-</span><span data-line="169">
-</span><span data-line="170"><span class="sd">        Notes:</span>
-</span><span data-line="171"><span class="sd">            - you can use one of the other receive methods to extract the data from the message.</span>
-</span><span data-line="172">
-</span><span data-line="173"><span class="sd">        Returns:</span>
-</span><span data-line="174"><span class="sd">            A websocket message.</span>
-</span><span data-line="175"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="176">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">receive</span><span class="p">,</span> <span class="n">block</span><span class="p">,</span> <span class="n">timeout</span><span class="p">)</span></div>
+</span><span data-line="164">    <span class="k">def</span><span class="w"> </span><span class="nf">receive</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">WebSocketSendMessage</span><span class="p">:</span>
+</span><span data-line="165"><span class="w">        </span><span class="sd">&quot;&quot;&quot;This is the base receive method.</span>
+</span><span data-line="166">
+</span><span data-line="167"><span class="sd">        Args:</span>
+</span><span data-line="168"><span class="sd">            block: Block until a message is received</span>
+</span><span data-line="169"><span class="sd">            timeout: If ``block`` is ``True``, block at most ``timeout`` seconds</span>
+</span><span data-line="170">
+</span><span data-line="171"><span class="sd">        Notes:</span>
+</span><span data-line="172"><span class="sd">            - you can use one of the other receive methods to extract the data from the message.</span>
+</span><span data-line="173">
+</span><span data-line="174"><span class="sd">        Returns:</span>
+</span><span data-line="175"><span class="sd">            A websocket message.</span>
+</span><span data-line="176"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="177">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">receive</span><span class="p">,</span> <span class="n">block</span><span class="p">,</span> <span class="n">timeout</span><span class="p">)</span></div>
 
-</span><span data-line="177">
+</span><span data-line="178">
 <div class="viewcode-block" id="WebSocketTestSession.receive_text">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.WebSocketTestSession.receive_text">[docs]</a>
-</span><span data-line="178">    <span class="k">def</span><span class="w"> </span><span class="nf">receive_text</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="179"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Receive data in ``text`` mode and return a string</span>
-</span><span data-line="180">
-</span><span data-line="181"><span class="sd">        Args:</span>
-</span><span data-line="182"><span class="sd">            block: Block until a message is received</span>
-</span><span data-line="183"><span class="sd">            timeout: If ``block`` is ``True``, block at most ``timeout`` seconds</span>
-</span><span data-line="184">
-</span><span data-line="185"><span class="sd">        Returns:</span>
-</span><span data-line="186"><span class="sd">            A string value.</span>
-</span><span data-line="187"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="188">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">receive_text</span><span class="p">,</span> <span class="n">block</span><span class="p">,</span> <span class="n">timeout</span><span class="p">)</span></div>
+</span><span data-line="179">    <span class="k">def</span><span class="w"> </span><span class="nf">receive_text</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="180"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Receive data in ``text`` mode and return a string</span>
+</span><span data-line="181">
+</span><span data-line="182"><span class="sd">        Args:</span>
+</span><span data-line="183"><span class="sd">            block: Block until a message is received</span>
+</span><span data-line="184"><span class="sd">            timeout: If ``block`` is ``True``, block at most ``timeout`` seconds</span>
+</span><span data-line="185">
+</span><span data-line="186"><span class="sd">        Returns:</span>
+</span><span data-line="187"><span class="sd">            A string value.</span>
+</span><span data-line="188"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="189">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">receive_text</span><span class="p">,</span> <span class="n">block</span><span class="p">,</span> <span class="n">timeout</span><span class="p">)</span></div>
 
-</span><span data-line="189">
+</span><span data-line="190">
 <div class="viewcode-block" id="WebSocketTestSession.receive_bytes">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.WebSocketTestSession.receive_bytes">[docs]</a>
-</span><span data-line="190">    <span class="k">def</span><span class="w"> </span><span class="nf">receive_bytes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
-</span><span data-line="191"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Receive data in ``binary`` mode and return bytes</span>
-</span><span data-line="192">
-</span><span data-line="193"><span class="sd">        Args:</span>
-</span><span data-line="194"><span class="sd">            block: Block until a message is received</span>
-</span><span data-line="195"><span class="sd">            timeout: If ``block`` is ``True``, block at most ``timeout`` seconds</span>
-</span><span data-line="196">
-</span><span data-line="197"><span class="sd">        Returns:</span>
-</span><span data-line="198"><span class="sd">            A string value.</span>
-</span><span data-line="199"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="200">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">receive_bytes</span><span class="p">,</span> <span class="n">block</span><span class="p">,</span> <span class="n">timeout</span><span class="p">)</span></div>
+</span><span data-line="191">    <span class="k">def</span><span class="w"> </span><span class="nf">receive_bytes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
+</span><span data-line="192"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Receive data in ``binary`` mode and return bytes</span>
+</span><span data-line="193">
+</span><span data-line="194"><span class="sd">        Args:</span>
+</span><span data-line="195"><span class="sd">            block: Block until a message is received</span>
+</span><span data-line="196"><span class="sd">            timeout: If ``block`` is ``True``, block at most ``timeout`` seconds</span>
+</span><span data-line="197">
+</span><span data-line="198"><span class="sd">        Returns:</span>
+</span><span data-line="199"><span class="sd">            A string value.</span>
+</span><span data-line="200"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="201">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">receive_bytes</span><span class="p">,</span> <span class="n">block</span><span class="p">,</span> <span class="n">timeout</span><span class="p">)</span></div>
 
-</span><span data-line="201">
+</span><span data-line="202">
 <div class="viewcode-block" id="WebSocketTestSession.receive_json">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.WebSocketTestSession.receive_json">[docs]</a>
-</span><span data-line="202">    <span class="k">def</span><span class="w"> </span><span class="nf">receive_json</span><span class="p">(</span>
-</span><span data-line="203">        <span class="bp">self</span><span class="p">,</span> <span class="n">mode</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="s2">&quot;binary&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="204">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-</span><span data-line="205"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Receive data in either ``text`` or ``binary`` mode and decode it as JSON.</span>
-</span><span data-line="206">
-</span><span data-line="207"><span class="sd">        Args:</span>
-</span><span data-line="208"><span class="sd">            mode: Either ``text`` or ``binary``</span>
-</span><span data-line="209"><span class="sd">            block: Block until a message is received</span>
-</span><span data-line="210"><span class="sd">            timeout: If ``block`` is ``True``, block at most ``timeout`` seconds</span>
-</span><span data-line="211">
-</span><span data-line="212"><span class="sd">        Returns:</span>
-</span><span data-line="213"><span class="sd">            An arbitrary value</span>
-</span><span data-line="214"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="215">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">receive_json</span><span class="p">,</span> <span class="n">mode</span><span class="p">,</span> <span class="n">block</span><span class="p">,</span> <span class="n">timeout</span><span class="p">)</span></div>
+</span><span data-line="203">    <span class="k">def</span><span class="w"> </span><span class="nf">receive_json</span><span class="p">(</span>
+</span><span data-line="204">        <span class="bp">self</span><span class="p">,</span> <span class="n">mode</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="s2">&quot;binary&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="205">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+</span><span data-line="206"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Receive data in either ``text`` or ``binary`` mode and decode it as JSON.</span>
+</span><span data-line="207">
+</span><span data-line="208"><span class="sd">        Args:</span>
+</span><span data-line="209"><span class="sd">            mode: Either ``text`` or ``binary``</span>
+</span><span data-line="210"><span class="sd">            block: Block until a message is received</span>
+</span><span data-line="211"><span class="sd">            timeout: If ``block`` is ``True``, block at most ``timeout`` seconds</span>
+</span><span data-line="212">
+</span><span data-line="213"><span class="sd">        Returns:</span>
+</span><span data-line="214"><span class="sd">            An arbitrary value</span>
+</span><span data-line="215"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="216">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">receive_json</span><span class="p">,</span> <span class="n">mode</span><span class="p">,</span> <span class="n">block</span><span class="p">,</span> <span class="n">timeout</span><span class="p">)</span></div>
 
-</span><span data-line="216">
+</span><span data-line="217">
 <div class="viewcode-block" id="WebSocketTestSession.receive_msgpack">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.WebSocketTestSession.receive_msgpack">[docs]</a>
-</span><span data-line="217">    <span class="k">def</span><span class="w"> </span><span class="nf">receive_msgpack</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-</span><span data-line="218">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">receive_msgpack</span><span class="p">,</span> <span class="n">block</span><span class="p">,</span> <span class="n">timeout</span><span class="p">)</span></div>
+</span><span data-line="218">    <span class="k">def</span><span class="w"> </span><span class="nf">receive_msgpack</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+</span><span data-line="219">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_portal</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_async_session</span><span class="o">.</span><span class="n">receive_msgpack</span><span class="p">,</span> <span class="n">block</span><span class="p">,</span> <span class="n">timeout</span><span class="p">)</span></div>
 </div>
 
-</span><span data-line="219">
 </span><span data-line="220">
+</span><span data-line="221">
 <div class="viewcode-block" id="AsyncWebSocketTestSession">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.AsyncWebSocketTestSession">[docs]</a>
-</span><span data-line="221"><span class="k">class</span><span class="w"> </span><span class="nc">AsyncWebSocketTestSession</span><span class="p">:</span>
+</span><span data-line="222"><span class="k">class</span><span class="w"> </span><span class="nc">AsyncWebSocketTestSession</span><span class="p">:</span>
 <div class="viewcode-block" id="AsyncWebSocketTestSession.__init__">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.AsyncWebSocketTestSession.__init__">[docs]</a>
-</span><span data-line="222">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
-</span><span data-line="223">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="224">        <span class="o">*</span><span class="p">,</span>
-</span><span data-line="225">        <span class="n">app</span><span class="p">:</span> <span class="n">ASGIApp</span><span class="p">,</span>
-</span><span data-line="226">        <span class="n">scope</span><span class="p">:</span> <span class="n">WebSocketScope</span><span class="p">,</span>
-</span><span data-line="227">        <span class="n">connect_timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="228">        <span class="n">tg</span><span class="p">:</span> <span class="n">anyio</span><span class="o">.</span><span class="n">abc</span><span class="o">.</span><span class="n">TaskGroup</span><span class="p">,</span>
-</span><span data-line="229">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="230">        <span class="bp">self</span><span class="o">.</span><span class="n">scope</span> <span class="o">=</span> <span class="n">scope</span>
-</span><span data-line="231">        <span class="bp">self</span><span class="o">.</span><span class="n">accepted_subprotocol</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="232">        <span class="bp">self</span><span class="o">.</span><span class="n">extra_headers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">bytes</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="233">        <span class="bp">self</span><span class="o">.</span><span class="n">app</span> <span class="o">=</span> <span class="n">app</span>
-</span><span data-line="234">
-</span><span data-line="235">        <span class="bp">self</span><span class="o">.</span><span class="n">_tg</span> <span class="o">=</span> <span class="n">tg</span>
-</span><span data-line="236">        <span class="bp">self</span><span class="o">.</span><span class="n">_send_stream</span> <span class="o">=</span> <span class="n">StapledObjectStream</span><span class="p">(</span><span class="o">*</span><span class="n">anyio</span><span class="o">.</span><span class="n">create_memory_object_stream</span><span class="p">[</span><span class="s2">&quot;WebSocketSendMessage&quot;</span><span class="p">](</span><span class="n">math</span><span class="o">.</span><span class="n">inf</span><span class="p">))</span>
-</span><span data-line="237">        <span class="bp">self</span><span class="o">.</span><span class="n">_receive_stream</span> <span class="o">=</span> <span class="n">StapledObjectStream</span><span class="p">(</span>
-</span><span data-line="238">            <span class="o">*</span><span class="n">anyio</span><span class="o">.</span><span class="n">create_memory_object_stream</span><span class="p">[</span><span class="s2">&quot;WebSocketReceiveMessage&quot;</span><span class="p">](</span><span class="n">math</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
-</span><span data-line="239">        <span class="p">)</span>
-</span><span data-line="240">        <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span> <span class="o">=</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">AsyncExitStack</span><span class="p">()</span>
-</span><span data-line="241">        <span class="bp">self</span><span class="o">.</span><span class="n">_connect_timeout</span> <span class="o">=</span> <span class="n">connect_timeout</span></div>
+</span><span data-line="223">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+</span><span data-line="224">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="225">        <span class="o">*</span><span class="p">,</span>
+</span><span data-line="226">        <span class="n">app</span><span class="p">:</span> <span class="n">ASGIApp</span><span class="p">,</span>
+</span><span data-line="227">        <span class="n">scope</span><span class="p">:</span> <span class="n">WebSocketScope</span><span class="p">,</span>
+</span><span data-line="228">        <span class="n">connect_timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="229">        <span class="n">tg</span><span class="p">:</span> <span class="n">anyio</span><span class="o">.</span><span class="n">abc</span><span class="o">.</span><span class="n">TaskGroup</span><span class="p">,</span>
+</span><span data-line="230">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="231">        <span class="bp">self</span><span class="o">.</span><span class="n">scope</span> <span class="o">=</span> <span class="n">scope</span>
+</span><span data-line="232">        <span class="bp">self</span><span class="o">.</span><span class="n">accepted_subprotocol</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="233">        <span class="bp">self</span><span class="o">.</span><span class="n">extra_headers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">bytes</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="234">        <span class="bp">self</span><span class="o">.</span><span class="n">app</span> <span class="o">=</span> <span class="n">app</span>
+</span><span data-line="235">
+</span><span data-line="236">        <span class="bp">self</span><span class="o">.</span><span class="n">_tg</span> <span class="o">=</span> <span class="n">tg</span>
+</span><span data-line="237">        <span class="bp">self</span><span class="o">.</span><span class="n">_send_stream</span> <span class="o">=</span> <span class="n">StapledObjectStream</span><span class="p">(</span><span class="o">*</span><span class="n">anyio</span><span class="o">.</span><span class="n">create_memory_object_stream</span><span class="p">[</span><span class="s2">&quot;WebSocketSendMessage&quot;</span><span class="p">](</span><span class="n">math</span><span class="o">.</span><span class="n">inf</span><span class="p">))</span>
+</span><span data-line="238">        <span class="bp">self</span><span class="o">.</span><span class="n">_receive_stream</span> <span class="o">=</span> <span class="n">StapledObjectStream</span><span class="p">(</span>
+</span><span data-line="239">            <span class="o">*</span><span class="n">anyio</span><span class="o">.</span><span class="n">create_memory_object_stream</span><span class="p">[</span><span class="s2">&quot;WebSocketReceiveMessage&quot;</span><span class="p">](</span><span class="n">math</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+</span><span data-line="240">        <span class="p">)</span>
+</span><span data-line="241">        <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span> <span class="o">=</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">AsyncExitStack</span><span class="p">()</span>
+</span><span data-line="242">        <span class="bp">self</span><span class="o">.</span><span class="n">_connect_timeout</span> <span class="o">=</span> <span class="n">connect_timeout</span></div>
 
-</span><span data-line="242">
-</span><span data-line="243">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="fm">__aenter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AsyncWebSocketTestSession</span><span class="p">:</span>
-</span><span data-line="244">        <span class="k">async</span> <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">AsyncExitStack</span><span class="p">()</span> <span class="k">as</span> <span class="n">exit_stack</span><span class="p">:</span>
-</span><span data-line="245">            <span class="n">cancel_scope</span> <span class="o">=</span> <span class="n">anyio</span><span class="o">.</span><span class="n">CancelScope</span><span class="p">()</span>
-</span><span data-line="246">            <span class="n">app_done</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tg</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_run</span><span class="p">,</span> <span class="n">cancel_scope</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_receive_stream</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_send_stream</span><span class="p">)</span>
-</span><span data-line="247">
-</span><span data-line="248">            <span class="n">exit_stack</span><span class="o">.</span><span class="n">callback</span><span class="p">(</span><span class="n">cancel_scope</span><span class="o">.</span><span class="n">cancel</span><span class="p">)</span>
-</span><span data-line="249">            <span class="n">exit_stack</span><span class="o">.</span><span class="n">push_async_callback</span><span class="p">(</span><span class="n">app_done</span><span class="o">.</span><span class="n">wait</span><span class="p">)</span>
-</span><span data-line="250">            <span class="n">exit_stack</span><span class="o">.</span><span class="n">push_async_callback</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">close</span><span class="p">)</span>
-</span><span data-line="251">
-</span><span data-line="252">            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_asgi_send</span><span class="p">({</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;websocket.connect&quot;</span><span class="p">})</span>
-</span><span data-line="253">            <span class="n">message</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">receive</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_connect_timeout</span><span class="p">)</span>
-</span><span data-line="254">            <span class="k">if</span> <span class="n">message</span><span class="p">[</span><span class="s2">&quot;type&quot;</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">&quot;websocket.accept&quot;</span><span class="p">:</span>
-</span><span data-line="255">                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
-</span><span data-line="256">                    <span class="sa">f</span><span class="s2">&quot;Unexpected ASGI message. Expected &#39;websocket.accept&#39;. Received </span><span class="si">{</span><span class="n">message</span><span class="p">[</span><span class="s1">&#39;type&#39;</span><span class="p">]</span><span class="si">!r}</span><span class="s2">&quot;</span>
-</span><span data-line="257">                <span class="p">)</span>
-</span><span data-line="258">
-</span><span data-line="259">            <span class="bp">self</span><span class="o">.</span><span class="n">accepted_subprotocol</span> <span class="o">=</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;subprotocol&quot;</span><span class="p">)</span>
-</span><span data-line="260">            <span class="bp">self</span><span class="o">.</span><span class="n">extra_headers</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;headers&quot;</span><span class="p">,</span> <span class="p">[]))</span>
-</span><span data-line="261">            <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span> <span class="o">=</span> <span class="n">exit_stack</span><span class="o">.</span><span class="n">pop_all</span><span class="p">()</span>
-</span><span data-line="262">        <span class="k">return</span> <span class="bp">self</span>
-</span><span data-line="263">
-</span><span data-line="264">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="fm">__aexit__</span><span class="p">(</span>
-</span><span data-line="265">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="266">        <span class="n">exc_type</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="ne">BaseException</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="267">        <span class="n">exc_value</span><span class="p">:</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="268">        <span class="n">traceback</span><span class="p">:</span> <span class="n">TracebackType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="269">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="270">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span><span class="o">.</span><span class="fm">__aexit__</span><span class="p">(</span><span class="n">exc_type</span><span class="p">,</span> <span class="n">exc_value</span><span class="p">,</span> <span class="n">traceback</span><span class="p">)</span>
-</span><span data-line="271">
-</span><span data-line="272">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_run</span><span class="p">(</span>
-</span><span data-line="273">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="274">        <span class="n">cancel_scope</span><span class="p">:</span> <span class="n">anyio</span><span class="o">.</span><span class="n">CancelScope</span><span class="p">,</span>
-</span><span data-line="275">        <span class="n">receive_stream</span><span class="p">:</span> <span class="n">StapledObjectStream</span><span class="p">,</span>
-</span><span data-line="276">        <span class="n">send_stream</span><span class="p">:</span> <span class="n">StapledObjectStream</span><span class="p">,</span>
-</span><span data-line="277">        <span class="o">*</span><span class="p">,</span>
-</span><span data-line="278">        <span class="n">task_status</span><span class="p">:</span> <span class="n">anyio</span><span class="o">.</span><span class="n">abc</span><span class="o">.</span><span class="n">TaskStatus</span><span class="p">,</span>
-</span><span data-line="279">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="280">        <span class="n">app_done</span> <span class="o">=</span> <span class="n">anyio</span><span class="o">.</span><span class="n">Event</span><span class="p">()</span>
-</span><span data-line="281">        <span class="k">with</span> <span class="n">cancel_scope</span><span class="p">:</span>
-</span><span data-line="282">            <span class="k">async</span> <span class="k">with</span> <span class="n">send_stream</span><span class="p">,</span> <span class="n">receive_stream</span><span class="p">:</span>
-</span><span data-line="283">                <span class="n">task_status</span><span class="o">.</span><span class="n">started</span><span class="p">(</span><span class="n">app_done</span><span class="p">)</span>  <span class="c1"># type: ignore[call-overload]</span>
-</span><span data-line="284">                <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">scope</span><span class="p">,</span> <span class="n">receive_stream</span><span class="o">.</span><span class="n">receive</span><span class="p">,</span> <span class="n">send_stream</span><span class="o">.</span><span class="n">send</span><span class="p">)</span>
-</span><span data-line="285">                <span class="n">app_done</span><span class="o">.</span><span class="n">set</span><span class="p">()</span>
-</span><span data-line="286">                <span class="k">await</span> <span class="n">anyio</span><span class="o">.</span><span class="n">sleep_forever</span><span class="p">()</span>
-</span><span data-line="287">
-</span><span data-line="288">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_asgi_send</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="n">WebSocketReceiveMessage</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="289">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_receive_stream</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
-</span><span data-line="290">
+</span><span data-line="243">
+</span><span data-line="244">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="fm">__aenter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AsyncWebSocketTestSession</span><span class="p">:</span>
+</span><span data-line="245">        <span class="k">async</span> <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">AsyncExitStack</span><span class="p">()</span> <span class="k">as</span> <span class="n">exit_stack</span><span class="p">:</span>
+</span><span data-line="246">            <span class="n">cancel_scope</span> <span class="o">=</span> <span class="n">anyio</span><span class="o">.</span><span class="n">CancelScope</span><span class="p">()</span>
+</span><span data-line="247">            <span class="n">app_done</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_tg</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_run</span><span class="p">,</span> <span class="n">cancel_scope</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_receive_stream</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_send_stream</span><span class="p">)</span>
+</span><span data-line="248">
+</span><span data-line="249">            <span class="n">exit_stack</span><span class="o">.</span><span class="n">callback</span><span class="p">(</span><span class="n">cancel_scope</span><span class="o">.</span><span class="n">cancel</span><span class="p">)</span>
+</span><span data-line="250">            <span class="n">exit_stack</span><span class="o">.</span><span class="n">push_async_callback</span><span class="p">(</span><span class="n">app_done</span><span class="o">.</span><span class="n">wait</span><span class="p">)</span>
+</span><span data-line="251">            <span class="n">exit_stack</span><span class="o">.</span><span class="n">push_async_callback</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">close</span><span class="p">)</span>
+</span><span data-line="252">
+</span><span data-line="253">            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_asgi_send</span><span class="p">({</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;websocket.connect&quot;</span><span class="p">})</span>
+</span><span data-line="254">            <span class="n">message</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">receive</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_connect_timeout</span><span class="p">)</span>
+</span><span data-line="255">            <span class="k">if</span> <span class="n">message</span><span class="p">[</span><span class="s2">&quot;type&quot;</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">&quot;websocket.accept&quot;</span><span class="p">:</span>
+</span><span data-line="256">                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+</span><span data-line="257">                    <span class="sa">f</span><span class="s2">&quot;Unexpected ASGI message. Expected &#39;websocket.accept&#39;. Received </span><span class="si">{</span><span class="n">message</span><span class="p">[</span><span class="s1">&#39;type&#39;</span><span class="p">]</span><span class="si">!r}</span><span class="s2">&quot;</span>
+</span><span data-line="258">                <span class="p">)</span>
+</span><span data-line="259">
+</span><span data-line="260">            <span class="bp">self</span><span class="o">.</span><span class="n">accepted_subprotocol</span> <span class="o">=</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;subprotocol&quot;</span><span class="p">)</span>
+</span><span data-line="261">            <span class="bp">self</span><span class="o">.</span><span class="n">extra_headers</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;headers&quot;</span><span class="p">,</span> <span class="p">[]))</span>
+</span><span data-line="262">            <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span> <span class="o">=</span> <span class="n">exit_stack</span><span class="o">.</span><span class="n">pop_all</span><span class="p">()</span>
+</span><span data-line="263">        <span class="k">return</span> <span class="bp">self</span>
+</span><span data-line="264">
+</span><span data-line="265">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="fm">__aexit__</span><span class="p">(</span>
+</span><span data-line="266">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="267">        <span class="n">exc_type</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="ne">BaseException</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="268">        <span class="n">exc_value</span><span class="p">:</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="269">        <span class="n">traceback</span><span class="p">:</span> <span class="n">TracebackType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="270">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="271">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exit_stack</span><span class="o">.</span><span class="fm">__aexit__</span><span class="p">(</span><span class="n">exc_type</span><span class="p">,</span> <span class="n">exc_value</span><span class="p">,</span> <span class="n">traceback</span><span class="p">)</span>
+</span><span data-line="272">
+</span><span data-line="273">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_run</span><span class="p">(</span>
+</span><span data-line="274">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="275">        <span class="n">cancel_scope</span><span class="p">:</span> <span class="n">anyio</span><span class="o">.</span><span class="n">CancelScope</span><span class="p">,</span>
+</span><span data-line="276">        <span class="n">receive_stream</span><span class="p">:</span> <span class="n">StapledObjectStream</span><span class="p">,</span>
+</span><span data-line="277">        <span class="n">send_stream</span><span class="p">:</span> <span class="n">StapledObjectStream</span><span class="p">,</span>
+</span><span data-line="278">        <span class="o">*</span><span class="p">,</span>
+</span><span data-line="279">        <span class="n">task_status</span><span class="p">:</span> <span class="n">anyio</span><span class="o">.</span><span class="n">abc</span><span class="o">.</span><span class="n">TaskStatus</span><span class="p">,</span>
+</span><span data-line="280">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="281">        <span class="n">app_done</span> <span class="o">=</span> <span class="n">anyio</span><span class="o">.</span><span class="n">Event</span><span class="p">()</span>
+</span><span data-line="282">        <span class="k">with</span> <span class="n">cancel_scope</span><span class="p">:</span>
+</span><span data-line="283">            <span class="k">async</span> <span class="k">with</span> <span class="n">send_stream</span><span class="p">,</span> <span class="n">receive_stream</span><span class="p">:</span>
+</span><span data-line="284">                <span class="n">task_status</span><span class="o">.</span><span class="n">started</span><span class="p">(</span><span class="n">app_done</span><span class="p">)</span>  <span class="c1"># type: ignore[call-overload]</span>
+</span><span data-line="285">                <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">scope</span><span class="p">,</span> <span class="n">receive_stream</span><span class="o">.</span><span class="n">receive</span><span class="p">,</span> <span class="n">send_stream</span><span class="o">.</span><span class="n">send</span><span class="p">)</span>
+</span><span data-line="286">                <span class="n">app_done</span><span class="o">.</span><span class="n">set</span><span class="p">()</span>
+</span><span data-line="287">                <span class="k">await</span> <span class="n">anyio</span><span class="o">.</span><span class="n">sleep_forever</span><span class="p">()</span>
+</span><span data-line="288">
+</span><span data-line="289">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_asgi_send</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="n">WebSocketReceiveMessage</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="290">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_receive_stream</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
+</span><span data-line="291">
 <div class="viewcode-block" id="AsyncWebSocketTestSession.close">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.AsyncWebSocketTestSession.close">[docs]</a>
-</span><span data-line="291">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">code</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">WS_1000_NORMAL_CLOSURE</span><span class="p">,</span> <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="292"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends an &#39;websocket.disconnect&#39; event.</span>
-</span><span data-line="293">
-</span><span data-line="294"><span class="sd">        Args:</span>
-</span><span data-line="295"><span class="sd">            code: status code for closing the connection.</span>
-</span><span data-line="296"><span class="sd">            reason: Reason for closure</span>
-</span><span data-line="297">
-</span><span data-line="298"><span class="sd">        Returns:</span>
-</span><span data-line="299"><span class="sd">            None.</span>
-</span><span data-line="300"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="301">        <span class="n">event</span><span class="p">:</span> <span class="n">WebSocketDisconnectEvent</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;websocket.disconnect&quot;</span><span class="p">,</span> <span class="s2">&quot;code&quot;</span><span class="p">:</span> <span class="n">code</span><span class="p">,</span> <span class="s2">&quot;reason&quot;</span><span class="p">:</span> <span class="n">reason</span><span class="p">}</span>
-</span><span data-line="302">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_asgi_send</span><span class="p">(</span><span class="n">event</span><span class="p">)</span></div>
+</span><span data-line="292">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">code</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">WS_1000_NORMAL_CLOSURE</span><span class="p">,</span> <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="293"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends an &#39;websocket.disconnect&#39; event.</span>
+</span><span data-line="294">
+</span><span data-line="295"><span class="sd">        Args:</span>
+</span><span data-line="296"><span class="sd">            code: status code for closing the connection.</span>
+</span><span data-line="297"><span class="sd">            reason: Reason for closure</span>
+</span><span data-line="298">
+</span><span data-line="299"><span class="sd">        Returns:</span>
+</span><span data-line="300"><span class="sd">            None.</span>
+</span><span data-line="301"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="302">        <span class="n">event</span><span class="p">:</span> <span class="n">WebSocketDisconnectEvent</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;websocket.disconnect&quot;</span><span class="p">,</span> <span class="s2">&quot;code&quot;</span><span class="p">:</span> <span class="n">code</span><span class="p">,</span> <span class="s2">&quot;reason&quot;</span><span class="p">:</span> <span class="n">reason</span><span class="p">}</span>
+</span><span data-line="303">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_asgi_send</span><span class="p">(</span><span class="n">event</span><span class="p">)</span></div>
 
-</span><span data-line="303">
+</span><span data-line="304">
 <div class="viewcode-block" id="AsyncWebSocketTestSession.send">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.AsyncWebSocketTestSession.send">[docs]</a>
-</span><span data-line="304">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">mode</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="s2">&quot;binary&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="n">encoding</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;utf-8&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="305"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends a &quot;receive&quot; event. This is the inverse of the ASGI send method.</span>
-</span><span data-line="306">
-</span><span data-line="307"><span class="sd">        Args:</span>
-</span><span data-line="308"><span class="sd">            data: Either a string or a byte string.</span>
-</span><span data-line="309"><span class="sd">            mode: The key to use - ``text`` or ``bytes``</span>
-</span><span data-line="310"><span class="sd">            encoding: The encoding to use when encoding or decoding data.</span>
-</span><span data-line="311">
-</span><span data-line="312"><span class="sd">        Returns:</span>
-</span><span data-line="313"><span class="sd">            None.</span>
-</span><span data-line="314"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="315">        <span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;text&quot;</span><span class="p">:</span>
-</span><span data-line="316">            <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">encoding</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">)</span> <span class="k">else</span> <span class="n">data</span>
-</span><span data-line="317">            <span class="n">text_event</span><span class="p">:</span> <span class="n">WebSocketReceiveMessage</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;websocket.receive&quot;</span><span class="p">,</span> <span class="s2">&quot;text&quot;</span><span class="p">:</span> <span class="n">data</span><span class="p">}</span>  <span class="c1"># type: ignore[assignment]</span>
-</span><span data-line="318">            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_asgi_send</span><span class="p">(</span><span class="n">text_event</span><span class="p">)</span>
-</span><span data-line="319">        <span class="k">else</span><span class="p">:</span>
-</span><span data-line="320">            <span class="n">data</span> <span class="o">=</span> <span class="n">data</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">)</span> <span class="k">else</span> <span class="n">data</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">encoding</span><span class="p">)</span>
-</span><span data-line="321">            <span class="n">binary_event</span><span class="p">:</span> <span class="n">WebSocketReceiveMessage</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;websocket.receive&quot;</span><span class="p">,</span> <span class="s2">&quot;bytes&quot;</span><span class="p">:</span> <span class="n">data</span><span class="p">}</span>  <span class="c1"># type: ignore[assignment]</span>
-</span><span data-line="322">            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_asgi_send</span><span class="p">(</span><span class="n">binary_event</span><span class="p">)</span></div>
+</span><span data-line="305">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">mode</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="s2">&quot;binary&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="n">encoding</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;utf-8&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="306"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends a &quot;receive&quot; event. This is the inverse of the ASGI send method.</span>
+</span><span data-line="307">
+</span><span data-line="308"><span class="sd">        Args:</span>
+</span><span data-line="309"><span class="sd">            data: Either a string or a byte string.</span>
+</span><span data-line="310"><span class="sd">            mode: The key to use - ``text`` or ``bytes``</span>
+</span><span data-line="311"><span class="sd">            encoding: The encoding to use when encoding or decoding data.</span>
+</span><span data-line="312">
+</span><span data-line="313"><span class="sd">        Returns:</span>
+</span><span data-line="314"><span class="sd">            None.</span>
+</span><span data-line="315"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="316">        <span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;text&quot;</span><span class="p">:</span>
+</span><span data-line="317">            <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">encoding</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">)</span> <span class="k">else</span> <span class="n">data</span>
+</span><span data-line="318">            <span class="n">text_event</span><span class="p">:</span> <span class="n">WebSocketReceiveMessage</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;websocket.receive&quot;</span><span class="p">,</span> <span class="s2">&quot;text&quot;</span><span class="p">:</span> <span class="n">data</span><span class="p">}</span>  <span class="c1"># type: ignore[assignment]</span>
+</span><span data-line="319">            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_asgi_send</span><span class="p">(</span><span class="n">text_event</span><span class="p">)</span>
+</span><span data-line="320">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="321">            <span class="n">data</span> <span class="o">=</span> <span class="n">data</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">)</span> <span class="k">else</span> <span class="n">data</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">encoding</span><span class="p">)</span>
+</span><span data-line="322">            <span class="n">binary_event</span><span class="p">:</span> <span class="n">WebSocketReceiveMessage</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;websocket.receive&quot;</span><span class="p">,</span> <span class="s2">&quot;bytes&quot;</span><span class="p">:</span> <span class="n">data</span><span class="p">}</span>  <span class="c1"># type: ignore[assignment]</span>
+</span><span data-line="323">            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_asgi_send</span><span class="p">(</span><span class="n">binary_event</span><span class="p">)</span></div>
 
-</span><span data-line="323">
+</span><span data-line="324">
 <div class="viewcode-block" id="AsyncWebSocketTestSession.send_text">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.AsyncWebSocketTestSession.send_text">[docs]</a>
-</span><span data-line="324">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_text</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">encoding</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;utf-8&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="325"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends the data using the ``text`` key.</span>
-</span><span data-line="326">
-</span><span data-line="327"><span class="sd">        Args:</span>
-</span><span data-line="328"><span class="sd">            data: Data to send.</span>
-</span><span data-line="329"><span class="sd">            encoding: Encoding to use.</span>
-</span><span data-line="330">
-</span><span data-line="331"><span class="sd">        Returns:</span>
-</span><span data-line="332"><span class="sd">            None</span>
-</span><span data-line="333"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="334">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="n">encoding</span><span class="p">)</span></div>
+</span><span data-line="325">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_text</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">encoding</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;utf-8&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="326"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends the data using the ``text`` key.</span>
+</span><span data-line="327">
+</span><span data-line="328"><span class="sd">        Args:</span>
+</span><span data-line="329"><span class="sd">            data: Data to send.</span>
+</span><span data-line="330"><span class="sd">            encoding: Encoding to use.</span>
+</span><span data-line="331">
+</span><span data-line="332"><span class="sd">        Returns:</span>
+</span><span data-line="333"><span class="sd">            None</span>
+</span><span data-line="334"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="335">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="n">encoding</span><span class="p">)</span></div>
 
-</span><span data-line="335">
+</span><span data-line="336">
 <div class="viewcode-block" id="AsyncWebSocketTestSession.send_bytes">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.AsyncWebSocketTestSession.send_bytes">[docs]</a>
-</span><span data-line="336">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_bytes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">encoding</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;utf-8&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="337"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends the data using the ``bytes`` key.</span>
-</span><span data-line="338">
-</span><span data-line="339"><span class="sd">        Args:</span>
-</span><span data-line="340"><span class="sd">            data: Data to send.</span>
-</span><span data-line="341"><span class="sd">            encoding: Encoding to use.</span>
-</span><span data-line="342">
-</span><span data-line="343"><span class="sd">        Returns:</span>
-</span><span data-line="344"><span class="sd">            None</span>
-</span><span data-line="345"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="346">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;binary&quot;</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="n">encoding</span><span class="p">)</span></div>
+</span><span data-line="337">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_bytes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">encoding</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;utf-8&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="338"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends the data using the ``bytes`` key.</span>
+</span><span data-line="339">
+</span><span data-line="340"><span class="sd">        Args:</span>
+</span><span data-line="341"><span class="sd">            data: Data to send.</span>
+</span><span data-line="342"><span class="sd">            encoding: Encoding to use.</span>
+</span><span data-line="343">
+</span><span data-line="344"><span class="sd">        Returns:</span>
+</span><span data-line="345"><span class="sd">            None</span>
+</span><span data-line="346"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="347">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;binary&quot;</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="n">encoding</span><span class="p">)</span></div>
 
-</span><span data-line="347">
+</span><span data-line="348">
 <div class="viewcode-block" id="AsyncWebSocketTestSession.send_json">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.AsyncWebSocketTestSession.send_json">[docs]</a>
-</span><span data-line="348">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_json</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">mode</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="s2">&quot;binary&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;text&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="349"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends the given data as JSON.</span>
-</span><span data-line="350">
-</span><span data-line="351"><span class="sd">        Args:</span>
-</span><span data-line="352"><span class="sd">            data: The data to send.</span>
-</span><span data-line="353"><span class="sd">            mode: Either ``text`` or ``binary``</span>
-</span><span data-line="354">
-</span><span data-line="355"><span class="sd">        Returns:</span>
-</span><span data-line="356"><span class="sd">            None</span>
-</span><span data-line="357"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="358">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">encode_json</span><span class="p">(</span><span class="n">data</span><span class="p">),</span> <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">)</span></div>
+</span><span data-line="349">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_json</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">mode</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="s2">&quot;binary&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;text&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="350"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends the given data as JSON.</span>
+</span><span data-line="351">
+</span><span data-line="352"><span class="sd">        Args:</span>
+</span><span data-line="353"><span class="sd">            data: The data to send.</span>
+</span><span data-line="354"><span class="sd">            mode: Either ``text`` or ``binary``</span>
+</span><span data-line="355">
+</span><span data-line="356"><span class="sd">        Returns:</span>
+</span><span data-line="357"><span class="sd">            None</span>
+</span><span data-line="358"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="359">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">encode_json</span><span class="p">(</span><span class="n">data</span><span class="p">),</span> <span class="n">mode</span><span class="o">=</span><span class="n">mode</span><span class="p">)</span></div>
 
-</span><span data-line="359">
+</span><span data-line="360">
 <div class="viewcode-block" id="AsyncWebSocketTestSession.send_msgpack">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.AsyncWebSocketTestSession.send_msgpack">[docs]</a>
-</span><span data-line="360">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_msgpack</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="361"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends the given data as MessagePack.</span>
-</span><span data-line="362">
-</span><span data-line="363"><span class="sd">        Args:</span>
-</span><span data-line="364"><span class="sd">            data: The data to send.</span>
-</span><span data-line="365">
-</span><span data-line="366"><span class="sd">        Returns:</span>
-</span><span data-line="367"><span class="sd">            None</span>
-</span><span data-line="368"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="369">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">encode_msgpack</span><span class="p">(</span><span class="n">data</span><span class="p">),</span> <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;binary&quot;</span><span class="p">)</span></div>
+</span><span data-line="361">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_msgpack</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="362"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Sends the given data as MessagePack.</span>
+</span><span data-line="363">
+</span><span data-line="364"><span class="sd">        Args:</span>
+</span><span data-line="365"><span class="sd">            data: The data to send.</span>
+</span><span data-line="366">
+</span><span data-line="367"><span class="sd">        Returns:</span>
+</span><span data-line="368"><span class="sd">            None</span>
+</span><span data-line="369"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="370">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="n">encode_msgpack</span><span class="p">(</span><span class="n">data</span><span class="p">),</span> <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;binary&quot;</span><span class="p">)</span></div>
 
-</span><span data-line="370">
+</span><span data-line="371">
 <div class="viewcode-block" id="AsyncWebSocketTestSession.receive">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.AsyncWebSocketTestSession.receive">[docs]</a>
-</span><span data-line="371">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">receive</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">WebSocketSendMessage</span><span class="p">:</span>
-</span><span data-line="372"><span class="w">        </span><span class="sd">&quot;&quot;&quot;This is the base receive method.</span>
-</span><span data-line="373">
-</span><span data-line="374"><span class="sd">        Args:</span>
-</span><span data-line="375"><span class="sd">            block: Block until a message is received</span>
-</span><span data-line="376"><span class="sd">            timeout: If ``block`` is ``True``, block at most ``timeout`` seconds</span>
-</span><span data-line="377">
-</span><span data-line="378"><span class="sd">        Notes:</span>
-</span><span data-line="379"><span class="sd">            - you can use one of the other receive methods to extract the data from the message.</span>
-</span><span data-line="380">
-</span><span data-line="381"><span class="sd">        Returns:</span>
-</span><span data-line="382"><span class="sd">            A websocket message.</span>
-</span><span data-line="383"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="384">        <span class="n">message</span><span class="p">:</span> <span class="n">WebSocketSendMessage</span>
-</span><span data-line="385">        <span class="k">if</span> <span class="ow">not</span> <span class="n">block</span><span class="p">:</span>
-</span><span data-line="386">            <span class="n">message</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="s2">&quot;MemoryObjectReceiveStream&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_send_stream</span><span class="o">.</span><span class="n">receive_stream</span><span class="p">)</span><span class="o">.</span><span class="n">receive_nowait</span><span class="p">()</span>
-</span><span data-line="387">        <span class="k">else</span><span class="p">:</span>
-</span><span data-line="388">            <span class="k">with</span> <span class="n">anyio</span><span class="o">.</span><span class="n">fail_after</span><span class="p">(</span><span class="n">timeout</span><span class="p">):</span>
-</span><span data-line="389">                <span class="n">message</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_send_stream</span><span class="o">.</span><span class="n">receive</span><span class="p">()</span>
-</span><span data-line="390">
-</span><span data-line="391">        <span class="k">if</span> <span class="n">message</span><span class="p">[</span><span class="s2">&quot;type&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;websocket.close&quot;</span><span class="p">:</span>
-</span><span data-line="392">            <span class="k">raise</span> <span class="n">WebSocketDisconnect</span><span class="p">(</span>
-</span><span data-line="393">                <span class="n">detail</span><span class="o">=</span><span class="n">cast</span><span class="p">(</span><span class="s2">&quot;str&quot;</span><span class="p">,</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;reason&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)),</span>
-</span><span data-line="394">                <span class="n">code</span><span class="o">=</span><span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;code&quot;</span><span class="p">,</span> <span class="n">WS_1000_NORMAL_CLOSURE</span><span class="p">),</span>
-</span><span data-line="395">            <span class="p">)</span>
-</span><span data-line="396">        <span class="k">return</span> <span class="n">message</span></div>
+</span><span data-line="372">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">receive</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">WebSocketSendMessage</span><span class="p">:</span>
+</span><span data-line="373"><span class="w">        </span><span class="sd">&quot;&quot;&quot;This is the base receive method.</span>
+</span><span data-line="374">
+</span><span data-line="375"><span class="sd">        Args:</span>
+</span><span data-line="376"><span class="sd">            block: Block until a message is received</span>
+</span><span data-line="377"><span class="sd">            timeout: If ``block`` is ``True``, block at most ``timeout`` seconds</span>
+</span><span data-line="378">
+</span><span data-line="379"><span class="sd">        Notes:</span>
+</span><span data-line="380"><span class="sd">            - you can use one of the other receive methods to extract the data from the message.</span>
+</span><span data-line="381">
+</span><span data-line="382"><span class="sd">        Returns:</span>
+</span><span data-line="383"><span class="sd">            A websocket message.</span>
+</span><span data-line="384"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="385">        <span class="n">message</span><span class="p">:</span> <span class="n">WebSocketSendMessage</span>
+</span><span data-line="386">        <span class="k">if</span> <span class="ow">not</span> <span class="n">block</span><span class="p">:</span>
+</span><span data-line="387">            <span class="n">message</span> <span class="o">=</span> <span class="n">cast</span><span class="p">(</span><span class="s2">&quot;MemoryObjectReceiveStream&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_send_stream</span><span class="o">.</span><span class="n">receive_stream</span><span class="p">)</span><span class="o">.</span><span class="n">receive_nowait</span><span class="p">()</span>
+</span><span data-line="388">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="389">            <span class="k">with</span> <span class="n">anyio</span><span class="o">.</span><span class="n">fail_after</span><span class="p">(</span><span class="n">timeout</span><span class="p">):</span>
+</span><span data-line="390">                <span class="n">message</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_send_stream</span><span class="o">.</span><span class="n">receive</span><span class="p">()</span>
+</span><span data-line="391">
+</span><span data-line="392">        <span class="k">if</span> <span class="n">message</span><span class="p">[</span><span class="s2">&quot;type&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;websocket.close&quot;</span><span class="p">:</span>
+</span><span data-line="393">            <span class="k">raise</span> <span class="n">WebSocketDisconnect</span><span class="p">(</span>
+</span><span data-line="394">                <span class="n">detail</span><span class="o">=</span><span class="n">cast</span><span class="p">(</span><span class="s2">&quot;str&quot;</span><span class="p">,</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;reason&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)),</span>
+</span><span data-line="395">                <span class="n">code</span><span class="o">=</span><span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;code&quot;</span><span class="p">,</span> <span class="n">WS_1000_NORMAL_CLOSURE</span><span class="p">),</span>
+</span><span data-line="396">            <span class="p">)</span>
+</span><span data-line="397">        <span class="k">return</span> <span class="n">message</span></div>
 
-</span><span data-line="397">
+</span><span data-line="398">
 <div class="viewcode-block" id="AsyncWebSocketTestSession.receive_text">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.AsyncWebSocketTestSession.receive_text">[docs]</a>
-</span><span data-line="398">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">receive_text</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="399"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Receive data in ``text`` mode and return a string</span>
-</span><span data-line="400">
-</span><span data-line="401"><span class="sd">        Args:</span>
-</span><span data-line="402"><span class="sd">            block: Block until a message is received</span>
-</span><span data-line="403"><span class="sd">            timeout: If ``block`` is ``True``, block at most ``timeout`` seconds</span>
-</span><span data-line="404">
-</span><span data-line="405"><span class="sd">        Returns:</span>
-</span><span data-line="406"><span class="sd">            A string value.</span>
-</span><span data-line="407"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="408">        <span class="n">message</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">receive</span><span class="p">(</span><span class="n">block</span><span class="o">=</span><span class="n">block</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
-</span><span data-line="409">        <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="s2">&quot;str&quot;</span><span class="p">,</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">))</span></div>
+</span><span data-line="399">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">receive_text</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="400"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Receive data in ``text`` mode and return a string</span>
+</span><span data-line="401">
+</span><span data-line="402"><span class="sd">        Args:</span>
+</span><span data-line="403"><span class="sd">            block: Block until a message is received</span>
+</span><span data-line="404"><span class="sd">            timeout: If ``block`` is ``True``, block at most ``timeout`` seconds</span>
+</span><span data-line="405">
+</span><span data-line="406"><span class="sd">        Returns:</span>
+</span><span data-line="407"><span class="sd">            A string value.</span>
+</span><span data-line="408"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="409">        <span class="n">message</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">receive</span><span class="p">(</span><span class="n">block</span><span class="o">=</span><span class="n">block</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
+</span><span data-line="410">        <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="s2">&quot;str&quot;</span><span class="p">,</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">))</span></div>
 
-</span><span data-line="410">
+</span><span data-line="411">
 <div class="viewcode-block" id="AsyncWebSocketTestSession.receive_bytes">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.AsyncWebSocketTestSession.receive_bytes">[docs]</a>
-</span><span data-line="411">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">receive_bytes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
-</span><span data-line="412"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Receive data in ``binary`` mode and return bytes</span>
-</span><span data-line="413">
-</span><span data-line="414"><span class="sd">        Args:</span>
-</span><span data-line="415"><span class="sd">            block: Block until a message is received</span>
-</span><span data-line="416"><span class="sd">            timeout: If ``block`` is ``True``, block at most ``timeout`` seconds</span>
-</span><span data-line="417">
-</span><span data-line="418"><span class="sd">        Returns:</span>
-</span><span data-line="419"><span class="sd">            A string value.</span>
-</span><span data-line="420"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="421">        <span class="n">message</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">receive</span><span class="p">(</span><span class="n">block</span><span class="o">=</span><span class="n">block</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
-</span><span data-line="422">        <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="s2">&quot;bytes&quot;</span><span class="p">,</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;bytes&quot;</span><span class="p">,</span> <span class="sa">b</span><span class="s2">&quot;&quot;</span><span class="p">))</span></div>
+</span><span data-line="412">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">receive_bytes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
+</span><span data-line="413"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Receive data in ``binary`` mode and return bytes</span>
+</span><span data-line="414">
+</span><span data-line="415"><span class="sd">        Args:</span>
+</span><span data-line="416"><span class="sd">            block: Block until a message is received</span>
+</span><span data-line="417"><span class="sd">            timeout: If ``block`` is ``True``, block at most ``timeout`` seconds</span>
+</span><span data-line="418">
+</span><span data-line="419"><span class="sd">        Returns:</span>
+</span><span data-line="420"><span class="sd">            A string value.</span>
+</span><span data-line="421"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="422">        <span class="n">message</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">receive</span><span class="p">(</span><span class="n">block</span><span class="o">=</span><span class="n">block</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
+</span><span data-line="423">        <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="s2">&quot;bytes&quot;</span><span class="p">,</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;bytes&quot;</span><span class="p">,</span> <span class="sa">b</span><span class="s2">&quot;&quot;</span><span class="p">))</span></div>
 
-</span><span data-line="423">
+</span><span data-line="424">
 <div class="viewcode-block" id="AsyncWebSocketTestSession.receive_json">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.AsyncWebSocketTestSession.receive_json">[docs]</a>
-</span><span data-line="424">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">receive_json</span><span class="p">(</span>
-</span><span data-line="425">        <span class="bp">self</span><span class="p">,</span> <span class="n">mode</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="s2">&quot;binary&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="426">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-</span><span data-line="427"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Receive data in either ``text`` or ``binary`` mode and decode it as JSON.</span>
-</span><span data-line="428">
-</span><span data-line="429"><span class="sd">        Args:</span>
-</span><span data-line="430"><span class="sd">            mode: Either ``text`` or ``binary``</span>
-</span><span data-line="431"><span class="sd">            block: Block until a message is received</span>
-</span><span data-line="432"><span class="sd">            timeout: If ``block`` is ``True``, block at most ``timeout`` seconds</span>
-</span><span data-line="433">
-</span><span data-line="434"><span class="sd">        Returns:</span>
-</span><span data-line="435"><span class="sd">            An arbitrary value</span>
-</span><span data-line="436"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="437">        <span class="n">message</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">receive</span><span class="p">(</span><span class="n">block</span><span class="o">=</span><span class="n">block</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
-</span><span data-line="438">
-</span><span data-line="439">        <span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;text&quot;</span><span class="p">:</span>
-</span><span data-line="440">            <span class="k">return</span> <span class="n">decode_json</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="s2">&quot;str&quot;</span><span class="p">,</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)))</span>
-</span><span data-line="441">
-</span><span data-line="442">        <span class="k">return</span> <span class="n">decode_json</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="s2">&quot;bytes&quot;</span><span class="p">,</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;bytes&quot;</span><span class="p">,</span> <span class="sa">b</span><span class="s2">&quot;&quot;</span><span class="p">)))</span></div>
+</span><span data-line="425">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">receive_json</span><span class="p">(</span>
+</span><span data-line="426">        <span class="bp">self</span><span class="p">,</span> <span class="n">mode</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="s2">&quot;binary&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="427">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+</span><span data-line="428"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Receive data in either ``text`` or ``binary`` mode and decode it as JSON.</span>
+</span><span data-line="429">
+</span><span data-line="430"><span class="sd">        Args:</span>
+</span><span data-line="431"><span class="sd">            mode: Either ``text`` or ``binary``</span>
+</span><span data-line="432"><span class="sd">            block: Block until a message is received</span>
+</span><span data-line="433"><span class="sd">            timeout: If ``block`` is ``True``, block at most ``timeout`` seconds</span>
+</span><span data-line="434">
+</span><span data-line="435"><span class="sd">        Returns:</span>
+</span><span data-line="436"><span class="sd">            An arbitrary value</span>
+</span><span data-line="437"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="438">        <span class="n">message</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">receive</span><span class="p">(</span><span class="n">block</span><span class="o">=</span><span class="n">block</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
+</span><span data-line="439">
+</span><span data-line="440">        <span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">&quot;text&quot;</span><span class="p">:</span>
+</span><span data-line="441">            <span class="k">return</span> <span class="n">decode_json</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="s2">&quot;str&quot;</span><span class="p">,</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)))</span>
+</span><span data-line="442">
+</span><span data-line="443">        <span class="k">return</span> <span class="n">decode_json</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="s2">&quot;bytes&quot;</span><span class="p">,</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;bytes&quot;</span><span class="p">,</span> <span class="sa">b</span><span class="s2">&quot;&quot;</span><span class="p">)))</span></div>
 
-</span><span data-line="443">
+</span><span data-line="444">
 <div class="viewcode-block" id="AsyncWebSocketTestSession.receive_msgpack">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.AsyncWebSocketTestSession.receive_msgpack">[docs]</a>
-</span><span data-line="444">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">receive_msgpack</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-</span><span data-line="445">        <span class="n">message</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">receive</span><span class="p">(</span><span class="n">block</span><span class="o">=</span><span class="n">block</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
-</span><span data-line="446">        <span class="k">return</span> <span class="n">decode_msgpack</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="s2">&quot;bytes&quot;</span><span class="p">,</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;bytes&quot;</span><span class="p">,</span> <span class="sa">b</span><span class="s2">&quot;&quot;</span><span class="p">)))</span></div>
+</span><span data-line="445">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">receive_msgpack</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">block</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+</span><span data-line="446">        <span class="n">message</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">receive</span><span class="p">(</span><span class="n">block</span><span class="o">=</span><span class="n">block</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
+</span><span data-line="447">        <span class="k">return</span> <span class="n">decode_msgpack</span><span class="p">(</span><span class="n">cast</span><span class="p">(</span><span class="s2">&quot;bytes&quot;</span><span class="p">,</span> <span class="n">message</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;bytes&quot;</span><span class="p">,</span> <span class="sa">b</span><span class="s2">&quot;&quot;</span><span class="p">)))</span></div>
 </div>
 
 </span></pre></div>

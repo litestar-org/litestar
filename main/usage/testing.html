@@ -1095,7 +1095,7 @@ Async</label><div class="sd-tab-content docutils">
 <section id="running-async-functions-on-testclient">
 <h3>Running async functions on TestClient<a class="headerlink" href="#running-async-functions-on-testclient" title="Link to this heading">¶</a></h3>
 <p>When using the synchronous <a class="reference internal" href="../reference/testing.html#litestar.testing.TestClient" title="litestar.testing.TestClient"><code class="xref py py-class docutils literal notranslate"><span class="pre">TestClient</span></code></a>, it runs the application in a separate thread,
-which provides the event loop. For this, it makes use of <code class="xref py py-class docutils literal notranslate"><span class="pre">anyio.BlockingPortal</span></code>.</p>
+which provides the event loop. For this, it makes use of <a class="reference external" href="https://anyio.readthedocs.io/en/stable/api.html#anyio.from_thread.BlockingPortal" title="(in AnyIO v4.16.0)"><code class="xref py py-class docutils literal notranslate"><span class="pre">anyio.BlockingPortal</span></code></a>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">TestClient</span></code> makes this portal public, so it can be used to run arbitrary asynchronous code in the same event loop as
 the application:</p>
 <div class="literal-block-wrapper docutils container" id="id14">
