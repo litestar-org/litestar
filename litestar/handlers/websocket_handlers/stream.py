@@ -115,8 +115,8 @@ async def send_websocket_stream(
                 tg.cancel_scope.cancel()
 
         async with anyio.create_task_group() as tg:
-            _ = tg.start_soon(wrapped_stream)
-            _ = tg.start_soon(disconnect_listener)
+            tg.start_soon(wrapped_stream)
+            tg.start_soon(disconnect_listener)
 
     else:
         await send_stream()

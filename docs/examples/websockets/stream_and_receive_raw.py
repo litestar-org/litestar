@@ -25,8 +25,8 @@ async def handler(socket: WebSocket) -> None:
 
     try:
         async with anyio.create_task_group() as tg:
-            _ = tg.start_soon(send_websocket_stream, socket, handle_stream())
-            _ = tg.start_soon(handle_receive)
+            tg.start_soon(send_websocket_stream, socket, handle_stream())
+            tg.start_soon(handle_receive)
     except WebSocketDisconnect:
         should_stop.set()
 

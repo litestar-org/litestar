@@ -80,7 +80,7 @@ class SimpleEventEmitter(BaseEventEmitterBackend):
                 fn, args, kwargs = item
                 if kwargs:
                     fn = partial(fn, **kwargs)
-                _ = task_group.start_soon(fn, *args)
+                task_group.start_soon(fn, *args)
 
     async def __aenter__(self) -> SimpleEventEmitter:
         self._exit_stack = AsyncExitStack()
@@ -90,7 +90,7 @@ class SimpleEventEmitter(BaseEventEmitterBackend):
 
         await self._exit_stack.enter_async_context(task_group)
         await self._exit_stack.enter_async_context(send_stream)
-        _ = task_group.start_soon(self._worker, receive_stream)
+        task_group.start_soon(self._worker, receive_stream)
 
         return self
 

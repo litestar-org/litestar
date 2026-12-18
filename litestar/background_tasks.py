@@ -69,7 +69,7 @@ class BackgroundTasks:
         if self.run_in_task_group:
             async with create_task_group() as task_group:
                 for task in self.tasks:
-                    _ = task_group.start_soon(task)
+                    task_group.start_soon(task)
         else:
             for task in self.tasks:
                 await task()

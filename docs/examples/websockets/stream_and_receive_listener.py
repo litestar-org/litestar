@@ -19,7 +19,7 @@ async def listener_lifespan(socket: WebSocket) -> AsyncGenerator[None, Any]:
             yield "ping"
 
     async with anyio.create_task_group() as tg:
-        _ = tg.start_soon(send_websocket_stream, socket, handle_stream())
+        tg.start_soon(send_websocket_stream, socket, handle_stream())
 
         try:
             yield
