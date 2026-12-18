@@ -237,7 +237,7 @@ Finally, you can also access the files as a list without the filenames:
 
         .. literalinclude:: ../../tests/examples/test_request_data.py
             :language: python
-            :lines: 100-133
+            :lines: 100-137
 
 MessagePack data
 ----------------
@@ -287,7 +287,7 @@ The example below illustrates how to implement custom request class for the whol
 
             .. literalinclude:: ../../tests/examples/test_request_data.py
                 :language: python
-                :lines: 144-147
+                :lines: 148-151
 
 .. admonition:: Layered architecture
 
