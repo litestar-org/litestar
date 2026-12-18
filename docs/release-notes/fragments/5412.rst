@@ -1,6 +1,7 @@
 .. change:: Store client-side sessions in a single cookie
     :type: feature
     :breaking:
+    :pr: 5412
     :issue: 5021
 
     :class:`~litestar.middleware.session.client_side.ClientSideSessionBackend` no longer
