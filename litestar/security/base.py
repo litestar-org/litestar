@@ -3,23 +3,23 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from copy import copy
 from dataclasses import field
-from typing import TYPE_CHECKING, Any, Callable, Generic, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Generic, TypeVar, cast
 
 from litestar import Response
+from litestar._layers.utils import narrow_dependencies
 from litestar.utils.sync import ensure_async_callable
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Callable, Iterable, Sequence
 
     from litestar.config.app import AppConfig
     from litestar.connection import ASGIConnection
-    from litestar.di import Provide
     from litestar.enums import MediaType, OpenAPIMediaType
     from litestar.middleware.authentication import AbstractAuthenticationMiddleware
-    from litestar.middleware.base import DefineMiddleware
     from litestar.openapi.spec import Components, SecurityRequirement
     from litestar.types import (
         ControllerRouterHandler,
+        Dependencies,
         Guard,
         Method,
         ResponseCookies,
@@ -48,7 +48,13 @@ class AbstractSecurityConfig(ABC, Generic[UserType, AuthType]):
     guards: Iterable[Guard] | None = None
     """An iterable of guards to call for requests, providing authorization functionalities."""
     exclude: str | list[str] | None = None
-    """A pattern or list of patterns to skip in the authentication middleware."""
+    """A pattern or list of patterns to skip in the authentication middleware, matched against the request path."""
+    exclude_path_pattern: str | list[str] | None = None
+    """A pattern or list of patterns to skip in the authentication middleware, matched against the handler path at
+    startup.
+
+    See :attr:`~litestar.middleware.ASGIMiddleware.exclude_path_pattern`.
+    """
     exclude_opt_key: str = "exclude_from_auth"
     """An identifier to use on routes to disable authentication and authorization checks for a particular route."""
     exclude_http_methods: Sequence[Method] | None = field(
@@ -60,8 +66,8 @@ class AbstractSecurityConfig(ABC, Generic[UserType, AuthType]):
     processed."""
     route_handlers: Iterable[ControllerRouterHandler] | None = None
     """An optional iterable of route handlers to register."""
-    dependencies: dict[str, Provide] | None = None
-    """An optional dictionary of dependency providers."""
+    dependencies: Dependencies | None = None
+    """A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables."""
     retrieve_user_handler: Callable[[Any, ASGIConnection], SyncOrAsyncUnion[Any | None]]
     """Callable that receives the ``auth`` value from the authentication middleware and returns a ``user`` value.
 
@@ -103,7 +109,7 @@ class AbstractSecurityConfig(ABC, Generic[UserType, AuthType]):
             app_config.guards.extend(self.guards)
 
         if self.dependencies:
-            app_config.dependencies.update(self.dependencies)
+            app_config.dependencies.update(narrow_dependencies(self.dependencies))
 
         if self.route_handlers:
             app_config.route_handlers.extend(self.route_handlers)
@@ -173,11 +179,10 @@ class AbstractSecurityConfig(ABC, Generic[UserType, AuthType]):
 
     @property
     @abstractmethod
-    def middleware(self) -> DefineMiddleware:
-        """Create an instance of the config's ``authentication_middleware_class`` attribute and any required kwargs,
-        wrapping it in Litestar's ``DefineMiddleware``.
+    def middleware(self) -> AbstractAuthenticationMiddleware:
+        """Create an instance of the config's ``authentication_middleware_class`` attribute with any required kwargs.
 
         Returns:
-            An instance of :class:`DefineMiddleware <litestar.middleware.base.DefineMiddleware>`.
+            An instance of the config's ``authentication_middleware_class``.
         """
         raise NotImplementedError

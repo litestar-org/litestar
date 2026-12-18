@@ -1,29 +1,36 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Callable, Generic, cast
+from typing import TYPE_CHECKING, Any, Generic, cast
 
-from litestar.middleware.base import DefineMiddleware
 from litestar.middleware.session.base import BaseBackendConfig, BaseSessionBackendT
 from litestar.openapi.spec import Components, SecurityRequirement, SecurityScheme
 from litestar.security.base import AbstractSecurityConfig, UserType
-from litestar.security.session_auth.middleware import MiddlewareWrapper, SessionAuthMiddleware
+from litestar.security.session_auth.middleware import SessionAuthMiddleware
 
 __all__ = ("SessionAuth",)
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Callable, Iterable, Sequence
 
+    from litestar.config.app import AppConfig
     from litestar.connection import ASGIConnection
-    from litestar.di import Provide
-    from litestar.types import ControllerRouterHandler, Guard, Method, Scopes, SyncOrAsyncUnion, TypeEncodersMap
+    from litestar.types import (
+        ControllerRouterHandler,
+        Dependencies,
+        Guard,
+        Method,
+        Scopes,
+        SyncOrAsyncUnion,
+        TypeEncodersMap,
+    )
 
 
 @dataclass
 class SessionAuth(Generic[UserType, BaseSessionBackendT], AbstractSecurityConfig[UserType, dict[str, Any]]):
     """Session Based Security Backend."""
 
-    session_backend_config: BaseBackendConfig[BaseSessionBackendT]  # pyright: ignore
+    session_backend_config: BaseBackendConfig[BaseSessionBackendT]
     """A session backend config."""
     retrieve_user_handler: Callable[[Any, ASGIConnection], SyncOrAsyncUnion[Any | None]]
     """Callable that receives the ``auth`` value from the authentication middleware and returns a ``user`` value.
@@ -36,7 +43,7 @@ class SessionAuth(Generic[UserType, BaseSessionBackendT], AbstractSecurityConfig
 
     """
 
-    authentication_middleware_class: type[SessionAuthMiddleware] = field(default=SessionAuthMiddleware)  # pyright: ignore
+    authentication_middleware_class: type[SessionAuthMiddleware] = field(default=SessionAuthMiddleware)  # pyright: ignore[reportIncompatibleVariableOverride]
     """The authentication middleware class to use.
 
     Must inherit from :class:`SessionAuthMiddleware <litestar.security.session_auth.middleware.SessionAuthMiddleware>`
@@ -45,7 +52,13 @@ class SessionAuth(Generic[UserType, BaseSessionBackendT], AbstractSecurityConfig
     guards: Iterable[Guard] | None = field(default=None)
     """An iterable of guards to call for requests, providing authorization functionalities."""
     exclude: str | list[str] | None = field(default=None)
-    """A pattern or list of patterns to skip in the authentication middleware."""
+    """A pattern or list of patterns to skip in the authentication middleware, matched against the request path."""
+    exclude_path_pattern: str | list[str] | None = field(default=None)
+    """A pattern or list of patterns to skip in the authentication middleware, matched against the handler path at
+    startup.
+
+    See :attr:`~litestar.middleware.ASGIMiddleware.exclude_path_pattern`.
+    """
     exclude_opt_key: str = field(default="exclude_from_auth")
     """An identifier to use on routes to disable authentication and authorization checks for a particular route."""
     exclude_http_methods: Sequence[Method] | None = field(
@@ -57,33 +70,54 @@ class SessionAuth(Generic[UserType, BaseSessionBackendT], AbstractSecurityConfig
     processed."""
     route_handlers: Iterable[ControllerRouterHandler] | None = field(default=None)
     """An optional iterable of route handlers to register."""
-    dependencies: dict[str, Provide] | None = field(default=None)
-    """An optional dictionary of dependency providers."""
+    dependencies: Dependencies | None = field(default=None)
+    """A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables."""
 
     type_encoders: TypeEncodersMap | None = field(default=None)
     """A mapping of types to callables that transform them into types supported for serialization."""
 
+    def on_app_init(self, app_config: AppConfig) -> AppConfig:
+        """Handle app init by injecting the session middleware, the authentication middleware, guards etc. into the app.
+
+        Args:
+            app_config: An instance of :class:`AppConfig <.config.app.AppConfig>`
+
+        Returns:
+            The :class:`AppConfig <.config.app.AppConfig>`.
+        """
+        app_config = super().on_app_init(app_config)
+        app_config.middleware.insert(0, self.session_backend_config.middleware)
+        return app_config
+
     @property
-    def middleware(self) -> DefineMiddleware:
+    def middleware(self) -> SessionAuthMiddleware:
         """Use this property to insert the config into a middleware list on one of the application layers.
+
+        The session middleware itself is not included: it has to be installed on the application, before this
+        middleware, which :meth:`on_app_init` does.
 
         Examples:
             .. code-block:: python
 
                 from typing import Any
-                from os import urandom
 
                 from litestar import Litestar, Request, get
-                from litestar_session import SessionAuth
+                from litestar.connection import ASGIConnection
+                from litestar.middleware.session.server_side import ServerSideSessionConfig
+                from litestar.security.session_auth import SessionAuth
 
 
-                async def retrieve_user_from_session(session: dict[str, Any]) -> Any:
+                async def retrieve_user_from_session(
+                    session: dict[str, Any], connection: ASGIConnection
+                ) -> Any:
                     # implement logic here to retrieve a ``user`` datum given the session dictionary
                     ...
 
 
-                session_auth_config = SessionAuth(
-                    secret=urandom(16), retrieve_user_handler=retrieve_user_from_session
+                session_config = ServerSideSessionConfig()
+                session_auth = SessionAuth(
+                    session_backend_config=session_config,
+                    retrieve_user_handler=retrieve_user_from_session,
                 )
 
 
@@ -91,13 +125,23 @@ class SessionAuth(Generic[UserType, BaseSessionBackendT], AbstractSecurityConfig
                 def my_handler(request: Request) -> None: ...
 
 
-                app = Litestar(route_handlers=[my_handler], middleware=[session_auth_config.middleware])
+                app = Litestar(
+                    route_handlers=[my_handler],
+                    middleware=[session_config.middleware, session_auth.middleware],
+                )
 
 
         Returns:
-            An instance of DefineMiddleware including ``self`` as the config kwarg value.
+            An instance of the config's ``authentication_middleware_class``.
         """
-        return DefineMiddleware(MiddlewareWrapper, config=self)
+        return self.authentication_middleware_class(
+            exclude=self.exclude,
+            exclude_path_pattern=self.exclude_path_pattern,
+            exclude_http_methods=self.exclude_http_methods,
+            exclude_opt_key=self.exclude_opt_key,
+            retrieve_user_handler=self.retrieve_user_handler,
+            scopes=self.scopes,
+        )
 
     @property
     def session_backend(self) -> BaseSessionBackendT:
@@ -106,7 +150,7 @@ class SessionAuth(Generic[UserType, BaseSessionBackendT], AbstractSecurityConfig
         Returns:
             A subclass of :class:`BaseSessionBackend <litestar.middleware.session.base.BaseSessionBackend>`
         """
-        return self.session_backend_config._backend_class(config=self.session_backend_config)  # pyright: ignore
+        return self.session_backend_config._backend_class(config=self.session_backend_config)
 
     @property
     def openapi_components(self) -> Components:
@@ -120,7 +164,7 @@ class SessionAuth(Generic[UserType, BaseSessionBackendT], AbstractSecurityConfig
                 "sessionCookie": SecurityScheme(
                     type="apiKey",
                     name=self.session_backend_config.key,
-                    security_scheme_in="cookie",  # pyright: ignore
+                    security_scheme_in="cookie",
                     description="Session cookie authentication.",
                 )
             }

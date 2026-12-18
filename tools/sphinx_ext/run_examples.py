@@ -14,7 +14,7 @@ from contextlib import contextmanager, redirect_stderr
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import httpx
+import httpx2
 import uvicorn
 from auto_pytabs.sphinx_ext import CodeBlockOverride, LiteralIncludeOverride
 from docutils.nodes import Node, admonition, literal_block, title
@@ -22,6 +22,7 @@ from docutils.parsers.rst import directives
 from sphinx.addnodes import highlightlang
 
 from litestar import Litestar
+from litestar.utils import envflag
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -34,7 +35,7 @@ RGX_RUN = re.compile(r"# +?run:(.*)")
 
 logger = logging.getLogger("sphinx")
 
-ignore_missing_output = os.getenv("LITESTAR_DOCS_IGNORE_MISSING_EXAMPLE_OUTPUT", "") == "1"
+ignore_missing_output = envflag("LITESTAR_DOCS_IGNORE_MISSING_EXAMPLE_OUTPUT")
 
 
 class StartupError(RuntimeError):
@@ -60,6 +61,13 @@ def _get_available_port() -> int:
             return sock.getsockname()[1]
 
 
+def _run_example_app(app_path_str: str, port: int) -> None:
+    """Module-level uvicorn entry point so it is picklable under macOS ``spawn``."""
+    with redirect_stderr(Path(os.devnull).open()):
+        app = _load_app_from_path(Path(app_path_str))
+        uvicorn.run(app, port=port, access_log=False)
+
+
 @contextmanager
 def run_app(path: Path) -> Generator[int, None, None]:
     """Run an example app from a python file.
@@ -68,22 +76,19 @@ def run_app(path: Path) -> Generator[int, None, None]:
     """
 
     port = _get_available_port()
-    app = _load_app_from_path(path)
-
-    def run() -> None:
-        with redirect_stderr(Path(os.devnull).open()):
-            uvicorn.run(app, port=port, access_log=False)
+    # Validate the app exists before spawning the child; the child re-imports it.
+    _load_app_from_path(path)
 
     count = 0
     while count < 100:
-        proc = multiprocessing.Process(target=run)
+        proc = multiprocessing.Process(target=_run_example_app, args=(str(path), port))
         proc.start()
         try:
             for _ in range(100):
                 try:
-                    httpx.get(f"http://127.0.0.1:{port}", timeout=0.1)
+                    httpx2.get(f"http://127.0.0.1:{port}", timeout=0.1)
                     break
-                except httpx.TransportError:
+                except httpx2.TransportError:
                     time.sleep(0.1)
             else:
                 raise StartupError(f"App {path} failed to come online")
@@ -142,7 +147,7 @@ def exec_examples(app_file: Path, run_configs: list[list[str]]) -> str:
                     logger.error(f"Example: {app_file}:{args} yielded no results")
                 continue
 
-            result = "\n".join(("> " + (" ".join(clean_args)), *stdout))
+            result = "\n".join(("> " + (shlex.join(clean_args)), *stdout))
             results.append(result)
 
     return "\n".join(results)

@@ -4,7 +4,6 @@ from functools import lru_cache
 from inspect import isawaitable
 from typing import TYPE_CHECKING, Any, cast
 
-from litestar.datastructures import UploadFile
 from litestar.enums import HttpMethod
 from litestar.exceptions import ValidationException
 from litestar.response import Response
@@ -78,7 +77,7 @@ def create_data_handler(
         if after_request:
             response = await after_request(response)  # type: ignore[arg-type,misc]
 
-        return response.to_asgi_response(request=request, headers=normalize_headers(headers), cookies=cookies)  # pyright: ignore
+        return response.to_asgi_response(request=request, headers=normalize_headers(headers), cookies=cookies)  # pyright: ignore[reportFunctionMemberAccess]
 
     return handler
 
@@ -175,8 +174,7 @@ def normalize_http_method(http_methods: Method | Sequence[Method]) -> set[HttpMe
     output: set[str] = set()
 
     if isinstance(http_methods, str):
-        http_methods = [http_methods]  # pyright: ignore
-
+        http_methods = [http_methods]
     for method in http_methods:
         method_name = method.value.upper() if isinstance(method, HttpMethod) else method.upper()
         if method_name not in HTTP_METHOD_NAMES:
@@ -217,9 +215,3 @@ def is_empty_response_annotation(return_annotation: FieldDefinition) -> bool:
 
 
 HTTP_METHOD_NAMES = {m.value for m in HttpMethod}
-
-
-async def cleanup_temporary_files(form_data: dict[str, Any]) -> None:
-    for v in form_data.values():
-        if isinstance(v, UploadFile) and not v.file.closed:
-            await v.close()

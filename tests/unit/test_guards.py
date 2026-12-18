@@ -1,10 +1,13 @@
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
+from pytest_mock import MockerFixture
 
-from litestar import Controller, Litestar, Router, asgi, get, websocket
+from litestar import Controller, Litestar, Router, asgi, get, post, websocket
 from litestar.connection import WebSocket
+from litestar.datastructures import UploadFile
 from litestar.exceptions import PermissionDeniedException, WebSocketDisconnect
+from litestar.params import MultipartBody
 from litestar.response.base import ASGIResponse
 from litestar.status_codes import HTTP_200_OK, HTTP_403_FORBIDDEN
 from litestar.testing import create_test_client
@@ -85,15 +88,14 @@ def test_guards_with_websocket_handler(local_guard: Guard) -> None:
         await socket.send_json({"data": "123"})
         await socket.close()
 
-    client = create_test_client(route_handlers=my_websocket_route_handler)
+    with create_test_client(route_handlers=my_websocket_route_handler) as client:
+        with pytest.RaisesGroup(pytest.RaisesExc(WebSocketDisconnect)), client.websocket_connect("/") as ws:
+            ws.send_json({"data": "123"})
 
-    with pytest.RaisesGroup(pytest.RaisesExc(WebSocketDisconnect)), client.websocket_connect("/") as ws:
-        ws.send_json({"data": "123"})
+        client.app.asgi_router.root_route_map_node.children["/"].asgi_handlers["websocket"][1].opt["allow_all"] = True
 
-    client.app.asgi_router.root_route_map_node.children["/"].asgi_handlers["websocket"][1].opt["allow_all"] = True
-
-    with client.websocket_connect("/") as ws:
-        ws.send_json({"data": "123"})
+        with client.websocket_connect("/") as ws:
+            ws.send_json({"data": "123"})
 
 
 def test_guard_ordering(local_guard: Guard, router_guard: Guard, app_guard: Guard) -> None:
@@ -133,3 +135,20 @@ def test_guards_layering_for_same_route_handler(local_guard: Guard, router_guard
         router_guard,
         local_guard,
     )
+
+
+def test_uploads_are_closed_after_guard_raises(mocker: MockerFixture) -> None:
+    async def guard(connection: "ASGIConnection", _: "BaseRouteHandler") -> None:
+        await connection.form()  # type: ignore[attr-defined]
+        raise PermissionDeniedException
+
+    @post("/", guards=[guard])
+    async def handler(data: MultipartBody[dict[str, Any]]) -> None:
+        return None
+
+    close = mocker.spy(UploadFile, "close")
+    with create_test_client(handler) as client:
+        response = client.post("/", files={"file": ("a.txt", b"content")})
+
+    assert response.status_code == HTTP_403_FORBIDDEN
+    assert close.call_count == 1
