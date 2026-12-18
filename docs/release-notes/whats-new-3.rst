@@ -897,3 +897,30 @@ for example as constants, to catch typos before runtime.
 .. seealso::
 
     :doc:`/usage/events`
+
+
+Client-side sessions are no longer split across cookies
+-------------------------------------------------------
+
+:class:`~litestar.middleware.session.client_side.ClientSideSessionBackend` stores the
+session in a single cookie. In 2.x, a session too large for one cookie was split across
+``session-0``, ``session-1``, and so on. Browsers send all of these back in one ``Cookie``
+header on every request, and servers and proxies commonly reject headers over 8 KB, so a
+split session soon failed with a ``400`` or ``431`` response, before the application ran.
+
+A session cookie larger than 4096 bytes, including its name and attributes, which is the
+size browsers are required to support, now raises an
+:exc:`~litestar.exceptions.ImproperlyConfiguredException`, and the response is a ``500``.
+To store more data, use
+:class:`~litestar.middleware.session.server_side.ServerSideSessionConfig`.
+
+``ClientSideSessionBackend.get_cookie_keys`` and ``get_cookie_key_set`` have been removed.
+``dump_data`` returns ``bytes`` instead of ``list[bytes]``, and ``load_data`` accepts
+``bytes``.
+
+Sessions that were split across cookies before the upgrade are not read, so these users
+have to sign in again. Their ``session-<n>`` cookies are cleared on the next response.
+
+.. seealso::
+
+    :ref:`usage/middleware/builtin-middleware:Client-side sessions`
