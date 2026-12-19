@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, call
 import annotated_types
 import msgspec.json
 import pytest
+from typing_extensions import TypeAliasType
 
 from litestar import (
     Controller,
@@ -27,7 +28,17 @@ from litestar.datastructures.state import ImmutableState, State
 from litestar.di import NamedDependency, Provide
 from litestar.di.exceptions import DIRegistrationError, MissingProviderError
 from litestar.exceptions import ImproperlyConfiguredException, LitestarDeprecationWarning
-from litestar.params import FromPath, FromQuery, JSONBody, MsgPackBody, QueryParams, RawBody, RequestCookies
+from litestar.params import (
+    Body,
+    FromPath,
+    FromQuery,
+    JSONBody,
+    MsgPackBody,
+    QueryParams,
+    RawBody,
+    RequestCookies,
+    URLEncodedBody,
+)
 from litestar.status_codes import (
     HTTP_200_OK,
     HTTP_201_CREATED,
@@ -748,4 +759,91 @@ def test_data_kwarg_type_mismatch_between_dependencies_raises() -> None:
             "differently: type 'list[str]' and type 'dict[str, str]'"
         ),
     ):
+        Litestar([handler])
+
+
+class AliasedPerson(msgspec.Struct):
+    name: str
+
+
+SocketAlias = TypeAliasType("SocketAlias", WebSocket[Any, Any, State])
+BodyAlias = TypeAliasType("BodyAlias", RawBody)
+JSONDataAlias = TypeAliasType("JSONDataAlias", JSONBody[AliasedPerson])
+FormDataAlias = TypeAliasType("FormDataAlias", URLEncodedBody[AliasedPerson])
+StrAlias = TypeAliasType("StrAlias", str)
+ConstrainedAlias = TypeAliasType("ConstrainedAlias", Annotated[str, Body(min_length=5)])
+
+
+def test_body_typed_through_type_alias_is_injected() -> None:
+    @post("/")
+    async def handler(body: BodyAlias) -> bytes:
+        return body
+
+    with create_test_client([handler]) as client:
+        assert client.post("/", content=b"raw").content == b"raw"
+
+
+def test_socket_typed_through_type_alias_is_injected() -> None:
+    @websocket("/")
+    async def handler(socket: SocketAlias) -> None:
+        await socket.accept()
+        await socket.send_text("ok")
+
+    with create_test_client([handler]) as client, client.websocket_connect("/") as ws:
+        assert ws.receive_text() == "ok"
+
+
+def test_json_data_typed_through_type_alias_keeps_its_body_marker() -> None:
+    @post("/")
+    async def handler(data: JSONDataAlias) -> str:  # pyright: ignore
+        return data.name
+
+    with create_test_client([handler]) as client:
+        assert client.post("/", json={"name": "n"}).text == "n"
+        schema = client.get("/schema/openapi.json").json()
+        assert "application/json" in schema["paths"]["/"]["post"]["requestBody"]["content"]
+
+
+def test_form_data_typed_through_type_alias_keeps_its_body_marker() -> None:
+    @post("/")
+    async def handler(data: FormDataAlias) -> str:  # pyright: ignore
+        return data.name
+
+    with create_test_client([handler]) as client:
+        assert client.post("/", data={"name": "n"}).text == "n"
+        schema = client.get("/schema/openapi.json").json()
+        assert "application/x-www-form-urlencoded" in schema["paths"]["/"]["post"]["requestBody"]["content"]
+
+
+def test_data_constraints_through_type_alias_are_enforced() -> None:
+    @post("/")
+    async def handler(data: ConstrainedAlias) -> str:  # pyright: ignore
+        return data
+
+    with create_test_client([handler]) as client:
+        assert client.post("/", json="ab").status_code == HTTP_400_BAD_REQUEST
+        assert client.post("/", json="abcdef").status_code == HTTP_201_CREATED
+
+
+def test_request_mistyped_through_type_alias_raises() -> None:
+    @get("/")
+    async def handler(request: StrAlias) -> None: ...  # pyright: ignore
+
+    with pytest.raises(ImproperlyConfiguredException, match=re.escape("Missing declaration for parameter 'request'")):
+        Litestar([handler])
+
+
+def test_headers_mistyped_through_type_alias_raises() -> None:
+    @get("/")
+    async def handler(headers: StrAlias) -> None: ...  # pyright: ignore
+
+    with pytest.raises(ImproperlyConfiguredException, match=re.escape("Missing declaration for parameter 'headers'")):
+        Litestar([handler])
+
+
+def test_socket_mistyped_through_type_alias_raises() -> None:
+    @websocket("/")
+    async def handler(socket: StrAlias) -> None: ...  # pyright: ignore
+
+    with pytest.raises(ImproperlyConfiguredException, match=re.escape("Missing declaration for parameter 'socket'")):
         Litestar([handler])
