@@ -1,0 +1,6 @@
+.. change:: Add ``upload_file_class`` to declare custom upload file classes
+    :type: feature
+
+    Add a new parameter ``upload_file_class`` to all layers. It can be used to declare
+    a custom subclass of :class:`~litestar.datastructures.UploadFile` to use in file
+    uploads

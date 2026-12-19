@@ -5,14 +5,20 @@ on:
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]
   merge_group:
 
+permissions:
+  contents: read
+
 jobs:
   check-fragment:
     name: Check changelog fragment
+    # the result depends only on the pull request, not on what it is merged with, so there is
+    # nothing to check again in a merge queue. A skipped required check counts as passed
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Decide whether a fragment is required
         id: gate
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const pr = context.payload.pull_request;
@@ -32,24 +38,19 @@ jobs:
             core.setOutput("change_type", changeType);
 
       - name: Check out repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
-
-      - name: Ensure base ref is available
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
 
       - name: Check changelog fragments
         env:
-          BASE_REF: ${{ github.base_ref }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REQUIRED: ${{ steps.gate.outputs.required }}
           CHANGE_TYPE: ${{ steps.gate.outputs.change_type }}
           SUMMARY: ${{ steps.gate.outputs.summary }}
         run: |
-          ADDED="$(python3 tools/changelog_fragments.py check "origin/${BASE_REF}" "${PR_NUMBER}")"
+          ADDED="$(python3 tools/changelog_fragments.py check "HEAD^1" "${PR_NUMBER}")"
           if [ "${ADDED}" -gt 0 ] || [ "${REQUIRED}" != true ]; then
             exit 0
           fi
