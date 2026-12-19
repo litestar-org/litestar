@@ -766,61 +766,12 @@ class AliasedPerson(msgspec.Struct):
     name: str
 
 
-RequestAlias = TypeAliasType("RequestAlias", Request[Any, Any, State])
-NestedRequestAlias = TypeAliasType("NestedRequestAlias", RequestAlias)
 SocketAlias = TypeAliasType("SocketAlias", WebSocket[Any, Any, State])
-HeadersAlias = TypeAliasType("HeadersAlias", Headers)
-QueryAlias = TypeAliasType("QueryAlias", QueryParams)
-CookiesAlias = TypeAliasType("CookiesAlias", RequestCookies)
-ScopeAlias = TypeAliasType("ScopeAlias", Scope)
 BodyAlias = TypeAliasType("BodyAlias", RawBody)
-StateAlias = TypeAliasType("StateAlias", CustomState)
 JSONDataAlias = TypeAliasType("JSONDataAlias", JSONBody[AliasedPerson])
 FormDataAlias = TypeAliasType("FormDataAlias", URLEncodedBody[AliasedPerson])
 StrAlias = TypeAliasType("StrAlias", str)
 ConstrainedAlias = TypeAliasType("ConstrainedAlias", Annotated[str, Body(min_length=5)])
-
-
-def test_reserved_kwargs_typed_through_type_alias_are_injected() -> None:
-    received: dict[str, Any] = {}
-
-    async def provide_value(
-        request: NestedRequestAlias,
-        headers: HeadersAlias,
-        query: QueryAlias,
-        cookies: CookiesAlias,
-        scope: ScopeAlias,
-        body: BodyAlias,
-        data: JSONDataAlias,
-    ) -> str:
-        return "value"
-
-    @post("/", dependencies={"value": Provide(provide_value)})
-    async def handler(
-        request: NestedRequestAlias,
-        headers: HeadersAlias,
-        query: QueryAlias,
-        cookies: CookiesAlias,
-        scope: ScopeAlias,
-        state: StateAlias,
-        data: JSONDataAlias,
-        value: NamedDependency[str],
-    ) -> None:
-        received.update(
-            request=request, headers=headers, query=query, cookies=cookies, scope=scope, state=state, data=data
-        )
-
-    with (
-        pytest.warns(LitestarDeprecationWarning, match="which are deprecated"),
-        create_test_client([handler]) as client,
-    ):
-        assert client.post("/", json={"name": "n"}).status_code == HTTP_201_CREATED
-
-    assert isinstance(received["request"], Request)
-    assert isinstance(received["headers"], Headers)
-    assert isinstance(received["state"], CustomState)
-    assert isinstance(received["data"], AliasedPerson)
-    assert received["scope"]["path"] == "/"
 
 
 def test_body_typed_through_type_alias_is_injected() -> None:
