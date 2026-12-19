@@ -4,6 +4,7 @@ import collections
 import inspect
 import itertools
 import pdb  # noqa: T100
+import sys
 import warnings
 from collections import defaultdict
 from collections.abc import Mapping
@@ -515,6 +516,8 @@ class Litestar(Router):
     def _patch_opentelemetry_middleware(config: AppConfig) -> AppConfig:
         # workaround to support otel middleware priority. Should be replaced by regular
         # middleware priorities once available
+        if "litestar.plugins.opentelemetry" not in sys.modules:
+            return config
         try:
             from litestar.plugins.opentelemetry import OpenTelemetryPlugin
 

@@ -1,0 +1,4 @@
+.. change:: Import fsspec and OpenTelemetry lazily
+    :type: misc
+
+    Both are no longer imported at startup unless the application uses them.
