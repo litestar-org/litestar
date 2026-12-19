@@ -169,6 +169,11 @@ class ASGIConnection(Generic[HandlerT, UserT, AuthT, StateT]):
         """
         return Headers.from_scope(self.scope)
 
+    def _header_values(self, name: bytes) -> list[str]:
+        if (headers := self._connection_state.headers) is not Empty:
+            return headers.getall(name.decode(), [])
+        return [value.decode("latin-1") for key, value in self.scope["headers"] if key.lower() == name]
+
     @property
     def query_params(self) -> MultiDict[Any]:
         """Return the query parameters of this connection's ``Scope``.
@@ -210,7 +215,7 @@ class ASGIConnection(Generic[HandlerT, UserT, AuthT, StateT]):
             if (cookies := self._connection_state.cookies) is not Empty:
                 self._cookies = cookies
             else:
-                cookie_headers = self.headers.getall("cookie", [])
+                cookie_headers = self._header_values(b"cookie")
                 self._connection_state.cookies = self._cookies = (
                     parse_cookie_string("; ".join(cookie_headers)) if cookie_headers else {}
                 )

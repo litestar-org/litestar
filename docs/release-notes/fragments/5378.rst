@@ -1,0 +1,4 @@
+.. change:: Read single request headers from the raw scope
+    :type: misc
+
+    ``Request.content_type``, ``Request.content_length`` and ``ASGIConnection.cookies`` no longer build the full ``Headers`` object.
