@@ -273,7 +273,7 @@ Running async functions on TestClient
 +++++++++++++++++++++++++++++++++++++
 
 When using the synchronous :class:`TestClient <.testing.TestClient>`, it runs the application in a separate thread,
-which provides the event loop. For this, it makes use of :class:`anyio.BlockingPortal <anyio.abc.BlockingPortal>`.
+which provides the event loop. For this, it makes use of :class:`anyio.BlockingPortal <anyio.from_thread.BlockingPortal>`.
 
 ``TestClient`` makes this portal public, so it can be used to run arbitrary asynchronous code in the same event loop as
 the application:

@@ -237,7 +237,18 @@ Finally, you can also access the files as a list without the filenames:
 
         .. literalinclude:: ../../tests/examples/test_request_data.py
             :language: python
-            :lines: 100-133
+            :lines: 100-137
+
+Customising UploadFile
+^^^^^^^^^^^^^^^^^^^^^^
+
+:class:`UploadFile <.datastructures.UploadFile>` can be customised via ``upload_file_class``. It defaults to
+:class:`UploadFile <.datastructures.UploadFile>`, but can be set to any subclass of it, to be used for file uploads.
+``upload_file_class`` can be set on the application, a router, a controller and
+a route handler, with the one closest to the route handler being used.
+
+.. literalinclude:: /examples/request_data/custom_upload_file.py
+    :language: python
 
 MessagePack data
 ----------------
@@ -256,7 +267,7 @@ To receive `MessagePack <https://msgpack.org/>`_ data, annotate ``data`` with
 
         .. literalinclude:: ../../tests/examples/test_request_data.py
             :language: python
-            :lines: 136-141
+            :lines: 140-145
 
 .. tip::
     ``MsgPackBody[<type>]`` is a shorthand for
@@ -287,7 +298,7 @@ The example below illustrates how to implement custom request class for the whol
 
             .. literalinclude:: ../../tests/examples/test_request_data.py
                 :language: python
-                :lines: 144-147
+                :lines: 148-151
 
 .. admonition:: Layered architecture
 
