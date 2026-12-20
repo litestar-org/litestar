@@ -21,15 +21,14 @@ __all__ = ("create_parameters_for_handler",)
 
 def _create_parameter(schema_creator: SchemaCreator, name: str, field_definition: FieldDefinition) -> Parameter:
     kwarg_definition = cast("ParameterKwarg", field_definition.kwarg_definition)
-    registry = schema_creator.schema_registry
     result = schema_creator.for_field_definition(field_definition)
-    schema = result if isinstance(result, Schema) else registry.component_for(result)
+    schema = result if isinstance(result, Schema) else schema_creator.schema_registry.from_reference(result).schema
 
-    description = schema.description if schema is not None else None
-    if description is None and schema is not None and schema.all_of:
+    description = schema.description
+    if description is None and schema.all_of:
         reference = next((s for s in schema.all_of if isinstance(s, Reference)), None)
-        if reference is not None and (component := registry.component_for(reference)) is not None:
-            description = component.description
+        if reference is not None:
+            description = schema_creator.schema_registry.from_reference(reference).schema.description
 
     examples = get_formatted_examples(field_definition, kwarg_definition.examples or [])
 

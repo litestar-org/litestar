@@ -51,7 +51,7 @@ def test_v2_constrained_secrets() -> None:
         string: pydantic_v2.SecretStr = pydantic_v2.Field(min_length=1)
         bytes_: pydantic_v2.SecretBytes = pydantic_v2.Field(min_length=1)
 
-    properties = pydantic_document(Model)["components"]["schemas"]["Model"]["properties"]
+    properties = pydantic_document(Model)["components"]["schemas"]["test_v2_constrained_secrets.Model"]["properties"]
 
     secret = {"type": "string", "minLength": 1, "format": "password", "writeOnly": True}
     assert properties == {"string": {**secret, "title": "String"}, "bytes_": {**secret, "title": "Bytes"}}

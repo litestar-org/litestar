@@ -65,11 +65,7 @@ def create_factory() -> CreateFactoryFixture:
 
 
 def emitted_components(factory: ResponseFactory, *documented: Any) -> dict[str, Schema]:
-    registry = factory.context.schema_registry
-    registry.library.resolve(factory.context)
-    components = registry.generate_components_schemas()
-    registry.library.point_references((documented, components))
-    return components
+    return factory.context.schema_registry.generate_components_schemas()
 
 
 def component_name(schema: Schema | Reference | None) -> str:
@@ -607,7 +603,6 @@ def test_response_generation_with_dto(create_factory: CreateFactoryFixture) -> N
     assert kwargs["field_definition"] == field_definition
     assert kwargs["route_handler"] is resolved_handler
     schema_creator = kwargs["schema_creator"]
-    assert schema_creator.library_models is False
     assert schema_creator.schema_mode == "serialization"
     assert schema_creator.schema_registry is factory.schema_creator.schema_registry
 

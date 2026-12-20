@@ -2,6 +2,7 @@ from typing import Any
 
 import pytest
 from docs.examples.openapi import (
+    customize_model_name,
     customize_msgspec_model_schema,
     customize_openapi_types,
     customize_pydantic_model_name,
@@ -120,6 +121,22 @@ def test_customize_pydantic_model_schema_references() -> None:
     }
     assert operation["responses"]["201"]["content"]["application/json"]["schema"] == {
         "$ref": "#/components/schemas/Product-Output"
+    }
+
+
+def test_customize_model_name() -> None:
+    schema = customize_model_name.app.openapi_schema.to_schema()
+
+    assert schema["paths"]["/id"]["get"]["responses"]["200"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/IdContainer"
+    }
+    assert schema["components"]["schemas"] == {
+        "IdContainer": {
+            "properties": {"id": {"type": "string", "format": "uuid"}},
+            "type": "object",
+            "required": ["id"],
+            "title": "IdContainer",
+        }
     }
 
 

@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Literal
 import msgspec
 from msgspec import Struct
 
-from litestar._openapi.schema_generation.library import MsgspecRoutedPlugin
+from litestar._openapi.schema_generation.library.plugin import MsgspecRoutedPlugin
 from litestar.plugins.core._msgspec import kwarg_definition_from_field
 from litestar.types.empty import Empty
 from litestar.typing import FieldDefinition

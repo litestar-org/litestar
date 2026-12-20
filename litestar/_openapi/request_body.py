@@ -50,7 +50,7 @@ def create_request_body(
         schema = resolved_data_dto.create_openapi_schema(
             field_definition=data_field,
             route_handler=route_handler,
-            schema_creator=schema_creator.replace(library_models=False),
+            schema_creator=schema_creator,
         )
     else:
         schema = schema_creator.for_field_definition(data_field)

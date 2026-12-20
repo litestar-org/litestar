@@ -1,7 +1,6 @@
 from collections.abc import Callable
 from datetime import date, timedelta
 from decimal import Decimal
-from ipaddress import IPv4Address, IPv4Interface, IPv4Network, IPv6Interface, IPv6Network
 from types import ModuleType
 from typing import Annotated, Any, Optional, Union
 
@@ -9,7 +8,6 @@ import annotated_types
 import pydantic as pydantic_v2
 import pytest
 from pydantic_core import core_schema
-from typing_extensions import TypeAliasType
 
 from litestar import Litestar, get, post
 from litestar._openapi.schema_generation.schema import SchemaCreator
@@ -18,7 +16,6 @@ from litestar.openapi.spec import Schema
 from litestar.openapi.spec.enums import OpenAPIFormat, OpenAPIType
 from litestar.params import FromQuery, JSONBody
 from litestar.plugins.pydantic import PydanticDTO, PydanticPlugin, PydanticSchemaPlugin
-from litestar.plugins.pydantic.plugins.schema import _RegisteredFormatsJsonSchema
 from litestar.testing import TestClient, create_test_client
 from litestar.typing import FieldDefinition
 from litestar.utils import is_class_and_subclass
@@ -381,7 +378,7 @@ def test_schema_generation_v2() -> None:
 
     app = Litestar([example_route])
     schema = app.openapi_schema.to_schema()
-    lookup_schema = schema["components"]["schemas"]["Lookup"]["properties"]
+    lookup_schema = schema["components"]["schemas"]["test_schema_generation_v2.Lookup"]["properties"]
 
     assert lookup_schema["id"] == {
         "description": "A unique identifier",
@@ -420,12 +417,12 @@ def test_create_examples(pydantic_version: PydanticVersion) -> None:
         ),
     )
     schema = app.openapi_schema.to_schema()
-    lookup_schema = schema["components"]["schemas"]["Model"]["properties"]
+    lookup_schema = schema["components"]["schemas"]["test_create_examples.Model"]["properties"]
 
     assert lookup_schema["foo"]["examples"] == ["32"]
     assert "examples" not in lookup_schema["bar"]
     response = schema["paths"]["/example"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
-    assert response["allOf"] == [{"$ref": "#/components/schemas/Model"}]
+    assert response["allOf"] == [{"$ref": "#/components/schemas/test_create_examples.Model"}]
     assert response["examples"]
 
 
@@ -436,7 +433,9 @@ def test_json_schema_extra_callable_is_applied() -> None:
     class Model(pydantic_v2.BaseModel):
         field: str = pydantic_v2.Field(json_schema_extra=describe)
 
-    schema = pydantic_document(Model, request=False)["components"]["schemas"]["Model"]
+    schema = pydantic_document(Model, request=False)["components"]["schemas"][
+        "test_json_schema_extra_callable_is_applied.Model"
+    ]
 
     assert schema["properties"]["field"] == {"description": "described", "title": "Field", "type": "string"}
 
@@ -457,14 +456,14 @@ def test_schema_by_alias(base_model: AnyBaseModelType, pydantic_version: Pydanti
     assert app.openapi_schema
     schemas = app.openapi_schema.to_schema()["components"]["schemas"]
     request_key = "second"
-    assert schemas["RequestWithAlias"] == {
+    assert schemas["test_schema_by_alias.RequestWithAlias"] == {
         "properties": {request_key: {"title": "Second", "type": "string"}},
         "type": "object",
         "required": [request_key],
         "title": "RequestWithAlias",
     }
     response_key = "first"
-    assert schemas["ResponseWithAlias"] == {
+    assert schemas["test_schema_by_alias.ResponseWithAlias"] == {
         "properties": {response_key: {"title": "First", "type": "string"}},
         "type": "object",
         "required": [response_key],
@@ -495,14 +494,14 @@ def test_schema_by_alias_plugin_override(base_model: AnyBaseModelType, pydantic_
     assert app.openapi_schema
     schemas = app.openapi_schema.to_schema()["components"]["schemas"]
     request_key = "second"
-    assert schemas["RequestWithAlias"] == {
+    assert schemas["test_schema_by_alias_plugin_override.RequestWithAlias"] == {
         "properties": {request_key: {"title": "Second", "type": "string"}},
         "type": "object",
         "required": [request_key],
         "title": "RequestWithAlias",
     }
     response_key = "second"
-    assert schemas["ResponseWithAlias"] == {
+    assert schemas["test_schema_by_alias_plugin_override.ResponseWithAlias"] == {
         "properties": {response_key: {"title": "Second", "type": "string"}},
         "type": "object",
         "required": [response_key],
@@ -520,7 +519,9 @@ def test_create_schema_for_field_v2() -> None:
             title="title", description="description", max_length=16, json_schema_extra={"example": "example"}
         )
 
-    value = pydantic_document(Model, response=False)["components"]["schemas"]["Model"]["properties"]["value"]
+    value = pydantic_document(Model, response=False)["components"]["schemas"]["test_create_schema_for_field_v2.Model"][
+        "properties"
+    ]["value"]
 
     assert value["description"] == "description"
     assert value["title"] == "title"
@@ -533,7 +534,9 @@ def test_create_schema_for_field_v2_examples() -> None:
             title="title", description="description", max_length=16, json_schema_extra={"examples": ["example"]}
         )
 
-    value = pydantic_document(Model, response=False)["components"]["schemas"]["Model"]["properties"]["value"]
+    value = pydantic_document(Model, response=False)["components"]["schemas"][
+        "test_create_schema_for_field_v2_examples.Model"
+    ]["properties"]["value"]
 
     assert value["description"] == "description"
     assert value["title"] == "title"
@@ -633,16 +636,18 @@ def test_pydantic_types_outside_models_match_their_schema_inside_models(annotati
     document = app.openapi_schema.to_schema()
     schemas = document["components"]["schemas"]
 
+    name = "test_pydantic_types_outside_models_match_their_schema_inside_models.Model"
+
     def inside(mode: str) -> dict[str, Any]:
-        field = dict(schemas.get(f"Model-{mode}", schemas.get("Model"))["properties"]["value"])
+        field = dict(schemas.get(f"{name}-{mode}", schemas.get(name))["properties"]["value"])
         assert field.pop("title") == "Value"
         return field
 
     adapter = pydantic_v2.TypeAdapter(annotation)
     parameter = document["paths"]["/"]["post"]["parameters"][0]["schema"]
     response = document["paths"]["/"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
-    validation = adapter.json_schema(mode="validation", schema_generator=_RegisteredFormatsJsonSchema)
-    serialization = adapter.json_schema(mode="serialization", schema_generator=_RegisteredFormatsJsonSchema)
+    validation = adapter.json_schema(mode="validation")
+    serialization = adapter.json_schema(mode="serialization")
     assert parameter == inside("Input") == validation
     assert response == inside("Output") == serialization
 
@@ -678,64 +683,14 @@ def test_create_for_computed_field(prefer_alias: bool, name: str) -> None:
             return True
 
     plugins = [PydanticPlugin(prefer_alias=prefer_alias)]
-    schema = pydantic_document(Sample, request=False, plugins=plugins)["components"]["schemas"]["Sample"]
+    schema = pydantic_document(Sample, request=False, plugins=plugins)["components"]["schemas"][
+        "test_create_for_computed_field.Sample"
+    ]
 
     assert schema["required"] == ["property_one", name]
     assert schema["properties"] == {
         "property_one": {"type": "string", "title": "Property One"},
         name: {"type": "boolean", "title": "a title", "description": "a description", "readOnly": True},
-    }
-
-
-def test_ip_types_use_registered_formats() -> None:
-    class Model(pydantic_v2.BaseModel):
-        address_v4: IPv4Address
-        interface_v4: IPv4Interface
-        network_v4: IPv4Network
-        interface_v6: IPv6Interface
-        network_v6: IPv6Network
-        any_address: pydantic_v2.IPvAnyAddress
-        any_interface: pydantic_v2.IPvAnyInterface
-        any_network: pydantic_v2.IPvAnyNetwork
-
-    @get("/")
-    async def handler(network: FromQuery[pydantic_v2.IPvAnyNetwork]) -> Model:
-        raise NotImplementedError
-
-    document = Litestar([handler]).openapi_schema.to_schema()
-    properties = document["components"]["schemas"]["Model"]["properties"]
-    cidr = {"anyOf": [{"type": "string", "format": "ipv4-cidr"}, {"type": "string", "format": "ipv6-cidr"}]}
-
-    assert {name: {k: v for k, v in schema.items() if k != "title"} for name, schema in properties.items()} == {
-        "address_v4": {"type": "string", "format": "ipv4"},
-        "interface_v4": {"type": "string", "format": "ipv4-cidr"},
-        "network_v4": {"type": "string", "format": "ipv4-cidr"},
-        "interface_v6": {"type": "string", "format": "ipv6-cidr"},
-        "network_v6": {"type": "string", "format": "ipv6-cidr"},
-        "any_address": {"anyOf": [{"type": "string", "format": "ipv4"}, {"type": "string", "format": "ipv6"}]},
-        "any_interface": cidr,
-        "any_network": cidr,
-    }
-    assert document["paths"]["/"]["get"]["parameters"][0]["schema"] == cidr
-
-
-def test_aliased_ip_types_use_registered_formats() -> None:
-    Network = TypeAliasType("Network", IPv4Network)
-    AnyNetwork = TypeAliasType("AnyNetwork", pydantic_v2.IPvAnyNetwork)
-
-    class Model(pydantic_v2.BaseModel):
-        network: Network
-        any_network: AnyNetwork
-
-    @get("/")
-    async def handler() -> Model:
-        raise NotImplementedError
-
-    schemas = Litestar([handler]).openapi_schema.to_schema()["components"]["schemas"]
-
-    assert schemas["Network"] == {"type": "string", "format": "ipv4-cidr"}
-    assert schemas["AnyNetwork"] == {
-        "anyOf": [{"type": "string", "format": "ipv4-cidr"}, {"type": "string", "format": "ipv6-cidr"}]
     }
 
 

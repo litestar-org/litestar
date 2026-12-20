@@ -21,22 +21,18 @@ def schema_registry() -> SchemaRegistry:
 def test_get_schema_for_field_definition(schema_registry: SchemaRegistry) -> None:
     assert not schema_registry._schema_key_map
     assert not schema_registry._schema_reference_map
-    assert not schema_registry._model_name_groups
     field = FieldDefinition.from_annotation(str)
     schema = schema_registry.get_schema_for_field_definition(field)
     key = _get_normalized_schema_key(field)
     assert isinstance(schema, Schema)
-    assert key in schema_registry._schema_key_map
+    assert schema_registry._schema_key_map[key, "validation"].schema is schema
     assert not schema_registry._schema_reference_map
-    assert len(schema_registry._model_name_groups[key[-1]]) == 1
-    assert schema_registry._model_name_groups[key[-1]][0].schema is schema
     assert schema_registry.get_schema_for_field_definition(field) is schema
 
 
 def test_get_reference_for_field_definition(schema_registry: SchemaRegistry) -> None:
     assert not schema_registry._schema_key_map
     assert not schema_registry._schema_reference_map
-    assert not schema_registry._model_name_groups
     field = FieldDefinition.from_annotation(str)
     key = _get_normalized_schema_key(field)
 
@@ -45,7 +41,7 @@ def test_get_reference_for_field_definition(schema_registry: SchemaRegistry) -> 
     reference = schema_registry.get_reference_for_field_definition(field)
     assert isinstance(reference, Reference)
     assert id(reference) in schema_registry._schema_reference_map
-    assert reference in schema_registry._schema_key_map[key].references
+    assert reference in schema_registry._schema_key_map[key, "validation"].references
 
 
 def test_get_normalized_schema_key() -> None:

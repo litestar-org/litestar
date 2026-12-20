@@ -1,0 +1,8 @@
+.. change:: OpenAPI: Fix schema component taking the default, examples, and metadata of one use
+    :type: bugfix
+    :breaking:
+
+    Fix the schema component of an enum, of a DTO or of another type that Litestar
+    documents itself taking the default, the metadata and the generated examples of one
+    place the type is used in, although every use of the type refers to that component.
+    They are now set next to the reference, on an ``allOf`` wrapper around it.

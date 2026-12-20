@@ -80,23 +80,22 @@ def get_components_for_field_definition(
     )
     creator = SchemaCreator.from_openapi_context(context, schema_mode=schema_mode)
     result = creator.for_field_definition(field_definition)
-    context.schema_registry.library.resolve(context)
-    components = context.schema_registry.generate_components_schemas()
-    context.schema_registry.library.point_references((result, components))
-    return result, components
+    return result, context.schema_registry.generate_components_schemas()
 
 
 def get_schema_for_field_definition(
     field_definition: FieldDefinition, *, plugins: list[OpenAPISchemaPlugin] | None = None, library_models: bool = True
 ) -> Schema:
-    creator = SchemaCreator(plugins=[*openapi_schema_plugins, *(plugins or [])], library_models=library_models)
-    result = creator.for_field_definition(field_definition)
+    """Return the schema of ``field_definition``. With ``library_models=False``, it is the one that Litestar generates
+    for a type that msgspec documents otherwise.
+    """
+    creator = SchemaCreator(plugins=[*openapi_schema_plugins, *(plugins or [])])
+    if library_models:
+        result = creator.for_field_definition(field_definition)
+    else:
+        result = cast("Any", creator.get_plugin_for(field_definition))._own_schema(field_definition, creator)
     if isinstance(result, Schema):
         return result
-    if creator.schema_registry.library.is_placeholder(result):
-        root, components = get_components_for_field_definition(field_definition, plugins=plugins)
-        assert isinstance(root, Reference)
-        return components[root.ref.rsplit("/", 1)[-1]]
     return creator.schema_registry.from_reference(result).schema
 
 

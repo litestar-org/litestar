@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, TypeGuard
 
-from litestar._openapi.schema_generation.library import MsgspecRoutedPlugin
+from litestar._openapi.schema_generation.library.plugin import MsgspecRoutedPlugin
 from litestar.exceptions import MissingDependencyException
 from litestar.types import Empty
 from litestar.typing import FieldDefinition

@@ -113,6 +113,7 @@ signature (their :func:`__init__` method).
 
     flash_messages
     problem_details
+    pydantic
 
 
 ReceiveRoutePlugin

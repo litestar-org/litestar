@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from litestar._openapi.schema_generation.library import MsgspecRoutedPlugin
+from litestar._openapi.schema_generation.library.plugin import MsgspecRoutedPlugin
 from litestar.typing import FieldDefinition
 
 if TYPE_CHECKING:

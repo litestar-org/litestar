@@ -145,7 +145,7 @@ class ResponseFactory:
                 result = dto.create_openapi_schema(
                     field_definition=self.field_definition,
                     route_handler=self.route_handler,
-                    schema_creator=self.schema_creator.replace(library_models=False),
+                    schema_creator=self.schema_creator,
                 )
             else:
                 if self.field_definition.is_subclass_of(Template):
@@ -163,10 +163,9 @@ class ResponseFactory:
 
                 result = self.schema_creator.for_field_definition(field_def)
 
-            schema = result if isinstance(result, Schema) else self.context.schema_registry.component_for(result)
-            if schema is not None:
-                schema.content_encoding = self.route_handler.content_encoding
-                schema.content_media_type = self.route_handler.content_media_type
+            if isinstance(result, Schema):
+                result.content_encoding = self.route_handler.content_encoding
+                result.content_media_type = self.route_handler.content_media_type
             elif self.route_handler.content_encoding or self.route_handler.content_media_type:
                 result = Schema(
                     all_of=[result],
