@@ -1,0 +1,7 @@
+.. change:: Fix duplicate ``Set-Cookie`` headers for the same cookie
+    :type: bugfix
+    :issue: 4862
+
+    :meth:`Response.set_cookie <litestar.response.Response.set_cookie>` now replaces a cookie with the same key, path
+    and domain instead of adding a second one, and a cookie set on the response replaces a ``response_cookies``
+    cookie with the same key, path and domain, so a response sends one ``Set-Cookie`` header per cookie.

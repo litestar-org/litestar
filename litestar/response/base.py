@@ -118,7 +118,7 @@ class ASGIResponse:
         self._encoded_cookies = tuple(
             cookie.to_encoded_header()
             for cookie in {
-                (c.key.lower(), c.path, c.domain): c for c in (cookies or ()) if not c.documentation_only
+                (c.key, c.path, c.domain): c for c in (cookies or ()) if not c.documentation_only
             }.values()
         )
         self.encoding = encoding
