@@ -145,6 +145,7 @@ dev = [
   "daphne>=4.0.0",
   "opentelemetry-sdk",
   "structlog",
+  "ipython",
 ]
 
 docs = [

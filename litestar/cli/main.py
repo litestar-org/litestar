@@ -79,3 +79,4 @@ litestar_group.add_command(core.routes_command)  # pyright: ignore[reportArgumen
 litestar_group.add_command(core.version_command)  # pyright: ignore[reportArgumentType]
 litestar_group.add_command(sessions.sessions_group)
 litestar_group.add_command(schema.schema_group)
+litestar_group.add_command(core.shell_command)  # pyright: ignore[reportArgumentType]

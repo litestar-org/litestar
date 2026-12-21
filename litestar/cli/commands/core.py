@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import importlib.resources
+import importlib.util
 import inspect
 import json
 import multiprocessing
@@ -9,7 +11,7 @@ import os
 import subprocess
 import sys
 from contextlib import AbstractContextManager, ExitStack, contextmanager
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from litestar.utils.helpers import envflag
 
@@ -28,6 +30,7 @@ from litestar.cli._utils import (
     console,
     create_ssl_files,
     isatty,
+    populate_repl_globals,
     remove_default_schema_routes,
     remove_routes_with_patterns,
     show_app_info,
@@ -503,3 +506,75 @@ class _RouteTree(Tree):
                     branch.add(" ".join([f"[green]{path}[green]", *handler_info]))
             else:
                 branch.add(" ".join(handler_info))
+
+
+def _autoselect_repl_module() -> Literal["repl", "asyncio", "ipython"]:
+    if importlib.util.find_spec("IPython"):
+        return "ipython"
+
+    if sys.version_info >= (3, 13):
+        return "asyncio"
+
+    return "repl"
+
+
+@click.command(name="shell")
+@click.option(
+    "--repl",
+    type=click.Choice(("repl", "asyncio", "ipython")),
+    envvar="LITESTAR_REPL",
+    help="REPL to use. Defaults to IPython if installed, else the asyncio REPL on Python 3.13+, else the standard REPL",
+)
+def shell_command(env: LitestarEnv, repl: Literal["repl", "asyncio", "ipython"] | None = None) -> None:
+    """Start a Python shell with the Litestar application and values provided by plugins preloaded."""
+    if repl is None:
+        repl = _autoselect_repl_module()
+        click.secho(f"Starting Litestar shell using autoselected REPL {repl!r}", fg="blue")
+
+    if repl == "asyncio":
+        if sys.version_info < (3, 13):
+            click.secho("Litestar shell using the asyncio REPL requires Python 3.13 or greater", fg="red")
+            click.secho(
+                "To use an async REPL on this version of Python, install IPython and start the shell with "
+                "'litestar shell --repl=ipython', or set 'LITESTAR_REPL=ipython'",
+                fg="blue",
+            )
+            sys.exit(1)
+
+        if "PYTHONSTARTUP" in os.environ:  # type: ignore[unreachable]
+            click.secho(
+                "Cannot run Litestar shell with asyncio REPL when PYTHONSTARTUP is "
+                "set. PYTHONSTARTUP is currently set to "
+                f"{os.environ['PYTHONSTARTUP']!r}. Either unset PYTHONSTARTUP or use a "
+                "different REPL ('repl' or 'ipython').",
+                fg="red",
+            )
+            sys.exit(1)
+
+        python_path = os.pathsep.join(filter(None, (str(env.cwd), os.environ.get("PYTHONPATH"))))
+        result = subprocess.run(  # noqa: S603
+            [sys.executable, "-m", "asyncio"],
+            check=False,
+            env={
+                **os.environ,
+                "LITESTAR_APP": env.app_path,
+                "PYTHONPATH": python_path,
+                "PYTHONSTARTUP": str(importlib.resources.files("litestar.cli").joinpath("_shell_startup.py")),
+            },
+        )
+        sys.exit(result.returncode)
+
+    repl_locals, banner = populate_repl_globals(app=env.app)
+
+    if repl == "repl":
+        import code
+
+        code.InteractiveConsole(locals=repl_locals).interact(banner=banner)
+    else:
+        import IPython
+        from traitlets.config.loader import Config
+
+        config = Config()
+        config.TerminalInteractiveShell.banner2 = banner
+
+        IPython.start_ipython(argv=[], user_ns=repl_locals, config=config)
