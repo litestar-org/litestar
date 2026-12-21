@@ -1,0 +1,7 @@
+.. change:: Fix ``500`` response for invalid form values decoded by a DTO
+    :type: bugfix
+
+    Fix a bug where a multipart or URL encoded form decoded by a DTO failed with a
+    ``500`` error if a value was invalid for its field or a required field was missing.
+    Such a request now responds with a ``400`` error naming the field, as it does for a
+    JSON body.
