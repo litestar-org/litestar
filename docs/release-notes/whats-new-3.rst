@@ -16,9 +16,33 @@ Imports
 +----------------------------------------------------+------------------------------------------------------------------------+
 | ``2.x``                                            | ``3.x``                                                                |
 +====================================================+========================================================================+
-| **SECTION**                                                                                                                 |
+| ``litestar.contrib.attrs``                         | ``litestar.plugins.attrs``                                             |
 +----------------------------------------------------+------------------------------------------------------------------------+
-| Put your changes here from v2                         | Put your changes here from v3                                       |
+| ``litestar.contrib.htmx``                          | ``litestar_htmx``                                                      |
++----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.contrib.jinja``                         | ``litestar.plugins.jinja``                                             |
++----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.contrib.jwt``                           | ``litestar.security.jwt``                                              |
++----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.contrib.mako``                          | ``litestar.plugins.mako``                                              |
++----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.contrib.minijinja``                     | ``litestar.plugins.minijinja``                                         |
++----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.contrib.minijnja``                      | ``litestar.plugins.minijinja``                                         |
++----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.contrib.opentelemetry``                 | ``litestar.plugins.opentelemetry``                                     |
++----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.contrib.piccolo``                       | ``litestar_piccolo``                                                   |
++----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.contrib.prometheus``                    | ``litestar.plugins.prometheus``                                        |
++----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.contrib.pydantic``                      | ``litestar.plugins.pydantic``                                          |
++----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.contrib.repository``                    | ``litestar.repository``                                                |
++----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.contrib.sqlalchemy``                    | ``advanced_alchemy.extensions.litestar``                               |
++----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.pagination.OffsetPagination``           | ``advanced_alchemy.service.OffsetPagination``                          |
 +----------------------------------------------------+------------------------------------------------------------------------+
 
 
@@ -61,6 +85,25 @@ must explicitly set it:
     @get("/")
     def my_handler(param: int | None = None) -> ...:
         ...
+
+
+Path parameters must be marked
+------------------------------
+
+Only a parameter marked with :data:`~.params.FromPath` or :class:`~.params.PathParameter`
+is read from the path. In v2, a parameter whose name matched a path segment was read from
+the path even when it was marked as a query, header or cookie parameter. In v3 it is read
+from the location it is marked with:
+
+.. code-block:: python
+
+    @get("/{item_id:int}")
+    def my_handler(item_id: FromQuery[int]) -> ...:  # read from the query string
+        ...
+
+A parameter named like a path segment that declares no location, such as the deprecated
+``item_id: int``, raises :exc:`~.exceptions.ImproperlyConfiguredException` when the
+application is created. Declare it as ``item_id: FromPath[int]``.
 
 
 OpenAPI Controller Replaced by Plugins
@@ -107,6 +150,24 @@ For those previously using the ``root_schema_site`` attribute, the migration inv
 be served at the ``/schema`` endpoint is the first plugin listed in the :attr:`OpenAPIConfig.render_plugins`.
 
 
+Removal of the ``DTO_CODEGEN`` experimental feature flag
+--------------------------------------------------------
+
+The ``ExperimentalFeatures.DTO_CODEGEN`` flag has been removed. The DTO codegen backend
+has been enabled by default since ``2.8.0``, so the flag had no effect and only emitted a
+warning. Remove it from ``Litestar(experimental_features=...)``.
+
+
+Removal of the RapiDoc OpenAPI UI plugin
+----------------------------------------
+
+The ``RapidocRenderPlugin`` has been removed due to lack of upstream maintenance.
+
+If you were using ``RapidocRenderPlugin``, migrate to one of the other bundled UI plugins
+via :attr:`OpenAPIConfig.render_plugins`, e.g. :class:`ScalarRenderPlugin` (the default),
+:class:`SwaggerRenderPlugin`, :class:`RedocRenderPlugin` or :class:`StoplightRenderPlugin`.
+
+
 Deprecated ``app`` parameter for ``Response.to_asgi_response`` has been removed
 -------------------------------------------------------------------------------
 
@@ -142,6 +203,115 @@ If you were relying on this utility, you can define it yourself as follows:
 
     def is_sync_or_async_generator(obj: Any) -> bool:
         return isgeneratorfunction(obj) or isasyncgenfunction(obj)
+
+
+Deprecated ``DTOField`` declaration via Pydantic's ``Field.extra`` removed
+--------------------------------------------------------------------------
+
+Declaring a :class:`~.dto.field.DTOField` through Pydantic's ``Field.extra``, that is
+``Field(**dto_field("read-only"))``, is no longer supported. The mark was already being
+ignored in 2.x and only produced a deprecation warning.
+
+Remove the declaration: it leaves an internal key in the field's ``json_schema_extra``,
+which can make OpenAPI schema generation fail.
+
+Before:
+
+.. code-block:: python
+
+    import pydantic
+
+    from litestar.dto import dto_field
+
+
+    class User(pydantic.BaseModel):
+        id: int = pydantic.Field(**dto_field("read-only"))
+
+After:
+
+.. code-block:: python
+
+    from typing import Annotated
+
+    import pydantic
+
+    from litestar.dto import DTOField
+
+
+    class User(pydantic.BaseModel):
+        id: Annotated[int, DTOField(mark="read-only")]
+
+
+Removal of the ``litestar.pagination`` module
+---------------------------------------------
+
+The ``litestar.pagination`` module has been removed, together with the internal OpenAPI
+schema plugin that gave its containers a schema of their own:
+
+- ``ClassicPagination``
+- ``OffsetPagination``
+- ``CursorPagination``
+- ``AbstractSyncClassicPaginator``
+- ``AbstractAsyncClassicPaginator``
+- ``AbstractSyncOffsetPaginator``
+- ``AbstractAsyncOffsetPaginator``
+- ``AbstractSyncCursorPaginator``
+- ``AbstractAsyncCursorPaginator``
+
+``OffsetPagination`` has a direct replacement: Litestar re-exported Advanced Alchemy's
+container whenever the package was installed, so for an application that already depended
+on it the class is the same one and only the import changes, to
+``from advanced_alchemy.service import OffsetPagination``. It is exported from
+``advanced_alchemy.service``, not from ``advanced_alchemy.extensions.litestar``. An
+application that did not depend on Advanced Alchemy has to add it, directly or through the
+``litestar[sqlalchemy]`` extra, or declare the same four-field container itself --
+``items``, ``limit``, ``offset`` and ``total`` -- which serialises identically. Note that
+Advanced Alchemy declares ``items`` as a ``Sequence[T]``, where the removed fallback
+declared it as a ``list[T]``.
+
+The other two containers and the six paginator base classes have no replacement in
+Litestar or in Advanced Alchemy. Declare the container you need as a generic dataclass of
+your own, and implement the paginating logic in the handler, or in a dependency whose
+parameter is marked with :data:`~litestar.di.NamedDependency`. OpenAPI schema generation
+resolves a generic dataclass wrapping a collection the same way, and DTOs still apply to
+the models it holds.
+
+.. code-block:: python
+
+    from dataclasses import dataclass
+    from typing import Generic, TypeVar
+
+    T = TypeVar("T")
+
+
+    @dataclass
+    class ClassicPagination(Generic[T]):
+        items: list[T]
+        page_size: int
+        current_page: int
+        total_pages: int
+
+``CursorPagination`` was generic over the cursor type first and the item type second, so a
+handler annotated it as ``CursorPagination[str, Person]``:
+
+.. code-block:: python
+
+    C = TypeVar("C", int, str, UUID)
+
+
+    @dataclass
+    class CursorPagination(Generic[C, T]):
+        items: list[T]
+        results_per_page: int
+        cursor: Optional[C]
+
+The OpenAPI document changes for every paginated handler, including those of applications
+that never imported ``litestar.pagination``, since the removed plugin matched Advanced
+Alchemy's ``OffsetPagination`` as well. The response schema is now a reusable component
+referenced with ``$ref``, named after the container and its type argument, instead of a
+schema inlined per handler, with a ``required`` entry for each field and without the
+per-field descriptions the plugin wrote. Behaviour and the response body are unchanged,
+but regenerate any client generated from the document.
 
 
 Removal of semantic HTTP route handler classes
@@ -248,7 +418,7 @@ this functionality are now required to inherit from
 Dropped support for starlette middleware protocol
 -------------------------------------------------
 
-The `starlette middleware protocol <https://www.starlette.io/middleware>`_ is no longer
+The `starlette middleware protocol <https://starlette.dev/middleware/>`_ is no longer
 supported.
 
 Only the "factory" pattern will now be supported, i.e. a callable that receives an ASGI
@@ -262,6 +432,216 @@ callable as its only argument and returns another ASGI callable:
 
 .. seealso::
     :doc:`/usage/middleware/index`
+
+
+Built-in middleware migrated to ``ASGIMiddleware``
+--------------------------------------------------
+
+Litestar's built-in middleware have been moved from the legacy ``AbstractMiddleware`` and
+``MiddlewareProtocol`` bases onto :class:`~litestar.middleware.ASGIMiddleware`.
+``CORSMiddleware``, ``ResponseCacheMiddleware``, ``CSRFMiddleware``,
+``CompressionMiddleware``, ``AllowedHostsMiddleware``, ``RateLimitMiddleware``,
+``PrometheusMiddleware``, ``SessionMiddleware``,
+``OpenTelemetryInstrumentationMiddleware`` and
+:class:`~litestar.middleware.authentication.AbstractAuthenticationMiddleware` with its
+JWT and session subclasses have made this move.
+``ResponseCacheMiddleware`` and ``CSRFMiddleware`` have also been moved into
+``litestar.middleware._internal``, removing them from the public API; for CSRF this
+includes the ``litestar.middleware.csrf`` module and its ``generate_csrf_token`` /
+``generate_csrf_hash`` helpers.
+
+These classes are constructed by Litestar itself from their configuration objects (for
+CSRF, via a ``from_config`` classmethod on the middleware), so applications that only
+configure them - for CORS, via
+:class:`~litestar.config.cors.CORSConfig`, for response caching, via
+:class:`~litestar.config.response_cache.ResponseCacheConfig` and the handler-level
+``cache`` argument, for CSRF, via :class:`~litestar.config.csrf.CSRFConfig`, for
+compression, via :class:`~litestar.config.compression.CompressionConfig`, and for
+allowed hosts, via :class:`~litestar.config.allowed_hosts.AllowedHostsConfig` - are
+unaffected. Their ``exclude`` patterns are still matched against the request path;
+``CSRFConfig``, ``CompressionConfig`` and ``AllowedHostsConfig`` additionally accept
+``exclude_path_pattern``, which is matched against the handler's path (e.g.
+``/user/{user_id:int}``) at startup,
+as described in :attr:`~litestar.middleware.ASGIMiddleware.exclude_path_pattern`.
+
+``CompressionMiddleware`` keeps its ``CompressionConfig``-based constructor (minus the
+``app`` argument), since the config remains part of the public ``CompressionFacade``
+protocol, which is unchanged. Subclasses set via
+:attr:`~litestar.config.compression.CompressionConfig.middleware_class` must rename
+``__call__`` to ``handle``, which receives the next ASGI app as an additional
+``next_app`` argument in place of ``self.app``.
+
+``SessionMiddleware`` keeps its backend-based constructor (minus the ``app`` argument),
+since the session backends remain a public extension point that receives the
+configuration unchanged. The ``middleware`` property of the session configurations now
+returns a ``SessionMiddleware`` instance instead of a ``DefineMiddleware``, so
+``middleware=[session_config.middleware]`` keeps working, while code reaching into
+``session_config.middleware.kwargs["backend"]`` must use
+``session_config.middleware.backend`` instead. The ``exclude`` patterns of the session
+configurations are still matched against the request path; the new
+``exclude_path_pattern`` option matches against the handler's path (e.g.
+``/user/{user_id:int}``) at startup.
+
+Custom authentication middleware built on ``AbstractAuthenticationMiddleware`` keeps
+implementing ``authenticate_request``, but is now registered as an instance instead of
+through ``DefineMiddleware``, and the ``app`` argument is gone from the constructor:
+
+.. code-block:: python
+
+    # before
+    middleware = DefineMiddleware(MyAuthenticationMiddleware, exclude="schema")
+
+    # after
+    middleware = MyAuthenticationMiddleware(exclude="schema")
+
+The ``middleware`` property of :class:`~litestar.security.jwt.JWTAuth`,
+:class:`~litestar.security.jwt.JWTCookieAuth`,
+:class:`~litestar.security.jwt.OAuth2PasswordBearerAuth` and
+:class:`~litestar.security.session_auth.SessionAuth` returns a middleware instance.
+``SessionAuth.on_app_init`` now installs the session middleware and the authentication
+middleware as two application-level middleware; ``SessionAuth.middleware`` returns the
+authentication middleware only. The ``exclude`` patterns of these configurations are
+still matched against the request path; the new ``exclude_path_pattern`` option matches
+against the handler's path (e.g. ``/user/{user_id:int}``) at startup.
+
+Code that composed one of the others directly into an ASGI stack must drop the ``app``
+argument, pass the settings as keyword arguments rather than a configuration object, and
+apply the instance to the next ASGI app:
+
+.. code-block:: python
+
+    # before
+    middleware = CORSMiddleware(app=next_app, config=cors_config)
+
+    # after
+    middleware = CORSMiddleware(
+        allow_origins=cors_config.allow_origins,
+        allow_methods=cors_config.allow_methods,
+        allow_headers=cors_config.allow_headers,
+        allow_credentials=cors_config.allow_credentials,
+        allow_origin_regex=cors_config.allow_origin_regex,
+        expose_headers=cors_config.expose_headers,
+        max_age=cors_config.max_age,
+    )
+    asgi_app = middleware(next_app)
+
+The settings are copied on construction, so mutating ``CORSConfig`` after the application
+has been created no longer affects the middleware.
+
+Because ``ASGIMiddleware.__call__`` returns a closure rather than the middleware
+instance, a middleware stack can no longer be introspected by walking the ``.app``
+attribute of each layer.
+
+Subclasses must also rename ``__call__`` to ``handle``, which receives the next ASGI app
+as an additional ``next_app`` argument in place of ``self.app``.
+
+For rate limiting and Prometheus metrics,
+:class:`~litestar.middleware.rate_limit.RateLimitMiddleware` and
+:class:`~litestar.plugins.prometheus.PrometheusMiddleware` are now directly
+constructible, making the :class:`~litestar.middleware.rate_limit.RateLimitConfig` and
+:class:`~litestar.plugins.prometheus.PrometheusConfig` objects obsolete: their
+``middleware`` properties are deprecated and will be removed in ``4.0``. Pass a
+configured middleware instance to the middleware list instead, e.g.
+``middleware=[RateLimitMiddleware(rate_limit=("minute", 10))]``. The ``exclude``
+patterns are still matched against the request path; the new ``exclude_path_pattern``
+argument matches against the handler's path (e.g. ``/user/{user_id:int}``) at startup.
+
+:class:`~litestar.plugins.opentelemetry.OpenTelemetryInstrumentationMiddleware` keeps its
+:class:`~litestar.plugins.opentelemetry.OpenTelemetryConfig`-based constructor (minus the
+``app`` argument), like ``CompressionMiddleware``. Applications that use
+:class:`~litestar.plugins.opentelemetry.OpenTelemetryPlugin` or
+``middleware=[config.middleware]`` are unaffected. Subclasses set via
+:attr:`~litestar.plugins.opentelemetry.OpenTelemetryConfig.middleware_class` must rename
+``__call__`` to ``handle``.
+
+.. seealso::
+    :ref:`asgi-middleware-migration`
+
+
+.. _asgi-middleware-migration:
+
+Removal of ``AbstractMiddleware`` and ``MiddlewareProtocol``
+------------------------------------------------------------
+
+The legacy middleware API has been removed in favour of
+:class:`~litestar.middleware.ASGIMiddleware`:
+
+- ``AbstractMiddleware``, deprecated since 2.15. Subclasses should extend
+  ``ASGIMiddleware`` instead, implementing ``handle`` rather than ``__call__``. Note that
+  ``exclude``, which was matched against the request path, has no direct equivalent:
+  ``exclude_path_pattern`` is matched against the handler's path on application startup,
+  and ``should_bypass_for_scope`` can be used to match the request path.
+- ``MiddlewareProtocol``. Middleware classes that take the next ASGI app in their
+  constructor and implement ``__call__`` keep working without it, but extending
+  ``ASGIMiddleware`` is recommended.
+
+**From MiddlewareProtocol**
+
+.. tab-set::
+
+    .. tab-item:: MiddlewareProtocol
+
+        .. code-block:: python
+
+            from litestar.middleware import MiddlewareProtocol
+            from litestar.types import ASGIApp, Receive, Scope, Send
+
+
+            class MyMiddleware(MiddlewareProtocol):
+                def __init__(self, app: ASGIApp) -> None:
+                    self.app = app
+
+                async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+                    # do stuff
+                    await self.app(scope, receive, send)
+
+    .. tab-item:: ASGIMiddleware
+
+        .. literalinclude:: /examples/middleware/middleware_protocol_migration_new.py
+            :language: python
+
+
+**From AbstractMiddleware**
+
+.. tab-set::
+
+    .. tab-item:: AbstractMiddleware
+
+        .. code-block:: python
+
+            import anyio
+
+            from litestar import Litestar
+            from litestar.middleware import AbstractMiddleware, DefineMiddleware
+            from litestar.types import ASGIApp, Receive, Scope, Scopes, Send
+
+
+            class TimeoutMiddleware(AbstractMiddleware):
+                def __init__(
+                    self,
+                    app: ASGIApp,
+                    timeout: float,
+                    exclude: str | list[str] | None = None,
+                    exclude_opt_key: str | None = None,
+                    scopes: Scopes | None = None,
+                ):
+                    self.timeout = timeout
+                    super().__init__(app=app, exclude=exclude, exclude_opt_key=exclude_opt_key, scopes=scopes)
+
+                async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+                    with anyio.move_on_after(self.timeout):
+                        await self.app(scope, receive, send)
+
+
+            app = Litestar(middleware=[DefineMiddleware(TimeoutMiddleware, timeout=5)])
+
+    .. tab-item:: ASGIMiddleware
+
+        .. literalinclude:: /examples/middleware/abstract_middleware_migration_new.py
+            :language: python
+
+Middleware that isn't a class can keep using a factory function, binding its arguments
+as described in :ref:`passing-arguments-to-middleware`.
 
 
 Removal of ``SerializationPluginProtocol``
@@ -306,6 +686,98 @@ The `litestar-htmx <https://github.com/litestar-org/litestar-htmx/>`_ package po
 the :doc:`HTMX plugin </usage/htmx>` has been moved to the ``litestar[htmx]`` extra.
 
 
+``click``, ``rich`` and ``rich-click`` packages removed from default dependencies
+---------------------------------------------------------------------------------
+
+The `click <https://click.palletsprojects.com/>`_, `rich <https://rich.readthedocs.io>`_
+and `rich-click <https://github.com/ewels/rich-click>`_ libraries powering the
+:doc:`CLI </usage/cli>` have been moved from the default dependencies to the
+``litestar[cli]`` package extra. They are also included in ``litestar[standard]`` and
+``litestar[full]``.
+
+Installing ``litestar`` on its own therefore no longer provides the ``litestar`` command.
+Invoking it without the extra raises a
+:class:`MissingDependencyException <litestar.exceptions.MissingDependencyException>`
+naming the extra to install:
+
+.. code-block:: shell
+    :caption: Install the CLI
+
+    pip install 'litestar[cli]'
+
+
+Test clients are based on ``httpx2``, installed via the ``testing`` extra
+-------------------------------------------------------------------------
+
+The :doc:`test clients </usage/testing>` were based on
+`httpx <https://www.python-httpx.org/>`_, which was a default dependency. In 3.0 they
+are based on `httpx2 <https://pydantic.dev/docs/httpx2/>`_, the fork of ``httpx``
+maintained by Pydantic, and it is installed by the ``litestar[testing]`` extra rather
+than by default.
+
+Importing anything from :mod:`litestar.testing` without the extra installed raises a
+:class:`MissingDependencyException <litestar.exceptions.MissingDependencyException>`
+naming the extra to install:
+
+.. code-block:: shell
+    :caption: Install the testing extra
+
+    pip install 'litestar[testing]'
+
+``httpx2`` keeps the public API of ``httpx`` 0.28.1, but it is a distinct module, so
+every reference in a test suite has to be renamed:
+
+.. code-block:: python
+
+    # before
+    response: httpx.Response = client.get("/")
+    with pytest.raises(httpx.HTTPStatusError):
+        response.raise_for_status()
+
+    # after
+    response: httpx2.Response = client.get("/")
+    with pytest.raises(httpx2.HTTPStatusError):
+        response.raise_for_status()
+
+If you cannot rename a test suite yet, ``httpx2.alias_httpx()`` makes ``import httpx``
+resolve to ``httpx2`` process-wide. It has to be called before anything imports
+``httpx`` or ``httpcore``, and raises :exc:`RuntimeError` otherwise. Litestar never
+calls it for you.
+
+Beyond the rename, these are worth checking:
+
+- :class:`~litestar.testing.TestClient` and
+  :class:`~litestar.testing.AsyncTestClient` now subclass ``httpx2.Client`` and
+  ``httpx2.AsyncClient``, and :func:`~litestar.testing.subprocess_sync_client` /
+  :func:`~litestar.testing.subprocess_async_client` return ``httpx2`` clients.
+- ``httpx2`` raises its own exceptions, which do not inherit from the ``httpx`` ones.
+  An ``except httpx.HTTPError`` around a test client call stops matching, and does so
+  silently if ``httpx`` is still installed for other reasons.
+- The logger is named ``httpx2``. Logging configuration and ``caplog`` assertions
+  that reference the ``httpx`` logger need updating.
+- The clients inherit ``httpx2``'s ``sse()``, which works through the test transport,
+  so ``httpx-sse`` is no longer needed. The inherited ``websocket()`` does not work
+  against the test transport; use
+  :meth:`websocket_connect <litestar.testing.TestClient.websocket_connect>` instead.
+- :func:`~litestar.testing.subprocess_sync_client` and
+  :func:`~litestar.testing.subprocess_async_client` send
+  ``User-Agent: python-httpx2/<version>``. :class:`~litestar.testing.TestClient` and
+  :class:`~litestar.testing.AsyncTestClient` keep sending ``testclient``.
+- The extra pulls ``anyio>=4.10`` and ``idna>=3.18``, neither of which can be
+  satisfied alongside a lower pin. TLS verification uses the operating system trust
+  store via ``truststore`` rather than ``certifi``.
+
+
+``rich-click>=1.9`` is now required by the CLI
+-----------------------------------------------
+
+The ``litestar[cli]`` extra now requires ``rich-click>=1.9``, which is needed for the
+themed :doc:`CLI </usage/cli>` output. Previously ``rich-click`` was capped at ``<1.9``,
+which silently disabled the theme, as the underlying option only exists from 1.9 onwards.
+
+This only affects applications that additionally pin ``rich-click<1.9`` themselves.
+
+
 Improved file system handling / fsspec integration
 ---------------------------------------------------
 
@@ -344,3 +816,84 @@ startup.
 .. seealso::
 
     :ref:`usage/middleware/creating-middleware:Configuration constraints`
+
+
+``copy_scope`` defaults to ``True`` for ASGI handlers
+-----------------------------------------------------
+
+Every :func:`~.handlers.asgi` handler, mounted or not, now receives a copy of the ASGI
+``scope``, so the wrapped application can no longer add, replace or remove top-level scope
+keys seen by the outer application. In 2.x the default was ``None``, which passed the
+original scope through, warned at registration and warned again when the wrapped
+application mutated the scope. Both warnings are gone.
+
+The copy is shallow, so nested values such as ``scope["state"]`` are still shared with the
+outer scope.
+
+Set ``copy_scope=False`` where the wrapped application is meant to communicate with the
+outer application through the scope:
+
+.. code-block:: python
+
+    @asgi("/some/sub-path", is_mount=True, copy_scope=False)
+    async def my_asgi_app(scope: Scope, receive: Receive, send: Send) -> None: ...
+
+You need the opt-out if the wrapped application writes a top-level scope key the outer
+application reads, such as ``scope["user"]``, or calls
+:meth:`~.connection.ASGIConnection.set_session` or
+:meth:`~.connection.ASGIConnection.clear_session`, both of which rebind
+``scope["session"]``. A mounted Starlette or FastAPI application also sets
+``scope["endpoint"]`` and ``scope["route"]``, which outer Sentry or OpenTelemetry layers
+read after the response to name the transaction. All of these now fail silently.
+
+``copy_scope`` is set per handler; there is no router- or application-level equivalent, so
+an application with several mounts opts out on each handler. A ``handler_class`` subclass
+that pinned ``copy_scope`` by passing it to ``super().__init__()`` must now accept it as a
+parameter and forward it, because :func:`~.handlers.asgi` always passes it.
+
+.. seealso::
+
+    :ref:`usage/routing/handlers:ASGI route handler considerations`
+
+
+Channels subscriber backlog is limited by default
+--------------------------------------------------
+
+``subscriber_max_backlog`` of :class:`~litestar.channels.plugin.ChannelsPlugin` defaults
+to ``1000`` events. In 2.x the backlog of a subscriber was unlimited, so a recipient that
+did not consume its events, such as a WebSocket client that stopped reading, made it grow
+without bound.
+
+With the default ``backoff`` strategy, new events are dropped for a subscriber while its
+backlog is full. A subscriber that processes its events without waiting still receives a
+burst of more events than the limit; one that has to wait while processing an event
+receives about as many events of such a burst as its backlog holds. Of a history of more
+entries than the limit, the newest are kept.
+
+To get the previous behaviour, remove the limit:
+
+.. code-block:: python
+
+    channels = ChannelsPlugin(backend=..., channels=[...], subscriber_max_backlog=None)
+
+.. seealso::
+
+    :doc:`/usage/channels`
+
+
+Emitting an event without listeners is ignored
+----------------------------------------------
+
+:meth:`Litestar.emit <litestar.app.Litestar.emit>` and
+:meth:`SimpleEventEmitter.emit <litestar.events.SimpleEventEmitter.emit>` no longer raise
+an :exc:`~litestar.exceptions.ImproperlyConfiguredException` if no listener is registered
+for the event ID; the event is dropped. In 2.x, code emitting an optional event, such as
+a plugin, had to know whether the application listened to it.
+
+A misspelled event ID is no longer reported, and a ``try``/``except
+ImproperlyConfiguredException`` around ``emit()`` is now dead code. Define event IDs once,
+for example as constants, to catch typos before runtime.
+
+.. seealso::
+
+    :doc:`/usage/events`

@@ -2,6 +2,7 @@ import io
 from io import BytesIO
 
 from docs.examples.request_data.custom_request import app as custom_request_class_app
+from docs.examples.request_data.custom_upload_file import app as custom_upload_file_app
 from docs.examples.request_data.msgpack_request import app as msgpack_app
 from docs.examples.request_data.request_data_1 import app
 from docs.examples.request_data.request_data_2 import app as app_2
@@ -149,3 +150,9 @@ def test_custom_request_app() -> None:
     with TestClient(app=custom_request_class_app) as client:
         response = client.get("/kitten-name")
         assert response.content == b"Whiskers"
+
+
+def test_custom_upload_file_app() -> None:
+    with TestClient(app=custom_upload_file_app) as client:
+        response = client.post("/", files={"upload": ("notes.txt", b"hello")})
+        assert response.text == "hello"

@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
 
 from litestar.app import DEFAULT_OPENAPI_CONFIG, Litestar
+from litestar.constants import DEFAULT_MULTIPART_FORM_ALLOWED_CHARSETS
 from litestar.controller import Controller
 from litestar.events import SimpleEventEmitter
 from litestar.testing.client import AsyncTestClient, TestClient
@@ -20,7 +21,7 @@ if TYPE_CHECKING:
     from litestar.config.cors import CORSConfig
     from litestar.config.csrf import CSRFConfig
     from litestar.config.response_cache import ResponseCacheConfig
-    from litestar.datastructures import CacheControlHeader, ETag, State
+    from litestar.datastructures import CacheControlHeader, ETag, State, UploadFile
     from litestar.dto import AbstractDTO
     from litestar.events import BaseEventEmitterBackend, EventListener
     from litestar.middleware.session.base import BaseBackendConfig
@@ -44,7 +45,7 @@ if TYPE_CHECKING:
         LifespanHook,
         Middleware,
         OnAppInitHandler,
-        ParametersMap,
+        Parameters,
         ResponseCookies,
         ResponseHeaders,
         TypeEncodersMap,
@@ -58,7 +59,6 @@ def create_test_client(
     after_request: AfterRequestHookHandler | None = None,
     after_response: AfterResponseHookHandler | None = None,
     allowed_hosts: Sequence[str] | AllowedHostsConfig | None = None,
-    backend: Literal["asyncio", "trio"] = "asyncio",
     backend_options: dict[str, Any] | None = None,
     base_url: str = "http://testserver.local",
     before_request: BeforeRequestHookHandler | None = None,
@@ -78,12 +78,13 @@ def create_test_client(
     listeners: Sequence[EventListener] | None = None,
     middleware: Sequence[Middleware] | None = None,
     multipart_form_part_limit: int = 1000,
+    multipart_form_allowed_charsets: Sequence[str] = DEFAULT_MULTIPART_FORM_ALLOWED_CHARSETS,
     on_app_init: Sequence[OnAppInitHandler] | None = None,
     on_shutdown: Sequence[LifespanHook] | None = None,
     on_startup: Sequence[LifespanHook] | None = None,
     openapi_config: OpenAPIConfig | None = DEFAULT_OPENAPI_CONFIG,
     opt: Mapping[str, Any] | None = None,
-    parameters: ParametersMap | None = None,
+    parameters: Parameters | None = None,
     path: str | None = None,
     plugins: Sequence[PluginProtocol] | None = None,
     lifespan: list[Callable[[Litestar], AbstractAsyncContextManager] | AbstractAsyncContextManager] | None = None,
@@ -106,6 +107,7 @@ def create_test_client(
     template_config: TemplateConfig | None = None,
     timeout: float | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    upload_file_class: type[UploadFile] | None = None,
     websocket_class: type[WebSocket] | None = None,
     experimental_features: list[ExperimentalFeatures] | None = None,
 ) -> TestClient[Litestar]:
@@ -138,8 +140,7 @@ def create_test_client(
         route_handlers: A single handler or a sequence of route handlers, which can include instances of
             :class:`Router <litestar.router.Router>`, subclasses of :class:`Controller <.controller.Controller>` or
             any function decorated by the route handler decorators.
-        backend: The async backend to use, options are "asyncio" or "trio".
-        backend_options: ``anyio`` options.
+        backend_options: ``anyio`` options of the asyncio backend.
         base_url: URL scheme and domain for test request paths, e.g. ``http://testserver``.
         raise_server_exceptions: Flag for underlying the test client to raise server exceptions instead of wrapping them
             in an HTTP response.
@@ -167,9 +168,9 @@ def create_test_client(
         compression_config: Configures compression behaviour of the application, this enabled a builtin or user
             defined Compression middleware.
         cors_config: If set, configures CORS handling for the application.
-        csrf_config: If set, configures :class:`CSRFMiddleware <.middleware.csrf.CSRFMiddleware>`.
+        csrf_config: If set, enables CSRF protection.
         debug: If ``True``, app errors rendered as HTML with a stack trace.
-        dependencies: A string keyed mapping of dependency :class:`Providers <.di.Provide>`.
+        dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
         dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for (de)serializing and
             validation of request data.
         etag: An ``etag`` header of type :class:`ETag <.datastructures.ETag>` to add to route handlers of this app.
@@ -184,6 +185,8 @@ def create_test_client(
         middleware: A sequence of :class:`Middleware <.types.Middleware>`.
         multipart_form_part_limit: The maximal number of allowed parts in a multipart/formdata request. This limit
             is intended to protect from DoS attacks.
+        multipart_form_allowed_charsets: Charsets accepted for multipart/formdata text fields; others are rejected
+            with a 400. Fields without a charset are decoded as UTF-8.
         on_app_init: A sequence of :class:`OnAppInitHandler <.types.OnAppInitHandler>` instances. Handlers receive
             an instance of :class:`AppConfig <.config.app.AppConfig>` that will have been initially populated with
             the parameters passed to :class:`Litestar <litestar.app.Litestar>`, and must return an instance of same.
@@ -196,8 +199,8 @@ def create_test_client(
         opt: A string keyed mapping of arbitrary values that can be accessed in :class:`Guards <.types.Guard>` or
             wherever you have access to :class:`Request <litestar.connection.request.Request>` or
             :class:`ASGI Scope <.types.Scope>`.
-        parameters: A mapping of :class:`Parameter <.params.Parameter>` definitions available to all application
-            paths.
+        parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``, available to all
+            application paths. A mapping of them is deprecated.
         path: A path fragment that is prefixed to all route handlers, controllers and routers associated
             with the application instance.
 
@@ -231,6 +234,8 @@ def create_test_client(
         template_config: An instance of :class:`TemplateConfig <.template.TemplateConfig>`
         timeout: Request timeout
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
+            form uploads
         websocket_class: An optional subclass of :class:`WebSocket <.connection.WebSocket>` to use for websocket
             connections.
         experimental_features: An iterable of experimental features to enable
@@ -266,6 +271,7 @@ def create_test_client(
         listeners=listeners,
         middleware=middleware,
         multipart_form_part_limit=multipart_form_part_limit,
+        multipart_form_allowed_charsets=multipart_form_allowed_charsets,
         on_app_init=on_app_init,
         on_shutdown=on_shutdown,
         on_startup=on_startup,
@@ -290,13 +296,13 @@ def create_test_client(
         tags=tags,
         template_config=template_config,
         type_encoders=type_encoders,
+        upload_file_class=upload_file_class,
         websocket_class=websocket_class,
         experimental_features=experimental_features,
     )
 
     return TestClient[Litestar](
         app=app,
-        backend=backend,
         backend_options=backend_options,
         base_url=base_url,
         raise_server_exceptions=raise_server_exceptions,
@@ -332,12 +338,13 @@ def create_async_test_client(
     listeners: Sequence[EventListener] | None = None,
     middleware: Sequence[Middleware] | None = None,
     multipart_form_part_limit: int = 1000,
+    multipart_form_allowed_charsets: Sequence[str] = DEFAULT_MULTIPART_FORM_ALLOWED_CHARSETS,
     on_app_init: Sequence[OnAppInitHandler] | None = None,
     on_shutdown: Sequence[LifespanHook] | None = None,
     on_startup: Sequence[LifespanHook] | None = None,
     openapi_config: OpenAPIConfig | None = DEFAULT_OPENAPI_CONFIG,
     opt: Mapping[str, Any] | None = None,
-    parameters: ParametersMap | None = None,
+    parameters: Parameters | None = None,
     pdb_on_exception: bool | None = None,
     path: str | None = None,
     plugins: Sequence[PluginProtocol] | None = None,
@@ -359,6 +366,7 @@ def create_async_test_client(
     template_config: TemplateConfig | None = None,
     timeout: float | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    upload_file_class: type[UploadFile] | None = None,
     websocket_class: type[WebSocket] | None = None,
     experimental_features: list[ExperimentalFeatures] | None = None,
 ) -> AsyncTestClient[Litestar]:
@@ -418,9 +426,9 @@ def create_async_test_client(
         compression_config: Configures compression behaviour of the application, this enabled a builtin or user
             defined Compression middleware.
         cors_config: If set, configures CORS handling for the application.
-        csrf_config: If set, configures :class:`CSRFMiddleware <.middleware.csrf.CSRFMiddleware>`.
+        csrf_config: If set, enables CSRF protection.
         debug: If ``True``, app errors rendered as HTML with a stack trace.
-        dependencies: A string keyed mapping of dependency :class:`Providers <.di.Provide>`.
+        dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
         dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for (de)serializing and
             validation of request data.
         etag: An ``etag`` header of type :class:`ETag <.datastructures.ETag>` to add to route handlers of this app.
@@ -435,6 +443,8 @@ def create_async_test_client(
         middleware: A sequence of :class:`Middleware <.types.Middleware>`.
         multipart_form_part_limit: The maximal number of allowed parts in a multipart/formdata request. This limit
             is intended to protect from DoS attacks.
+        multipart_form_allowed_charsets: Charsets accepted for multipart/formdata text fields; others are rejected
+            with a 400. Fields without a charset are decoded as UTF-8.
         on_app_init: A sequence of :class:`OnAppInitHandler <.types.OnAppInitHandler>` instances. Handlers receive
             an instance of :class:`AppConfig <.config.app.AppConfig>` that will have been initially populated with
             the parameters passed to :class:`Litestar <litestar.app.Litestar>`, and must return an instance of same.
@@ -447,8 +457,8 @@ def create_async_test_client(
         opt: A string keyed mapping of arbitrary values that can be accessed in :class:`Guards <.types.Guard>` or
             wherever you have access to :class:`Request <litestar.connection.request.Request>` or
             :class:`ASGI Scope <.types.Scope>`.
-        parameters: A mapping of :class:`Parameter <.params.Parameter>` definitions available to all application
-            paths.
+        parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``, available to all
+            application paths. A mapping of them is deprecated.
         path: A path fragment that is prefixed to all route handlers, controllers and routers associated
             with the application instance.
 
@@ -482,6 +492,8 @@ def create_async_test_client(
         template_config: An instance of :class:`TemplateConfig <.template.TemplateConfig>`
         timeout: Request timeout
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
+            form uploads
         websocket_class: An optional subclass of :class:`WebSocket <.connection.WebSocket>` to use for websocket
             connections.
         experimental_features: An iterable of experimental features to enable
@@ -516,6 +528,7 @@ def create_async_test_client(
         listeners=listeners,
         middleware=middleware,
         multipart_form_part_limit=multipart_form_part_limit,
+        multipart_form_allowed_charsets=multipart_form_allowed_charsets,
         on_app_init=on_app_init,
         on_shutdown=on_shutdown,
         on_startup=on_startup,
@@ -540,6 +553,7 @@ def create_async_test_client(
         tags=tags,
         template_config=template_config,
         type_encoders=type_encoders,
+        upload_file_class=upload_file_class,
         websocket_class=websocket_class,
         experimental_features=experimental_features,
     )

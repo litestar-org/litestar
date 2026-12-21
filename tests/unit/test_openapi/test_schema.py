@@ -1,5 +1,7 @@
 # pyright: reportUnnecessaryTypeIgnoreComment=false
 
+import json
+import re
 import sys
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -11,12 +13,14 @@ from typing import (
     Any,
     Generic,
     Literal,
+    NewType,
     Optional,
     TypeAlias,
     TypedDict,
     TypeVar,
     Union,
 )
+from uuid import UUID
 
 import annotated_types
 import msgspec
@@ -34,17 +38,19 @@ from litestar.app import DEFAULT_OPENAPI_CONFIG, Litestar
 from litestar.di import NamedDependency, Provide
 from litestar.enums import ParamType
 from litestar.exceptions import ImproperlyConfiguredException
-from litestar.openapi.spec import ExternalDocumentation, OpenAPIType, Reference
+from litestar.openapi.config import OpenAPIConfig
+from litestar.openapi.spec import ExternalDocumentation, Info, OpenAPI, OpenAPIType, Operation, Reference, Server
+from litestar.openapi.spec.enums import OpenAPIFormat
 from litestar.openapi.spec.example import Example
 from litestar.openapi.spec.parameter import Parameter as OpenAPIParameter
 from litestar.openapi.spec.schema import Schema
-from litestar.pagination import ClassicPagination, CursorPagination, OffsetPagination
 from litestar.params import (
+    Body,
     FromPath,
     FromQuery,
     HeaderParameter,
+    JSONBody,
     KwargDefinition,
-    Parameter,
     ParameterKwarg,
     PathParameter,
     QueryParameter,
@@ -103,12 +109,12 @@ def test_override_schema_component_key() -> None:
 
     @post("/")
     def handler(
-        data: Data,
-    ) -> Annotated[Data, Parameter(schema_component_key="not_data")]:
+        data: JSONBody[Data],
+    ) -> Annotated[Data, Body(schema_component_key="not_data")]:
         return Data()
 
     @get("/")
-    def handler_2() -> Annotated[Data, Parameter(schema_component_key="not_data")]:
+    def handler_2() -> Annotated[Data, Body(schema_component_key="not_data")]:
         return Data()
 
     app = Litestar([handler, handler_2])
@@ -148,12 +154,12 @@ def test_override_schema_component_key_raise_if_keys_are_not_unique() -> None:
 
     @post("/")
     def handler(
-        data: Data,
-    ) -> Annotated[Data, Parameter(schema_component_key="not_data")]:
+        data: JSONBody[Data],
+    ) -> Annotated[Data, Body(schema_component_key="not_data")]:
         return Data()
 
     @get("/")
-    def handler_2() -> Annotated[Data2, Parameter(schema_component_key="not_data")]:
+    def handler_2() -> Annotated[Data2, Body(schema_component_key="not_data")]:
         return Data2()
 
     with pytest.raises(ImproperlyConfiguredException, match="Schema component keys must be unique"):
@@ -165,7 +171,7 @@ def test_dependency_schema_generation() -> None:
         return query_param
 
     async def mid_level_dependency(
-        header_param: Annotated[str, HeaderParameter(name="header_param", required=False)],
+        header_param: Annotated[str, HeaderParameter(name="header_param", required=False)] = "",
     ) -> int:
         return 5
 
@@ -469,7 +475,7 @@ annotations.append(TypedDictGeneric[int])
 @pytest.mark.parametrize("cls", annotations)
 def test_schema_generation_with_generic_classes(cls: Any) -> None:
     expected_foo_schema = Schema(type=OpenAPIType.INTEGER)
-    expected_optional_foo_schema = Schema(one_of=[Schema(type=OpenAPIType.INTEGER), Schema(type=OpenAPIType.NULL)])
+    expected_optional_foo_schema = Schema(type=[OpenAPIType.INTEGER, OpenAPIType.NULL])
 
     properties = get_schema_for_field_definition(
         FieldDefinition.from_kwarg(name=get_name(cls), annotation=cls)
@@ -511,26 +517,6 @@ def test_schema_generation_with_generic_classes_constrained() -> None:
     assert properties["union_bound"] == Schema(
         one_of=[Schema(type=OpenAPIType.INTEGER), Schema(type=OpenAPIType.BOOLEAN)]
     )
-
-
-@pytest.mark.parametrize(
-    "annotation",
-    (
-        ClassicPagination[DataclassGeneric[int]],
-        OffsetPagination[DataclassGeneric[int]],
-        CursorPagination[int, DataclassGeneric[int]],
-    ),
-)
-def test_schema_generation_with_pagination(annotation: Any) -> None:
-    expected_foo_schema = Schema(type=OpenAPIType.INTEGER)
-    expected_optional_foo_schema = Schema(one_of=[Schema(type=OpenAPIType.INTEGER), Schema(type=OpenAPIType.NULL)])
-
-    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(annotation).inner_types[-1]).properties
-
-    assert properties
-    assert properties["foo"] == expected_foo_schema
-    assert properties["annotated_foo"] == expected_foo_schema
-    assert properties["optional_foo"] == expected_optional_foo_schema
 
 
 def test_schema_generation_with_ellipsis() -> None:
@@ -842,3 +828,340 @@ def test_decimal_schema_type() -> None:
 
     schema = create_schema_for_annotation(Decimal)
     assert schema.type == OpenAPIType.STRING
+
+
+def test_not_generating_examples_preserves_schema_registry() -> None:
+    creator = SchemaCreator(generate_examples=True, plugins=openapi_schema_plugins)
+
+    assert creator.not_generating_examples.schema_registry is creator.schema_registry
+
+
+def test_constrained_collection_with_example_generation_registers_item_component() -> None:
+    class Color(Enum):
+        RED = "red"
+
+    @post("/items")
+    async def handler(data: Annotated[list[Color], Body(min_items=1)]) -> None:
+        return None
+
+    app = Litestar([handler], openapi_config=OpenAPIConfig(title="test", version="1.0.0", create_examples=True))
+    schema = app.openapi_schema.to_schema()
+
+    referenced = set(re.findall(r'"#/components/schemas/([^"]+)"', json.dumps(schema, default=str)))
+    assert referenced <= set(schema["components"]["schemas"])
+
+
+@pytest.mark.parametrize(
+    "annotation, kwarg_definition, expected_type",
+    [
+        pytest.param(Any, QueryParameter(gt=3), None, id="any"),
+        pytest.param(UUID, QueryParameter(min_length=3), OpenAPIType.STRING, id="uuid"),
+        pytest.param(dict[str, int], Body(min_items=1), OpenAPIType.OBJECT, id="mapping"),
+    ],
+)
+def test_constrained_field_keeps_type(
+    annotation: Any, kwarg_definition: KwargDefinition, expected_type: OpenAPIType | None
+) -> None:
+    schema = get_schema_for_field_definition(
+        FieldDefinition.from_kwarg(name="value", annotation=annotation, kwarg_definition=kwarg_definition)
+    )
+
+    assert schema.type == expected_type
+
+
+def test_enum_schema_respects_annotated_title_and_description() -> None:
+    class Color(Enum):
+        RED = "red"
+
+    schema = get_schema_for_field_definition(
+        FieldDefinition.from_kwarg(
+            name="color",
+            annotation=Color,
+            kwarg_definition=QueryParameter(title="Custom Color", description="A custom color"),
+        )
+    )
+
+    assert schema.title == "Custom Color"
+    assert schema.description == "A custom color"
+
+
+def test_enum_schema_title_defaults_to_class_name() -> None:
+    class Flavour(Enum):
+        SWEET = "sweet"
+
+    schema = get_schema_for_field_definition(FieldDefinition.from_kwarg(name="flavour", annotation=Flavour))
+
+    assert schema.title == "Flavour"
+
+
+def test_new_type_preserves_constraints() -> None:
+    UserId = NewType("UserId", int)
+
+    schema = get_schema_for_field_definition(
+        FieldDefinition.from_kwarg(name="user_id", annotation=UserId, kwarg_definition=QueryParameter(gt=0))
+    )
+
+    assert schema.exclusive_minimum == 0
+
+
+def test_optional_simple_field_uses_type_array() -> None:
+    @dataclass
+    class Model:
+        nickname: str | None
+
+    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Model)).properties
+    assert properties is not None
+    nickname = properties["nickname"]
+
+    assert isinstance(nickname, Schema)
+    assert nickname.type == [OpenAPIType.STRING, OpenAPIType.NULL]
+    assert nickname.one_of is None
+
+
+def test_optional_upload_file_model_field_keeps_binary_format() -> None:
+    from litestar.datastructures import UploadFile
+
+    @dataclass
+    class Form:
+        file: UploadFile | None
+
+    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Form)).properties
+    assert properties is not None
+    file_schema = properties["file"]
+
+    assert isinstance(file_schema, Schema)
+    assert file_schema.type == [OpenAPIType.STRING, OpenAPIType.NULL]
+    assert file_schema.format == OpenAPIFormat.BINARY
+
+
+def test_optional_reference_field_keeps_one_of() -> None:
+    @dataclass
+    class Model:
+        person: DataclassPerson | None
+
+    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Model)).properties
+    assert properties is not None
+    person = properties["person"]
+    assert isinstance(person, Schema)
+    one_of = person.one_of
+
+    assert one_of is not None
+    assert isinstance(one_of[0], Reference)
+    assert Schema(type=OpenAPIType.NULL) in one_of
+
+
+def test_optional_union_keeps_one_of() -> None:
+    @dataclass
+    class Model:
+        value: str | int | None
+
+    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Model)).properties
+    assert properties is not None
+    value = properties["value"]
+    assert isinstance(value, Schema)
+    one_of = value.one_of
+
+    assert one_of is not None
+    assert Schema(type=OpenAPIType.NULL) in one_of
+
+
+def test_optional_enum_keeps_one_of() -> None:
+    class Color(Enum):
+        RED = "red"
+
+    schema = get_schema_for_field_definition(FieldDefinition.from_annotation(Optional[Color]))
+
+    assert schema.one_of is not None
+    assert Schema(type=OpenAPIType.NULL) in schema.one_of
+
+
+@pytest.mark.parametrize(
+    "module_source",
+    [
+        pytest.param(
+            """
+from __future__ import annotations
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from tests.models import DataclassPet
+
+@dataclass
+class Owner:
+    pet: DataclassPet
+""",
+            id="dataclass",
+        ),
+        pytest.param(
+            """
+from __future__ import annotations
+from typing import TYPE_CHECKING, TypedDict
+
+if TYPE_CHECKING:
+    from tests.models import DataclassPet
+
+class Owner(TypedDict):
+    pet: DataclassPet
+""",
+            id="typed_dict",
+        ),
+        pytest.param(
+            """
+from __future__ import annotations
+from typing import TYPE_CHECKING
+import attrs
+
+if TYPE_CHECKING:
+    from tests.models import DataclassPet
+
+@attrs.define
+class Owner:
+    pet: DataclassPet
+""",
+            id="attrs",
+        ),
+        pytest.param(
+            """
+from __future__ import annotations
+from typing import TYPE_CHECKING
+import msgspec
+
+if TYPE_CHECKING:
+    from tests.models import DataclassPet
+
+class Owner(msgspec.Struct):
+    pet: DataclassPet
+""",
+            id="struct",
+            marks=pytest.mark.xfail(
+                reason="msgspec.inspect resolves annotations internally without namespace support", strict=True
+            ),
+        ),
+    ],
+)
+def test_nested_hints_resolved_with_signature_namespace(
+    module_source: str, create_module: "Callable[[str], ModuleType]"
+) -> None:
+    module = create_module(module_source)
+
+    @get("/owner", signature_namespace={"DataclassPet": DataclassPet})
+    async def handler() -> module.Owner:  # type: ignore[name-defined]
+        return module.Owner(pet=DataclassPet(name="doggo", age=2))
+
+    schema = Litestar([handler]).openapi_schema.to_schema()
+
+    assert "DataclassPet" in schema["components"]["schemas"]
+
+
+def test_class_body_annotation_resolves_without_namespace(create_module: "Callable[[str], ModuleType]") -> None:
+    module = create_module(
+        """
+from __future__ import annotations
+from dataclasses import dataclass
+
+@dataclass
+class Foo:
+    class Bar:
+        pass
+
+    bar: Bar
+"""
+    )
+
+    schema = get_schema_for_field_definition(FieldDefinition.from_annotation(module.Foo))
+
+    assert schema.properties is not None
+    assert "bar" in schema.properties
+
+
+def test_not_generating_examples_preserves_signature_namespace() -> None:
+    creator = SchemaCreator(generate_examples=True, plugins=openapi_schema_plugins, signature_namespace={"Foo": int})
+
+    assert creator.not_generating_examples.signature_namespace == {"Foo": int}
+
+
+def test_reference_result_keeps_kwarg_metadata() -> None:
+    creator = SchemaCreator(plugins=openapi_schema_plugins)
+    result = creator.for_field_definition(
+        FieldDefinition.from_kwarg(
+            name="person",
+            annotation=DataclassPerson,
+            kwarg_definition=QueryParameter(title="A person", description="The person to greet"),
+        )
+    )
+
+    assert isinstance(result, Schema)
+    assert result.title == "A person"
+    assert result.description == "The person to greet"
+    assert result.all_of is not None
+    assert len(result.all_of) == 1
+    assert isinstance(result.all_of[0], Reference)
+
+
+def test_reference_result_without_kwarg_metadata_stays_reference() -> None:
+    creator = SchemaCreator(plugins=openapi_schema_plugins)
+    result = creator.for_field_definition(FieldDefinition.from_kwarg(name="person", annotation=DataclassPerson))
+
+    assert isinstance(result, Reference)
+
+
+def test_reference_result_keeps_kwarg_metadata_on_subsequent_use() -> None:
+    creator = SchemaCreator(plugins=openapi_schema_plugins)
+    first = creator.for_field_definition(FieldDefinition.from_kwarg(name="a", annotation=DataclassPerson))
+    second = creator.for_field_definition(
+        FieldDefinition.from_kwarg(
+            name="b", annotation=DataclassPerson, kwarg_definition=QueryParameter(description="second use")
+        )
+    )
+
+    assert isinstance(first, Reference)
+    assert isinstance(second, Schema)
+    assert second.description == "second use"
+    assert second.all_of is not None
+    assert isinstance(second.all_of[0], Reference)
+
+
+def test_union_of_enums() -> None:
+    class Color(Enum):
+        RED = "red"
+
+    class Size(Enum):
+        SMALL = "small"
+
+    creator = SchemaCreator(plugins=openapi_schema_plugins)
+    schema = creator.for_field_definition(FieldDefinition.from_annotation(Union[Color, Size]))
+
+    assert isinstance(schema, Schema)
+    assert schema.one_of is not None
+    assert len(schema.one_of) == 2
+    components = creator.schema_registry.generate_components_schemas()
+    assert {tuple(v.enum or ()) for v in components.values()} == {("red",), ("small",)}
+
+
+def test_openapi_spec_repr_omits_defaults() -> None:
+    assert repr(Operation()) == "Operation()"
+    assert repr(Schema(title="foo", items=Schema(max_length=3))) == "Schema(items=Schema(max_length=3), title='foo')"
+    assert repr(Schema(deprecated=False)) == "Schema(deprecated=False)"
+    assert repr(OpenAPI(info=Info(title="foo", version="1"))) == (
+        "OpenAPI(info=Info(title='foo', version='1'), servers=[Server(url='/')], components=Components(schemas={}))"
+    )
+    assert OpenAPI(info=Info(title="foo", version="1")).servers == [Server(url="/")]
+
+
+def test_openapi_spec_repr_of_recursive_schema() -> None:
+    schema = Schema(title="foo")
+    schema.items = schema
+
+    assert repr(schema) == "Schema(items=..., title='foo')"
+
+
+def test_openapi_spec_repr_keeps_inherited_custom_repr() -> None:
+    class Custom(Schema):
+        def __repr__(self) -> str:
+            return "custom"
+
+    class Child(Custom):
+        pass
+
+    assert repr(Child()) == "custom"

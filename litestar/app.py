@@ -6,6 +6,7 @@ import itertools
 import pdb  # noqa: T100
 import warnings
 from collections import defaultdict
+from collections.abc import Mapping
 from contextlib import (
     AbstractAsyncContextManager,
     AsyncExitStack,
@@ -16,18 +17,21 @@ from datetime import date, datetime, time, timedelta
 from functools import partial
 from itertools import chain
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TypedDict, cast
+from typing import TYPE_CHECKING, Any, Literal, TypedDict, cast
 from uuid import UUID
 
 from litestar._asgi import ASGIRouter
-from litestar._asgi.utils import get_route_handlers, wrap_in_exception_handler
+from litestar._asgi.utils import get_route_handlers, run_asgi_lifespan, wrap_in_exception_handler
+from litestar._layers.utils import narrow_dependencies, narrow_response_cookies, narrow_response_headers
 from litestar._openapi.plugin import OpenAPIPlugin
 from litestar._openapi.schema_generation import openapi_schema_plugins
 from litestar.config.allowed_hosts import AllowedHostsConfig
 from litestar.config.app import AppConfig, ExperimentalFeatures
-from litestar.config.response_cache import ResponseCacheConfig
+from litestar.config.response_cache import DEFAULT_STORE_MAX_ENTRIES, DEFAULT_STORE_MAX_SIZE, ResponseCacheConfig
 from litestar.connection import Request, WebSocket
+from litestar.constants import DEFAULT_MULTIPART_FORM_ALLOWED_CHARSETS
 from litestar.datastructures.state import State
+from litestar.di import check_divergence
 from litestar.events.emitter import BaseEventEmitterBackend, SimpleEventEmitter
 from litestar.exceptions import (
     ImproperlyConfiguredException,
@@ -47,6 +51,7 @@ from litestar.plugins import (
 )
 from litestar.router import Router
 from litestar.routes import ASGIRoute, HTTPRoute, WebSocketRoute
+from litestar.stores.memory import MemoryStore
 from litestar.stores.registry import StoreRegistry
 from litestar.types import Empty, TypeDecodersSequence
 from litestar.types.internal_types import PathParameterDefinition, RouteHandlerMapItem, TemplateConfigType
@@ -56,13 +61,14 @@ from litestar.utils.predicates import is_async_callable, is_class_and_subclass
 from litestar.utils.warnings import warn_pdb_on_exception
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Callable, Generator, Iterable, Mapping, Sequence
+    from collections.abc import AsyncGenerator, Callable, Generator, Iterable, Sequence
     from typing import Self
 
     from litestar.config.compression import CompressionConfig
     from litestar.config.cors import CORSConfig
     from litestar.config.csrf import CSRFConfig
-    from litestar.datastructures import CacheControlHeader, ETag
+    from litestar.datastructures import CacheControlHeader, ETag, UploadFile
+    from litestar.di import DependencyKey, DIContext, Provider
     from litestar.dto import AbstractDTO
     from litestar.events.listener import EventListener
     from litestar.openapi.spec import SecurityRequirement
@@ -89,7 +95,7 @@ if TYPE_CHECKING:
         Message,
         Middleware,
         OnAppInitHandler,
-        ParametersMap,
+        Parameters,
         Receive,
         ResponseCookies,
         ResponseHeaders,
@@ -133,39 +139,6 @@ class Litestar(Router):
     and Route Handlers should be registered on it.
     """
 
-    __slots__ = (
-        "_debug",
-        "_is_using_litestar_test_client",
-        "_lifespan_managers",
-        "_logger_shutdown",
-        "_openapi_schema",
-        "_server_lifespan_managers",
-        "after_exception",
-        "allowed_hosts",
-        "asgi_handler",
-        "asgi_router",
-        "before_send",
-        "compression_config",
-        "cors_config",
-        "csrf_config",
-        "debugger_module",
-        "event_emitter",
-        "experimental_features",
-        "multipart_form_part_limit",
-        "on_shutdown",
-        "on_startup",
-        "openapi_config",
-        "pdb_on_exception",
-        "plugins",
-        "response_cache_config",
-        "route_handler_method_map",
-        "route_map",
-        "routes",
-        "state",
-        "stores",
-        "template_engine",
-    )
-
     def __init__(
         self,
         route_handlers: Sequence[ControllerRouterHandler] | None = None,
@@ -183,6 +156,7 @@ class Litestar(Router):
         dto: type[AbstractDTO] | EmptyType | None = Empty,
         debug: bool | None = None,
         dependencies: Dependencies | None = None,
+        dependency_scopes: Sequence[str] | None = None,
         etag: ETag | None = None,
         event_emitter_backend: type[BaseEventEmitterBackend] = SimpleEventEmitter,
         exception_handlers: ExceptionHandlersMap | None = None,
@@ -191,12 +165,13 @@ class Litestar(Router):
         listeners: Sequence[EventListener] | None = None,
         middleware: Sequence[Middleware] | None = None,
         multipart_form_part_limit: int = 1000,
+        multipart_form_allowed_charsets: Sequence[str] = DEFAULT_MULTIPART_FORM_ALLOWED_CHARSETS,
         on_app_init: Sequence[OnAppInitHandler] | None = None,
         on_shutdown: Sequence[LifespanHook] | None = None,
         on_startup: Sequence[LifespanHook] | None = None,
         openapi_config: OpenAPIConfig | None = DEFAULT_OPENAPI_CONFIG,
         opt: Mapping[str, Any] | None = None,
-        parameters: ParametersMap | None = None,
+        parameters: Parameters | None = None,
         path: str | None = None,
         plugins: Sequence[PluginProtocol] | None = None,
         request_class: type[Request] | None = None,
@@ -215,12 +190,15 @@ class Litestar(Router):
         template_config: TemplateConfigType | None = None,
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
+        upload_file_class: type[UploadFile] | None = None,
         websocket_class: type[WebSocket] | None = None,
         lifespan: Sequence[Callable[[Litestar], AbstractAsyncContextManager] | AbstractAsyncContextManager]
         | None = None,
         pdb_on_exception: bool | None = None,
         debugger_module: Debugger = pdb,
         experimental_features: Iterable[ExperimentalFeatures] | None = None,
+        di_check_graph_divergence: Literal["warn", "raise", False] = "warn",
+        di_check_graph_divergence_ignore: Iterable[DependencyKey | Provider] | None = None,
     ) -> None:
         """Initialize a ``Litestar`` application.
 
@@ -246,9 +224,13 @@ class Litestar(Router):
             compression_config: Configures compression behaviour of the application, this enabled a builtin or user
                 defined Compression middleware.
             cors_config: If set, configures CORS handling for the application.
-            csrf_config: If set, configures :class:`CSRFMiddleware <.middleware.csrf.CSRFMiddleware>`.
-            debug: If ``True``, app errors rendered as HTML with a stack trace.
-            dependencies: A string keyed mapping of dependency :class:`Providers <.di.Provide>`.
+            csrf_config: If set, enables CSRF protection.
+            debug: If ``True``, app errors rendered as HTML with a stack trace. Defaults to the
+                ``LITESTAR_DEBUG`` environment variable. ``LITESTAR_FORCE_DEBUG`` overrides this argument.
+            dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
+            dependency_scopes: The scopes of the app's dependencies, outermost first. Defaults to
+                ``("app", "request", "handler")``. Without ``"app"``, HTTP and websocket requests are handled
+                whether or not the lifespan is running.
             dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for (de)serializing and
                 validation of request data.
             etag: An ``etag`` header of type :class:`ETag <.datastructures.ETag>` to add to route handlers of this app.
@@ -263,6 +245,8 @@ class Litestar(Router):
             middleware: A sequence of :class:`Middleware <.types.Middleware>`.
             multipart_form_part_limit: The maximal number of allowed parts in a multipart/formdata request. This limit
                 is intended to protect from DoS attacks.
+            multipart_form_allowed_charsets: Charsets accepted for multipart/formdata text fields; others are
+                rejected with a 400. Fields without a charset are decoded as UTF-8.
             on_app_init: A sequence of :class:`OnAppInitHandler <.types.OnAppInitHandler>` instances. Handlers receive
                 an instance of :class:`AppConfig <.config.app.AppConfig>` that will have been initially populated with
                 the parameters passed to :class:`Litestar <litestar.app.Litestar>`, and must return an instance of same.
@@ -275,13 +259,14 @@ class Litestar(Router):
             opt: A string keyed mapping of arbitrary values that can be accessed in :class:`Guards <.types.Guard>` or
                 wherever you have access to :class:`Request <litestar.connection.request.Request>` or
                 :class:`ASGI Scope <.types.Scope>`.
-            parameters: A mapping of :class:`Parameter <.params.Parameter>` definitions available to all application
-                paths.
+            parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``, available to all
+                application paths. A mapping of them is deprecated.
             path: A path fragment that is prefixed to all route handlers, controllers and routers associated
                 with the application instance.
 
                 .. versionadded:: 2.8.0
-            pdb_on_exception: Drop into the PDB when an exception occurs.
+            pdb_on_exception: Drop into the PDB when an exception occurs. Defaults to the ``LITESTAR_PDB``
+                environment variable. ``LITESTAR_FORCE_PDB`` overrides this argument.
             debugger_module: A `pdb`-like debugger module that supports the `post_mortem()` protocol.
                 This module will be used when `pdb_on_exception` is set to True.
             plugins: Sequence of plugins.
@@ -290,8 +275,9 @@ class Litestar(Router):
                 '413 - Request Entity Too Large' error response is returned.
             response_class: A custom subclass of :class:`Response <.response.Response>` to be used as the app's default
                 response.
-            response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>`.
-            response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
+            response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>`, or a mapping of cookie names to values.
+            response_headers: A sequence of :class:`ResponseHeader <.datastructures.ResponseHeader>`, or a mapping of
+                header names to values.
             response_cache_config: Configures caching behavior of the application.
             return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
                 outbound response data.
@@ -315,16 +301,22 @@ class Litestar(Router):
             type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec
                 hook for deserialization.
             type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+            upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
+                form uploads
             websocket_class: An optional subclass of :class:`WebSocket <.connection.WebSocket>` to use for websocket
                 connections.
             experimental_features: An iterable of experimental features to enable
+            di_check_graph_divergence: Check the DI graph for divergences in sub-dependencies, which may result in
+                unexpected value isolation. Check :func:`~litestar.di.check_divergence` for details.
+                If ``warn``, warn about findings. If ``raise``, raise an exception instead.
+            di_check_graph_divergence_ignore: Dependency keys or provider instances to ignore when running the DI graph
+                divergence check.
         """
 
-        if debug is None:
-            debug = envflag("LITESTAR_DEBUG")
-
-        if pdb_on_exception is None:
-            pdb_on_exception = envflag("LITESTAR_PDB")
+        debug = envflag("LITESTAR_FORCE_DEBUG") or (envflag("LITESTAR_DEBUG") if debug is None else debug)
+        pdb_on_exception = envflag("LITESTAR_FORCE_PDB") or (
+            envflag("LITESTAR_PDB") if pdb_on_exception is None else pdb_on_exception
+        )
 
         config = AppConfig(
             after_exception=list(after_exception or []),
@@ -338,23 +330,25 @@ class Litestar(Router):
             cors_config=cors_config,
             csrf_config=csrf_config,
             debug=debug,
-            dependencies=dict(dependencies or {}),
+            dependencies=narrow_dependencies(dependencies),
+            dependency_scopes=list(dependency_scopes) if dependency_scopes is not None else None,
             dto=dto,
             etag=etag,
             event_emitter_backend=event_emitter_backend,
-            exception_handlers=exception_handlers or {},
+            exception_handlers=dict(exception_handlers or {}),
             guards=list(guards or []),
             include_in_schema=include_in_schema,
             lifespan=list(lifespan or []),
             listeners=list(listeners or []),
             middleware=list(middleware or []),
             multipart_form_part_limit=multipart_form_part_limit,
+            multipart_form_allowed_charsets=list(multipart_form_allowed_charsets),
             on_shutdown=list(on_shutdown or []),
             on_startup=list(on_startup or []),
             openapi_config=openapi_config,
             opt=dict(opt or {}),
             path=path or "",
-            parameters=parameters or {},
+            parameters=dict(parameters) if isinstance(parameters, Mapping) else list(parameters or []),
             pdb_on_exception=pdb_on_exception,
             debugger_module=debugger_module,
             plugins=self._get_default_plugins(list(plugins or [])),
@@ -362,8 +356,8 @@ class Litestar(Router):
             request_max_body_size=request_max_body_size,
             response_cache_config=response_cache_config or ResponseCacheConfig(),
             response_class=response_class,
-            response_cookies=response_cookies or [],
-            response_headers=response_headers or [],
+            response_cookies=list(narrow_response_cookies(response_cookies)),
+            response_headers=list(narrow_response_headers(response_headers)),
             return_dto=return_dto,
             route_handlers=list(route_handlers) if route_handlers is not None else [],
             security=list(security or []),
@@ -373,10 +367,15 @@ class Litestar(Router):
             stores=stores,
             tags=list(tags or []),
             template_config=template_config,
-            type_encoders=type_encoders,
-            type_decoders=type_decoders,
+            type_encoders=dict(type_encoders) if type_encoders is not None else None,
+            type_decoders=list(type_decoders) if type_decoders is not None else None,
+            upload_file_class=upload_file_class,
             websocket_class=websocket_class,
             experimental_features=list(experimental_features or []),
+            di_check_graph_divergence=di_check_graph_divergence,
+            di_check_graph_divergence_ignore=list(di_check_graph_divergence_ignore)
+            if di_check_graph_divergence_ignore is not None
+            else None,
         )
 
         config.plugins.extend([OpenAPIPlugin(self), *openapi_schema_plugins])
@@ -390,25 +389,17 @@ class Litestar(Router):
 
         self.plugins = PluginRegistry(config.plugins)
 
-        self._openapi_schema: OpenAPI | None = None
         self._debug: bool = True
         self.stores: StoreRegistry = (
-            config.stores if isinstance(config.stores, StoreRegistry) else StoreRegistry(config.stores)
+            config.stores
+            if isinstance(config.stores, StoreRegistry)
+            else StoreRegistry(config.stores, default_factory=self._create_default_store)
         )
         self._lifespan_managers = config.lifespan
         for store in self.stores._stores.values():
             self._lifespan_managers.append(store)
         self._server_lifespan_managers = [p.server_lifespan for p in config.plugins or [] if isinstance(p, CLIPlugin)]
         self.experimental_features = frozenset(config.experimental_features or [])
-        if ExperimentalFeatures.DTO_CODEGEN in self.experimental_features:
-            warnings.warn(
-                "Use of redundant experimental feature flag DTO_CODEGEN. "
-                "DTO codegen backend is enabled by default since Litestar 2.8. The "
-                "DTO_CODEGEN feature flag can be safely removed from the configuration "
-                "and will be removed in version 3.0.",
-                category=LitestarWarning,
-                stacklevel=2,
-            )
 
         self.after_exception = [ensure_async_callable(h) for h in config.after_exception]
         self.allowed_hosts = cast("AllowedHostsConfig | None", config.allowed_hosts)
@@ -418,6 +409,12 @@ class Litestar(Router):
         self.csrf_config = config.csrf_config
         self.event_emitter = config.event_emitter_backend(listeners=config.listeners)
         self.multipart_form_part_limit = config.multipart_form_part_limit
+        self.multipart_form_allowed_charsets = tuple(config.multipart_form_allowed_charsets)
+        for charset in self.multipart_form_allowed_charsets:
+            try:
+                "a".encode(charset).decode(charset)
+            except (LookupError, ValueError) as exc:
+                raise ImproperlyConfiguredException(f"Invalid multipart form charset: {charset!r}") from exc
         self.on_shutdown = config.on_shutdown
         self.on_startup = config.on_startup
         self.openapi_config = config.openapi_config
@@ -470,23 +467,49 @@ class Litestar(Router):
             type_encoders=config.type_encoders,
             type_decoders=config.type_decoders,
             include_in_schema=config.include_in_schema,
+            upload_file_class=config.upload_file_class,
             websocket_class=self.websocket_class,
         )
 
         self.asgi_router = ASGIRouter(app=self)
 
-        self.routes: list[HTTPRoute | ASGIRoute | WebSocketRoute] = self._build_routes(
-            self._reduce_handlers(self.route_handlers)
-        )
+        from litestar.di import DIRegistry
+        from litestar.di._builtin_providers import BuiltinProviderFactory
+        from litestar.di._route_handler import ProvideConverter
+
+        self._builtin_provider_factory = BuiltinProviderFactory(self)
+        scopes = self._dependency_scopes = config.dependency_scopes
+        # the app's context and seeds have scope "app". without it, the request's context is the outermost
+        self.dependency_registry: DIRegistry | None = None
+        if scopes is None or "app" in scopes:
+            self.dependency_registry = DIRegistry("app", self._builtin_provider_factory.app_seeds, scopes=scopes)
+            self.dependency_registry.freeze()
+        self.dependency_context: DIContext | None = None
+        self._provide_converter = ProvideConverter(self.plugins)
+
+        self.routes: list[HTTPRoute | ASGIRoute | WebSocketRoute]
+        self.routes, all_handlers = self._build_routes(self._reduce_handlers(self.route_handlers))
         self.route_handler_method_map = self._create_route_handler_method_map(self.routes)
 
         # we have merged everything registered initially, so let's ensure we don't keep
         # unnecessary references to temporary objects around and let them be gc'ed
         self.route_handlers = ()
 
+        if config.di_check_graph_divergence:
+            check_divergence(
+                (h._injection_setup.registry for h in all_handlers),
+                raise_on_divergence=config.di_check_graph_divergence == "raise",
+                ignore=config.di_check_graph_divergence_ignore,
+            )
+
         self.asgi_router.construct_routing_trie()
 
         self.asgi_handler = self._create_asgi_handler()
+
+    def _create_default_store(self, name: str) -> Store:
+        if name == self.response_cache_config.store:
+            return MemoryStore(max_size=DEFAULT_STORE_MAX_SIZE, max_entries=DEFAULT_STORE_MAX_ENTRIES)
+        return MemoryStore()
 
     @staticmethod
     def _patch_opentelemetry_middleware(config: AppConfig) -> AppConfig:
@@ -511,7 +534,7 @@ class Litestar(Router):
 
         plugins.append(MsgspecDIPlugin())
 
-        with suppress(MissingDependencyException):
+        with suppress(MissingDependencyException, ImportError):
             from litestar.plugins.pydantic import (
                 PydanticDIPlugin,
                 PydanticInitPlugin,
@@ -531,7 +554,7 @@ class Litestar(Router):
                 plugins.append(PydanticInitPlugin())
             if not pydantic_plugin_found and not pydantic_serialization_plugin_found:
                 plugins.append(PydanticDIPlugin())
-        with suppress(MissingDependencyException):
+        with suppress(MissingDependencyException, ImportError):
             from litestar.plugins.attrs import AttrsSchemaPlugin
 
             pre_configured = any(isinstance(plugin, AttrsSchemaPlugin) for plugin in plugins)
@@ -594,7 +617,24 @@ class Litestar(Router):
         server, and exit after the ``asgi.shutdown`` message. During this period, it is
         responsible for calling the ``on_startup``, ``on_shutdown`` hooks, as well as
         custom lifespan managers.
+
+        It enters the app's dependency context, if the app has one, after the lifespan
+        managers, before the ``on_startup`` hooks, and closes it before the lifespan
+        managers exit.
+
+        It runs the ASGI lifespan of every :class:`~.handlers.ASGIRouteHandler` declared
+        with ``lifespan=True``.
+
+        Raises:
+            RuntimeError: If the lifespan of this app is already running, or if an ASGI
+                application run with ``lifespan=True`` does not complete its startup or
+                shutdown and raises no exception of its own.
         """
+        from litestar.di import DIContext
+
+        if self.dependency_context is not None:
+            raise RuntimeError(f"The lifespan of {self!r} is already running")
+
         async with AsyncExitStack() as exit_stack:
             for hook in self.on_shutdown[::-1]:
                 exit_stack.push_async_callback(partial(self._call_lifespan_hook, hook))
@@ -606,8 +646,27 @@ class Litestar(Router):
                     manager = manager(self)
                 await exit_stack.enter_async_context(manager)
 
+            if self.dependency_registry is not None:
+                seeds = {seed.key: self for seed in self._builtin_provider_factory.app_seeds}
+                self.dependency_context = await exit_stack.enter_async_context(
+                    DIContext(self.dependency_registry, seeds=seeds)
+                )
+
+                def reset_dependency_context() -> None:
+                    self.dependency_context = None
+
+                exit_stack.callback(reset_dependency_context)
+
             for hook in self.on_startup:
                 await self._call_lifespan_hook(hook)
+
+            # a handler has a route per path
+            for handler in dict.fromkeys(
+                route.route_handler
+                for route in self.routes
+                if isinstance(route, ASGIRoute) and route.route_handler.lifespan
+            ):
+                await exit_stack.enter_async_context(run_asgi_lifespan(handler))
 
             yield
 
@@ -657,7 +716,9 @@ class Litestar(Router):
 
         return route_map
 
-    def _build_routes(self, route_handlers: Iterable[BaseRouteHandler]) -> list[HTTPRoute | ASGIRoute | WebSocketRoute]:  # noqa: C901
+    def _build_routes(  # noqa: C901
+        self, route_handlers: Iterable[BaseRouteHandler]
+    ) -> tuple[list[HTTPRoute | ASGIRoute | WebSocketRoute], list[BaseRouteHandler]]:
         """Create routes for all the handlers"""
         routes: list[HTTPRoute | ASGIRoute | WebSocketRoute] = []
 
@@ -666,8 +727,10 @@ class Litestar(Router):
         # the route itself), we first group them by path and then create one route for
         # each path
         http_path_groups: dict[str, list[HTTPRouteHandler]] = collections.defaultdict(list)
+        all_handlers: list[BaseRouteHandler] = []
 
         for handler in route_handlers:
+            all_handlers.append(handler)
             if isinstance(handler, HTTPRouteHandler):
                 for path in handler.paths:
                     http_path_groups[path].append(handler)
@@ -700,7 +763,7 @@ class Litestar(Router):
             for plugin in self.plugins.receive_route:
                 plugin.receive_route(finalized_route)
 
-        return routes
+        return routes, all_handlers
 
     def _iter_handlers(
         self, handlers: Iterable[ControllerRouterHandler], bases: list[Router]
@@ -803,6 +866,11 @@ class Litestar(Router):
         )
 
     def register(self, value: ControllerRouterHandler) -> None:
+        if self.dependency_context is not None:
+            raise ImproperlyConfiguredException(
+                f"Cannot register {value!r} while the lifespan of {self!r} is running: the dependency registry "
+                "of a handler registered now would be created after the app's dependency context was entered"
+            )
         warnings.warn(
             "Registering routes after the application instance has been "
             "created is discouraged, as it might lead to unexpected behaviour "
@@ -813,7 +881,7 @@ class Litestar(Router):
             stacklevel=2,
         )
         self.routes = []
-        self.routes = self._build_routes(
+        self.routes, _ = self._build_routes(
             itertools.chain(
                 self._reduce_handlers([value]), (h for route in self.routes for h in get_route_handlers(route))
             )
@@ -946,8 +1014,17 @@ class Litestar(Router):
         """
         asgi_handler = wrap_in_exception_handler(app=self.asgi_router)
 
-        if self.cors_config:
-            asgi_handler = CORSMiddleware(app=asgi_handler, config=self.cors_config)
+        if cors_config := self.cors_config:
+            cors_middleware = CORSMiddleware(
+                allow_origins=cors_config.allow_origins,
+                allow_methods=cors_config.allow_methods,
+                allow_headers=cors_config.allow_headers,
+                allow_credentials=cors_config.allow_credentials,
+                allow_origin_regex=cors_config.allow_origin_regex,
+                expose_headers=cors_config.expose_headers,
+                max_age=cors_config.max_age,
+            )
+            asgi_handler = cors_middleware(asgi_handler)
 
         try:
             otel_plugin: OpenTelemetryPlugin = self.plugins.get("OpenTelemetryPlugin")
@@ -983,7 +1060,9 @@ class Litestar(Router):
         Returns:
             None
         """
-        self.plugins.get(OpenAPIPlugin)._build_openapi()
+        plugin = self.plugins.get(OpenAPIPlugin)
+        plugin.invalidate_schema_cache()
+        plugin.provide_openapi_schema()
 
     def emit(self, event_id: str, *args: Any, **kwargs: Any) -> None:
         """Emit an event to all attached listeners.
@@ -1005,6 +1084,7 @@ def _maybe_add_options_handler(
     handler_methods = {method for handler in http_handlers for method in handler.http_methods}
     if "OPTIONS" not in handler_methods:
         options_handler = create_options_handler(path=path, allow_methods={*handler_methods, "OPTIONS"})  # pyright: ignore[reportArgumentType]
-        options_handler = options_handler.merge(root)
+        # merging prepends the root's path, which 'path' already starts with
+        options_handler = options_handler.merge(root)._with_changes(path=path)
         return [*http_handlers, options_handler]
     return http_handlers
