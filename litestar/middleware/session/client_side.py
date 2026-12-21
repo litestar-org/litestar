@@ -13,6 +13,7 @@ from litestar.datastructures.cookie import Cookie
 from litestar.enums import ScopeType
 from litestar.exceptions import (
     ImproperlyConfiguredException,
+    LitestarException,
     MissingDependencyException,
 )
 from litestar.serialization import decode_json, encode_json
@@ -115,7 +116,7 @@ class ClientSideSessionBackend(BaseSessionBackend["CookieBackendConfig"]):
             connection: Originating ASGIConnection containing the scope
 
         Raises:
-            ImproperlyConfiguredException: If the cookie, including its name and attributes, exceeds
+            LitestarException: If the cookie, including its name and attributes, exceeds
                 ``MAX_COOKIE_SIZE`` bytes.
 
         Returns:
@@ -128,7 +129,7 @@ class ClientSideSessionBackend(BaseSessionBackend["CookieBackendConfig"]):
             data = self.dump_data(scope_session, scope=connection.scope)
             header = Cookie(value=data.decode("utf-8"), key=key, **self._set_cookie_params).to_header(header="")
             if len(header) > MAX_COOKIE_SIZE:
-                raise ImproperlyConfiguredException(
+                raise LitestarException(
                     f"The {key!r} session cookie is {len(header)} bytes, over the {MAX_COOKIE_SIZE} bytes "
                     "browsers are required to support. Store less data in the session, or use server-side sessions "
                     "(ServerSideSessionConfig)."

@@ -10,7 +10,7 @@ from cryptography.exceptions import InvalidTag
 
 from litestar import Request, get, post
 from litestar.datastructures.headers import MutableScopeHeaders
-from litestar.exceptions import ImproperlyConfiguredException
+from litestar.exceptions import ImproperlyConfiguredException, LitestarException
 from litestar.middleware.session import SessionMiddleware
 from litestar.middleware.session.client_side import (
     AAD,
@@ -142,7 +142,7 @@ async def test_store_in_message_counts_cookie_attributes_towards_limit() -> None
     assert len(value) <= MAX_COOKIE_SIZE
 
     backend = ClientSideSessionBackend(CookieBackendConfig(secret=secret, path="/" + "p" * 400))
-    with pytest.raises(ImproperlyConfiguredException, match="use server-side sessions"):
+    with pytest.raises(LitestarException, match="use server-side sessions"):
         await backend.store_in_message(session, message, RequestFactory().get("/"))
 
 
