@@ -5,7 +5,7 @@ import contextlib
 from typing import TYPE_CHECKING, Generic
 
 import anyio
-from httpx2 import USE_CLIENT_DEFAULT, AsyncClient
+from httpx import USE_CLIENT_DEFAULT, AsyncClient
 
 from litestar.testing.life_span_handler import LifeSpanHandler
 from litestar.testing.transport import ConnectionUpgradeExceptionError, TestClientTransport
@@ -17,8 +17,8 @@ if TYPE_CHECKING:
     from types import TracebackType
     from typing import Self
 
-    from httpx2._client import UseClientDefault
-    from httpx2._types import (
+    from httpx._client import UseClientDefault
+    from httpx._types import (
         AuthTypes,
         CookieTypes,
         HeaderTypes,
@@ -36,7 +36,7 @@ from litestar.types import ASGIApp
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from httpx2._types import (
+    from httpx._types import (
         CookieTypes,
         HeaderTypes,
         QueryParamTypes,
