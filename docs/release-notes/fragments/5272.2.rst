@@ -1,0 +1,11 @@
+.. change:: DTO: Typed startup errors
+    :type: feature
+    :breaking:
+
+    DTO errors raised at startup start with ``[paths=..., handler=...]``.
+    ``DTONotApplicableError`` and ``DTOTransferTypeError`` subclass
+    :exc:`~litestar.exceptions.InvalidAnnotationException`; ``MissingDTOError``, raised for
+    ``DTOData`` without a DTO, subclasses ``DTOFactoryException`` and
+    ``ImproperlyConfiguredException``. A return DTO over a type msgspec rejects raises
+    ``DTOTransferTypeError`` when the OpenAPI schema is generated, instead of a ``TypeError``.
+    Websocket listeners are named by their function or class instead of ``ListenerHandler``.
