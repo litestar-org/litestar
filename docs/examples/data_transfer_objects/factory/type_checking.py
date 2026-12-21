@@ -1,10 +1,11 @@
 from datetime import datetime
 
+from advanced_alchemy.extensions.litestar import SQLAlchemyDTO
 from sqlalchemy.orm import Mapped, mapped_column
 
 from litestar import Litestar, post
 from litestar.dto import dto_field
-from litestar.plugins.sqlalchemy import SQLAlchemyDTO
+from litestar.params import JSONBody
 
 from .my_lib import Base
 
@@ -22,8 +23,8 @@ class Foo(Base):
 UserDTO = SQLAlchemyDTO[User]
 
 
-@post("/users", dto=UserDTO)
-def create_user(data: Foo) -> Foo:
+@post("/users", dto=UserDTO, sync_to_thread=False)
+def create_user(data: JSONBody[Foo]) -> Foo:
     return data
 
 

@@ -1,5 +1,6 @@
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Callable, Optional, Union
+from typing import TYPE_CHECKING, Optional, Union
 
 import pytest
 from pytest import FixtureRequest
@@ -147,12 +148,19 @@ def test_mutable_scope_headers_getall_multi_value(
 
 
 def test_mutable_scope_headers_getall_not_found_no_default(mutable_headers: MutableScopeHeaders) -> None:
-    with pytest.raises(KeyError):
+    with pytest.raises(KeyError, match="bar"):
         mutable_headers.getall("bar")
 
+    with pytest.raises(KeyError, match="bar"):
+        mutable_headers.getall("bar", None)
 
-def test_mutable_scope_headers_getall_not_found_default(mutable_headers: MutableScopeHeaders) -> None:
-    assert mutable_headers.getall("bar", ["default"]) == ["default"]
+
+@pytest.mark.parametrize("default", [[], ["one", "two"]])
+def test_mutable_scope_headers_getall_not_found_default(
+    mutable_headers: MutableScopeHeaders,
+    default: list[str],
+) -> None:
+    assert mutable_headers.getall("bar", default) == default
 
 
 def test_mutable_scope_headers_extend_header_value(
@@ -199,6 +207,25 @@ def test_mutable_scope_headers_setitem_existing_key(
     assert raw_headers == [(b"foo", b"baz")]
 
 
+@pytest.mark.parametrize(
+    "initial, expected",
+    [
+        ([(b"a", b"1"), (b"a", b"2"), (b"a", b"3")], [(b"a", b"x")]),
+        ([(b"b", b"1"), (b"a", b"1"), (b"a", b"2"), (b"a", b"3"), (b"a", b"4")], [(b"b", b"1"), (b"a", b"x")]),
+        (
+            [(b"a", b"1"), (b"a", b"2"), (b"b", b"1"), (b"A", b"3"), (b"c", b"1")],
+            [(b"a", b"x"), (b"b", b"1"), (b"c", b"1")],
+        ),
+    ],
+)
+def test_mutable_scope_headers_setitem_replaces_all_duplicates(
+    initial: "RawHeadersList", expected: "RawHeadersList"
+) -> None:
+    headers = MutableScopeHeaders({"headers": initial})
+    headers["a"] = "x"
+    assert initial == expected
+
+
 def test_mutable_scope_headers_from_tuple_setitem_existing_key(
     raw_headers_tuple: "RawHeaders", mutable_headers_from_tuple: MutableScopeHeaders, existing_headers_key: str
 ) -> None:
@@ -228,6 +255,12 @@ def test_mutable_scope_headers_setdefault() -> None:
     assert headers.setdefault("foo", "bar") == "bar"
     assert headers.setdefault("foo", "baz") == "bar"
     assert headers.getall("foo") == ["bar"]
+
+
+def test_mutable_scope_headers_setdefaults() -> None:
+    headers = MutableScopeHeaders({"headers": [(b"Content-Type", b"text/plain")]})
+    headers.setdefaults({"content-type": "application/json", "Content-Length": "3"})
+    assert headers.headers == [(b"Content-Type", b"text/plain"), (b"content-length", b"3")]
 
 
 def test_mutable_scope_header_len(mutable_headers: MutableScopeHeaders) -> None:
@@ -357,7 +390,6 @@ def test_etag_to_header_weak() -> None:
     (
         ("text/plain", ["text/plain"], "text/plain"),
         ("text/plain", [MediaType.TEXT], MediaType.TEXT),
-        ("text/plain", ["text/plain"], "text/plain"),
         ("text/plain", ["text/html"], None),
         ("text/*", ["text/html"], "text/html"),
         ("*/*", ["text/html"], "text/html"),
@@ -367,6 +399,7 @@ def test_etag_to_header_weak() -> None:
         ("text/plain", ["text/*"], "text/plain"),
         ("text/html", ["*/*"], "text/html"),
         ("text/plain;q=0.8,text/html", ["text/plain", "text/html"], "text/html"),
+        ("text/plain;q=ab,text/html", ["text/plain", "text/html"], "text/plain"),
         ("text/*,text/html", ["text/plain", "text/html"], "text/html"),
     ),
 )

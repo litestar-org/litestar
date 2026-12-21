@@ -3,6 +3,7 @@ from typing import Annotated
 from pydantic import BaseModel, BeforeValidator, ConfigDict, PlainSerializer, WithJsonSchema
 
 from litestar import Litestar, post
+from litestar.params import JSONBody
 
 
 class TenantUser:
@@ -38,7 +39,7 @@ class TenantUser:
 
 PydAnnotatedTenantUser = Annotated[
     TenantUser,
-    BeforeValidator(lambda x: TenantUser.from_string(x)),
+    BeforeValidator(TenantUser.from_string),
     PlainSerializer(lambda x: x.to_combined_str(), return_type=str),
     WithJsonSchema({"type": "string"}, mode="serialization"),
 ]
@@ -53,7 +54,7 @@ class UserAsset(BaseModel):
 
 @post("/asset", sync_to_thread=False)
 def create_asset(
-    data: UserAsset,
+    data: JSONBody[UserAsset],
 ) -> UserAsset:
     assert isinstance(data.user, TenantUser)
     return data

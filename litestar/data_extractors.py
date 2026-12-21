@@ -1,7 +1,9 @@
+# pyright: reportUnnecessaryTypeIgnoreComment=false
+
 from __future__ import annotations
 
 import inspect
-from typing import TYPE_CHECKING, Any, Callable, Literal, TypedDict, cast
+from typing import TYPE_CHECKING, Any, Literal, TypedDict, cast
 
 from litestar._parsers import parse_cookie_string
 from litestar.connection.request import Request
@@ -19,7 +21,7 @@ __all__ = (
 
 
 if TYPE_CHECKING:
-    from collections.abc import Coroutine, Iterable
+    from collections.abc import Callable, Coroutine, Iterable, Set
 
     from litestar.connection import ASGIConnection
     from litestar.types import Method
@@ -88,8 +90,8 @@ class ConnectionDataExtractor:
         extract_path_params: bool = True,
         extract_query: bool = True,
         extract_scheme: bool = True,
-        obfuscate_cookies: set[str] | None = None,
-        obfuscate_headers: set[str] | None = None,
+        obfuscate_cookies: Set[str] | None = None,
+        obfuscate_headers: Set[str] | None = None,
         parse_body: bool = False,
         parse_query: bool = False,
         skip_parse_malformed_body: bool = False,
@@ -163,6 +165,8 @@ class ConnectionDataExtractor:
     async def extract(
         self, connection: ASGIConnection[Any, Any, Any, Any], fields: Iterable[str]
     ) -> ExtractedRequestData:
+        if not isinstance(fields, (set, frozenset)):
+            fields = frozenset(fields)
         extractors = (
             {**self.connection_extractors, **self.request_extractors}  # type: ignore[misc]
             if isinstance(connection, Request)
@@ -334,8 +338,8 @@ class ResponseDataExtractor:
         extract_cookies: bool = True,
         extract_headers: bool = True,
         extract_status_code: bool = True,
-        obfuscate_cookies: set[str] | None = None,
-        obfuscate_headers: set[str] | None = None,
+        obfuscate_cookies: Set[str] | None = None,
+        obfuscate_headers: Set[str] | None = None,
     ) -> None:
         """Initialize ``ResponseDataExtractor`` with options.
 

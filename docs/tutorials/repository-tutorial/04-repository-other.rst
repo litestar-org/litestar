@@ -10,10 +10,10 @@ can add functionality on top of the repository pattern.
 Slug Fields
 -----------
 
-.. literalinclude:: /examples/contrib/sqlalchemy/sqlalchemy_repository_extension.py
+.. literalinclude:: /examples/sqla/sqlalchemy_repository_extension.py
     :language: python
     :caption: ``app.py``
-    :lines: 10-23, 33-34, 37-42, 101-102, 106-108
+    :lines: 10-23, 34-35, 38-43, 102-103, 107-109
     :linenos:
 
 In this example, we are using a ``BlogPost`` model to hold blog post titles and
@@ -31,20 +31,20 @@ the data passed to the ``title`` field.  To demonstrate what we are trying to
 accomplish, we want a record that has a blog title of "Follow the Yellow Brick Road!"
 to have the slugified value of "follow-the-yellow-brick-road".
 
-.. literalinclude:: /examples/contrib/sqlalchemy/sqlalchemy_repository_extension.py
+.. literalinclude:: /examples/sqla/sqlalchemy_repository_extension.py
     :language: python
     :caption: ``app.py``
-    :lines: 1-8, 14-23, 43-44, 46-100
+    :lines: 1-8, 14-23, 44-45, 47-101
     :linenos:
 
 Since the ``BlogPost.title`` field is not marked as unique, this means that we'll have
 to test the slug value for uniqueness before the insert.  If the initial slug is found,
 a random set of digits are appended to the end of the slug to make it unique.
 
-.. literalinclude:: /examples/contrib/sqlalchemy/sqlalchemy_repository_extension.py
+.. literalinclude:: /examples/sqla/sqlalchemy_repository_extension.py
     :language: python
     :caption: ``app.py``
-    :lines: 1-23, 27-32, 101-102, 106-126, 170-180
+    :lines: 1-23, 28-33, 102-103, 107-127, 171-181
     :linenos:
 
 We are all set to use this in our routes now.  First, we'll convert our incoming
@@ -63,8 +63,8 @@ Full Code
 
 .. dropdown:: Full Code (click to toggle)
 
-    .. literalinclude:: /examples/contrib/sqlalchemy/sqlalchemy_repository_extension.py
+    .. literalinclude:: /examples/sqla/sqlalchemy_repository_extension.py
         :language: python
         :caption: ``app.py``
-        :emphasize-lines: 12, 37-42, 106-108, 177
+        :emphasize-lines: 12, 38-43, 107-109, 178
         :linenos:

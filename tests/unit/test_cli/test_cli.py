@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING
 
+import click
 import pytest
 
 from litestar.cli._utils import _format_is_enabled
@@ -37,7 +38,7 @@ def test_info_command_with_app_dir(
     mocker: "MockerFixture", runner: "CliRunner", create_app_file: CreateAppFileFixture
 ) -> None:
     app_file = "main.py"
-    app_file_without_extension = app_file.split(".")[0]
+    app_file_without_extension = app_file.split(".", maxsplit=1)[0]
     create_app_file(
         file=app_file,
         directory="src",
@@ -58,7 +59,7 @@ def test_incorrect_app_argument(
     invalid_app: str, mocker: "MockerFixture", runner: "CliRunner", create_app_file: CreateAppFileFixture
 ) -> None:
     app_file = "main.py"
-    app_file_without_extension = app_file.split(".")[0]
+    app_file_without_extension = app_file.split(".", maxsplit=1)[0]
 
     create_app_file(
         file=app_file,
@@ -99,7 +100,7 @@ def test_help_option_with_app_dir(
     mocker: "MockerFixture", runner: "CliRunner", create_app_file: CreateAppFileFixture
 ) -> None:
     app_file = "main.py"
-    app_file_without_extension = app_file.split(".")[0]
+    app_file_without_extension = app_file.split(".", maxsplit=1)[0]
     create_app_file(
         file=app_file,
         directory="src",
@@ -114,3 +115,17 @@ def test_help_option_with_app_dir(
     assert result.exit_code == 0
     assert not result.exception
     mock_format_help.assert_called_once()
+
+
+# https://github.com/litestar-org/litestar/issues/3822
+@pytest.mark.xdist_group("cli_autodiscovery")
+@pytest.mark.parametrize("width", [70, 80])
+def test_run_help_does_not_truncate_option_names(width: int, runner: "CliRunner", app_file: "Path") -> None:
+    pytest.importorskip("rich_click")
+
+    result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run", "--help"], env={"COLUMNS": str(width)})
+
+    assert result.exit_code == 0
+    output = click.unstyle(result.output)
+    for option in ("--create-self-signed-cert", "--uds,--unix-domain-socket", "--wc,--web-concurrency"):
+        assert option in output

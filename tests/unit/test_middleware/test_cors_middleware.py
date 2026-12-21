@@ -1,4 +1,6 @@
+import inspect
 from collections.abc import Mapping
+from dataclasses import fields
 from typing import Any, Literal, Optional, Union, cast
 
 import pytest
@@ -11,8 +13,8 @@ from litestar.testing import create_test_client
 from litestar.types.asgi_types import Method
 
 
-def test_setting_cors_middleware() -> None:
-    cors_config = CORSConfig()  # pyright: ignore
+def test_cors_config_defaults() -> None:
+    cors_config = CORSConfig()
     assert cors_config.allow_credentials is False
     assert cors_config.allow_headers == ["*"]
     assert cors_config.allow_methods == ["*"]
@@ -21,24 +23,108 @@ def test_setting_cors_middleware() -> None:
     assert cors_config.max_age == 600
     assert cors_config.expose_headers == []
 
-    with create_test_client(cors_config=cors_config) as client:
-        unpacked_middleware = []
-        cur = client.app.asgi_handler
-        while hasattr(cur, "app"):
-            unpacked_middleware.append(cur)
-            cur = cast("Any", cur.app)  # pyright: ignore
-        unpacked_middleware.append(cur)
-        assert len(unpacked_middleware) == 4
-        cors_middleware = cast("Any", unpacked_middleware[0])
-        assert isinstance(cors_middleware, CORSMiddleware)
-        assert cors_middleware.config.allow_headers == ["*"]
-        assert cors_middleware.config.allow_methods == ["*"]
-        assert cors_middleware.config.allow_origins == cors_config.allow_origins
-        assert cors_middleware.config.allow_origin_regex == cors_config.allow_origin_regex
+
+def test_cors_middleware_defaults_match_cors_config_defaults() -> None:
+    config = CORSConfig()
+    middleware = CORSMiddleware()
+    config_field_names = {field.name for field in fields(CORSConfig)}
+
+    assert set(inspect.signature(CORSMiddleware.__init__).parameters) - {"self"} == config_field_names
+    for name in config_field_names:
+        assert getattr(middleware, name) == getattr(config, name), name
+
+
+def test_cors_max_age_reaches_the_preflight_response() -> None:
+    @get("/")
+    async def handler() -> None:
+        return None
+
+    with create_test_client([handler], cors_config=CORSConfig(max_age=1234)) as client:
+        response = client.options(
+            "/",
+            headers={"Origin": "https://example.com", "Access-Control-Request-Method": "GET"},
+        )
+        assert response.headers["Access-Control-Max-Age"] == "1234"
+
+
+def test_cors_config_accepts_sequences() -> None:
+    @get("/")
+    async def handler() -> None:
+        return None
+
+    allow_methods: list[Method] = ["GET", "POST"]
+    cors_config = CORSConfig(
+        allow_origins=("https://example.com",),
+        allow_methods=allow_methods,
+        allow_headers=("X-Foo",),
+        expose_headers=("x-bar",),
+    )
+
+    with create_test_client([handler], cors_config=cors_config) as client:
+        preflight = client.options(
+            "/",
+            headers={
+                "Origin": "https://example.com",
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "x-foo",
+            },
+        )
+        assert preflight.headers["Access-Control-Allow-Origin"] == "https://example.com"
+        assert preflight.headers["Access-Control-Allow-Methods"] == "GET, POST"
+        assert "x-foo" in preflight.headers["Access-Control-Allow-Headers"]
+
+        response = client.get("/", headers={"Origin": "https://example.com"})
+        assert response.headers["Access-Control-Expose-Headers"] == "x-bar"
+
+
+def test_cors_config_treats_a_string_as_a_single_value() -> None:
+    cors_config = CORSConfig(
+        allow_origins="https://*.example.com",
+        allow_methods="*",
+        allow_headers="X-Foo",
+        expose_headers="x-bar",
+    )
+
+    assert cors_config.allow_origins == ["https://*.example.com"]
+    assert cors_config.allow_methods == ["*"]
+    assert cors_config.allow_headers == ["x-foo"]
+    assert cors_config.expose_headers == ["x-bar"]
+    assert cors_config.is_allow_all_origins is False
+    assert cors_config.is_allow_all_methods is True
+
+
+def test_cors_middleware_treats_a_string_as_a_single_value() -> None:
+    middleware = CORSMiddleware(
+        allow_origins="https://*.example.com",
+        allow_methods="*",
+        allow_headers="X-Foo",
+        expose_headers="x-bar",
+    )
+
+    assert middleware.allow_origins == ["https://*.example.com"]
+    assert middleware.allow_methods == ["*"]
+    assert middleware.allow_headers == ["x-foo"]
+    assert middleware.expose_headers == ["x-bar"]
+    assert middleware.is_allow_all_origins is False
+
+
+def test_cors_string_origin_with_wildcard_does_not_allow_all_origins() -> None:
+    @get("/")
+    async def handler() -> None:
+        return None
+
+    cors_config = CORSConfig(allow_origins="https://*.example.com", allow_credentials=True)
+
+    with create_test_client([handler], cors_config=cors_config) as client:
+        allowed = client.get("/", headers={"Origin": "https://www.example.com"})
+        assert allowed.headers["Access-Control-Allow-Origin"] == "https://www.example.com"
+
+        denied = client.get("/", headers={"Origin": "https://evil.com"})
+        assert "Access-Control-Allow-Origin" not in denied.headers
 
 
 @pytest.mark.parametrize("origin", [None, "http://www.example.com", "https://moishe.zuchmir.com"])
-@pytest.mark.parametrize("allow_origins", ["*", "http://www.example.com", "https://moishe.zuchmir.com"])
+@pytest.mark.parametrize("allow_origins", [["*"], ["http://www.example.com"], ["https://moishe.zuchmir.com"]])
 @pytest.mark.parametrize("allow_credentials", [True, False])
 @pytest.mark.parametrize(
     "expose_headers", [["x-first-header", "x-second-header", "x-third-header"], ["*"], ["x-first-header"]]
@@ -121,3 +207,58 @@ def test_cors_applied_on_exception_response_if_origin_is_present(
             assert response.headers.get("Access-Control-Allow-Origin") == origin
         else:
             assert not response.headers.get("Access-Control-Allow-Origin")
+
+
+@pytest.mark.parametrize(
+    "allow_origin,origin,host,should_allow",
+    [
+        ("httpx://good.example", "https://goodXexample", "example.com", False),
+        ("https://*good.example", "https://very.good.example", "very.good.example", True),
+        ("https://*good.example", "https://verygood.example", "vergood.example", True),
+        ("https://*good.example", "https://good.example", "good.example", True),
+        ("https://*good.example", "https://bad.example", "bad.example", False),
+        ("https://*.good.example", "https://very.good.example", "very.good.example", True),
+        ("https://*.good.example", "https://verygood.example", "verygood.example", False),
+        ("https://*.good.example", "https://some.verygood.example", "verygood.example", False),
+        ("https://*.good.example", "https://good.example", "good.example", False),
+    ],
+)
+def test_cors_test_regex_escape(allow_origin: str, origin: str, host: str, should_allow: bool) -> None:
+    @get("/")
+    async def handler() -> None:
+        return None
+
+    with create_test_client(
+        [handler],
+        cors_config=CORSConfig(
+            allow_origins=[allow_origin],
+            allow_credentials=True,
+        ),
+    ) as client:
+        res = client.get("/", headers={"Origin": origin, "Host": host})
+
+    if should_allow:
+        assert "Access-Control-Allow-Origin" in res.headers
+    else:
+        assert "Access-Control-Allow-Origin" not in res.headers
+
+
+async def test_cors_middleware_does_not_wrap_send_for_non_http_scopes() -> None:
+    """CORS is HTTP-only. ``ASGIMiddleware`` does not enforce ``scopes`` at runtime for
+    app-level middleware, so the guard must be explicit: a websocket scope carrying an
+    ``Origin`` header must reach the next app with the *original* ``send``."""
+    received_sends: list[Any] = []
+
+    async def next_app(scope: Any, receive: Any, send: Any) -> None:
+        received_sends.append(send)
+
+    async def send(message: Any) -> None: ...  # pragma: no cover
+
+    async def receive() -> Any: ...  # pragma: no cover
+
+    asgi_app = CORSMiddleware(allow_origins=["*"])(next_app)
+    scope = {"type": "websocket", "headers": [(b"origin", b"http://www.example.com")]}
+
+    await asgi_app(cast("Any", scope), receive, send)
+
+    assert received_sends == [send]

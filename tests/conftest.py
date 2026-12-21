@@ -1,3 +1,5 @@
+# pyright: reportUnnecessaryTypeIgnoreComment=false
+
 from __future__ import annotations
 
 import importlib.util
@@ -7,11 +9,11 @@ import random
 import shutil
 import string
 import sys
-from collections.abc import AsyncGenerator, Generator
+from collections.abc import AsyncGenerator, Callable, Generator
 from datetime import datetime
 from os import urandom
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Union, cast
+from typing import TYPE_CHECKING, Any, Union, cast
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -22,7 +24,6 @@ from time_machine import travel
 from valkey.asyncio import Valkey as AsyncValkey
 from valkey.client import Valkey
 
-from litestar.logging import LoggingConfig
 from litestar.middleware.session import SessionMiddleware
 from litestar.middleware.session.base import BaseSessionBackend
 from litestar.middleware.session.client_side import ClientSideSessionBackend, CookieBackendConfig
@@ -40,14 +41,12 @@ if TYPE_CHECKING:
     from types import ModuleType
 
     from pytest import FixtureRequest, MonkeyPatch
-    from time_machine import Coordinates
+    from time_machine import Traveller
 
     from litestar import Litestar
     from litestar.types import (
-        AnyIOBackend,
         ASGIApp,
         ASGIVersion,
-        GetLogger,
         Receive,
         RouteHandlerType,
         Scope,
@@ -67,11 +66,6 @@ def mock() -> MagicMock:
 @pytest.fixture()
 def async_mock() -> AsyncMock:
     return AsyncMock()
-
-
-@pytest.fixture(params=[pytest.param("asyncio", id="asyncio"), pytest.param("trio", id="trio")])
-def anyio_backend(request: pytest.FixtureRequest) -> str:
-    return request.param  # type: ignore[no-any-return]
 
 
 @pytest.fixture()
@@ -171,20 +165,15 @@ def session_backend_config_memory(memory_store: MemoryStore) -> ServerSideSessio
 
 
 @pytest.fixture
-def session_middleware(session_backend: BaseSessionBackend, mock_asgi_app: ASGIApp) -> SessionMiddleware[Any]:
-    return SessionMiddleware(app=mock_asgi_app, backend=session_backend)
+def session_middleware(session_backend: BaseSessionBackend) -> SessionMiddleware[Any]:
+    return SessionMiddleware(backend=session_backend)
 
 
 @pytest.fixture
 def cookie_session_middleware(
-    cookie_session_backend: ClientSideSessionBackend, mock_asgi_app: ASGIApp
+    cookie_session_backend: ClientSideSessionBackend,
 ) -> SessionMiddleware[ClientSideSessionBackend]:
-    return SessionMiddleware(app=mock_asgi_app, backend=cookie_session_backend)
-
-
-@pytest.fixture
-def test_client_backend(anyio_backend_name: str) -> AnyIOBackend:
-    return cast("AnyIOBackend", anyio_backend_name)
+    return SessionMiddleware(backend=cookie_session_backend)
 
 
 @pytest.fixture
@@ -276,7 +265,7 @@ def create_module(tmp_path: Path, monkeypatch: MonkeyPatch) -> Callable[[str], M
 
 
 @pytest.fixture()
-def frozen_datetime() -> Generator[Coordinates, None, None]:
+def frozen_datetime() -> Generator[Traveller, None, None]:
     with travel(datetime.utcnow, tick=False) as frozen:
         yield frozen
 
@@ -288,8 +277,8 @@ def request_factory() -> RequestFactory:
 
 @pytest.fixture()
 def reset_httpx_logging() -> Generator[None, None, None]:
-    # ensure that httpx logging is not interfering with our test client
-    httpx_logger = logging.getLogger("httpx")
+    # ensure that httpx2 logging is not interfering with our test client
+    httpx_logger = logging.getLogger("httpx2")
     initial_level = httpx_logger.level
     httpx_logger.setLevel(logging.WARNING)
     yield
@@ -314,18 +303,6 @@ def disable_warn_sync_to_thread_with_async(monkeypatch: MonkeyPatch) -> None:
 @pytest.fixture()
 def enable_warn_implicit_sync_to_thread(monkeypatch: MonkeyPatch) -> None:
     monkeypatch.setenv("LITESTAR_WARN_IMPLICIT_SYNC_TO_THREAD", "1")
-
-
-@pytest.fixture
-def get_logger() -> GetLogger:
-    # due to the limitations of caplog we have to place this call here.
-    # we also have to allow propagation.
-    return LoggingConfig(
-        logging_module="logging",
-        loggers={
-            "litestar": {"level": "INFO", "handlers": ["queue_listener"], "propagate": True},
-        },
-    ).configure()
 
 
 @pytest.fixture()
@@ -359,3 +336,34 @@ async def valkey_client(docker_ip: str, valkey_service: None) -> AsyncGenerator[
 @pytest.fixture(autouse=True)
 def _patch_openapi_config(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("litestar.app.DEFAULT_OPENAPI_CONFIG", OpenAPIConfig(title="Litestar API", version="1.0.0"))
+
+
+@pytest.fixture(scope="session", autouse=True)
+def litestar_logger() -> logging.Logger:
+    import logging.config
+
+    logging.config.dictConfig(
+        {
+            "version": 1,
+            "disable_existing_loggers": False,
+            "formatters": {
+                "litestar_test_formatter": {
+                    "format": "%(levelname)s - %(asctime)s - %(name)s - %(message)s",
+                },
+            },
+            "handlers": {
+                "litestar_test_handler": {
+                    "class": "logging.StreamHandler",
+                    "formatter": "litestar_test_formatter",
+                },
+            },
+            "loggers": {
+                "litestar.test": {
+                    "handlers": ["litestar_test_handler"],
+                    "level": logging.DEBUG,
+                    "propagate": True,
+                },
+            },
+        }
+    )
+    return logging.getLogger("litestar.test")

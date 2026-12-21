@@ -9,67 +9,61 @@ Installation
 
    pip install litestar
 
-.. tip:: ``litestar[standard]`` includes commonly used extras like ``uvicorn`` and ``jinja2`` (for templating).
+.. tip:: ``litestar[standard]`` includes commonly used extras like CLI, ``uvicorn`` and ``jinja2`` (for templating).
 
 .. dropdown:: Extras
     :icon: star
 
     `Pydantic <https://docs.pydantic.dev/latest/>`_
-        :code:`pip install litestar[pydantic]`
+        :code:`pip install 'litestar[pydantic]'`
 
     `Attrs <https://www.attrs.org>`_
-        :code:`pip install litestar[attrs]`
+        :code:`pip install 'litestar[attrs]'`
 
-    :ref:`Brotli Compression Middleware <usage/middleware/builtin-middleware:brotli>`:
-        :code:`pip install litestar[brotli]`
+    :ref:`Brotli Compression Middleware <usage/middleware/builtin-middleware:brotli>`
+        :code:`pip install 'litestar[brotli]'`
 
-   :ref:`Zstd Compression Middleware <usage/middleware/builtin-middleware:zstd>`:
-        :code:`pip install litestar[zstd]`
+   :ref:`Zstd Compression Middleware <usage/middleware/builtin-middleware:zstd>`
+        :code:`pip install 'litestar[zstd]'`
 
     :ref:`Cookie Based Sessions <usage/middleware/builtin-middleware:client-side sessions>`
-        :code:`pip install litestar[cryptography]`
+        :code:`pip install 'litestar[cryptography]'`
 
     :doc:`JWT </usage/security/jwt>`
-        :code:`pip install litestar[jwt]`
+        :code:`pip install 'litestar[jwt]'`
 
     :doc:`RedisStore </usage/stores>`
-        :code:`pip install litestar[redis]`
-
-    :ref:`Picologging <usage/logging:using picologging>`
-        :code:`pip install litestar[picologging]`
-
-    :ref:`StructLog <usage/logging:using structlog>`
-        :code:`pip install litestar[structlog]`
+        :code:`pip install 'litestar[redis]'`
 
     :doc:`Prometheus Instrumentation </usage/metrics/prometheus>`
-        :code:`pip install litestar[prometheus]`
+        :code:`pip install 'litestar[prometheus]'`
 
-    :doc:`Open Telemetry Instrumentation </usage/metrics/open-telemetry>`
-        :code:`pip install litestar[opentelemetry]`
+    :doc:`OpenTelemetry Instrumentation </usage/metrics/opentelemetry>`
+        :code:`pip install 'litestar[opentelemetry]'`
 
-    :doc:`SQLAlchemy </usage/databases/sqlalchemy/index>`
-        :code:`pip install litestar[sqlalchemy]`
+    :doc:`SQLAlchemy </usage/databases/sqlalchemy/index>` (via `Advanced-Alchemy <https://advanced-alchemy.litestar.dev/latest/>`_)
+        :code:`pip install 'litestar[sqlalchemy]'`
 
     :doc:`Jinja Templating </usage/templating>`
-        :code:`pip install litestar[jinja]`
+        :code:`pip install 'litestar[jinja]'`
 
     :doc:`Mako Templating </usage/templating>`
-        :code:`pip install litestar[mako]`
+        :code:`pip install 'litestar[mako]'`
 
-    :ref:`Polyfactory to generate OpenAPI examples <usage/openapi/schema_generation:Generating examples>`
-        :code:`pip install litestar[polyfactory]`
+    :ref:`Better OpenAPI examples generation <usage/openapi/schema_generation:Generating examples>` with `Polyfactory <https://github.com/litestar-org/polyfactory>`_
+        :code:`pip install 'litestar[polyfactory]'`
 
     :doc:`HTMX plugin </usage/htmx>`
-        :code:`pip install litestar[htmx]`
+        :code:`pip install 'litestar[htmx]'`
 
     :ref:`OpenAPI YAML rendering <usage/openapi/ui_plugins:Using OpenAPI UI Plugins>`
-      :code:`pip install litestar[yaml]`
+        :code:`pip install 'litestar[yaml]'`
 
-    Standard Installation (includes Uvicorn and Jinja2 templating):
-        :code:`pip install litestar[standard]`
+    Standard Installation (includes CLI, Uvicorn, and Jinja2 templating):
+        :code:`pip install 'litestar[standard]'`
 
     All Extras:
-        :code:`pip install litestar[full]`
+        :code:`pip install 'litestar[full]'`
 
     .. note:: The full extras is not recommended because it will add a lot of unnecessary extras.
 
@@ -126,7 +120,6 @@ and
     * ``http://localhost:8000/schema`` (for `ReDoc <https://redocly.com/redoc>`_),
     * ``http://localhost:8000/schema/swagger`` (for `Swagger UI <https://swagger.io/>`_),
     * ``http://localhost:8000/schema/elements`` (for `Stoplight Elements <https://stoplight.io/open-source/elements/>`_)
-    * ``http://localhost:8000/schema/rapidoc`` (for `RapiDoc <https://rapidocweb.com/>`_)
 
 You can check out a more in-depth tutorial in the :doc:`/tutorials/todo-app/index` section!
 
@@ -177,6 +170,7 @@ You can also use dataclasses (standard library and Pydantic),
 
     from litestar import Controller, get, post, put, patch, delete
     from litestar.dto import DTOData
+    from litestar.params import FromPath, JSONBody
     from pydantic import UUID4
 
     from my_app.models import User, PartialUserDTO
@@ -186,24 +180,24 @@ You can also use dataclasses (standard library and Pydantic),
         path = "/users"
 
         @post()
-        async def create_user(self, data: User) -> User: ...
+        async def create_user(self, data: JSONBody[User]) -> User: ...
 
         @get()
         async def list_users(self) -> List[User]: ...
 
         @patch(path="/{user_id:uuid}", dto=PartialUserDTO)
         async def partial_update_user(
-            self, user_id: UUID4, data: DTOData[User]
+            self, user_id: FromPath[UUID4], data: JSONBody[DTOData[User]]
         ) -> User: ...
 
         @put(path="/{user_id:uuid}")
-        async def update_user(self, user_id: UUID4, data: User) -> User: ...
+        async def update_user(self, user_id: FromPath[UUID4], data: JSONBody[User]) -> User: ...
 
         @get(path="/{user_id:uuid}")
-        async def get_user(self, user_id: UUID4) -> User: ...
+        async def get_user(self, user_id: FromPath[UUID4]) -> User: ...
 
         @delete(path="/{user_id:uuid}")
-        async def delete_user(self, user_id: UUID4) -> None: ...
+        async def delete_user(self, user_id: FromPath[UUID4]) -> None: ...
 
 
 When instantiating your app, import your *controller* into your application's
@@ -217,7 +211,7 @@ entry-point and pass it to Litestar:
 
    app = Litestar(route_handlers=[UserController])
 
-To **run your application**, use an ASGI server such as `uvicorn <https://www.uvicorn.org/>`_ :
+To **run your application**, use an ASGI server such as `uvicorn <https://uvicorn.dev/>`_ :
 
 .. code-block:: shell
 
@@ -251,9 +245,6 @@ Feature comparison with similar frameworks
 Example Applications
 --------------------
 
-* `litestar-pg-redis-docker <https://github.com/litestar-org/litestar-pg-redis-docker>`_ : In addition to Litestar, this
-  demonstrates a pattern of application modularity, SQLAlchemy 2.0 ORM, Redis cache connectivity, and more. Like all
-  Litestar projects, this application is open to contributions, big and small.
 * `litestar-fullstack <https://github.com/litestar-org/litestar-fullstack>`_ : A fully-capable, production-ready fullstack
   Litestar web application configured with best practices. It includes SQLAlchemy 2.0, ReactJS, `Vite <https://vitejs.dev/>`_,
   `SAQ job queue <https://saq-py.readthedocs.io/en/latest/>`_, ``Jinja`` templates and more.

@@ -15,7 +15,7 @@ We're thrilled to introduce some exciting changes in our latest release, version
 The most noteworthy transformation you will notice is the rebranding of our project,
 previously known as Starlite, now stepping into the limelight as Litestar.
 
-The name "Starlite" was chosen as an homage to `Starlette <https://www.starlette.io/>`_,
+The name "Starlite" was chosen as an homage to `Starlette <https://starlette.dev/>`_,
 the ASGI framework and toolkit Starlite was initially based on. Over the course of its
 development, Starlite grew more independent and relied less on Starlette, up to the
 point were Starlette was officially removed as a dependency in November 2022, with the
@@ -97,11 +97,11 @@ Imports
 +----------------------------------------------------+------------------------------------------------------------------------+
 | ``starlite.TemplateConfig``                        | :class:`.template.TemplateConfig`                                      |
 +----------------------------------------------------+------------------------------------------------------------------------+
-| ``starlite.BaseLoggingConfig``                     | :class:`.logging.config.BaseLoggingConfig`                             |
+| ``starlite.BaseLoggingConfig``                     | ``litestar.logging.config.BaseLoggingConfig``                          |
 +----------------------------------------------------+------------------------------------------------------------------------+
-| ``starlite.LoggingConfig``                         | :class:`.logging.config.LoggingConfig`                                 |
+| ``starlite.LoggingConfig``                         | ``litestar.logging.config.LoggingConfig``                              |
 +----------------------------------------------------+------------------------------------------------------------------------+
-| ``starlite.StructLoggingConfig``                   | :class:`.logging.config.StructLoggingConfig`                           |
+| ``starlite.StructLoggingConfig``                   | ``litestar.logging.config.StructLoggingConfig``                        |
 +----------------------------------------------------+------------------------------------------------------------------------+
 | **Provide**                                                                                                                 |
 +----------------------------------------------------+------------------------------------------------------------------------+
@@ -109,23 +109,23 @@ Imports
 +----------------------------------------------------+------------------------------------------------------------------------+
 | **Pagination**                                                                                                              |
 +----------------------------------------------------+------------------------------------------------------------------------+
-| ``starlite.AbstractAsyncClassicPaginator``         | :class:`.pagination.AbstractAsyncClassicPaginator`                     |
+| ``starlite.AbstractAsyncClassicPaginator``         | ``litestar.pagination.AbstractAsyncClassicPaginator``                  |
 +----------------------------------------------------+------------------------------------------------------------------------+
-| ``starlite.AbstractAsyncCursorPaginator``          | :class:`.pagination.AbstractAsyncCursorPaginator`                      |
+| ``starlite.AbstractAsyncCursorPaginator``          | ``litestar.pagination.AbstractAsyncCursorPaginator``                   |
 +----------------------------------------------------+------------------------------------------------------------------------+
-| ``starlite.AbstractAsyncOffsetPaginator``          | :class:`.pagination.AbstractAsyncOffsetPaginator`                      |
+| ``starlite.AbstractAsyncOffsetPaginator``          | ``litestar.pagination.AbstractAsyncOffsetPaginator``                   |
 +----------------------------------------------------+------------------------------------------------------------------------+
-| ``starlite.AbstractSyncClassicPaginator``          | :class:`.pagination.AbstractSyncClassicPaginator`                      |
+| ``starlite.AbstractSyncClassicPaginator``          | ``litestar.pagination.AbstractSyncClassicPaginator``                   |
 +----------------------------------------------------+------------------------------------------------------------------------+
-| ``starlite.AbstractSyncCursorPaginator``           | :class:`.pagination.AbstractSyncCursorPaginator`                       |
+| ``starlite.AbstractSyncCursorPaginator``           | ``litestar.pagination.AbstractSyncCursorPaginator``                    |
 +----------------------------------------------------+------------------------------------------------------------------------+
-| ``starlite.AbstractSyncOffsetPaginator``           | :class:`.pagination.AbstractSyncOffsetPaginator`                       |
+| ``starlite.AbstractSyncOffsetPaginator``           | ``litestar.pagination.AbstractSyncOffsetPaginator``                    |
 +----------------------------------------------------+------------------------------------------------------------------------+
-| ``starlite.ClassicPagination``                     | :class:`.pagination.ClassicPagination`                                 |
+| ``starlite.ClassicPagination``                     | ``litestar.pagination.ClassicPagination``                              |
 +----------------------------------------------------+------------------------------------------------------------------------+
-| ``starlite.CursorPagination``                      | :class:`.pagination.CursorPagination`                                  |
+| ``starlite.CursorPagination``                      | ``litestar.pagination.CursorPagination``                               |
 +----------------------------------------------------+------------------------------------------------------------------------+
-| ``starlite.OffsetPagination``                      | :class:`.pagination.OffsetPagination`                                  |
+| ``starlite.OffsetPagination``                      | ``litestar.pagination.OffsetPagination``                               |
 +----------------------------------------------------+------------------------------------------------------------------------+
 | **Response Containers**                                                                                                     |
 +----------------------------------------------------+------------------------------------------------------------------------+
@@ -187,11 +187,11 @@ Imports
 +----------------------------------------------------+------------------------------------------------------------------------+
 | ``starlite.AuthenticationResult``                  | :class:`.middleware.authentication.AuthenticationResult`               |
 +----------------------------------------------------+------------------------------------------------------------------------+
-| ``starlite.AbstractMiddleware``                    | :class:`.middleware.AbstractMiddleware`                                |
+| ``starlite.AbstractMiddleware``                    | ``litestar.middleware.AbstractMiddleware``                             |
 +----------------------------------------------------+------------------------------------------------------------------------+
 | ``starlite.DefineMiddleware``                      | :class:`.middleware.DefineMiddleware`                                  |
 +----------------------------------------------------+------------------------------------------------------------------------+
-| ``starlite.MiddlewareProtocol``                    | :class:`.middleware.MiddlewareProtocol`                                |
+| ``starlite.MiddlewareProtocol``                    | ``litestar.middleware.MiddlewareProtocol``                             |
 +----------------------------------------------------+------------------------------------------------------------------------+
 | **Security**                                                                                                                |
 +----------------------------------------------------+------------------------------------------------------------------------+
@@ -227,7 +227,7 @@ Imports
 +----------------------------------------------------+------------------------------------------------------------------------+
 | ``starlite.Body``                                  | :class:`.params.Body`                                                  |
 +----------------------------------------------------+------------------------------------------------------------------------+
-| ``starlite.Parameter``                             | :class:`.params.Parameter`                                             |
+| ``starlite.Parameter``                             | ``litestar.params.Parameter``                                          |
 +----------------------------------------------------+------------------------------------------------------------------------+
 
 
@@ -295,8 +295,8 @@ SQLAlchemy 2 only.
 TODO: Migration instructions
 
 .. seealso::
-    The :doc:`/usage/databases/sqlalchemy/index` usage documentation and the
-    :doc:`/reference/contrib/sqlalchemy/index` API reference
+    SQLAlchemy usage documentation was available in v2, but SQLAlchemy support was moved into a move comprehensive standalone library for v3. See the
+    `advanced-alchemy documentation <https://advanced-alchemy.litestar.dev/>`_ for API reference
 
 
 Removal of Pydantic models
@@ -439,7 +439,7 @@ and can be used to define DTOs:
 - :class:`litestar.dto.dataclass_dto.DataclassDTO`
 - :class:`litestar.dto.msgspec_dto.MsgspecDTO`
 - :class:`advanced_alchemy.extensions.litestar.dto.SQLAlchemyDTO`
-- :class:`litestar.contrib.pydantic.PydanticDTO`
+- ``litestar.contrib.pydantic.PydanticDTO``
 - :class:`!litestar.contrib.piccolo.PiccoloDTO`
 
 For example, to define a DTO from a dataclass:
@@ -588,7 +588,7 @@ Basic support for HTMX requests and responses was added with the
 ``litestar.contrib.htmx`` module.
 
 .. seealso::
-   The :doc:`/usage/htmx` usage documentation
+    The :doc:`/usage/htmx` usage documentation
 
 
 Event bus

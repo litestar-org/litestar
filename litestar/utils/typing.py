@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 from collections import abc, defaultdict, deque
 from typing import (
     AbstractSet,
@@ -37,7 +36,16 @@ from typing import (
     cast,
 )
 
-from typing_extensions import Annotated, NewType, NotRequired, Required, get_args, get_origin, get_type_hints
+from typing_extensions import (
+    Annotated,
+    NewType,
+    NotRequired,
+    ReadOnly,
+    Required,
+    get_args,
+    get_origin,
+    get_type_hints,
+)
 
 from litestar.types.builtin_types import NoneType, UnionTypes
 
@@ -52,16 +60,7 @@ __all__ = (
 )
 
 
-T = TypeVar("T")
-UnionT = TypeVar("UnionT", bound="Union")  # pyright: ignore
-
-tuple_types_regex = re.compile(
-    "^"
-    + "|".join(
-        [*[repr(x) for x in (List, Sequence, Iterable, Iterator, Tuple, Deque)], "tuple", "list", "collections.deque"]
-    )
-)
-
+UnionT = TypeVar("UnionT", bound="Union")  # pyright: ignore[reportInvalidTypeForm]
 instantiable_type_mapping = {
     AbstractSet: set,
     DefaultDict: defaultdict,
@@ -130,7 +129,7 @@ This is necessary because occasionally we want to rebuild a generic outer type w
 different args, and types.
 """
 
-wrapper_type_set = {Annotated, Required, NotRequired}
+wrapper_type_set = {Annotated, Required, NotRequired, ReadOnly}
 """Types that always contain a wrapped type annotation as their first arg."""
 
 
@@ -149,11 +148,13 @@ def make_non_optional_union(annotation: UnionT | None) -> UnionT:
         The union with all original members, except ``NoneType``.
     """
     args = tuple(tp for tp in get_args(annotation) if tp is not NoneType)
-    return cast("UnionT", Union[args])  # pyright: ignore
+    return cast("UnionT", Union[args])
 
 
 def unwrap_annotation(annotation: Any) -> tuple[Any, tuple[Any, ...], set[Any]]:
-    """Remove "wrapper" annotation types, such as ``Annotated``, ``Required``, and ``NotRequired``.
+    """Remove "wrapper" annotation types.
+
+    Such as ``Annotated``, ``ReadOnly``, ``Required``, and ``NotRequired``.
 
     Note:
         ``annotation`` should have been retrieved from :func:`get_type_hints()` with ``include_extras=True``. This
@@ -262,12 +263,12 @@ def get_type_hints_with_generics_resolved(
         # Implies the generic types have not been specified in the annotation
         if type_hints is None:  # pragma: no cover
             type_hints = get_type_hints(annotation, globalns=globalns, localns=localns, include_extras=include_extras)
-        typevar_map = {p: p for p in annotation.__parameters__}
+        typevar_map = {p: p for p in getattr(annotation, "__parameters__", ())}
     else:
         if type_hints is None:  # pragma: no cover
             type_hints = get_type_hints(origin, globalns=globalns, localns=localns, include_extras=include_extras)
         # the __parameters__ is only available on the origin itself and not the annotation
-        typevar_map = dict(zip(origin.__parameters__, get_args(annotation)))
+        typevar_map = dict(zip(origin.__parameters__, get_args(annotation), strict=True))
 
     return {n: _substitute_typevars(type_, typevar_map) for n, type_ in type_hints.items()}
 
@@ -304,6 +305,5 @@ def _substitute_typevars(obj: Any, typevar_map: Mapping[Any, Any]) -> Any:
             return obj.__bound__
 
         if obj.__constraints__:
-            return Union[obj.__constraints__]  # pyright: ignore
-
+            return Union[obj.__constraints__]
     return obj

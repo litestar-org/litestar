@@ -24,14 +24,16 @@ class CompressionConfig:
     backend: Literal["gzip", "brotli", "zstd"] | str
     """The backend to use.
 
-    If the value given is `gzip` or `brotli`, then the builtin gzip and brotli compression is used.
+    If the value given is `gzip`, `brotli` or `zstd`, then the corresponding compression algorithm will be used.
     """
     minimum_size: int = field(default=500)
     """Minimum response size (bytes) to enable compression, affects all backends."""
     gzip_compress_level: int = field(default=9)
     """Range ``[0-9]``, see :doc:`python:library/gzip`."""
-    zstd_compress_level: int = field(default=3)
-    """Range `[0-22]`, see `zstandard <https://pypi.org/project/zstandard/>`"""
+    zstd_compress_level: int = field(default=0)
+    """Integer greater than or equal to 0.
+    A value of 0 indicates use of default compression level set by the library.
+    """
     brotli_quality: int = field(default=5)
     """Range ``[0-11]``, Controls the compression-speed vs compression-density tradeoff.
 
@@ -54,7 +56,13 @@ class CompressionConfig:
     middleware_class: type[CompressionMiddleware] = CompressionMiddleware
     """Middleware class to use, should be a subclass of :class:`CompressionMiddleware`."""
     exclude: str | list[str] | None = None
-    """A pattern or list of patterns to skip in the compression middleware."""
+    """A pattern or list of patterns to skip in the compression middleware, matched against the request path."""
+    exclude_path_pattern: str | list[str] | None = None
+    """A pattern or list of patterns to skip in the compression middleware, matched against the handler path at
+    startup.
+
+    See :attr:`~litestar.middleware.ASGIMiddleware.exclude_path_pattern`.
+    """
     exclude_opt_key: str | None = None
     """An identifier to use on routes to disable compression for a particular route."""
     compression_facade: type[CompressionFacade] = GzipCompression
@@ -86,12 +94,13 @@ class CompressionConfig:
             self.gzip_fallback = self.brotli_gzip_fallback
             self.compression_facade = BrotliCompression
         elif self.backend == "zstd":
-            if self.zstd_compress_level < 1 or self.zstd_compress_level > 22:
-                raise ImproperlyConfiguredException(
-                    f"zstd_compress_level must be between 1 and 22, given: {self.zstd_compress_level}"
-                )
-
             from litestar.middleware.compression.zstd_facade import ZstdCompression
+
+            upper_bound = ZstdCompression.upper_bound
+            if not (0 <= self.zstd_compress_level <= upper_bound):
+                raise ImproperlyConfiguredException(
+                    f"zstd_compress_level must be between 0 and {upper_bound}, given: {self.zstd_compress_level}"
+                )
 
             self.gzip_fallback = self.zstd_gzip_fallback
             self.compression_facade = ZstdCompression

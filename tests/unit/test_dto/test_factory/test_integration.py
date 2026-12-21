@@ -1,11 +1,12 @@
+# pyright: reportUnnecessaryTypeIgnoreComment=false
+
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from types import ModuleType
-from typing import TYPE_CHECKING, Annotated, Callable, Generic, Optional, TypeVar, cast
+from typing import TYPE_CHECKING, Annotated, Generic, Optional, TypeVar, cast
 from unittest.mock import MagicMock
-from uuid import UUID
 
 import msgspec
 import pytest
@@ -16,11 +17,8 @@ from litestar.connection.request import Request
 from litestar.datastructures import UploadFile
 from litestar.dto import DataclassDTO, DTOConfig, DTOData, MsgspecDTO, dto_field
 from litestar.dto.types import RenameStrategy
-from litestar.enums import MediaType, RequestEncodingType
-from litestar.openapi.spec.response import OpenAPIResponse
-from litestar.openapi.spec.schema import Schema
-from litestar.pagination import ClassicPagination, CursorPagination, OffsetPagination
-from litestar.params import Body
+from litestar.enums import MediaType
+from litestar.params import JSONBody, MultipartBody, URLEncodedBody
 from litestar.serialization import encode_json
 from litestar.testing import create_test_client
 from tests.helpers import not_none
@@ -31,7 +29,7 @@ if TYPE_CHECKING:
     from litestar import Litestar
 
 
-def test_url_encoded_form_data(use_experimental_dto_backend: bool) -> None:
+def test_url_encoded_form_data() -> None:
     @dataclass()
     class User:
         name: str
@@ -39,10 +37,10 @@ def test_url_encoded_form_data(use_experimental_dto_backend: bool) -> None:
         read_only: str = field(default="read-only", metadata=dto_field("read-only"))
 
     class UserDTO(DataclassDTO[User]):
-        config = DTOConfig(experimental_codegen_backend=use_experimental_dto_backend)
+        pass
 
     @post(dto=UserDTO, signature_types=[User])
-    def handler(data: User = Body(media_type=RequestEncodingType.URL_ENCODED)) -> User:
+    def handler(data: URLEncodedBody[User]) -> User:
         return data
 
     with create_test_client(route_handlers=[handler]) as client:
@@ -54,7 +52,7 @@ def test_url_encoded_form_data(use_experimental_dto_backend: bool) -> None:
         assert response.json() == {"name": "John", "age": 42, "read_only": "read-only"}
 
 
-async def test_multipart_encoded_form_data(use_experimental_dto_backend: bool) -> None:
+async def test_multipart_encoded_form_data() -> None:
     default_file = UploadFile(content_type="text/plain", filename="forbidden", file_data=b"forbidden")
 
     @dataclass
@@ -66,10 +64,10 @@ async def test_multipart_encoded_form_data(use_experimental_dto_backend: bool) -
         )
 
     class PayloadDTO(DataclassDTO[Payload]):
-        config = DTOConfig(experimental_codegen_backend=use_experimental_dto_backend)
+        pass
 
     @post(dto=PayloadDTO, return_dto=None, signature_types=[Payload], media_type=MediaType.TEXT)
-    async def handler(data: Payload = Body(media_type=RequestEncodingType.MULTI_PART)) -> bytes:
+    async def handler(data: MultipartBody[Payload]) -> bytes:
         return await data.forbidden.read()
 
     with create_test_client(route_handlers=[handler]) as client:
@@ -82,16 +80,115 @@ async def test_multipart_encoded_form_data(use_experimental_dto_backend: bool) -
     await default_file.close()
 
 
-def test_renamed_field(use_experimental_dto_backend: bool) -> None:
+@dataclass
+class OptionalUpload:
+    the_file: Optional[UploadFile]
+
+
+@dataclass
+class OptionalUploads:
+    the_file: Optional[list[UploadFile]]
+
+
+@pytest.mark.parametrize("model", [OptionalUpload, OptionalUploads])
+@pytest.mark.parametrize(
+    "config, field_name",
+    [
+        pytest.param(DTOConfig(), b"the_file", id="default"),
+        pytest.param(DTOConfig(rename_fields={"the_file": "upload"}), b"upload", id="rename-fields"),
+        pytest.param(DTOConfig(rename_strategy="camel"), b"theFile", id="rename-strategy"),
+        pytest.param(DTOConfig(partial=True), b"the_file", id="partial"),
+    ],
+)
+def test_multipart_optional_upload_without_file_submitted(
+    model: type[OptionalUpload | OptionalUploads], config: DTOConfig, field_name: bytes
+) -> None:
+    dto = DataclassDTO[Annotated[model, config]]  # type: ignore[valid-type]
+
+    @post(dto=dto, return_dto=None, signature_namespace={"model": model})
+    async def handler(data: MultipartBody[model]) -> str:  # type: ignore[valid-type]
+        return "none" if data.the_file is None else "file"  # type: ignore[attr-defined]
+
+    with create_test_client(route_handlers=[handler]) as client:
+        # what a browser sends for a file input without a selected file
+        response = client.post(
+            "/",
+            content=(
+                b"--testboundary\r\n"
+                b'Content-Disposition: form-data; name="' + field_name + b'"; filename=""\r\n'
+                b"Content-Type: application/octet-stream\r\n\r\n"
+                b"\r\n"
+                b"--testboundary--\r\n"
+            ),
+            headers={"Content-Type": "multipart/form-data; boundary=testboundary"},
+        )
+        assert response.status_code == 201
+        assert response.text == "none"
+
+
+def test_multipart_required_upload_without_file_submitted() -> None:
+    @dataclass
+    class Payload:
+        file: UploadFile
+
+    @post(dto=DataclassDTO[Payload], return_dto=None, signature_types=[Payload])
+    async def handler(data: MultipartBody[Payload]) -> None: ...
+
+    with create_test_client(route_handlers=[handler]) as client:
+        # what a browser sends for a file input without a selected file
+        response = client.post(
+            "/",
+            content=(
+                b"--testboundary\r\n"
+                b'Content-Disposition: form-data; name="file"; filename=""\r\n'
+                b"Content-Type: application/octet-stream\r\n\r\n"
+                b"\r\n"
+                b"--testboundary--\r\n"
+            ),
+            headers={"Content-Type": "multipart/form-data; boundary=testboundary"},
+        )
+        assert response.status_code == 400
+        assert response.json()["detail"] == "Unsupported type: <class 'NoneType'> - at `$.file`"
+
+
+def test_url_encoded_invalid_value() -> None:
+    @dataclass
+    class Payload:
+        number: int
+
+    @post(dto=DataclassDTO[Payload], return_dto=None, signature_types=[Payload])
+    async def handler(data: URLEncodedBody[Payload]) -> None: ...
+
+    with create_test_client(route_handlers=[handler]) as client:
+        response = client.post("/", data={"number": "abc"})
+        assert response.status_code == 400
+        assert response.json()["detail"] == "Expected `int`, got `str` - at `$.number`"
+
+
+def test_multipart_invalid_value() -> None:
+    @dataclass
+    class Payload:
+        number: int
+
+    @post(dto=DataclassDTO[Payload], return_dto=None, signature_types=[Payload])
+    async def handler(data: MultipartBody[Payload]) -> None: ...
+
+    with create_test_client(route_handlers=[handler]) as client:
+        response = client.post("/", files={"number": (None, "abc")})
+        assert response.status_code == 400
+        assert response.json()["detail"] == "Expected `int`, got `str` - at `$.number`"
+
+
+def test_renamed_field() -> None:
     @dataclass
     class Foo:
         bar: str
 
-    config = DTOConfig(rename_fields={"bar": "baz"}, experimental_codegen_backend=use_experimental_dto_backend)
+    config = DTOConfig(rename_fields={"bar": "baz"})
     dto = DataclassDTO[Annotated[Foo, config]]
 
     @post(dto=dto, signature_types=[Foo])
-    def handler(data: Foo) -> Foo:
+    def handler(data: JSONBody[Foo]) -> Foo:
         assert data.bar == "hello"
         return data
 
@@ -100,7 +197,7 @@ def test_renamed_field(use_experimental_dto_backend: bool) -> None:
         assert response.json() == {"baz": "hello"}
 
 
-def test_renamed_field_nested(use_experimental_dto_backend: bool, create_module: Callable[[str], ModuleType]) -> None:
+def test_renamed_field_nested(create_module: Callable[[str], ModuleType]) -> None:
     # https://github.com/litestar-org/litestar/issues/2721
     module = create_module(
         """
@@ -123,12 +220,11 @@ class Foo:
 
     config = DTOConfig(
         rename_fields={"id": "foo_id", "bar.id": "bar_id", "bars.0.id": "bars_id"},
-        experimental_codegen_backend=use_experimental_dto_backend,
     )
     dto = DataclassDTO[Annotated[Foo, config]]  # type: ignore[valid-type]
 
     @post(dto=dto, signature_types=[Foo])
-    def handler(data: Foo) -> Foo:  # type: ignore[valid-type]
+    def handler(data: JSONBody[Foo]) -> Foo:  # type: ignore[valid-type]
         return data
 
     with create_test_client(route_handlers=[handler]) as client:
@@ -171,14 +267,12 @@ def test_fields_alias_generator(
     instance: Fzop,
     tested_fields: list[str],
     data: dict[str, str],
-    use_experimental_dto_backend: bool,
 ) -> None:
-    DataclassDTO._dto_backends = {}
-    config = DTOConfig(rename_strategy=rename_strategy, experimental_codegen_backend=use_experimental_dto_backend)
+    config = DTOConfig(rename_strategy=rename_strategy)
     dto = DataclassDTO[Annotated[Fzop, config]]
 
     @post(dto=dto)
-    def handler(data: Fzop) -> Fzop:
+    def handler(data: JSONBody[Fzop]) -> Fzop:
         assert data.bar == instance.bar
         assert data.SPAM == instance.SPAM
         return data
@@ -189,15 +283,13 @@ def test_fields_alias_generator(
             assert response.json()[f] == data[f]
 
 
-def test_dto_data_injection(use_experimental_dto_backend: bool) -> None:
+def test_dto_data_injection() -> None:
     @dataclass
     class Foo:
         bar: str
 
-    config = DTOConfig(experimental_codegen_backend=use_experimental_dto_backend)
-
-    @post(dto=DataclassDTO[Annotated[Foo, config]], return_dto=None, signature_types=[Foo])
-    def handler(data: DTOData[Foo]) -> Foo:
+    @post(dto=DataclassDTO[Foo], return_dto=None, signature_types=[Foo])
+    def handler(data: JSONBody[DTOData[Foo]]) -> Foo:
         assert isinstance(data, DTOData)
         assert data.as_builtins() == {"bar": "hello"}
         assert isinstance(data.create_instance(), Foo)
@@ -219,16 +311,12 @@ class NestingBar:
     foo: NestedFoo
 
 
-def test_dto_data_injection_with_nested_model(use_experimental_dto_backend: bool) -> None:
+def test_dto_data_injection_with_nested_model() -> None:
     @post(
-        dto=DataclassDTO[
-            Annotated[
-                NestingBar, DTOConfig(exclude={"foo.baz"}, experimental_codegen_backend=use_experimental_dto_backend)
-            ]
-        ],
+        dto=DataclassDTO[Annotated[NestingBar, DTOConfig(exclude={"foo.baz"})]],
         return_dto=None,
     )
-    def handler(data: DTOData[NestingBar]) -> dict[str, Any]:
+    def handler(data: JSONBody[DTOData[NestingBar]]) -> dict[str, Any]:
         assert isinstance(data, DTOData)
         return cast("dict[str, Any]", data.as_builtins())
 
@@ -238,16 +326,12 @@ def test_dto_data_injection_with_nested_model(use_experimental_dto_backend: bool
         assert resp.json() == {"foo": {"bar": "hello"}}
 
 
-def test_dto_data_create_instance_nested_kwargs(use_experimental_dto_backend: bool) -> None:
+def test_dto_data_create_instance_nested_kwargs() -> None:
     @post(
-        dto=DataclassDTO[
-            Annotated[
-                NestingBar, DTOConfig(exclude={"foo.baz"}, experimental_codegen_backend=use_experimental_dto_backend)
-            ]
-        ],
+        dto=DataclassDTO[Annotated[NestingBar, DTOConfig(exclude={"foo.baz"})]],
         return_dto=None,
     )
-    def handler(data: DTOData[NestingBar]) -> NestingBar:
+    def handler(data: JSONBody[DTOData[NestingBar]]) -> NestingBar:
         assert isinstance(data, DTOData)
         result = data.create_instance(foo__baz="world")
         assert result.foo.baz == "world"
@@ -266,11 +350,9 @@ class User:
     read_only: str = field(default="read-only", metadata=dto_field("read-only"))
 
 
-def test_dto_data_with_url_encoded_form_data(use_experimental_dto_backend: bool) -> None:
-    config = DTOConfig(experimental_codegen_backend=use_experimental_dto_backend)
-
-    @post(dto=DataclassDTO[Annotated[User, config]])
-    def handler(data: DTOData[User] = Body(media_type=RequestEncodingType.URL_ENCODED)) -> User:
+def test_dto_data_with_url_encoded_form_data() -> None:
+    @post(dto=DataclassDTO[User])
+    def handler(data: URLEncodedBody[DTOData[User]]) -> User:
         return data.create_instance()
 
     with create_test_client(route_handlers=[handler]) as client:
@@ -302,7 +384,7 @@ class RenamedBar(GenericRenamedBar[InnerBar]):
     pass
 
 
-def test_dto_data_create_instance_renamed_fields(use_experimental_dto_backend: bool) -> None:
+def test_dto_data_create_instance_renamed_fields() -> None:
     @post(
         dto=DataclassDTO[
             Annotated[
@@ -310,18 +392,17 @@ def test_dto_data_create_instance_renamed_fields(use_experimental_dto_backend: b
                 DTOConfig(
                     exclude={"foo_foo"},
                     rename_strategy="camel",
-                    experimental_codegen_backend=use_experimental_dto_backend,
                 ),
             ]
         ],
         return_dto=DataclassDTO[
             Annotated[
                 RenamedBar,
-                DTOConfig(rename_strategy="camel", experimental_codegen_backend=use_experimental_dto_backend),
+                DTOConfig(rename_strategy="camel"),
             ]
         ],
     )
-    def handler(data: DTOData[RenamedBar]) -> RenamedBar:
+    def handler(data: JSONBody[DTOData[RenamedBar]]) -> RenamedBar:
         assert isinstance(data, DTOData)
         result = data.create_instance(foo_foo="world")
         assert result.foo_foo == "world"
@@ -334,12 +415,12 @@ def test_dto_data_create_instance_renamed_fields(use_experimental_dto_backend: b
         assert response.json() == {"bar": "hello", "fooFoo": "world", "spamBar": {"bestGreeting": "hello world"}}
 
 
-def test_dto_data_with_patch_request(use_experimental_dto_backend: bool) -> None:
-    class PatchDTO(DataclassDTO[Annotated[User, DTOConfig(experimental_codegen_backend=use_experimental_dto_backend)]]):
+def test_dto_data_with_patch_request() -> None:
+    class PatchDTO(DataclassDTO[User]):
         config = DTOConfig(partial=True)
 
     @patch(dto=PatchDTO, return_dto=None)
-    def handler(data: DTOData[User]) -> User:
+    def handler(data: JSONBody[DTOData[User]]) -> User:
         return data.update_instance(User(name="John", age=42))
 
     with create_test_client(route_handlers=[handler]) as client:
@@ -353,25 +434,21 @@ class UniqueModelName:
     foo: str
 
 
-def test_dto_openapi_with_unique_handler_names(use_experimental_dto_backend: bool) -> None:
+def test_dto_openapi_with_unique_handler_names() -> None:
     @post(
-        dto=DataclassDTO[
-            Annotated[
-                UniqueModelName, DTOConfig(exclude={"id"}, experimental_codegen_backend=use_experimental_dto_backend)
-            ]
-        ],
+        dto=DataclassDTO[Annotated[UniqueModelName, DTOConfig(exclude={"id"})]],
         return_dto=DataclassDTO[UniqueModelName],
         signature_namespace={"UniqueModelName": UniqueModelName},
     )
-    def handler(data: UniqueModelName) -> UniqueModelName:
+    def handler(data: JSONBody[UniqueModelName]) -> UniqueModelName:
         return data
 
     with create_test_client(route_handlers=[handler]) as client:
         response = client.get("/schema/openapi.json")
         schemas = list(response.json()["components"]["schemas"].values())
         assert len(schemas) == 2
-        assert schemas[0]["title"] == "HandlerUniqueModelNameRequestBody"
-        assert schemas[1]["title"] == "HandlerUniqueModelNameResponseBody"
+        assert schemas[0]["title"] == "UniqueModelNameResponseBody"
+        assert schemas[1]["title"] == "handler_UniqueModelNameRequestBody"
 
 
 @dataclass
@@ -380,52 +457,40 @@ class SharedModelName:
     foo: str
 
 
-def test_dto_openapi_without_unique_handler_names(use_experimental_dto_backend: bool) -> None:
-    write_dto = DataclassDTO[
-        Annotated[SharedModelName, DTOConfig(exclude={"id"}, experimental_codegen_backend=use_experimental_dto_backend)]
-    ]
+def test_dto_openapi_without_unique_handler_names() -> None:
+    write_dto = DataclassDTO[Annotated[SharedModelName, DTOConfig(exclude={"id"})]]
     read_dto = DataclassDTO[SharedModelName]
 
     @post(dto=write_dto, return_dto=read_dto)
-    def handler(data: SharedModelName) -> SharedModelName:
+    def handler(data: JSONBody[SharedModelName]) -> SharedModelName:
         return data
 
     class MyController(Controller):
         path = "/sub-path"
 
         @post(dto=write_dto, return_dto=read_dto)
-        def handler(self, data: SharedModelName) -> SharedModelName:
+        def handler(self, data: JSONBody[SharedModelName]) -> SharedModelName:
             return data
 
     with create_test_client(route_handlers=[handler, MyController]) as client:
         response = client.get("/schema/openapi.json")
         schemas = list(response.json()["components"]["schemas"].values())
-        assert len(schemas) == 4
-        assert schemas[0]["title"] == "HandlerSharedModelNameRequestBody"
-        assert schemas[1]["title"] == "HandlerSharedModelNameResponseBody"
-        assert (
-            schemas[2]["title"]
-            == "tests.unit.test_dto.test_factory.test_integration.test_dto_openapi_without_unique_handler_names.<locals>.MyController.handlerSharedModelNameRequestBody"
-        )
-        assert (
-            schemas[3]["title"]
-            == "tests.unit.test_dto.test_factory.test_integration.test_dto_openapi_without_unique_handler_names.<locals>.MyController.handlerSharedModelNameResponseBody"
-        )
+        assert len(schemas) == 2
+        assert schemas[0]["title"] == "SharedModelNameResponseBody"
+        assert schemas[1]["title"] == "handler_SharedModelNameRequestBody"
 
 
-def test_url_encoded_form_data_patch_request(use_experimental_dto_backend: bool) -> None:
+def test_url_encoded_form_data_patch_request() -> None:
     @dataclass()
     class User:
         name: str
         age: int
         read_only: str = field(default="read-only", metadata=dto_field("read-only"))
 
-    dto = DataclassDTO[
-        Annotated[User, DTOConfig(partial=True, experimental_codegen_backend=use_experimental_dto_backend)]
-    ]
+    dto = DataclassDTO[Annotated[User, DTOConfig(partial=True)]]
 
     @post(dto=dto, return_dto=None, signature_types=[User])
-    def handler(data: DTOData[User] = Body(media_type=RequestEncodingType.URL_ENCODED)) -> dict[str, Any]:
+    def handler(data: URLEncodedBody[DTOData[User]]) -> dict[str, Any]:
         return data.as_builtins()  # type:ignore[no-any-return]
 
     with create_test_client(route_handlers=[handler]) as client:
@@ -437,17 +502,17 @@ def test_url_encoded_form_data_patch_request(use_experimental_dto_backend: bool)
         assert response.json() == {"name": "John"}
 
 
-def test_dto_with_generic_sequence_annotations(use_experimental_dto_backend: bool) -> None:
+def test_dto_with_generic_sequence_annotations() -> None:
     @dataclass
     class User:
         name: str
         age: int
 
     @post(
-        dto=DataclassDTO[Annotated[User, DTOConfig(experimental_codegen_backend=use_experimental_dto_backend)]],
+        dto=DataclassDTO[User],
         signature_types=[User],
     )
-    def handler(data: Sequence[User]) -> Sequence[User]:
+    def handler(data: JSONBody[Sequence[User]]) -> Sequence[User]:
         return data
 
     with create_test_client(route_handlers=[handler]) as client:
@@ -455,7 +520,7 @@ def test_dto_with_generic_sequence_annotations(use_experimental_dto_backend: boo
         assert response.json() == [{"name": "John", "age": 42}]
 
 
-def test_dto_private_fields(use_experimental_dto_backend: bool) -> None:
+def test_dto_private_fields() -> None:
     @dataclass
     class Foo:
         bar: str
@@ -464,10 +529,10 @@ def test_dto_private_fields(use_experimental_dto_backend: bool) -> None:
     mock = MagicMock()
 
     @post(
-        dto=DataclassDTO[Annotated[Foo, DTOConfig(experimental_codegen_backend=use_experimental_dto_backend)]],
+        dto=DataclassDTO[Foo],
         signature_types=[Foo],
     )
-    def handler(data: DTOData[Foo]) -> Foo:
+    def handler(data: JSONBody[DTOData[Foo]]) -> Foo:
         mock.received_data = data.as_builtins()
         return data.create_instance(_baz=42)
 
@@ -479,7 +544,7 @@ def test_dto_private_fields(use_experimental_dto_backend: bool) -> None:
     assert mock.received_data == {"bar": "hello"}
 
 
-def test_dto_private_fields_disabled(use_experimental_dto_backend: bool) -> None:
+def test_dto_private_fields_disabled() -> None:
     @dataclass
     class Foo:
         bar: str
@@ -489,12 +554,12 @@ def test_dto_private_fields_disabled(use_experimental_dto_backend: bool) -> None
         dto=DataclassDTO[
             Annotated[
                 Foo,
-                DTOConfig(underscore_fields_private=False, experimental_codegen_backend=use_experimental_dto_backend),
+                DTOConfig(underscore_fields_private=False),
             ]
         ],
         signature_types=[Foo],
     )
-    def handler(data: Foo) -> Foo:
+    def handler(data: JSONBody[Foo]) -> Foo:
         return data
 
     with create_test_client(route_handlers=[handler]) as client:
@@ -503,7 +568,7 @@ def test_dto_private_fields_disabled(use_experimental_dto_backend: bool) -> None
         assert response.json() == {"bar": "hello", "_baz": 42}
 
 
-def test_dto_concrete_builtin_collection_types(use_experimental_dto_backend: bool) -> None:
+def test_dto_concrete_builtin_collection_types() -> None:
     @dataclass
     class Foo:
         bar: dict
@@ -513,12 +578,12 @@ def test_dto_concrete_builtin_collection_types(use_experimental_dto_backend: boo
         dto=DataclassDTO[
             Annotated[
                 Foo,
-                DTOConfig(underscore_fields_private=False, experimental_codegen_backend=use_experimental_dto_backend),
+                DTOConfig(underscore_fields_private=False),
             ]
         ],
         signature_types=[Foo],
     )
-    def handler(data: Foo) -> Foo:
+    def handler(data: JSONBody[Foo]) -> Foo:
         return data
 
     with create_test_client(route_handlers=[handler]) as client:
@@ -528,87 +593,9 @@ def test_dto_concrete_builtin_collection_types(use_experimental_dto_backend: boo
 
 
 @dataclass
-class PaginatedUser:
+class WrappedUser:
     name: str
     age: int
-
-
-def test_dto_classic_pagination(use_experimental_dto_backend: bool) -> None:
-    @get(
-        dto=DataclassDTO[
-            Annotated[
-                PaginatedUser, DTOConfig(exclude={"age"}, experimental_codegen_backend=use_experimental_dto_backend)
-            ]
-        ]
-    )
-    def handler() -> ClassicPagination[PaginatedUser]:
-        return ClassicPagination(
-            items=[PaginatedUser(name="John", age=42), PaginatedUser(name="Jane", age=43)],
-            page_size=2,
-            current_page=1,
-            total_pages=20,
-        )
-
-    with create_test_client(handler) as client:
-        response = client.get("/")
-        assert response.json() == {
-            "items": [{"name": "John"}, {"name": "Jane"}],
-            "page_size": 2,
-            "current_page": 1,
-            "total_pages": 20,
-        }
-
-
-def test_dto_cursor_pagination(use_experimental_dto_backend: bool) -> None:
-    uuid = UUID("00000000-0000-0000-0000-000000000000")
-
-    @get(
-        dto=DataclassDTO[
-            Annotated[
-                PaginatedUser, DTOConfig(exclude={"age"}, experimental_codegen_backend=use_experimental_dto_backend)
-            ]
-        ]
-    )
-    def handler() -> CursorPagination[UUID, PaginatedUser]:
-        return CursorPagination(
-            items=[PaginatedUser(name="John", age=42), PaginatedUser(name="Jane", age=43)],
-            results_per_page=2,
-            cursor=uuid,
-        )
-
-    with create_test_client(handler) as client:
-        response = client.get("/")
-        assert response.json() == {
-            "items": [{"name": "John"}, {"name": "Jane"}],
-            "results_per_page": 2,
-            "cursor": "00000000-0000-0000-0000-000000000000",
-        }
-
-
-def test_dto_offset_pagination(use_experimental_dto_backend: bool) -> None:
-    @get(
-        dto=DataclassDTO[
-            Annotated[
-                PaginatedUser, DTOConfig(exclude={"age"}, experimental_codegen_backend=use_experimental_dto_backend)
-            ]
-        ]
-    )
-    def handler() -> OffsetPagination[PaginatedUser]:
-        return OffsetPagination(
-            items=[PaginatedUser(name="John", age=42), PaginatedUser(name="Jane", age=43)],
-            limit=2,
-            offset=0,
-            total=20,
-        )
-
-    with create_test_client(handler) as client:
-        response = client.get("/")
-        assert response.json() == {
-            "items": [{"name": "John"}, {"name": "Jane"}],
-            "limit": 2,
-            "offset": 0,
-            "total": 20,
-        }
 
 
 T = TypeVar("T")
@@ -622,11 +609,11 @@ class Wrapped(Generic[T, V]):
     other: V
 
 
-def test_dto_generic_dataclass_wrapped_list_response(use_experimental_dto_backend: bool) -> None:
-    @get(dto=DataclassDTO[Annotated[PaginatedUser, DTOConfig(exclude={"age"})]])
-    def handler() -> Wrapped[list[PaginatedUser], int]:
+def test_dto_generic_dataclass_wrapped_list_response() -> None:
+    @get(dto=DataclassDTO[Annotated[WrappedUser, DTOConfig(exclude={"age"})]])
+    def handler() -> Wrapped[list[WrappedUser], int]:
         return Wrapped(
-            data=[PaginatedUser(name="John", age=42), PaginatedUser(name="Jane", age=43)],
+            data=[WrappedUser(name="John", age=42), WrappedUser(name="Jane", age=43)],
             other=2,
         )
 
@@ -635,17 +622,30 @@ def test_dto_generic_dataclass_wrapped_list_response(use_experimental_dto_backen
         assert response.json() == {"data": [{"name": "John"}, {"name": "Jane"}], "other": 2}
 
 
-def test_dto_generic_dataclass_wrapped_scalar_response(use_experimental_dto_backend: bool) -> None:
-    @get(
-        dto=DataclassDTO[
-            Annotated[
-                PaginatedUser, DTOConfig(exclude={"age"}, experimental_codegen_backend=use_experimental_dto_backend)
-            ]
-        ]
-    )
-    def handler() -> Wrapped[PaginatedUser, int]:
+@dataclass
+class WrappedWithCollection(Generic[T, V]):
+    items: list[T]
+    other: V
+
+
+def test_dto_generic_dataclass_wrapped_collection_response() -> None:
+    @get(dto=DataclassDTO[Annotated[WrappedUser, DTOConfig(exclude={"age"})]])
+    def handler() -> WrappedWithCollection[WrappedUser, int]:
+        return WrappedWithCollection(
+            items=[WrappedUser(name="John", age=42), WrappedUser(name="Jane", age=43)],
+            other=2,
+        )
+
+    with create_test_client(handler) as client:
+        response = client.get("/")
+        assert response.json() == {"items": [{"name": "John"}, {"name": "Jane"}], "other": 2}
+
+
+def test_dto_generic_dataclass_wrapped_scalar_response() -> None:
+    @get(dto=DataclassDTO[Annotated[WrappedUser, DTOConfig(exclude={"age"})]])
+    def handler() -> Wrapped[WrappedUser, int]:
         return Wrapped(
-            data=PaginatedUser(name="John", age=42),
+            data=WrappedUser(name="John", age=42),
             other=2,
         )
 
@@ -660,19 +660,11 @@ class WrappedWithDict(Generic[K, V, T]):
     other: dict[K, V]
 
 
-def test_dto_generic_dataclass_wrapped_scalar_response_with_additional_mapping_data(
-    use_experimental_dto_backend: bool,
-) -> None:
-    @get(
-        dto=DataclassDTO[
-            Annotated[
-                PaginatedUser, DTOConfig(exclude={"age"}, experimental_codegen_backend=use_experimental_dto_backend)
-            ]
-        ]
-    )
-    def handler() -> WrappedWithDict[str, int, PaginatedUser]:
+def test_dto_generic_dataclass_wrapped_scalar_response_with_additional_mapping_data() -> None:
+    @get(dto=DataclassDTO[Annotated[WrappedUser, DTOConfig(exclude={"age"})]])
+    def handler() -> WrappedWithDict[str, int, WrappedUser]:
         return WrappedWithDict(
-            data=PaginatedUser(name="John", age=42),
+            data=WrappedUser(name="John", age=42),
             other={"a": 1, "b": 2},
         )
 
@@ -681,16 +673,10 @@ def test_dto_generic_dataclass_wrapped_scalar_response_with_additional_mapping_d
         assert response.json() == {"data": {"name": "John"}, "other": {"a": 1, "b": 2}}
 
 
-def test_dto_response_wrapped_scalar_return_type(use_experimental_dto_backend: bool) -> None:
-    @get(
-        dto=DataclassDTO[
-            Annotated[
-                PaginatedUser, DTOConfig(exclude={"age"}, experimental_codegen_backend=use_experimental_dto_backend)
-            ]
-        ]
-    )
-    def handler() -> Response[PaginatedUser]:
-        return Response(content=PaginatedUser(name="John", age=42))
+def test_dto_response_wrapped_scalar_return_type() -> None:
+    @get(dto=DataclassDTO[Annotated[WrappedUser, DTOConfig(exclude={"age"})]])
+    def handler() -> Response[WrappedUser]:
+        return Response(content=WrappedUser(name="John", age=42))
 
     with create_test_client(handler) as client:
         response = client.get("/")
@@ -699,19 +685,13 @@ def test_dto_response_wrapped_scalar_return_type(use_experimental_dto_backend: b
         schema_response = client.get("/schema/openapi.json")
         schemas = list(schema_response.json()["components"]["schemas"].values())
         assert len(schemas) == 1
-        assert schemas[0]["title"] == "HandlerPaginatedUserResponseBody"
+        assert schemas[0]["title"] == "handler_WrappedUserResponseBody"
 
 
-def test_dto_response_wrapped_collection_return_type(use_experimental_dto_backend: bool) -> None:
-    @get(
-        dto=DataclassDTO[
-            Annotated[
-                PaginatedUser, DTOConfig(exclude={"age"}, experimental_codegen_backend=use_experimental_dto_backend)
-            ]
-        ]
-    )
-    def handler() -> Response[list[PaginatedUser]]:
-        return Response(content=[PaginatedUser(name="John", age=42), PaginatedUser(name="Jane", age=43)])
+def test_dto_response_wrapped_collection_return_type() -> None:
+    @get(dto=DataclassDTO[Annotated[WrappedUser, DTOConfig(exclude={"age"})]])
+    def handler() -> Response[list[WrappedUser]]:
+        return Response(content=[WrappedUser(name="John", age=42), WrappedUser(name="Jane", age=43)])
 
     with create_test_client(handler) as client:
         response = client.get("/")
@@ -720,19 +700,19 @@ def test_dto_response_wrapped_collection_return_type(use_experimental_dto_backen
         schema_response = client.get("/schema/openapi.json")
         schemas = list(schema_response.json()["components"]["schemas"].values())
         assert len(schemas) == 1
-        assert schemas[0]["title"] == "HandlerPaginatedUserResponseBody"
+        assert schemas[0]["title"] == "handler_WrappedUserResponseBody"
 
 
-def test_schema_required_fields_with_msgspec_dto(use_experimental_dto_backend: bool) -> None:
+def test_schema_required_fields_with_msgspec_dto() -> None:
     class MsgspecUser(Struct):
         age: int
         name: str
 
     class UserDTO(MsgspecDTO[MsgspecUser]):
-        config = DTOConfig(experimental_codegen_backend=use_experimental_dto_backend)
+        pass
 
     @post(dto=UserDTO, return_dto=None, signature_types=[MsgspecUser])
-    def handler(data: MsgspecUser, request: Request) -> dict:
+    def handler(data: JSONBody[MsgspecUser], request: Request) -> dict:
         schema = request.app.openapi_schema
         return schema.to_schema()
 
@@ -748,17 +728,17 @@ def test_schema_required_fields_with_msgspec_dto(use_experimental_dto_backend: b
         assert len(required) == 2
 
 
-def test_schema_required_fields_with_dataclass_dto(use_experimental_dto_backend: bool) -> None:
+def test_schema_required_fields_with_dataclass_dto() -> None:
     @dataclass
     class DataclassUser:
         age: int
         name: str
 
     class UserDTO(DataclassDTO[DataclassUser]):
-        config = DTOConfig(experimental_codegen_backend=use_experimental_dto_backend)
+        pass
 
     @post(dto=UserDTO, return_dto=None, signature_types=[DataclassUser])
-    def handler(data: DataclassUser, request: Request) -> dict:
+    def handler(data: JSONBody[DataclassUser], request: Request) -> dict:
         schema = request.app.openapi_schema
         return schema.to_schema()
 
@@ -774,16 +754,16 @@ def test_schema_required_fields_with_dataclass_dto(use_experimental_dto_backend:
         assert len(required) == 2
 
 
-def test_schema_required_fields_with_msgspec_dto_and_default_fields(use_experimental_dto_backend: bool) -> None:
+def test_schema_required_fields_with_msgspec_dto_and_default_fields() -> None:
     class MsgspecUser(Struct):
         age: int
         name: str = "A"
 
     class UserDTO(MsgspecDTO[MsgspecUser]):
-        config = DTOConfig(experimental_codegen_backend=use_experimental_dto_backend)
+        pass
 
     @post(dto=UserDTO, return_dto=None, signature_types=[MsgspecUser])
-    def handler(data: MsgspecUser, request: Request) -> dict:
+    def handler(data: JSONBody[MsgspecUser], request: Request) -> dict:
         schema = request.app.openapi_schema
         return schema.to_schema()
 
@@ -816,9 +796,9 @@ class Superuser(BoundUser[ClassicNameStyle]):
     pass
 
 
-def test_dto_with_msgspec_with_bound_generic_and_inherited_models(use_experimental_dto_backend: bool) -> None:
-    @post(dto=MsgspecDTO[Annotated[Superuser, DTOConfig(experimental_codegen_backend=use_experimental_dto_backend)]])
-    def handler(data: Superuser) -> Superuser:
+def test_dto_with_msgspec_with_bound_generic_and_inherited_models() -> None:
+    @post(dto=MsgspecDTO[Superuser])
+    def handler(data: JSONBody[Superuser]) -> Superuser:
         return data
 
     with create_test_client(handler) as client:
@@ -831,14 +811,14 @@ def test_dto_with_msgspec_with_bound_generic_and_inherited_models(use_experiment
         assert msgspec.json.decode(received.content, type=Superuser) == data
 
 
-def test_dto_returning_mapping(use_experimental_dto_backend: bool) -> None:
+def test_dto_returning_mapping() -> None:
     @dataclass
     class Lexeme:
         id: int
         name: str
 
     class LexemeDTO(DataclassDTO[Lexeme]):
-        config = DTOConfig(exclude={"id"}, experimental_codegen_backend=use_experimental_dto_backend)
+        config = DTOConfig(exclude={"id"})
 
     @get(return_dto=LexemeDTO, signature_types=[Lexeme])
     async def get_definition() -> dict[str, Lexeme]:
@@ -860,7 +840,7 @@ def test_data_dto_with_default() -> None:
         foo: str
 
     @post(path="/", dto=DataclassDTO[Foo], signature_types=[Foo])
-    def test(data: Optional[Foo] = None) -> dict:
+    def test(data: JSONBody[Optional[Foo]] = None) -> dict:
         return {"foo": data}
 
     with create_test_client([test]) as client:
@@ -882,7 +862,7 @@ def test_data_dto_with_default() -> None:
     ],
 )
 def test_msgspec_dto_copies_constraints(
-    field_type: Any, constraint_name: str, constraint_value: Any, request_data: Any, use_experimental_dto_backend: bool
+    field_type: Any, constraint_name: str, constraint_value: Any, request_data: Any
 ) -> None:
     # https://github.com/litestar-org/litestar/issues/3026
     struct = msgspec.defstruct(
@@ -892,10 +872,10 @@ def test_msgspec_dto_copies_constraints(
 
     @post(
         "/",
-        dto=Annotated[MsgspecDTO[struct], DTOConfig(experimental_codegen_backend=use_experimental_dto_backend)],  # type: ignore[arg-type, valid-type]
+        dto=MsgspecDTO[struct],  # type: ignore[valid-type]
         signature_namespace={"struct": struct},
     )
-    def handler(data: struct) -> None:  # type: ignore[valid-type]
+    def handler(data: JSONBody[struct]) -> None:  # type: ignore[valid-type]
         pass
 
     with create_test_client([handler]) as client:
@@ -911,66 +891,14 @@ def test_msgspec_dto_dont_copy_length_constraint_for_partial_dto() -> None:
         config = DTOConfig(partial=True)
 
     @post("/", dto=FooDTO, signature_types={Foo})
-    def handler(data: Foo) -> None:
+    def handler(data: JSONBody[Foo]) -> None:
         pass
 
     with create_test_client([handler]) as client:
         assert client.post("/", json={"bar": "1", "baz": "123"}).status_code == 201
 
 
-def test_openapi_schema_for_type_with_generic_pagination_type(
-    create_module: Callable[[str], ModuleType], use_experimental_dto_backend: bool
-) -> None:
-    module = create_module(
-        """
-from dataclasses import dataclass
-
-from litestar import Litestar, get
-from litestar.dto import DataclassDTO
-from litestar.pagination import ClassicPagination
-
-@dataclass
-class Test:
-    name: str
-    age: int
-
-@get("/without-dto", sync_to_thread=False)
-def without_dto() -> ClassicPagination[Test]:
-    return ClassicPagination(
-        items=[Test("John", 25), Test("Jane", 30)],
-        page_size=1,
-        current_page=2,
-        total_pages=2,
-    )
-
-@get("/with-dto", return_dto=DataclassDTO[Test], sync_to_thread=False)
-def with_dto() -> ClassicPagination[Test]:
-    return ClassicPagination(
-        items=[Test("John", 25), Test("Jane", 30)],
-        page_size=1,
-        current_page=2,
-        total_pages=2,
-    )
-
-app = Litestar([without_dto, with_dto])
-"""
-    )
-    openapi = cast("Litestar", module.app).openapi_schema
-    paths = not_none(openapi.paths)
-    without_dto_response = not_none(not_none(paths["/without-dto"].get).responses)["200"]
-    with_dto_response = not_none(not_none(paths["/with-dto"].get).responses)["200"]
-    assert isinstance(without_dto_response, OpenAPIResponse)
-    assert isinstance(with_dto_response, OpenAPIResponse)
-    without_dto_schema = not_none(without_dto_response.content)["application/json"].schema
-    with_dto_schema = not_none(with_dto_response.content)["application/json"].schema
-    assert isinstance(without_dto_schema, Schema)
-    assert isinstance(with_dto_schema, Schema)
-    assert not_none(without_dto_schema.properties).keys() == not_none(with_dto_schema.properties).keys()
-
-
-def test_openapi_schema_for_type_with_custom_generic_type(
-    create_module: Callable[[str], ModuleType], use_experimental_dto_backend: bool
-) -> None:
+def test_openapi_schema_for_type_with_custom_generic_type(create_module: Callable[[str], ModuleType]) -> None:
     module = create_module(
         """
 from dataclasses import dataclass
@@ -980,7 +908,7 @@ from typing import Generic, List, TypeVar
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from litestar import Litestar, get
-from litestar.plugins.sqlalchemy import SQLAlchemyDTO
+from advanced_alchemy.extensions.litestar import SQLAlchemyDTO
 from litestar.dto import DTOConfig
 
 T = TypeVar("T")
@@ -1012,14 +940,14 @@ app = Litestar(route_handlers=[get_users])
 """
     )
     openapi = cast("Litestar", module.app).openapi_schema
-    schema = openapi.components.schemas["WithCount_litestar.dto._backend.GetUsersUserResponseBody_"]
+    schema = next(schema for name, schema in openapi.components.schemas.items() if name.startswith("WithCount_"))
     assert not_none(schema.properties).keys() == {"count", "data"}
-    model_schema = openapi.components.schemas["GetUsersUserResponseBody"]
+    model_schema = openapi.components.schemas["UserDTOResponseBody"]
     assert not_none(model_schema.properties).keys() == {"id", "name"}
 
 
 def test_openapi_schema_for_type_with_litestar_response_generic_type(
-    create_module: Callable[[str], ModuleType], use_experimental_dto_backend: bool
+    create_module: Callable[[str], ModuleType],
 ) -> None:
     module = create_module("""
 from dataclasses import dataclass
@@ -1054,7 +982,7 @@ app = Litestar(route_handlers=[get_items])
 """)
 
     openapi = cast("Litestar", module.app).openapi_schema
-    schema = openapi.components.schemas["GetItemsItemResponseBody"]
+    schema = openapi.components.schemas["ItemReadDTOResponseBody"]
     assert not_none(schema.properties).keys() == {"id", "name"}
 
 
@@ -1109,26 +1037,23 @@ app = Litestar(route_handlers=[create_item, create_item_with_dto])
 
     openapi_schema = module.app.openapi_schema
     item_schema = openapi_schema.components.schemas["Item"]
-    item_with_dto_schema = openapi_schema.components.schemas["CreateItemWithDtoItemRequestBody"]
+    item_with_dto_schema = openapi_schema.components.schemas["ItemRequestBody"]
     assert item_schema.examples == item_with_dto_schema.examples
 
 
 @pytest.mark.parametrize("forbid_unknown_fields, expected_status_code", [(False, 201), (True, 400)])
-def test_forbid_unknown_fields(
-    use_experimental_dto_backend: bool, forbid_unknown_fields: bool, expected_status_code: int
-) -> None:
+def test_forbid_unknown_fields(forbid_unknown_fields: bool, expected_status_code: int) -> None:
     @dataclass
     class Foo:
         bar: str
 
     config = DTOConfig(
         forbid_unknown_fields=forbid_unknown_fields,
-        experimental_codegen_backend=use_experimental_dto_backend,
     )
     dto = DataclassDTO[Annotated[Foo, config]]
 
     @post(dto=dto, signature_types=[Foo])
-    def handler(data: Foo) -> Foo:
+    def handler(data: JSONBody[Foo]) -> Foo:
         return data
 
     with create_test_client(route_handlers=[handler]) as client:

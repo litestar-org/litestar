@@ -29,17 +29,19 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.5.4"
-          enable-cache: true
+          enable-cache: false
 
       - name: Install dependencies
         run: uv sync
@@ -48,14 +50,20 @@ jobs:
         run: git fetch origin gh-pages --depth=1
 
       - name: Build release docs
+        env:
+          LITESTAR_DOCS_SOURCE_REF: ${{ github.event.release.tag_name }}
         run: uv run python tools/build_docs.py docs-build
         if: github.event_name == 'release'
 
       - name: Build docs (main branch)
+        env:
+          LITESTAR_DOCS_SOURCE_REF: main
         run: uv run python tools/build_docs.py docs-build --version main
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
       - name: Build docs (v2 branch)
+        env:
+          LITESTAR_DOCS_SOURCE_REF: v2
         run: uv run python tools/build_docs.py docs-build --version 2
         if: github.event_name == 'push' && github.ref == 'refs/heads/v2'
 
@@ -64,11 +72,16 @@ jobs:
           if [ "${{ inputs.version }}" == "release" ]; then
             uv run python tools/build_docs.py docs-build
           else
+            if [ "${{ inputs.version }}" == "main" ]; then
+              export LITESTAR_DOCS_SOURCE_REF="main"
+            else
+              export LITESTAR_DOCS_SOURCE_REF="v${{ inputs.version }}"
+            fi
             uv run python tools/build_docs.py docs-build --version ${{ inputs.version }}
           fi
         if: github.event_name == 'workflow_dispatch'
 
       - name: Deploy
-        uses: JamesIves/github-pages-deploy-action@v4
+        uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
         with:
           folder: docs-build

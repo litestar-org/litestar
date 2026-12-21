@@ -1,20 +1,21 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from http import HTTPStatus
 from pathlib import Path
 from types import ModuleType
-from typing import Any, Callable, TypedDict, TypeVar
+from typing import Any, TypeAlias, TypedDict, TypeVar
 from unittest.mock import MagicMock
 
 import pytest
-from typing_extensions import TypeAlias
 
 from litestar import Controller, Litestar, MediaType, Response, delete, get, post
 from litestar._openapi.datastructures import OpenAPIContext
 from litestar._openapi.responses import (
     ResponseFactory,
     create_error_responses,
+    pascal_case_to_text,
 )
 from litestar._openapi.schema_generation.plugins import openapi_schema_plugins
 from litestar.datastructures import Cookie, ResponseHeader
@@ -29,6 +30,7 @@ from litestar.openapi.config import OpenAPIConfig
 from litestar.openapi.datastructures import ResponseSpec
 from litestar.openapi.spec import Example, OpenAPIHeader, OpenAPIMediaType, OpenAPIResponse, Reference, Schema
 from litestar.openapi.spec.enums import OpenAPIType
+from litestar.params import JSONBody
 from litestar.response import File, Redirect, Stream, Template
 from litestar.routes import HTTPRoute
 from litestar.status_codes import (
@@ -149,6 +151,37 @@ def test_create_error_responses() -> None:
         assert schema.properties
         assert schema.required
         assert schema.type
+
+
+@pytest.mark.parametrize(
+    ("string", "expected"),
+    [
+        ("PetException", "Pet Exception"),
+        ("InvalidAPIKeyError", "Invalid API Key Error"),
+        ("HTTPException", "HTTP Exception"),
+        ("ValidationException", "Validation Exception"),
+        ("API", "API"),
+        ("Error", "Error"),
+        ("error", "error"),
+        ("HTTP404Error", "HTTP404 Error"),
+        ("Base64Decoder", "Base64 Decoder"),
+        ("", ""),
+    ],
+)
+def test_pascal_case_to_text(string: str, expected: str) -> None:
+    assert pascal_case_to_text(string) == expected
+
+
+def test_create_error_responses_preserves_acronyms_in_description() -> None:
+    class InvalidAPIKeyError(HTTPException):
+        status_code = 401
+
+    _, response = next(create_error_responses(exceptions=[InvalidAPIKeyError]))
+
+    assert response.content
+    schema = response.content[MediaType.JSON].schema
+    assert isinstance(schema, Schema)
+    assert schema.description == "Invalid API Key Error"
 
 
 def test_create_error_responses_with_non_http_status_code() -> None:
@@ -462,7 +495,7 @@ def test_additional_responses_with_custom_examples(create_factory: CreateFactory
 
     factory = create_factory(handler)
     responses = factory.create_additional_responses()
-    status_code, response = next(responses)
+    _status_code, response = next(responses)
     assert response.content
     assert response.content["application/json"].examples == {
         "dataclassperson-example-1": Example(
@@ -497,7 +530,7 @@ def test_additional_responses_with_custom_example_ids(create_factory: CreateFact
 
     factory = create_factory(handler)
     responses = factory.create_additional_responses()
-    status_code, response = next(responses)
+    _status_code, response = next(responses)
     assert response.content
     assert isinstance(response.content["application/json"], OpenAPIMediaType)
     assert response.content["application/json"].examples is not None
@@ -553,8 +586,8 @@ def test_response_generation_with_dto(create_factory: CreateFactoryFixture) -> N
     mock_dto = MagicMock(spec=AbstractDTO)
     mock_dto.create_openapi_schema.return_value = Schema()
 
-    @post(path="/form-upload", return_dto=mock_dto)  # pyright: ignore
-    async def handler(data: dict[str, Any]) -> dict[str, Any]:
+    @post(path="/form-upload", return_dto=mock_dto)
+    async def handler(data: JSONBody[dict[str, Any]]) -> dict[str, Any]:
         return data
 
     app = Litestar(route_handlers=[handler])
@@ -564,7 +597,7 @@ def test_response_generation_with_dto(create_factory: CreateFactoryFixture) -> N
     field_definition = FieldDefinition.from_annotation(dict[str, Any])
     factory.create_success_response()
     mock_dto.create_openapi_schema.assert_called_once_with(
-        field_definition=field_definition, handler_id=resolved_handler.handler_id, schema_creator=factory.schema_creator
+        field_definition=field_definition, route_handler=resolved_handler, schema_creator=factory.schema_creator
     )
 
 

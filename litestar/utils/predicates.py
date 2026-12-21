@@ -1,10 +1,11 @@
+# pyright: reportUnnecessaryTypeIgnoreComment=false
+
 from __future__ import annotations
 
-from asyncio import iscoroutinefunction
 from collections import defaultdict, deque
 from collections.abc import Iterable as CollectionsIterable
 from dataclasses import is_dataclass
-from inspect import isclass
+from inspect import isclass, iscoroutinefunction
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -65,7 +66,7 @@ T = TypeVar("T")
 
 
 def is_async_callable(value: Callable[P, T]) -> TypeGuard[Callable[P, Awaitable[T]]]:
-    """Extend :func:`asyncio.iscoroutinefunction` to additionally detect async :func:`functools.partial` objects and
+    """Extend :func:`inspect.iscoroutinefunction` to additionally detect async :func:`functools.partial` objects and
     class instances with ``async def __call__()`` defined.
 
     Args:
@@ -145,7 +146,7 @@ def is_generic(annotation: Any) -> bool:
     Returns:
         True if the annotation is a subclass of :data:`Generic <typing.Generic>` otherwise ``False``.
     """
-    return is_class_and_subclass(annotation, Generic)  # type: ignore[arg-type]
+    return is_class_and_subclass(annotation, Generic)  # pyright: ignore[reportArgumentType]
 
 
 def is_mapping(annotation: Any) -> TypeGuard[Mapping[Any, Any]]:

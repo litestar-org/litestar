@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Sequence  # noqa: TC003
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Any, TypedDict
+from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING, Any, Final, TypedDict
 
 import jwt
 import msgspec
@@ -11,14 +12,14 @@ import msgspec
 from litestar.exceptions import ImproperlyConfiguredException, NotAuthorizedException
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
-
-    from typing_extensions import Self
+    from typing import Self
 
 __all__ = (
     "JWTDecodeOptions",
     "Token",
 )
+
+_LEEWAY_EXTRA_KEY: Final = "__leeway__"
 
 
 def _normalize_datetime(value: datetime) -> datetime:
@@ -31,7 +32,7 @@ def _normalize_datetime(value: datetime) -> datetime:
         A datetime instance
     """
     if value.tzinfo is not None:
-        value.astimezone(timezone.utc)
+        value = value.astimezone(UTC)
 
     return value.replace(microsecond=0)
 
@@ -55,36 +56,38 @@ class Token:
     """Expiration - datetime for token expiration."""
     sub: str
     """Subject - usually a unique identifier of the user or equivalent entity."""
-    iat: datetime = field(default_factory=lambda: _normalize_datetime(datetime.now(timezone.utc)))
+    iat: datetime = field(default_factory=lambda: _normalize_datetime(datetime.now(UTC)))
     """Issued at - should always be current now."""
     iss: str | None = field(default=None)
     """Issuer - optional unique identifier for the issuer."""
-    aud: str | None = field(default=None)
-    """Audience - intended audience."""
+    aud: str | Sequence[str] | None = field(default=None)
+    """Audience - intended audience(s)."""
     jti: str | None = field(default=None)
     """JWT ID - a unique identifier of the JWT between different issuers."""
     extras: dict[str, Any] = field(default_factory=dict)
     """Extra fields that were found on the JWT token."""
 
     def __post_init__(self) -> None:
+        leeway = self.extras.pop(_LEEWAY_EXTRA_KEY, 0)
+
         if len(self.sub) < 1:
             raise ImproperlyConfiguredException("sub must be a string with a length greater than 0")
 
         if isinstance(self.exp, datetime) and (
-            (exp := _normalize_datetime(self.exp)).timestamp()
-            >= _normalize_datetime(datetime.now(timezone.utc)).timestamp()
+            ((exp := _normalize_datetime(self.exp)) + timedelta(seconds=leeway)).timestamp()
+            >= _normalize_datetime(datetime.now(UTC)).timestamp()
         ):
             self.exp = exp
         else:
-            raise ImproperlyConfiguredException("exp value must be a datetime in the future")
+            raise ImproperlyConfiguredException(f"exp value must be a datetime in the future, leeway is {leeway}")
 
         if isinstance(self.iat, datetime) and (
-            (iat := _normalize_datetime(self.iat)).timestamp()
-            <= _normalize_datetime(datetime.now(timezone.utc)).timestamp()
+            ((iat := _normalize_datetime(self.iat)) - timedelta(seconds=leeway)).timestamp()
+            <= _normalize_datetime(datetime.now(UTC)).timestamp()
         ):
             self.iat = iat
         else:
-            raise ImproperlyConfiguredException("iat must be a current or past time")
+            raise ImproperlyConfiguredException(f"iat must be a current or past time, leeway is {leeway}")
 
     @classmethod
     def decode_payload(
@@ -92,9 +95,10 @@ class Token:
         encoded_token: str,
         secret: str | bytes,
         algorithms: list[str],
-        issuer: list[str] | None = None,
+        issuer: str | Sequence[str] | None = None,
         audience: str | Sequence[str] | None = None,
         options: JWTDecodeOptions | None = None,
+        leeway: int = 0,
     ) -> Any:
         """Decode and verify the JWT and return its payload"""
         return jwt.decode(
@@ -104,6 +108,7 @@ class Token:
             issuer=issuer,
             audience=audience,
             options=options,  # type: ignore[arg-type]
+            leeway=leeway,
         )
 
     @classmethod
@@ -118,6 +123,7 @@ class Token:
         verify_exp: bool = True,
         verify_nbf: bool = True,
         strict_audience: bool = False,
+        leeway: int = 0,
     ) -> Self:
         """Decode a passed in token string and return a Token instance.
 
@@ -140,6 +146,7 @@ class Token:
                 a single value, and not a list of values, and matches ``audience``
                 exactly. Requires the value passed to the ``audience`` to be a sequence
                 of length 1
+            leeway: The number of potential seconds as a clock error for expired tokens.
 
         Returns:
             A decoded Token instance.
@@ -173,18 +180,25 @@ class Token:
                 secret=secret,
                 algorithms=[algorithm],
                 audience=audience,
-                issuer=list(issuer) if issuer else None,
+                issuer=issuer,
                 options=options,
+                leeway=leeway,
             )
             # msgspec can do these conversions as well, but to keep backwards
             # compatibility, we do it ourselves, since the datetime parsing works a
             # little bit different there
-            payload["exp"] = datetime.fromtimestamp(payload["exp"], tz=timezone.utc)
-            payload["iat"] = datetime.fromtimestamp(payload["iat"], tz=timezone.utc)
+            payload["exp"] = cls._decode_datetime_claim(payload, "exp")
+            payload["iat"] = cls._decode_datetime_claim(payload, "iat")
+            cls._require_claim(payload, "sub")
             extra_fields = payload.keys() - {f.name for f in dataclasses.fields(cls)}
             extras = payload.setdefault("extras", {})
             for key in extra_fields:
                 extras[key] = payload.pop(key)
+
+            if _LEEWAY_EXTRA_KEY in extras:
+                raise ImproperlyConfiguredException(f"{_LEEWAY_EXTRA_KEY} is a reserved key and cannot be set")
+
+            extras[_LEEWAY_EXTRA_KEY] = leeway
             return msgspec.convert(payload, cls, strict=False)
         except (
             KeyError,
@@ -193,6 +207,21 @@ class Token:
             msgspec.ValidationError,
         ) as e:
             raise NotAuthorizedException("Invalid token") from e
+
+    @classmethod
+    def _require_claim(cls, payload: dict[str, Any], claim: str) -> Any:
+        try:
+            return payload[claim]
+        except KeyError as e:
+            raise NotAuthorizedException("Invalid token") from e
+
+    @classmethod
+    def _decode_datetime_claim(cls, payload: dict[str, Any], claim: str) -> datetime:
+        claim_value = cls._require_claim(payload, claim)
+        try:
+            return datetime.fromtimestamp(claim_value, tz=UTC)
+        except (OSError, OverflowError, TypeError, ValueError):
+            raise NotAuthorizedException("Invalid token") from None
 
     def encode(
         self,

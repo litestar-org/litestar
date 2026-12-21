@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Callable, final
+from typing import TYPE_CHECKING, Any, final
 from urllib.parse import urlencode
 
 from litestar.status_codes import (
@@ -12,12 +12,18 @@ from litestar.status_codes import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from litestar import Litestar
     from litestar.connection import Request
     from litestar.stores.base import Store
     from litestar.types import CacheKeyBuilder, HTTPScope
 
 __all__ = ("CACHE_FOREVER", "ResponseCacheConfig", "default_cache_key_builder")
+
+
+DEFAULT_STORE_MAX_SIZE = 100 * 1024 * 1024
+DEFAULT_STORE_MAX_ENTRIES = 100_000
 
 
 @final
