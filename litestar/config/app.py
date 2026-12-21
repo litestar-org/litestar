@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from litestar.config.cors import CORSConfig
     from litestar.config.csrf import CSRFConfig
     from litestar.connection import Request, WebSocket
-    from litestar.datastructures import CacheControlHeader, Cookie, ETag, ResponseHeader
+    from litestar.datastructures import CacheControlHeader, Cookie, ETag, ResponseHeader, UploadFile
     from litestar.di import DependencyKey, Provide, Provider
     from litestar.dto import AbstractDTO
     from litestar.events.emitter import BaseEventEmitterBackend
@@ -214,6 +214,9 @@ class AppConfig:
     """A list of tuples, each composed of a predicate testing for type identity and a msgspec hook for deserialization."""
     type_encoders: dict[Any, Callable[[Any], Any]] | None = field(default=None)
     """A dictionary of types to callables that transform them into types supported for serialization."""
+    upload_file_class: type[UploadFile] | None = field(default=None)
+    """A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart form uploads
+    """
     websocket_class: type[WebSocket] | None = field(default=None)
     """An optional subclass of :class:`WebSocket <.connection.WebSocket>` to use for websocket connections."""
     multipart_form_part_limit: int = field(default=1000)
