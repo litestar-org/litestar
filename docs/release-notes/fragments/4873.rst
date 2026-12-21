@@ -1,0 +1,9 @@
+.. change:: Strip the port from the ``Host`` header in ``AllowedHostsMiddleware``
+    :type: bugfix
+    :pr: 4873
+    :issue: 4869
+
+    Fix a regression where :class:`~litestar.middleware.allowed_hosts.AllowedHostsMiddleware` matched the
+    ``Host`` header including its port, so a request to ``localhost:8000`` was rejected for an allowed host of
+    ``localhost``. Allowed hosts are matched against the host name only, so entries containing a port such as
+    ``localhost:8000`` no longer match.
