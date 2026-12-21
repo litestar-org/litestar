@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-import itertools
-from collections.abc import AsyncGenerator, AsyncIterable, AsyncIterator, Iterable, Iterator
+from collections.abc import AsyncGenerator, AsyncIterable, AsyncIterator, Callable, Iterable, Iterator
 from functools import partial
-from typing import TYPE_CHECKING, Any, Callable, Union
+from typing import TYPE_CHECKING, Any, Union
 
 from anyio import CancelScope, create_task_group
 
@@ -41,7 +40,7 @@ class ASGIStreamingResponse(ASGIResponse):
         content_length: int | None = None,
         cookies: Iterable[Cookie] | None = None,
         encoding: str = "utf-8",
-        headers: dict[str, Any] | None = None,
+        headers: dict[str, Any] | Iterable[tuple[str, str]] | None = None,
         is_head_response: bool = False,
         media_type: MediaType | str | None = None,
         status_code: int | None = None,
@@ -181,7 +180,7 @@ class Stream(Response[StreamType[Union[str, bytes]]]):
         status_code: int | None = None,
         type_encoders: TypeEncodersMap | None = None,
     ) -> ASGIResponse:
-        """Create an ASGIStreamingResponse from a StremaingResponse instance.
+        """Create an ASGIStreamingResponse from a StreamingResponse instance.
 
         Args:
             background: Background task(s) to be executed after the response is sent.
@@ -198,7 +197,6 @@ class Stream(Response[StreamType[Union[str, bytes]]]):
         """
 
         headers = {**headers, **self.headers} if headers is not None else self.headers
-        cookies = self.cookies if cookies is None else itertools.chain(self.cookies, cookies)
 
         media_type = get_enum_string_value(media_type or self.media_type or MediaType.JSON)
 
@@ -209,7 +207,7 @@ class Stream(Response[StreamType[Union[str, bytes]]]):
         return ASGIStreamingResponse(
             background=self.background or background,
             content_length=0,
-            cookies=cookies,
+            cookies=self._merge_cookies(cookies),
             encoding=self.encoding,
             headers=headers,
             is_head_response=is_head_response,

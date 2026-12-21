@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
     from types import TracebackType
 
+    from anyio.from_thread import BlockingPortal
     from anyio.streams.memory import MemoryObjectReceiveStream
 
     from litestar.testing.client.sync_client import TestClient
@@ -36,7 +37,7 @@ class WebSocketTestSession:
         self,
         client: TestClient[Any],
         scope: WebSocketScope,
-        portal: anyio.abc.BlockingPortal,
+        portal: BlockingPortal,
         connect_timeout: float | None = None,
     ) -> None:
         self._exit_stack = contextlib.ExitStack()
@@ -280,7 +281,7 @@ class AsyncWebSocketTestSession:
         app_done = anyio.Event()
         with cancel_scope:
             async with send_stream, receive_stream:
-                task_status.started(app_done)
+                task_status.started(app_done)  # type: ignore[call-overload]
                 await self.app(self.scope, receive_stream.receive, send_stream.send)
                 app_done.set()
                 await anyio.sleep_forever()

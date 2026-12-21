@@ -26,7 +26,7 @@ Debugging with an IDE
 ---------------------
 
 You can easily attach your IDEs debugger to your application, whether you're running it
-via the CLI or a webserver like `uvicorn <https://www.uvicorn.org/>`_.
+via the CLI or a webserver like `uvicorn <https://uvicorn.dev/>`_.
 
 Intellij / PyCharm
 ++++++++++++++++++
@@ -89,7 +89,7 @@ Using the CLI
 
         {
             "name": "Python: Litestar app",
-            "type": "python",
+            "type": "debugpy",
             "request": "launch",
             "module": "litestar",
             "justMyCode": true,
@@ -116,7 +116,7 @@ Using uvicorn
 
         {
             "name": "Python: Litestar app",
-            "type": "python",
+            "type": "debugpy",
             "request": "launch",
             "module": "uvicorn",
             "justMyCode": true,

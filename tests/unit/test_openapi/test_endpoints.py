@@ -1,7 +1,8 @@
 from collections.abc import Callable, Sequence
+from typing import TypeAlias
 
 import pytest
-from typing_extensions import ParamSpec, TypeAlias
+from typing_extensions import ParamSpec
 
 from litestar import Controller
 from litestar.enums import MediaType
@@ -9,7 +10,6 @@ from litestar.openapi.config import OpenAPIConfig
 from litestar.openapi.plugins import (
     JsonRenderPlugin,
     OpenAPIRenderPlugin,
-    RapidocRenderPlugin,
     RedocRenderPlugin,
     ScalarRenderPlugin,
     StoplightRenderPlugin,
@@ -35,19 +35,19 @@ def config_factory() -> ConfigFactoryType:
 def test_default_redoc_cdn_urls(
     person_controller: type[Controller], pet_controller: type[Controller], config_factory: ConfigFactoryType
 ) -> None:
-    default_redoc_version = "next"
-    default_redoc_js_bundle = f"https://cdn.jsdelivr.net/npm/redoc@{default_redoc_version}/bundles/redoc.standalone.js"
+    default_redoc_version = "v3.1.0"
+    default_redoc_js_bundle = f"https://cdn.redoc.ly/redoc/{default_redoc_version}/bundles/redoc.standalone.js"
     with create_test_client(
         [person_controller, pet_controller], openapi_config=config_factory((RedocRenderPlugin(),))
     ) as client:
         response = client.get("/schema/redoc")
-        assert default_redoc_js_bundle in response.text
+        assert f"<script type='module'>import {{ init }} from '{default_redoc_js_bundle}'" in response.text
 
 
 def test_default_swagger_ui_cdn_urls(
     person_controller: type[Controller], pet_controller: type[Controller], config_factory: ConfigFactoryType
 ) -> None:
-    default_swagger_ui_version = "5.18.2"
+    default_swagger_ui_version = "5.35.0"
     default_swagger_bundles = [
         f"https://cdn.jsdelivr.net/npm/swagger-ui-dist@{default_swagger_ui_version}/swagger-ui.css",
         f"https://cdn.jsdelivr.net/npm/swagger-ui-dist@{default_swagger_ui_version}/swagger-ui-bundle.js",
@@ -63,7 +63,7 @@ def test_default_swagger_ui_cdn_urls(
 def test_default_stoplight_elements_cdn_urls(
     person_controller: type[Controller], pet_controller: type[Controller], config_factory: ConfigFactoryType
 ) -> None:
-    default_stoplight_elements_version = "7.7.18"
+    default_stoplight_elements_version = "9.0.29"
     default_stoplight_elements_bundles = [
         f"https://unpkg.com/@stoplight/elements@{default_stoplight_elements_version}/styles.min.css",
         f"https://unpkg.com/@stoplight/elements@{default_stoplight_elements_version}/web-components.min.js",
@@ -73,18 +73,6 @@ def test_default_stoplight_elements_cdn_urls(
     ) as client:
         response = client.get("/schema/elements")
         assert all(cdn_url in response.text for cdn_url in default_stoplight_elements_bundles)
-
-
-def test_default_rapidoc_elements_cdn_urls(
-    person_controller: type[Controller], pet_controller: type[Controller], config_factory: ConfigFactoryType
-) -> None:
-    default_rapidoc_version = "9.3.4"
-    default_rapidoc_bundles = [f"https://unpkg.com/rapidoc@{default_rapidoc_version}/dist/rapidoc-min.js"]
-    with create_test_client(
-        [person_controller, pet_controller], openapi_config=config_factory((RapidocRenderPlugin(),))
-    ) as client:
-        response = client.get("/schema/rapidoc")
-        assert all(cdn_url in response.text for cdn_url in default_rapidoc_bundles)
 
 
 def test_redoc_with_google_fonts(
@@ -163,15 +151,6 @@ def test_openapi_scalar_offline(
         assert all(offline_url in response.text for offline_url in [OFFLINE_LOCATION_JS_URL, OFFLINE_LOCATION_CSS_URL])
 
 
-def test_openapi_rapidoc_offline(
-    person_controller: type[Controller], pet_controller: type[Controller], config_factory: ConfigFactoryType
-) -> None:
-    offline_config = config_factory((RapidocRenderPlugin(js_url=OFFLINE_LOCATION_JS_URL),))
-    with create_test_client([person_controller, pet_controller], openapi_config=offline_config) as client:
-        response = client.get("/schema/rapidoc")
-        assert OFFLINE_LOCATION_JS_URL in response.text
-
-
 @pytest.mark.parametrize("root_path", root_paths)
 @pytest.mark.parametrize(
     ("plugin", "path"),
@@ -180,7 +159,6 @@ def test_openapi_rapidoc_offline(
         (SwaggerRenderPlugin(), "/schema/swagger"),
         (StoplightRenderPlugin(), "/schema/elements"),
         (ScalarRenderPlugin(), "/schema/scalar"),
-        (RapidocRenderPlugin(), "/schema/rapidoc"),
     ],
 )
 def test_openapi_plugins(
@@ -232,7 +210,7 @@ def test_openapi_plugin_not_found(person_controller: type[Controller], pet_contr
             version="1.0.0",
         ),
     ) as client:
-        response = client.get("/schema/rapidoc")
+        response = client.get("/schema/nonexistent")
         assert response.status_code == HTTP_404_NOT_FOUND
         assert response.headers["content-type"].startswith(MediaType.HTML.value)
 

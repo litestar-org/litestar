@@ -1,9 +1,12 @@
+# pyright: reportUnnecessaryTypeIgnoreComment=false
+
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Callable
 from dataclasses import dataclass
 from types import ModuleType
-from typing import Annotated, Callable, Generic, Optional, TypeVar, cast
+from typing import Annotated, Generic, Optional, TypeVar, cast
 
 import msgspec
 import pytest
@@ -11,11 +14,13 @@ import yaml
 
 from litestar import Controller, Litestar, delete, get, patch, post
 from litestar._openapi.plugin import OpenAPIPlugin
+from litestar.dto import DataclassDTO, DTOConfig
 from litestar.enums import MediaType, OpenAPIMediaType, ParamType
 from litestar.openapi import OpenAPIConfig
 from litestar.openapi.plugins import YamlRenderPlugin
 from litestar.openapi.spec import Parameter as OpenAPIParameter
-from litestar.params import Parameter
+from litestar.openapi.spec import Schema
+from litestar.params import FromCookie, FromPath, FromQuery, HeaderParameter, JSONBody
 from litestar.serialization.msgspec_hooks import decode_json, encode_json, get_serializer
 from litestar.status_codes import HTTP_200_OK, HTTP_404_NOT_FOUND
 from litestar.testing import create_test_client
@@ -199,7 +204,7 @@ def test_struct_field_default() -> None:
 
 def test_schema_for_optional_path_parameter() -> None:
     @get(path=["/", "/{test_message:str}"], media_type=MediaType.TEXT, sync_to_thread=False)
-    def handler(test_message: Optional[str]) -> str:
+    def handler(test_message: FromPath[Optional[str]] = None) -> str:
         return test_message or "no message"
 
     with create_test_client(
@@ -208,7 +213,7 @@ def test_schema_for_optional_path_parameter() -> None:
     ) as client:
         response = client.get("/schema/openapi.json")
         assert response.status_code == HTTP_200_OK
-        assert "parameters" not in response.json()["paths"]["/"]["get"]  # type[ignore]
+        assert "parameters" not in response.json()["paths"]["/"]["get"]
         parameter = response.json()["paths"]["/{test_message}"]["get"]["parameters"][0]  # type[ignore]
         assert parameter
         assert parameter["in"] == ParamType.PATH
@@ -299,8 +304,8 @@ def test_allow_multiple_parameters_with_same_name_but_different_location() -> No
 
     @post("/test")
     async def route(
-        name: Annotated[Optional[str], Parameter(cookie="name")] = None,
-        name_header: Annotated[Optional[str], Parameter(header="name")] = None,
+        name: FromCookie[Optional[str]] = None,
+        name_header: Annotated[Optional[str], HeaderParameter(name="name")] = None,
     ) -> str:
         return name or name_header or ""
 
@@ -360,6 +365,52 @@ class Model:
     # TODO: expand this test to cover more cases
 
 
+@dataclass
+class _SchemaNameChild:
+    name: str
+
+
+@dataclass
+class _SchemaNamePerson:
+    name: str
+    age: int
+    child: _SchemaNameChild
+
+
+def test_dto_schema_name_with_nested_model() -> None:
+    """__schema_name__ should only apply to the root DTO, not nested child models."""
+
+    class PersonDTO(DataclassDTO[_SchemaNamePerson]):
+        __schema_name__ = "PersonPublic"
+        config = DTOConfig(exclude={"age"})
+
+    @get("/person", return_dto=PersonDTO, sync_to_thread=False)
+    def get_person() -> _SchemaNamePerson:
+        return _SchemaNamePerson(name="test", age=30, child=_SchemaNameChild(name="kid"))
+
+    app = Litestar(route_handlers=[get_person])
+    openapi_plugin = app.plugins.get(OpenAPIPlugin)
+    schemas = openapi_plugin.provide_openapi().components.schemas
+
+    # parent should use the custom name
+    assert schemas is not None
+    assert "PersonPublic" in schemas
+
+    # child should NOT use the parent's custom name
+    # it should have its own schema
+    person_schema = schemas["PersonPublic"]
+    assert isinstance(person_schema, Schema)
+    assert person_schema.properties is not None
+    child_ref = person_schema.properties["child"].ref  # type: ignore[union-attr]
+    assert child_ref != "#/components/schemas/PersonPublic", (
+        "child $ref should not point to the parent's __schema_name__"
+    )
+
+    # a separate child schema should exist
+    child_schema_name = child_ref.split("/")[-1]
+    assert child_schema_name in schemas
+
+
 def test_multiple_handlers_for_same_route() -> None:
     @post("/", sync_to_thread=False)
     def post_handler() -> None: ...
@@ -380,10 +431,10 @@ def test_multiple_handlers_for_same_route() -> None:
 @pytest.mark.parametrize(("random_seed_one", "random_seed_two", "should_be_equal"), [(10, 10, True), (10, 20, False)])
 def test_seeding(random_seed_one: int, random_seed_two: int, should_be_equal: bool) -> None:
     @post("/", sync_to_thread=False)
-    def post_handler(q: str) -> None: ...
+    def post_handler(q: FromQuery[str]) -> None: ...
 
     @get("/", sync_to_thread=False)
-    def get_handler(q: str) -> None: ...
+    def get_handler(q: FromQuery[str]) -> None: ...
 
     app = Litestar(
         [get_handler, post_handler], openapi_config=OpenAPIConfig("Litestar", "v0.0.1", True, random_seed_one)
@@ -417,18 +468,18 @@ def test_components_schemas_in_alphabetical_order() -> None:
 
     class TestController(Controller):
         @post("/", sync_to_thread=False)
-        def post_handler(self, data: B) -> None: ...
+        def post_handler(self, data: JSONBody[B]) -> None: ...
 
         @get("/", sync_to_thread=False)
         def get_handler(self) -> A:  # type: ignore[empty-body]
             ...
 
         @patch("/", sync_to_thread=False)
-        def patch_handler(self, data: C) -> A:  # type: ignore[empty-body]
+        def patch_handler(self, data: JSONBody[C]) -> A:  # type: ignore[empty-body]
             ...
 
         @delete("/", sync_to_thread=False)
-        def delete_handler(self, data: B) -> None: ...
+        def delete_handler(self, data: JSONBody[B]) -> None: ...
 
     app = Litestar([TestController], signature_types=[A, B, C])
     openapi_plugin = app.plugins.get(OpenAPIPlugin)

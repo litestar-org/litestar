@@ -4,23 +4,22 @@ back again, to bytes.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping, Set
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import (
     TYPE_CHECKING,
     Annotated,
     Any,
-    Callable,
-    ClassVar,
     Final,
     Protocol,
     Union,
     cast,
 )
+from weakref import ref
 
 import msgspec
 from msgspec import UNSET, Struct, UnsetType, convert, defstruct, field
 
+from litestar.dto._codegen_backend import TransferFunctionFactory
 from litestar.dto._types import (
     CollectionType,
     CompositeType,
@@ -35,15 +34,17 @@ from litestar.dto._types import (
 from litestar.dto.data_structures import DTOData, DTOFieldDefinition
 from litestar.dto.field import Mark
 from litestar.enums import RequestEncodingType
+from litestar.exceptions import SerializationException
 from litestar.params import KwargDefinition
 from litestar.serialization import decode_json, decode_msgpack
 from litestar.types import Empty
 from litestar.typing import FieldDefinition
-from litestar.utils import unique_name_for_scope
 
 if TYPE_CHECKING:
+    from collections.abc import Collection, Mapping, Set
+
     from litestar.connection import ASGIConnection
-    from litestar.dto import AbstractDTO, RenameStrategy
+    from litestar.dto import AbstractDTO, DTOConfig, RenameStrategy
     from litestar.types.serialization import LitestarEncodableType
 
 __all__ = ("DTOBackend",)
@@ -61,8 +62,22 @@ class CompositeTypeHandler(Protocol):
     ) -> CompositeType: ...
 
 
+@dataclass(frozen=True, eq=False)
+class TransferModelInfo:
+    model: type[Struct]
+    field_definitions: tuple[TransferDTOFieldDefinition, ...]
+    config: DTOConfig
+    """Used as part of the cache key"""
+
+
 class DTOBackend:
     __slots__ = (
+        "_encode_data",
+        "_has_directional_fields",
+        "_transfer_model_info",
+        "_transfer_model_key",
+        "_transfer_to_dict",
+        "_transfer_to_model_type",
         "annotation",
         "attribute_accessor",
         "dto_data_type",
@@ -76,8 +91,6 @@ class DTOBackend:
         "transfer_model_type",
         "wrapper_attribute_name",
     )
-
-    _seen_model_names: ClassVar[set[str]] = set()
 
     def __init__(
         self,
@@ -106,16 +119,20 @@ class DTOBackend:
         self.model_type: Final[type[Any]] = model_type
         self.wrapper_attribute_name: Final[str | None] = wrapper_attribute_name
         self.attribute_accessor = dto_factory.attribute_accessor
-
-        self.parsed_field_definitions = self.parse_model(
-            model_type=model_type,
-            exclude=self.dto_factory.config.exclude,
-            include=self.dto_factory.config.include,
-            rename_fields=self.dto_factory.config.rename_fields,
+        self._has_directional_fields = False
+        # the types of the transfer model have the key as an attribute, which should not keep the DTO or the model in use
+        self._transfer_model_key = (
+            type(self),
+            ref(dto_factory),
+            ref(model_type),
+            # creates a new transfer model if the config of the DTO was replaced
+            id(dto_factory.config),
+            dto_factory.__schema_name__,
+            is_data_field,
         )
-        self.transfer_model_type = self.create_transfer_model_type(
-            model_name=model_type.__name__, field_definitions=self.parsed_field_definitions
-        )
+        self._transfer_model_info = self._get_transfer_model_info()
+        self.parsed_field_definitions = self._transfer_model_info.field_definitions
+        self.transfer_model_type = self._transfer_model_info.model
         self.dto_data_type: type[DTOData] | None = None
 
         if field_definition.is_subclass_of(DTOData):
@@ -123,6 +140,51 @@ class DTOBackend:
             field_definition = self.field_definition.inner_types[0]
 
         self.annotation = build_annotation_for_backend(model_type, field_definition, self.transfer_model_type)
+        self._transfer_to_dict = self._create_transfer_data_fn(
+            destination_type=dict,
+            field_definition=self.field_definition,
+        )
+        self._transfer_to_model_type = self._create_transfer_data_fn(
+            destination_type=self.model_type,
+            field_definition=self.field_definition,
+        )
+        self._encode_data = self._create_transfer_data_fn(
+            destination_type=self.transfer_model_type,
+            field_definition=self.field_definition,
+        )
+
+    def _get_transfer_model_info(self) -> TransferModelInfo:
+        """Return the transfer model and its fields. The DTO class refers to them for as long as a backend uses them, so
+        that all handlers using the DTO have the same transfer model.
+        """
+        dto, key = self.dto_factory, self._transfer_model_key
+        if (info := dto._transfer_model_infos.get(key)) is None:
+            info = dto._transfer_model_infos.setdefault(key, self._create_transfer_model_info())
+            if dto.__schema_name__ and not self._has_directional_fields:
+                # the same name in both directions, so the same transfer model
+                dto._transfer_model_infos.setdefault((*key[:-1], not self.is_data_field), info)
+        return info
+
+    def _create_transfer_model_info(self) -> TransferModelInfo:
+        _, name = self.dto_factory._get_transfer_model_name(self.model_type)
+        if self.dto_factory.__schema_name__:
+            self._parse_root_model(name)  # sets _has_directional_fields
+        if self._has_directional_fields or not self.dto_factory.__schema_name__:
+            name = f"{name}{'RequestBody' if self.is_data_field else 'ResponseBody'}"
+        field_definitions = self._parse_root_model(name)
+        transfer_model_type = self.create_transfer_model_type(name, field_definitions)
+        if self.dto_factory.__schema_name__:
+            setattr(transfer_model_type, "__schema_component_key__", name)
+        return TransferModelInfo(transfer_model_type, field_definitions, self.dto_factory.config)
+
+    def _parse_root_model(self, name: str) -> tuple[TransferDTOFieldDefinition, ...]:
+        return self.parse_model(
+            model_type=self.model_type,
+            exclude=self.dto_factory.config.exclude,
+            include=self.dto_factory.config.include,
+            rename_fields=self.dto_factory.config.rename_fields,
+            name=name,
+        )
 
     def parse_model(
         self,
@@ -131,12 +193,18 @@ class DTOBackend:
         include: Set[str],
         rename_fields: dict[str, str],
         nested_depth: int = 0,
+        name: str | None = None,
     ) -> tuple[TransferDTOFieldDefinition, ...]:
         """Reduce :attr:`model_type` to a tuple :class:`TransferDTOFieldDefinition` instances.
+
+        ``name`` is the name of the transfer model of ``model_type``, prefix of the names of its nested transfer models.
+        It defaults to the name of ``model_type``.
 
         Returns:
         Fields for data transfer.
         """
+        if name is None:
+            name = model_type.__name__
         defined_fields = []
         generic_field_definitions = list(FieldDefinition.from_annotation(model_type).generic_types or ())
         for field_definition in self.dto_factory.generate_field_definitions(model_type):
@@ -149,6 +217,7 @@ class DTOBackend:
             if _should_mark_private(field_definition, self.dto_factory.config.underscore_fields_private):
                 field_definition.dto_field.mark = Mark.PRIVATE
 
+            has_directional_fields = self._has_directional_fields
             try:
                 transfer_type = self._create_transfer_type(
                     field_definition=field_definition,
@@ -156,43 +225,29 @@ class DTOBackend:
                     include=include,
                     rename_fields=rename_fields,
                     field_name=field_definition.name,
-                    unique_name=field_definition.model_name,
+                    unique_name=f"{name}.{field_definition.name}",
                     nested_depth=nested_depth,
                 )
             except RecursionError:
                 continue
 
+            is_excluded, is_excluded_in_other_direction = (
+                _should_exclude_field(field_definition, exclude, include, is_data_field)
+                for is_data_field in (self.is_data_field, not self.is_data_field)
+            )
+            if is_excluded and is_excluded_in_other_direction:
+                self._has_directional_fields = has_directional_fields
+            elif is_excluded != is_excluded_in_other_direction:
+                self._has_directional_fields = True
             transfer_field_definition = TransferDTOFieldDefinition.from_dto_field_definition(
                 field_definition=field_definition,
                 serialization_name=rename_fields.get(field_definition.name),
                 transfer_type=transfer_type,
                 is_partial=self.dto_factory.config.partial,
-                is_excluded=_should_exclude_field(
-                    field_definition=field_definition,
-                    exclude=exclude,
-                    include=include,
-                    is_data_field=self.is_data_field,
-                ),
+                is_excluded=is_excluded,
             )
             defined_fields.append(transfer_field_definition)
         return tuple(defined_fields)
-
-    def _create_transfer_model_name(self, model_name: str) -> str:
-        long_name_prefix = self.handler_id.split("::")[0]
-        short_name_prefix = _camelize(long_name_prefix.split(".")[-1], True)
-
-        name_suffix = "RequestBody" if self.is_data_field else "ResponseBody"
-
-        if (short_name := f"{short_name_prefix}{model_name}{name_suffix}") not in self._seen_model_names:
-            name = short_name
-        elif (long_name := f"{long_name_prefix}{model_name}{name_suffix}") not in self._seen_model_names:
-            name = long_name
-        else:
-            name = unique_name_for_scope(long_name, self._seen_model_names)
-
-        self._seen_model_names.add(name)
-
-        return name
 
     def create_transfer_model_type(
         self,
@@ -202,21 +257,20 @@ class DTOBackend:
         """Create a model for data transfer.
 
         Args:
-            model_name: name for the type that should be unique across all transfer types.
+            model_name: name of the transfer model.
             field_definitions: field definitions for the container type.
 
         Returns:
             A ``BackendT`` class.
         """
-        struct_name = self._create_transfer_model_name(model_name)
-
         struct = _create_struct_for_field_definitions(
-            model_name=struct_name,
+            model_name=model_name,
+            module=self.dto_factory._get_transfer_model_name(self.model_type)[0],
             field_definitions=field_definitions,
             rename_strategy=self.dto_factory.config.rename_strategy,
             forbid_unknown_fields=self.dto_factory.config.forbid_unknown_fields,
         )
-        setattr(struct, "__schema_name__", struct_name)
+        setattr(struct, "__schema_group__", self._transfer_model_key)
         return struct
 
     def parse_raw(self, raw: bytes, asgi_connection: ASGIConnection) -> Struct | Collection[Struct]:
@@ -252,14 +306,20 @@ class DTOBackend:
 
         Returns:
             The builtin type parsed into transfer model type.
+
+        Raises:
+            SerializationException: If ``builtins`` is invalid for the transfer model type.
         """
-        return convert(
-            obj=builtins,
-            type=self.annotation,
-            dec_hook=asgi_connection.route_handler.default_deserializer,
-            strict=False,
-            str_keys=True,
-        )
+        try:
+            return convert(
+                obj=builtins,
+                type=self.annotation,
+                dec_hook=asgi_connection.route_handler.default_deserializer,
+                strict=False,
+                str_keys=True,
+            )
+        except msgspec.ValidationError as exc:
+            raise SerializationException(str(exc)) from exc
 
     def populate_data_from_builtins(self, builtins: Any, asgi_connection: ASGIConnection) -> Any:
         """Populate model instance from builtin types.
@@ -274,14 +334,7 @@ class DTOBackend:
         if self.dto_data_type:
             return self.dto_data_type(
                 backend=self,
-                data_as_builtins=_transfer_data(
-                    destination_type=dict,
-                    source_data=self.parse_builtins(builtins, asgi_connection),
-                    field_definitions=self.parsed_field_definitions,
-                    field_definition=self.field_definition,
-                    is_data_field=self.is_data_field,
-                    attribute_accessor=self.attribute_accessor,
-                ),
+                data_as_builtins=self._transfer_to_dict(self.parse_builtins(builtins, asgi_connection)),
             )
         return self.transfer_data_from_builtins(self.parse_builtins(builtins, asgi_connection))
 
@@ -294,14 +347,7 @@ class DTOBackend:
         Returns:
             Instance or collection of ``model_type`` instances.
         """
-        return _transfer_data(
-            destination_type=self.model_type,
-            source_data=builtins,
-            field_definitions=self.parsed_field_definitions,
-            field_definition=self.field_definition,
-            is_data_field=self.is_data_field,
-            attribute_accessor=self.attribute_accessor,
-        )
+        return self._transfer_to_model_type(builtins)
 
     def populate_data_from_raw(self, raw: bytes, asgi_connection: ASGIConnection) -> Any:
         """Parse raw bytes into instance of `model_type`.
@@ -316,23 +362,9 @@ class DTOBackend:
         if self.dto_data_type:
             return self.dto_data_type(
                 backend=self,
-                data_as_builtins=_transfer_data(
-                    destination_type=dict,
-                    source_data=self.parse_raw(raw, asgi_connection),
-                    field_definitions=self.parsed_field_definitions,
-                    field_definition=self.field_definition,
-                    is_data_field=self.is_data_field,
-                    attribute_accessor=self.attribute_accessor,
-                ),
+                data_as_builtins=self._transfer_to_dict(self.parse_raw(raw, asgi_connection)),
             )
-        return _transfer_data(
-            destination_type=self.model_type,
-            source_data=self.parse_raw(raw, asgi_connection),
-            field_definitions=self.parsed_field_definitions,
-            field_definition=self.field_definition,
-            is_data_field=self.is_data_field,
-            attribute_accessor=self.attribute_accessor,
-        )
+        return self._transfer_to_model_type(self.parse_raw(raw, asgi_connection))
 
     def encode_data(self, data: Any) -> LitestarEncodableType:
         """Encode data into a ``LitestarEncodableType``.
@@ -344,31 +376,32 @@ class DTOBackend:
             Encoded data.
         """
         if self.wrapper_attribute_name:
-            wrapped_transfer = _transfer_data(
-                destination_type=self.transfer_model_type,
-                source_data=self.attribute_accessor(data, self.wrapper_attribute_name),
-                field_definitions=self.parsed_field_definitions,
-                field_definition=self.field_definition,
-                is_data_field=self.is_data_field,
-                attribute_accessor=self.attribute_accessor,
-            )
-            setattr(
-                data,
-                self.wrapper_attribute_name,
-                wrapped_transfer,
-            )
+            wrapped_transfer = self._encode_data(getattr(data, self.wrapper_attribute_name))
+            setattr(data, self.wrapper_attribute_name, wrapped_transfer)
             return cast("LitestarEncodableType", data)
 
-        return cast(
-            "LitestarEncodableType",
-            _transfer_data(
-                destination_type=self.transfer_model_type,
-                source_data=data,
-                field_definitions=self.parsed_field_definitions,
-                field_definition=self.field_definition,
-                is_data_field=self.is_data_field,
-                attribute_accessor=self.attribute_accessor,
-            ),
+        return cast("LitestarEncodableType", self._encode_data(data))
+
+    def _create_transfer_data_fn(
+        self,
+        destination_type: type[Any],
+        field_definition: FieldDefinition,
+    ) -> Any:
+        """Create instance or iterable of instances of ``destination_type``.
+
+        Args:
+            destination_type: the model type received by the DTO on type narrowing.
+            field_definition: the parsed type that represents the handler annotation for which the DTO is being applied.
+
+        Returns:
+            Data parsed into ``destination_type``.
+        """
+        return TransferFunctionFactory.create_transfer_data(
+            destination_type=destination_type,
+            field_definitions=self.parsed_field_definitions,
+            is_data_field=self.is_data_field,
+            field_definition=field_definition,
+            attribute_accessor=self.attribute_accessor,
         )
 
     def _get_handler_for_field_definition(self, field_definition: FieldDefinition) -> CompositeTypeHandler | None:
@@ -417,13 +450,12 @@ class DTOBackend:
             if nested_depth == self.dto_factory.config.max_nested_depth:
                 raise RecursionError
 
-            unique_name = f"{unique_name}{field_definition.raw.__name__}"
-
             nested_field_definitions = self.parse_model(
                 model_type=field_definition.annotation,
                 exclude=exclude,
                 include=include,
                 rename_fields=rename_fields,
+                name=unique_name,
                 nested_depth=nested_depth + 1,
             )
 
@@ -449,7 +481,7 @@ class DTOBackend:
             exclude=exclude,
             include=include,
             field_name="0",
-            unique_name=f"{unique_name}_0",
+            unique_name=unique_name,
             nested_depth=nested_depth,
             rename_fields=rename_fields,
         )
@@ -472,7 +504,7 @@ class DTOBackend:
             exclude=exclude,
             include=include,
             field_name="0",
-            unique_name=f"{unique_name}_0",
+            unique_name=unique_name,
             nested_depth=nested_depth,
             rename_fields=rename_fields,
         )
@@ -481,7 +513,7 @@ class DTOBackend:
             exclude=exclude,
             include=include,
             field_name="1",
-            unique_name=f"{unique_name}_1",
+            unique_name=unique_name,
             nested_depth=nested_depth,
             rename_fields=rename_fields,
         )
@@ -507,7 +539,7 @@ class DTOBackend:
                 exclude=exclude,
                 include=include,
                 field_name=str(i),
-                unique_name=f"{unique_name}_{i}",
+                unique_name=unique_name,
                 nested_depth=nested_depth,
                 rename_fields=rename_fields,
             )
@@ -534,7 +566,7 @@ class DTOBackend:
                 exclude=exclude,
                 include=include,
                 field_name=str(i),
-                unique_name=f"{unique_name}_{i}",
+                unique_name=unique_name,
                 nested_depth=nested_depth,
                 rename_fields=rename_fields,
             )
@@ -545,13 +577,6 @@ class DTOBackend:
             inner_types=inner_types,
             has_nested=any(t.has_nested for t in inner_types),
         )
-
-
-def _camelize(value: str, capitalize_first_letter: bool) -> str:
-    return "".join(
-        word if index == 0 and not capitalize_first_letter else word.capitalize()
-        for index, word in enumerate(value.split("_"))
-    )
 
 
 def _filter_nested_field(field_name_set: Set[str], field_name: str) -> Set[str]:
@@ -566,210 +591,6 @@ def _filter_nested_field_mapping(field_name_mapping: Mapping[str, str], field_na
         for s, v in field_name_mapping.items()
         if (split := s.split(".", 1))[0] == field_name and len(split) > 1
     }
-
-
-def _transfer_data(
-    destination_type: type[Any],
-    source_data: Any | Collection[Any],
-    field_definitions: tuple[TransferDTOFieldDefinition, ...],
-    field_definition: FieldDefinition,
-    is_data_field: bool,
-    attribute_accessor: Callable[[object, str], Any],
-) -> Any:
-    """Create instance or iterable of instances of ``destination_type``.
-
-    Args:
-        destination_type: the model type received by the DTO on type narrowing.
-        source_data: data that has been parsed and validated via the backend.
-        field_definitions: model field definitions.
-        field_definition: the parsed type that represents the handler annotation for which the DTO is being applied.
-        is_data_field: whether the DTO is being applied to a ``data`` field.
-        attribute_accessor: 'getattr'-like function to access attributes on the data source
-
-    Returns:
-        Data parsed into ``destination_type``.
-    """
-    if field_definition.is_non_string_collection:
-        if not field_definition.is_mapping:
-            return field_definition.instantiable_origin(
-                _transfer_data(
-                    destination_type=destination_type,
-                    source_data=item,
-                    field_definitions=field_definitions,
-                    field_definition=field_definition.inner_types[0],
-                    is_data_field=is_data_field,
-                    attribute_accessor=attribute_accessor,
-                )
-                for item in source_data
-            )
-        return field_definition.instantiable_origin(
-            (
-                key,
-                _transfer_data(
-                    destination_type=destination_type,
-                    source_data=value,
-                    field_definitions=field_definitions,
-                    field_definition=field_definition.inner_types[1],
-                    is_data_field=is_data_field,
-                    attribute_accessor=attribute_accessor,
-                ),
-            )
-            for key, value in source_data.items()  # type: ignore[union-attr]
-        )
-
-    return _transfer_instance_data(
-        destination_type=destination_type,
-        source_instance=source_data,
-        field_definitions=field_definitions,
-        is_data_field=is_data_field,
-        attribute_accessor=attribute_accessor,
-    )
-
-
-def _transfer_instance_data(
-    destination_type: type[Any],
-    source_instance: Any,
-    field_definitions: tuple[TransferDTOFieldDefinition, ...],
-    is_data_field: bool,
-    attribute_accessor: Callable[[object, str], Any],
-) -> Any:
-    """Create instance of ``destination_type`` with data from ``source_instance``.
-
-    Args:
-        destination_type: the model type received by the DTO on type narrowing.
-        source_instance: primitive data that has been parsed and validated via the backend.
-        field_definitions: model field definitions.
-        is_data_field: whether the given field is a 'data' kwarg field.
-        attribute_accessor: 'getattr'-like function to access attributes on the data source
-
-    Returns:
-        Data parsed into ``model_type``.
-    """
-    unstructured_data = {}
-
-    for field_definition in field_definitions:
-        if not is_data_field:
-            if field_definition.is_excluded:
-                continue
-        elif not (
-            field_definition.name in source_instance
-            if isinstance(source_instance, Mapping)
-            else hasattr(source_instance, field_definition.name)
-        ):
-            continue
-
-        transfer_type = field_definition.transfer_type
-        source_value = (
-            source_instance[field_definition.name]
-            if isinstance(source_instance, Mapping)
-            else attribute_accessor(source_instance, field_definition.name)
-        )
-
-        if field_definition.is_partial and is_data_field and source_value is UNSET:
-            continue
-
-        unstructured_data[field_definition.name] = _transfer_type_data(
-            source_value=source_value,
-            transfer_type=transfer_type,
-            nested_as_dict=destination_type is dict,
-            is_data_field=is_data_field,
-            attribute_accessor=attribute_accessor,
-        )
-
-    return destination_type(**unstructured_data)
-
-
-def _transfer_type_data(
-    source_value: Any,
-    transfer_type: TransferType,
-    nested_as_dict: bool,
-    is_data_field: bool,
-    attribute_accessor: Callable[[object, str], Any],
-) -> Any:
-    if isinstance(transfer_type, SimpleType) and transfer_type.nested_field_info:
-        if nested_as_dict:
-            destination_type: Any = dict
-        elif is_data_field:
-            destination_type = transfer_type.field_definition.annotation
-        else:
-            destination_type = transfer_type.nested_field_info.model
-
-        return _transfer_instance_data(
-            destination_type=destination_type,
-            source_instance=source_value,
-            field_definitions=transfer_type.nested_field_info.field_definitions,
-            is_data_field=is_data_field,
-            attribute_accessor=attribute_accessor,
-        )
-
-    if isinstance(transfer_type, UnionType) and transfer_type.has_nested:
-        return _transfer_nested_union_type_data(
-            transfer_type=transfer_type,
-            source_value=source_value,
-            is_data_field=is_data_field,
-            attribute_accessor=attribute_accessor,
-        )
-
-    if isinstance(transfer_type, CollectionType):
-        if transfer_type.has_nested:
-            return transfer_type.field_definition.instantiable_origin(
-                _transfer_type_data(
-                    source_value=item,
-                    transfer_type=transfer_type.inner_type,
-                    nested_as_dict=False,
-                    is_data_field=is_data_field,
-                    attribute_accessor=attribute_accessor,
-                )
-                for item in source_value
-            )
-
-        return transfer_type.field_definition.instantiable_origin(source_value)
-
-    if isinstance(transfer_type, MappingType):
-        if transfer_type.has_nested:
-            return transfer_type.field_definition.instantiable_origin(
-                (
-                    key,
-                    _transfer_type_data(
-                        source_value=value,
-                        transfer_type=transfer_type.value_type,
-                        nested_as_dict=False,
-                        is_data_field=is_data_field,
-                        attribute_accessor=attribute_accessor,
-                    ),
-                )
-                for key, value in source_value.items()
-            )
-
-        return transfer_type.field_definition.instantiable_origin(source_value)
-
-    return source_value
-
-
-def _transfer_nested_union_type_data(
-    transfer_type: UnionType,
-    source_value: Any,
-    is_data_field: bool,
-    attribute_accessor: Callable[[object, str], Any],
-) -> Any:
-    for inner_type in transfer_type.inner_types:
-        if isinstance(inner_type, CompositeType):
-            raise RuntimeError("Composite inner types not (yet) supported for nested unions.")
-
-        if inner_type.nested_field_info and isinstance(
-            source_value,
-            inner_type.nested_field_info.model if is_data_field else inner_type.field_definition.annotation,
-        ):
-            return _transfer_instance_data(
-                destination_type=inner_type.field_definition.annotation
-                if is_data_field
-                else inner_type.nested_field_info.model,
-                source_instance=source_value,
-                field_definitions=inner_type.nested_field_info.field_definitions,
-                is_data_field=is_data_field,
-                attribute_accessor=attribute_accessor,
-            )
-    return source_value
 
 
 def _create_msgspec_field(field_definition: TransferDTOFieldDefinition) -> Any:
@@ -813,6 +634,7 @@ def _create_struct_field_meta_for_field_definition(field_definition: TransferDTO
 def _create_struct_for_field_definitions(
     *,
     model_name: str,
+    module: str,
     field_definitions: tuple[TransferDTOFieldDefinition, ...],
     rename_strategy: RenameStrategy | dict[str, str] | None,
     forbid_unknown_fields: bool,
@@ -834,7 +656,7 @@ def _create_struct_for_field_definitions(
             field_type = Annotated[field_type, field_definition.kwarg_definition]
 
         struct_fields.append(
-            (  # pyright: ignore
+            (  # pyright: ignore[reportArgumentType]
                 field_definition.name,
                 field_type,
                 _create_msgspec_field(field_definition),
@@ -843,6 +665,7 @@ def _create_struct_for_field_definitions(
     return defstruct(
         model_name,
         struct_fields,
+        module=module,
         frozen=True,
         kw_only=True,
         rename=rename_strategy,

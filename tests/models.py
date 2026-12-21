@@ -1,14 +1,14 @@
 import dataclasses
-from enum import Enum
-from typing import Optional
+from enum import StrEnum
+from typing import NotRequired, Optional, Required
 from uuid import UUID
 
 import msgspec
 from polyfactory.factories import DataclassFactory
-from typing_extensions import NotRequired, Required, TypedDict
+from typing_extensions import ReadOnly, TypedDict
 
 
-class Species(str, Enum):
+class Species(StrEnum):
     DOG = "Dog"
     CAT = "Cat"
     MONKEY = "Monkey"
@@ -35,7 +35,7 @@ class DataclassPerson:
 class TypedDictPerson(TypedDict):
     first_name: Required[str]
     last_name: Required[str]
-    id: Required[str]
+    id: Required[ReadOnly[str]]
     optional: NotRequired[Optional[str]]
     complex: Required[dict[str, list[dict[str, str]]]]
     pets: NotRequired[Optional[list[DataclassPet]]]

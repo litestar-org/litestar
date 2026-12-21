@@ -1,459 +1,362 @@
+"""Cut a release from a maintainer's machine. Run as "python -m tools.prepare_release" in the repository root.
+
+BUMP is one of patch, minor, major, stable, alpha, beta, rc (combinable, e.g. "major beta"), or an
+explicit version such as 4.0.0b1.
+"""
+
 from __future__ import annotations
 
-import asyncio
-import contextlib
-import datetime
+import json
 import os
-import pathlib
 import re
 import shutil
 import subprocess
-from collections import defaultdict
-from dataclasses import dataclass
+import sys
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import click
 import httpx
-import msgspec
+from packaging.version import Version
+
+from tools import changelog_fragments
+from tools.fetch_sponsors import Sponsor, fetch_sponsors
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Sequence
 
 _polar = "[Polar.sh](https://polar.sh/litestar-org)"
 _open_collective = "[OpenCollective](https://opencollective.com/litestar)"
 _github_sponsors = "[GitHub Sponsors](https://github.com/sponsors/litestar-org/)"
 
-
-class PullRequest(msgspec.Struct, kw_only=True):
-    title: str
-    number: int
-    body: str
-    created_at: str
-    user: RepoUser
-    merge_commit_sha: str | None = None
+_REPO = "litestar-org/litestar"
+_REPO_URL = f"https://github.com/{_REPO}.git"
+_RELEASE_VERSION_RE = re.compile(r"\d+\.\d+\.\d+((a|b|rc)\d+|\.(post|dev)\d+)?")
+_PRERELEASE_RE = re.compile(r"(a|b|rc)\d+|\.dev\d+")
+_HIGHLIGHTS_DIR = Path(__file__).parent.parent / "docs" / "release-notes" / "highlights"
+_DOCS_VERSIONS = Path("docs/_static/versions.json")
 
 
-class Comp(msgspec.Struct):
-    sha: str
-
-    class _Commit(msgspec.Struct):
-        message: str
-        url: str
-
-    commit: _Commit
+def _run(*command: str) -> str:
+    """Run ``command`` and return its output. Its error output goes to the terminal."""
+    res = subprocess.run(command, check=False, stdout=subprocess.PIPE, text=True)
+    if res.returncode:
+        raise click.ClickException(f"`{' '.join(command)}` exited with status {res.returncode}")
+    return res.stdout.strip()
 
 
-class RepoUser(msgspec.Struct):
-    login: str
-    id: int
-    type: str
+def _succeeds(*command: str) -> bool:
+    return subprocess.run(command, check=False, capture_output=True).returncode == 0
 
 
-@dataclass
-class PRInfo:
-    url: str
-    title: str
-    clean_title: str
-    cc_type: str
-    number: int
-    closes: list[int]
-    created_at: datetime.datetime
-    description: str
-    user: RepoUser
+def _tree_is_clean() -> bool:
+    return _succeeds("git", "diff", "--quiet") and _succeeds("git", "diff", "--cached", "--quiet")
 
 
-@dataclass
-class ReleaseInfo:
-    base: str
-    release_tag: str
-    version: str
-    pull_requests: dict[str, list[PRInfo]]
-    first_time_prs: list[PRInfo]
-
-    @property
-    def compare_url(self) -> str:
-        return f"https://github.com/litestar-org/litestar/compare/{self.base}...{self.release_tag}"
+def final_of(version: str) -> str:
+    return re.sub(r"((a|b|rc)\d+|\.dev\d+|\.post\d+).*$", "", version.removeprefix("v"))
 
 
-def _pr_number_from_commit(comp: Comp) -> int:
-    # this is an ugly hack, but it appears to actually be the most reliably way to
-    # extract the most "reliable" way to extract the info we want from GH ¯\_(ツ)_/¯
-    message_head = comp.commit.message.split("\n\n")[0]
-    match = re.search(r"\(#(\d+)\)$", message_head)
-    if not match:
-        print(f"Could not find PR number in {message_head}")  # noqa: T201
-    return int(match[1]) if match else None
-
-
-class _Thing:
-    def __init__(self, *, gh_token: str, base: str, release_branch: str, tag: str, version: str) -> None:
-        self._gh_token = gh_token
-        self._base = base
-        self._new_release_tag = tag
-        self._release_branch = release_branch
-        self._new_release_version = version
-        self._base_client = httpx.AsyncClient(
-            headers={
-                "Authorization": f"Bearer {gh_token}",
-            }
+def check_target_version(arg: str, current: str, new: str, *, explicit: bool) -> None:
+    if not _RELEASE_VERSION_RE.fullmatch(new):
+        raise click.ClickException(
+            f"{new} is not a version the release tooling handles: expected X.Y.Z, optionally aN | bN | rcN | "
+            ".postN | .devN"
         )
-        self._api_client = httpx.AsyncClient(
-            headers={
-                **self._base_client.headers,
-                "X-GitHub-Api-Version": "2022-11-28",
-                "Accept": "application/vnd.github+json",
-            },
-            base_url="https://api.github.com/repos/litestar-org/litestar/",
+    if Version(new) <= Version(current):
+        raise click.ClickException(f"target version {new} is not greater than the current {current}")
+    # While a pre-release is pending, a bump may only continue that line (another pre-release)
+    # or finish it (stable). Anything else leaves the pending final unreleased. An explicit
+    # version is an intentional override and is not checked.
+    if not explicit and _PRERELEASE_RE.search(current) and final_of(current) != final_of(new):
+        raise click.ClickException(
+            f"{current} is a pre-release of {final_of(current)}; '{arg}' targets {new} and would skip it.\n"
+            f"  finish the line:  stable  (-> {final_of(current)})\n"
+            "  continue it:      alpha | beta | rc\n"
+            "  or pass an explicit version to override this check."
         )
 
-    async def get_closing_issues_references(self, pr_number: int) -> list[int]:
-        graphql_query = """{
-        repository(owner: "litestar-org", name: "litestar") {
-            pullRequest(number: %d) {
-                id
-                closingIssuesReferences (first: 10) {
-                    edges {
-                        node {
-                            number
-                        }
-                    }
-                }
-            }
-        }
-    }"""
-        query = graphql_query % (pr_number,)
-        res = await self._base_client.post("https://api.github.com/graphql", json={"query": query})
-        res.raise_for_status()
-        data = res.json()
-        return [
-            edge["node"]["number"]
-            for edge in data["data"]["repository"]["pullRequest"]["closingIssuesReferences"]["edges"]
-        ]
 
-    async def _get_pr_info_for_pr(self, number: int) -> PRInfo | None:
-        res = await self._api_client.get(f"/pulls/{number}")
-        if res.is_client_error:
-            click.secho(
-                f"Could not get PR info for {number}.  Fetch request returned a status of {res.status_code}",
-                fg="yellow",
-            )
-            return None
-        res.raise_for_status()
-        data = res.json()
-        if not data["body"]:
-            data["body"] = ""
-        if not data:
-            return None
-        pr = msgspec.convert(data, type=PullRequest)
-
-        cc_prefix, clean_title = pr.title.split(":", maxsplit=1)
-        cc_type = cc_prefix.split("(", maxsplit=1)[0].lower()
-        closes_issues = await self.get_closing_issues_references(pr_number=pr.number)
-
-        return PRInfo(
-            number=pr.number,
-            cc_type=cc_type,
-            clean_title=clean_title.strip(),
-            url=f"https://github.com/litestar-org/litestar/pull/{pr.number}",
-            closes=closes_issues,
-            title=pr.title,
-            created_at=datetime.datetime.strptime(pr.created_at, "%Y-%m-%dT%H:%M:%S%z"),
-            description=pr.body,
-            user=pr.user,
-        )
-
-    async def get_prs(self) -> dict[str, list[PRInfo]]:
-        res = await self._api_client.get(f"/compare/{self._base}...{self._release_branch}")
-        res.raise_for_status()
-        compares = msgspec.convert(res.json()["commits"], list[Comp])
-        pr_numbers = list(filter(None, (_pr_number_from_commit(c) for c in compares)))
-        pulls = await asyncio.gather(*map(self._get_pr_info_for_pr, pr_numbers))
-
-        prs = defaultdict(list)
-        for pr in pulls:
-            if not pr:
-                continue
-            if pr.user.type != "Bot":
-                prs[pr.cc_type].append(pr)
-        return prs
-
-    async def _get_first_time_contributions(self, prs: dict[str, list[PRInfo]]) -> list[PRInfo]:
-        # there's probably a way to peel this information out of the GraphQL API but
-        # this was easier to implement, and it works well enough ¯\_(ツ)_/¯
-        # the logic is: if we don't find a commit to the main branch, dated before the
-        # first commit within this release, it's the user's first contribution
-        prs_by_user_login: dict[str, list[PRInfo]] = defaultdict(list)
-        for pr in [p for type_prs in prs.values() for p in type_prs]:
-            prs_by_user_login[pr.user.login].append(pr)
-
-        first_prs: list[PRInfo] = []
-
-        async def is_user_first_commit(user_login: str) -> None:
-            first_pr = sorted(prs_by_user_login[user_login], key=lambda p: p.created_at)[0]
-            res = await self._api_client.get(
-                "/commits",
-                params={
-                    "author": user_login,
-                    "sha": "main",
-                    "until": first_pr.created_at.isoformat(),
-                    "per_page": 1,
-                },
-            )
-            res.raise_for_status()
-
-            if len(res.json()) == 0:
-                first_prs.append(first_pr)
-
-        await asyncio.gather(*map(is_user_first_commit, prs_by_user_login.keys()))
-
-        return first_prs
-
-    async def get_release_info(self) -> ReleaseInfo:
-        prs = await self.get_prs()
-        first_time_contributors = await self._get_first_time_contributions(prs)
-        return ReleaseInfo(
-            pull_requests=prs,
-            first_time_prs=first_time_contributors,
-            base=self._base,
-            release_tag=self._new_release_tag,
-            version=self._new_release_version,
-        )
-
-    async def create_draft_release(self, body: str, release_branch: str) -> str:
-        res = await self._api_client.post(
-            "/releases",
-            json={
-                "tag_name": self._new_release_tag,
-                "target_commitish": release_branch,
-                "name": self._new_release_tag,
-                "draft": True,
-                "body": body,
-            },
-        )
-        res.raise_for_status()
-        return res.json()["html_url"]  # type: ignore[no-any-return]
-
-
-class GHReleaseWriter:
-    def __init__(self) -> None:
-        self.text = ""
-
-    def add_line(self, line: str) -> None:
-        self.text += line + "\n"
-
-    def add_pr_descriptions(self, infos: list[PRInfo]) -> None:
-        for info in infos:
-            self.add_line(f"* {info.title} by @{info.user.login} in {info.url}")
-
-
-class ChangelogEntryWriter:
-    def __init__(self) -> None:
-        self.text = ""
-        self._level = 0
-        self._indent = "    "
-        self._cc_type_map = {"fix": "bugfix", "feat": "feature"}
-
-    def add_line(self, line: str) -> None:
-        self.text += (self._indent * self._level) + line + "\n"
-
-    def add_change(self, pr: PRInfo) -> None:
-        with self.directive(
-            "change",
-            arg=pr.clean_title,
-            type=self._cc_type_map.get(pr.cc_type, "misc"),
-            pr=str(pr.number),
-            issue=", ".join(map(str, pr.closes)),
-        ):
-            self.add_line("")
-            for line in pr.description.splitlines():
-                self.add_line(line)
-
-    @contextlib.contextmanager
-    def directive(self, name: str, arg: str | None = None, **options: str) -> Generator[None, None, None]:
-        self.add_line(f".. {name}:: {arg or ''}")
-        self._level += 1
-        for key, value in options.items():
-            if value:
-                self.add_line(f":{key}: {value}")
-        yield
-        self._level -= 1
-        self.add_line("")
-
-
-def build_gh_release_notes(release_info: ReleaseInfo) -> str:
-    # this is for the most part just recreating GitHub's autogenerated release notes
-    # but with three important differences:
-    # 1. PRs are sorted into categories
-    # 2. The conventional commit type is stripped from the title
-    # 3. It works with our release branch process. GitHub doesn't pick up (all) commits
-    #    made there depending on how things were merged
-    doc = GHReleaseWriter()
-
-    doc.add_line("## Sponsors 🌟")
-    doc.add_line(
-        "⚠️ Maintainers: Please adjust business/individual sponsors section here as defined by our tier rewards"
-    )
-    doc.add_line(f"- A huge 'Thank you!' to all sponsors across {_polar}, {_open_collective} and {_github_sponsors}!")
-
-    doc.add_line("## What's changed")
-    if features := release_info.pull_requests.get("feat"):
-        doc.add_line("\n### New features 🚀")
-        doc.add_pr_descriptions(features)
-    if fixes := release_info.pull_requests.get("fix"):
-        doc.add_line("\n### Bugfixes 🐛")
-        doc.add_pr_descriptions(fixes)
-    if release_info.first_time_prs:
-        doc.add_line("\n## New contributors 🎉")
-        for pr in release_info.first_time_prs:
-            doc.add_line(f"* @{pr.user.login} made their first contribution in {pr.url}")
-
-    ignore_sections = {"fix", "feat", "ci", "chore"}
-
-    if other := [pr for k, prs in release_info.pull_requests.items() if k not in ignore_sections for pr in prs]:
-        doc.add_line("\n<!-- Review these: Not all of them should go into the release notes -->")
-        doc.add_line("### Other changes")
-        doc.add_pr_descriptions(other)
-
-    doc.add_line("\n**Full Changelog**")
-    doc.add_line(release_info.compare_url)
-
-    return doc.text
-
-
-def build_changelog_entry(release_info: ReleaseInfo, interactive: bool = False) -> str:
-    doc = ChangelogEntryWriter()
-    with doc.directive("changelog", release_info.version):
-        doc.add_line(f":date: {datetime.datetime.now(tz=datetime.timezone.utc).date().isoformat()}")
-        doc.add_line("")
-        change_types = {"fix", "feat"}
-        for prs in release_info.pull_requests.values():
-            for pr in prs:
-                cc_type = pr.cc_type
-                if cc_type in change_types or (interactive and click.confirm(f"Include PR #{pr.number} {pr.title!r}?")):
-                    doc.add_change(pr)
-                else:
-                    click.secho(f"Ignoring change with type {cc_type}", fg="yellow")
-
-    return doc.text
-
-
-def _get_gh_token() -> str:
-    if gh_token := os.getenv("GH_TOKEN"):
-        click.secho("Using GitHub token from env", fg="blue")
-        return gh_token
-
-    gh_executable = shutil.which("gh")
-    if not gh_executable:
-        click.secho("GitHub CLI not installed", fg="yellow")
-    else:
-        click.secho("Using GitHub CLI to obtain GitHub token", fg="blue")
-        proc = subprocess.run([gh_executable, "auth", "token"], check=True, capture_output=True, text=True)
-        if out := (proc.stdout or "").strip():
-            return out
-
-    click.secho("Could not find any GitHub token", fg="red")
-    quit(1)
-
-
-def _get_latest_tag() -> str:
-    click.secho("Using latest tag", fg="blue")
-    return subprocess.run(  # noqa: S602
-        "git tag --sort=taggerdate | tail -1",
-        check=True,
+def resolve_version(arg: str) -> tuple[str, str, list[str]]:
+    """Return the current version, the version ``arg`` leads to and the ``uv version`` arguments that set it."""
+    current = _run("uv", "version", "--short")
+    explicit = bool(re.match(r"v?\d", arg))
+    uv_args = [arg.removeprefix("v")] if explicit else [part for bump in arg.split() for part in ("--bump", bump)]
+    res = subprocess.run(
+        ["uv", "version", "--dry-run", *uv_args, "--output-format", "json"],
+        check=False,
         capture_output=True,
         text=True,
-        shell=True,
-    ).stdout.strip()
-
-
-def _write_changelog_entry(changelog_entry: str) -> None:
-    changelog_path = pathlib.Path("docs/release-notes/changelog.rst")
-    changelog_lines = changelog_path.read_text().splitlines()
-    line_no = next(
-        (i for i, line in enumerate(changelog_lines) if line.startswith(".. changelog::")),
-        None,
     )
-    if not line_no:
-        raise ValueError("Changelog start not found")
-
-    changelog_lines[line_no:line_no] = changelog_entry.splitlines()
-    changelog_path.write_text("\n".join(changelog_lines))
-
-
-def update_pyproject_version(new_version: str) -> None:
-    # can't use tomli-w / tomllib for this as is messes up the formatting
-    pyproject = pathlib.Path("pyproject.toml")
-    content = pyproject.read_text()
-    content = re.sub(r'(\nversion ?= ?")\d+\.\d+\.\d+("\s*\n)', rf"\g<1>{new_version}\g<2>", content)
-    pyproject.write_text(content)
+    if res.returncode:
+        raise click.ClickException(
+            f"invalid version/bump: '{arg}'\n"
+            "  bump:    patch | minor | major | stable | alpha | beta | rc  (combinable, e.g. 'major beta')\n"
+            "  version: an explicit PEP 440 version, e.g. 4.0.0b1"
+        )
+    new = json.loads(res.stdout)["version"]
+    check_target_version(arg, current, new, explicit=explicit)
+    return current, new, uv_args
 
 
-@click.command()
-@click.argument("version")
-@click.option("--base", help="Previous release tag. Defaults to the latest tag")
-@click.option("--branch", help="Release branch", default="main")
-@click.option(
-    "--gh-token",
-    help="GitHub token. If not provided, read from the GH_TOKEN env variable. "
-    "Alternatively, if the GitHub CLI is installed, it will be used to fetch a token",
-)
-@click.option(
-    "-i",
-    "--interactive",
-    is_flag=True,
-    help="Interactively decide which commits should be included in the release notes",
-)
-@click.option("-c", "--create-draft-release", is_flag=True, help="Create draft release on GitHub")
-@click.option(
-    "-u",
-    "--update-version",
-    is_flag=True,
-    help="Update the version number in pyproject.toml",
-)
-def cli(
-    base: str | None,
-    branch: str,
-    version: str,
-    gh_token: str | None,
-    interactive: bool,
-    create_draft_release: bool,
-    update_version: bool,
-) -> None:
-    if gh_token is None:
-        gh_token = _get_gh_token()
-    if base is None:
-        base = _get_latest_tag()
+def set_version(uv_args: list[str]) -> None:
+    _run("uv", "version", *uv_args, "--no-sync")
 
-    if not re.match(r"\d+\.\d+\.\d+", version):
-        click.secho(f"Invalid version: {version!r}")
-        quit(1)
 
-    new_tag = f"v{version}"
+def version_at(commit: str) -> str | None:
+    """Return the project version in ``pyproject.toml`` at ``commit``."""
+    res = subprocess.run(["git", "show", f"{commit}:pyproject.toml"], check=False, capture_output=True, text=True)
+    match = re.search(r'^version = "([^"]+)"', res.stdout, re.MULTILINE)
+    return match[1] if match else None
 
-    if update_version:
-        click.secho("Updating version in pyproject.toml", fg="green")
-        update_pyproject_version(version)
 
-    click.secho(f"Creating release notes for tag {new_tag}, using {base} as a base", fg="cyan")
+def release_commit(ref: str) -> str | None:
+    """Return the commit on the first-parent history of ``ref`` that set the version ``ref`` is at.
 
-    thing = _Thing(gh_token=gh_token, base=base, release_branch=branch, tag=new_tag, version=version)
-    loop = asyncio.new_event_loop()
+    That is the merged release PR. Commits merged after it are not part of the release, so
+    this, not the tip of ``ref``, is what the tag points to.
+    """
+    version = version_at(ref)
+    if version is None:
+        return None
+    found = None
+    for sha in _run("git", "log", "--first-parent", "--format=%H", ref, "--", "pyproject.toml").splitlines():
+        if version_at(sha) != version:
+            break
+        found = sha
+    return found
 
-    release_info = loop.run_until_complete(thing.get_release_info())
-    gh_release_notes = build_gh_release_notes(release_info)
-    changelog_entry = build_changelog_entry(release_info, interactive=interactive)
 
-    click.secho("Writing changelog entry", fg="green")
-    _write_changelog_entry(changelog_entry)
+def read_highlights(version: str, directory: Path = _HIGHLIGHTS_DIR) -> str | None:
+    path = directory / f"{version}.md"
+    if not path.is_file():
+        return None
+    return path.read_text(encoding="utf-8").strip() or None
 
-    if create_draft_release:
-        click.secho("Creating draft release", fg="blue")
-        release_url = loop.run_until_complete(thing.create_draft_release(body=gh_release_notes, release_branch=branch))
-        click.echo(f"Draft release available at: {release_url}")
+
+def build_gh_release_notes(
+    version: str, highlights: str | None = None, sponsors: Sequence[Sponsor] = (), anonymous_sponsors: int = 0
+) -> str:
+    # docs.yml publishes the docs of a release under its major version
+    major = version.split(".", maxsplit=1)[0]
+    changelog = f"https://docs.litestar.dev/{major}/release-notes/changelog.html#{version}"
+    lines = [highlights, ""] if highlights else []
+    lines.append(f"""## What's changed
+See the [changelog of {version}]({changelog}).
+
+## Installation
+Install or upgrade to `{version}`:
+```shell
+# uv
+uv add "litestar=={version}"
+# pip
+pip install --upgrade "litestar=={version}"
+```
+
+## Sponsors""")
+    if sponsors or anonymous_sponsors:
+        lines.append("Thanks to our incredible sponsors:")
+        lines += [f"- [{sponsor.name}]({sponsor.url})" if sponsor.url else f"- {sponsor.name}" for sponsor in sponsors]
+        if anonymous_sponsors:
+            lines.append(f"- {anonymous_sponsors} anonymous sponsor{'s' if anonymous_sponsors > 1 else ''}")
     else:
-        click.echo(gh_release_notes)
+        lines.append(
+            f"Thanks to all our sponsors! Support Litestar via {_polar}, {_github_sponsors} or {_open_collective}."
+        )
 
-    loop.close()
+    return "\n".join(lines) + "\n"
+
+
+def create_draft_release(*, gh_token: str, version: str, target: str, body: str) -> str:
+    res = httpx.post(
+        f"https://api.github.com/repos/{_REPO}/releases",
+        headers={
+            "Authorization": f"Bearer {gh_token}",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "Accept": "application/vnd.github+json",
+        },
+        json={
+            "tag_name": f"v{version}",
+            "target_commitish": target,
+            "name": f"v{version}",
+            "draft": True,
+            # mark alpha/beta/rc/dev versions as a GitHub pre-release (the API won't derive this)
+            "prerelease": bool(_PRERELEASE_RE.search(version)),
+            "body": body,
+        },
+    )
+    res.raise_for_status()
+    return res.json()["html_url"]  # type: ignore[no-any-return]
+
+
+def _gh_token() -> str | None:
+    if gh_token := os.getenv("GH_TOKEN"):
+        return gh_token
+    if gh_executable := shutil.which("gh"):
+        proc = subprocess.run([gh_executable, "auth", "token"], check=False, capture_output=True, text=True)
+        return proc.stdout.strip() or None
+    return None
+
+
+@click.group(help=__doc__)
+def cli() -> None:
+    pass
+
+
+@cli.command(
+    help="Report whether the release can be cut and preview its changelog section and GitHub release notes. "
+    "Writes nothing."
+)
+@click.argument("bump", default="patch")
+def preview(bump: str) -> None:
+    current, version, _ = resolve_version(bump)
+    tag = f"v{version}"
+    major = version.split(".", maxsplit=1)[0]
+    gh_token = _gh_token()
+
+    fragments: list[Path] = []
+    fragments_valid = True
+    try:
+        fragments = changelog_fragments.pending_fragments()
+        changelog = changelog_fragments.render_section(version, fragments) if fragments else "(no fragments)\n"
+    except changelog_fragments.FragmentError as exc:
+        changelog, fragments_valid = f"{exc}\n", False
+
+    checks = [
+        ("working tree clean", _tree_is_clean()),
+        ("uv.lock up to date", _succeeds("uv", "lock", "--check")),
+        (
+            f"tag {tag} does not exist yet",
+            not _succeeds("git", "rev-parse", "-q", "--verify", f"refs/tags/{tag}")
+            and not _succeeds("git", "ls-remote", "--exit-code", "--tags", "origin", tag),
+        ),
+        ("news fragments valid", fragments_valid),
+        (
+            # a docs build keeps the listed versions only (tools/build_docs.py); the release notes link there
+            f"docs version {major} listed in {_DOCS_VERSIONS}",
+            major in json.loads(_DOCS_VERSIONS.read_text(encoding="utf-8"))["versions"],
+        ),
+        ("GitHub token available (needed for the draft release)", gh_token is not None),
+    ]
+    ready = all(ok for _, ok in checks)
+
+    click.echo(f"\nRelease preview: {current} --({bump})--> {version}\n\nReadiness checks")
+    for label, ok in checks:
+        click.echo(f"  {'✅' if ok else '❌'} {label}")
+    if fragments_valid and fragments:
+        click.echo(f"  ✅ news fragments present ({len(fragments)})")
+    elif fragments_valid:
+        click.echo(f"  ⚠  no news fragments — {version} will get no changelog entry")
+
+    rule = "-" * 60
+    click.echo(f"\nChangelog preview (not written):\n{rule}\n{changelog}{rule}")
+    notes = build_gh_release_notes(version, read_highlights(version), *fetch_sponsors(gh_token))
+    click.echo(f"\nGitHub release notes preview:\n{rule}\n{notes}{rule}\n")
+    if ready:
+        click.echo(f"✅ READY to release {version} (cut it with: make release-prepare).")
+    else:
+        click.echo("❌ NOT READY — resolve the ❌ items above.")
+
+    if summary := os.getenv("GITHUB_STEP_SUMMARY"):
+        verdict = (
+            "**✅ READY** — cut the release locally with `make release-prepare`."
+            if ready
+            else "**❌ NOT READY** — resolve the failing checks."
+        )
+        with Path(summary).open("a", encoding="utf-8") as f:
+            f.write(
+                f"## Release preview: `{current}` → `{version}` (`{bump}`)\n\n{verdict}\n\n"
+                f"### Changelog entry (preview)\n\n```rst\n{changelog}```\n"
+            )
+
+    sys.exit(0 if ready else 1)
+
+
+@cli.command(help="Bump the version and write the changelog section in one commit on a new branch. Pushes nothing.")
+@click.argument("bump", default="patch")
+def prepare(bump: str) -> None:
+    if not _tree_is_clean():
+        raise click.ClickException("working tree is not clean — commit or stash first.")
+    branch = _run("git", "rev-parse", "--abbrev-ref", "HEAD")
+    if branch != "main":
+        if not sys.stdin.isatty():
+            raise click.ClickException(f'not on main (on "{branch}"); run it in a terminal to confirm that branch.')
+        click.confirm(f'⚠ not on main (on "{branch}"). Continue anyway?', abort=True)
+
+    _, version, uv_args = resolve_version(bump)
+    tag = f"v{version}"
+    if _succeeds("git", "rev-parse", "-q", "--verify", f"refs/tags/{tag}"):
+        raise click.ClickException(f"tag {tag} already exists.")
+    if _succeeds("git", "show-ref", "-q", "--verify", f"refs/heads/{tag}"):
+        raise click.ClickException(f"branch {tag} already exists.")
+
+    click.echo(f"→ preparing {tag} ({bump}) on a new branch — nothing will be pushed")
+    _run("git", "switch", "-c", tag)
+    try:
+        set_version(uv_args)
+        try:
+            changelog_fragments.build(version, draft=False)
+        except changelog_fragments.FragmentError as exc:
+            raise click.ClickException(str(exc)) from exc
+        _run("git", "commit", "-am", f"chore(release): prepare release {tag}")
+    except BaseException:
+        # a half-prepared tree on a leftover branch blocks the retry
+        subprocess.run(["git", "checkout", "-q", "HEAD", "--", "."], check=False)
+        subprocess.run(["git", "switch", "-q", branch], check=False)
+        subprocess.run(["git", "branch", "-q", "-D", tag], check=False)
+        click.echo(f"↩ rolled back; still on {branch}", err=True)
+        raise
+
+    click.echo(f"""
+✅ Prepared {tag} on branch {tag} — nothing pushed.
+
+Next:
+  git push origin {tag}
+  gh pr create --base main --head {tag} --title "chore(release): {tag}" --body ""
+  # once the PR is merged:
+  git switch main && git pull
+  make release-draft
+  # then review and click "Publish" on the draft release  ->  publish.yml  ->  PyPI""")
+
+
+@cli.command(help="Create the draft GitHub release for the version on main, once the release PR is merged.")
+def draft() -> None:
+    if not _tree_is_clean():
+        raise click.ClickException("working tree is not clean — commit or stash first.")
+    _run("git", "fetch", "-q", _REPO_URL, "main")
+    if not _succeeds("git", "merge-base", "--is-ancestor", "HEAD", "FETCH_HEAD"):
+        raise click.ClickException(f"HEAD is not on {_REPO} main — merge the release PR, then pull main.")
+
+    version = version_at("FETCH_HEAD")
+    if version is None or not _RELEASE_VERSION_RE.fullmatch(version):
+        raise click.ClickException(
+            f"{version} is not a release version (expected X.Y.Z, optionally aN | bN | rcN | .postN | .devN)."
+        )
+    tag = f"v{version}"
+    if _succeeds("git", "ls-remote", "--exit-code", "--tags", _REPO_URL, f"refs/tags/{tag}"):
+        raise click.ClickException(f"tag {tag} already exists — {version} is already released.")
+
+    # The release is the commit that set this version, not the tip of main: anything merged
+    # after the release PR stays out of the tag.
+    sha = release_commit("FETCH_HEAD")
+    if sha is None:
+        raise click.ClickException(f"could not find the commit that set the version to {version} on main.")
+    if not _succeeds("git", "merge-base", "--is-ancestor", sha, "HEAD"):
+        raise click.ClickException(f"your checkout does not contain the {tag} release commit yet — pull main.")
+
+    click.echo(f"→ creating the draft release {tag} at {_run('git', 'log', '-1', '--format=%h %s', sha)}")
+    if later := int(_run("git", "rev-list", "--count", f"{sha}..FETCH_HEAD")):
+        click.echo(f"  {later} commit(s) merged to main after it are not part of {tag}")
+
+    gh_token = _gh_token()
+    if gh_token is None:
+        raise click.ClickException("no GitHub token: set GH_TOKEN or log in with the GitHub CLI.")
+    highlights = read_highlights(version)
+    if highlights is None:
+        click.echo(f"No highlights at docs/release-notes/highlights/{version}.md", err=True)
+    notes = build_gh_release_notes(version, highlights, *fetch_sponsors(gh_token))
+    release_url = create_draft_release(gh_token=gh_token, version=version, target=sha, body=notes)
+    click.echo(f"Draft release available at: {release_url}")
 
 
 if __name__ == "__main__":

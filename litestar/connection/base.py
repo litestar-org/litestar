@@ -16,9 +16,10 @@ if TYPE_CHECKING:
     from typing import NoReturn
 
     from litestar.app import Litestar
+    from litestar.handlers import BaseRouteHandler
     from litestar.types import DataContainerType, EmptyType
     from litestar.types.asgi_types import Message, Receive, Scope, Send
-    from litestar.types.protocols import Logger
+
 
 __all__ = ("ASGIConnection", "empty_receive", "empty_send")
 
@@ -197,6 +198,11 @@ class ASGIConnection(Generic[HandlerT, UserT, AuthT, StateT]):
     def cookies(self) -> dict[str, str]:
         """Return the ``cookies`` of this connection's ``Scope``.
 
+        Every ``cookie`` header is parsed: a client may send one per cookie over HTTP/2 and
+        HTTP/3, where :rfc:`9113` and :rfc:`9114` respectively have them reassembled with the
+        ``"; "`` delimiter. A cookie name sent more than once keeps the first value it was
+        sent with.
+
         Returns:
             Returns any cookies stored in the header as a parsed dictionary.
         """
@@ -204,8 +210,9 @@ class ASGIConnection(Generic[HandlerT, UserT, AuthT, StateT]):
             if (cookies := self._connection_state.cookies) is not Empty:
                 self._cookies = cookies
             else:
+                cookie_headers = self.headers.getall("cookie", [])
                 self._connection_state.cookies = self._cookies = (
-                    parse_cookie_string(cookie_header) if (cookie_header := self.headers.get("cookie")) else {}
+                    parse_cookie_string("; ".join(cookie_headers)) if cookie_headers else {}
                 )
         return self._cookies
 
@@ -266,18 +273,6 @@ class ASGIConnection(Generic[HandlerT, UserT, AuthT, StateT]):
 
         return cast("dict[str, Any]", self.scope["session"])
 
-    @property
-    def logger(self) -> Logger:
-        """Return the ``Logger`` instance for this connection.
-
-        Returns:
-            A ``Logger`` instance.
-
-        Raises:
-            ImproperlyConfiguredException: if ``log_config`` has not been passed to the Litestar constructor.
-        """
-        return self.app.get_logger()
-
     def set_session(self, value: dict[str, Any] | DataContainerType | EmptyType) -> None:
         """Set the session in the connection's ``Scope``.
 
@@ -307,11 +302,11 @@ class ASGIConnection(Generic[HandlerT, UserT, AuthT, StateT]):
     def get_session_id(self) -> str | None:
         return value_or_default(value=self._connection_state.session_id, default=None)
 
-    def url_for(self, name: str, **path_parameters: Any) -> str:
-        """Return the url for a given route handler name.
+    def url_for(self, name: str | BaseRouteHandler, **path_parameters: Any) -> str:
+        """Return the url for a given route handler / handler name.
 
         Args:
-            name: The ``name`` of the request route handler.
+            name: The ``name`` of the route handler, or the route handler itself.
             **path_parameters: Values for path parameters in the route
 
         Raises:

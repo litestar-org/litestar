@@ -11,7 +11,6 @@ from contextlib import AbstractAsyncContextManager, AbstractContextManager, cont
 from pathlib import Path
 from typing import Any, TypeVar, cast, overload
 
-import pytest
 from _pytest.logging import LogCaptureHandler, _LiveLoggingNullHandler
 
 from litestar._openapi.schema_generation import SchemaCreator
@@ -44,7 +43,7 @@ async def maybe_async(obj: T) -> T: ...
 
 
 async def maybe_async(obj: Awaitable[T] | T) -> T:
-    return await obj if inspect.isawaitable(obj) else obj  # pyright: ignore
+    return await obj if inspect.isawaitable(obj) else obj  # pyright: ignore[reportReturnType]
 
 
 class _AsyncContextManagerWrapper(AbstractAsyncContextManager):
@@ -83,11 +82,6 @@ def cleanup_logging_impl() -> Generator:
         # Don't interfere with PyTest handler config
         if not isinstance(std_handler, (_LiveLoggingNullHandler, LogCaptureHandler)):
             std_root_logger.removeHandler(std_handler)
-    picologging = pytest.importorskip("picologging")
-    # Reset root logger (`picologging` module)
-    pico_root_logger: picologging.Logger = picologging.getLogger()  # type: ignore[name-defined,unused-ignore] # pyright: ignore[reportPrivateUsage,reportGeneralTypeIssues,reportAssignmentType,reportInvalidTypeForm]
-    for pico_handler in pico_root_logger.handlers:
-        pico_root_logger.removeHandler(pico_handler)
 
     yield
 

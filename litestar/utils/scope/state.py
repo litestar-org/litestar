@@ -6,9 +6,10 @@ from typing import TYPE_CHECKING, Any, Final
 from litestar.types import Empty, EmptyType
 
 if TYPE_CHECKING:
-    from typing_extensions import Self
+    from typing import Self
 
     from litestar.datastructures import URL, Accept, Headers, UploadFile
+    from litestar.di import DIContext
     from litestar.types.asgi_types import Scope
     from litestar.types.composite_types import ExceptionHandlersMap
 
@@ -32,11 +33,12 @@ class ScopeState:
         "content_type",
         "cookies",
         "csrf_token",
-        "dependency_cache",
+        "dependency_context",
         "do_cache",
         "exception_handlers",
-        "flash_messages",
+        "exception_hooks_called_for",
         "form",
+        "handler_dependency_context",
         "headers",
         "is_cached",
         "json",
@@ -56,11 +58,12 @@ class ScopeState:
         self.content_type = Empty
         self.cookies = Empty
         self.csrf_token = Empty
-        self.dependency_cache = Empty
+        self.dependency_context = Empty
         self.do_cache = Empty
         self.exception_handlers = Empty
+        self.exception_hooks_called_for = Empty
         self.form = Empty
-        self.flash_messages = []
+        self.handler_dependency_context = Empty
         self.headers = Empty
         self.is_cached = Empty
         self.json = Empty
@@ -78,11 +81,12 @@ class ScopeState:
     content_type: tuple[str, dict[str, str]] | EmptyType
     cookies: dict[str, str] | EmptyType
     csrf_token: str | EmptyType
-    dependency_cache: dict[str, Any] | EmptyType
+    dependency_context: DIContext | EmptyType
     do_cache: bool | EmptyType
     exception_handlers: ExceptionHandlersMap | EmptyType
-    form: dict[str, str | list[str] | UploadFile] | EmptyType
-    flash_messages: list[dict[str, str]]
+    exception_hooks_called_for: Exception | EmptyType
+    form: dict[str, str | list[str] | UploadFile | None] | EmptyType
+    handler_dependency_context: DIContext | EmptyType
     headers: Headers | EmptyType
     is_cached: bool | EmptyType
     json: Any | EmptyType

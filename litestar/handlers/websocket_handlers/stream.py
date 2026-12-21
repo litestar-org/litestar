@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import dataclasses
 import functools
+import inspect
 import warnings
-from collections.abc import AsyncGenerator, Awaitable, Mapping
-from typing import TYPE_CHECKING, Any, Callable, cast
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
+from typing import TYPE_CHECKING, Any, cast
 
 import anyio
 from msgspec.json import Encoder as JsonEncoder
@@ -159,7 +160,7 @@ def websocket_stream(
     Args:
         path: A path fragment for the route handler function or a sequence of path fragments. If not given defaults
             to ``/``
-        dependencies: A string keyed mapping of dependency :class:`Provider <.di.Provide>` instances.
+        dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
         exception_handlers: A mapping of status codes and/or exception types to handler functions.
         guards: A sequence of :class:`Guard <.types.Guard>` callables.
         middleware: A sequence of :class:`Middleware <.types.Middleware>`.
@@ -188,7 +189,7 @@ def websocket_stream(
             path=path,
             dependencies=dependencies,
             exception_handlers=exception_handlers,
-            guard=guards,
+            guards=guards,
             middleware=middleware,
             name=name,
             opt=opt,
@@ -197,7 +198,6 @@ def websocket_stream(
             return_dto=return_dto,
             type_encoders=type_encoders,
             stream_options=_WebSocketStreamOptions(
-                generator_fn=fn,
                 send_mode=mode,
                 listen_for_disconnect=listen_for_disconnect,
                 warn_on_data_discard=warn_on_data_discard,
@@ -225,31 +225,39 @@ class WebSocketStreamHandler(WebsocketRouteHandler):
                 f"'AsyncGenerator', not {type(parsed_stream_fn_signature.return_type.raw)!r}"
             )
 
-        # important not to use 'self._ws_stream_options.generator_fn' here; This would
+        # important to use 'self.fn' and not the decorated function here; This would
         # break in cases the decorator has been used inside a controller, as it would
         # be a reference to the unbound method. The bound method is patched in later
         # after the controller has been initialized. This is a workaround that should
         # go away with v3.0's static handlers
         stream_fn = cast("Callable[..., AsyncGenerator[Any, Any]]", self.fn)
 
-        # construct a fake signature for the kwargs modelling, using the generator
-        # function passed to the handler as a base, to include all the dependencies,
-        # params, injection kwargs, etc. + 'socket', so DI works properly, but the
-        # signature looks to kwargs/signature modelling like a plain '@websocket'
-        # handler that returns 'None'
-        parsed_handler_signature = dataclasses.replace(
-            parsed_handler_signature, return_type=FieldDefinition.from_annotation(NoneType)
+        # the signature the handler's dependencies are read from: the generator function's, returning 'None' like
+        # a plain '@websocket' handler, with a parameter of its own for the socket the stream is sent to. the
+        # function's parameters, a socket among them, are its dependencies
+        original_parameters = list(parsed_handler_signature.original_signature.parameters.values())
+        # a keyword-only parameter must come before '**kwargs'
+        insert_at = next(
+            (i for i, p in enumerate(original_parameters) if p.kind is inspect.Parameter.VAR_KEYWORD),
+            len(original_parameters),
         )
-        receives_socket_parameter = "socket" in parsed_stream_fn_signature.parameters
-
-        if not receives_socket_parameter:
-            parsed_handler_signature = dataclasses.replace(
-                parsed_handler_signature,
-                parameters={
-                    **parsed_handler_signature.parameters,
-                    "socket": FieldDefinition.from_annotation("WebSocket", name="socket"),
-                },
-            )
+        original_parameters.insert(
+            insert_at,
+            inspect.Parameter(
+                "__litestar_stream_socket__", inspect.Parameter.KEYWORD_ONLY, annotation=self.websocket_class
+            ),
+        )
+        parsed_handler_signature = dataclasses.replace(
+            parsed_handler_signature,
+            return_type=FieldDefinition.from_annotation(NoneType),
+            parameters={
+                **parsed_handler_signature.parameters,
+                "__litestar_stream_socket__": FieldDefinition.from_annotation(
+                    self.websocket_class, name="__litestar_stream_socket__"
+                ),
+            },
+            original_signature=parsed_handler_signature.original_signature.replace(parameters=original_parameters),
+        )
 
         self._parsed_fn_signature = parsed_handler_signature
         self._parsed_return_field = parsed_stream_fn_signature.return_type.inner_types[0]
@@ -259,7 +267,7 @@ class WebSocketStreamHandler(WebsocketRouteHandler):
         self._return_dto = return_dto = self._resolve_return_dto(app=app, data_dto=self._dto)
 
         # make sure the closure doesn't capture self._ws_stream / self
-        send_mode: WebSocketMode = self._ws_stream_options.send_mode  # pyright: ignore
+        send_mode: WebSocketMode = self._ws_stream_options.send_mode  # pyright: ignore[reportAssignmentType]
         listen_for_disconnect = self._ws_stream_options.listen_for_disconnect
         warn_on_data_discard = self._ws_stream_options.warn_on_data_discard
 
@@ -278,12 +286,9 @@ class WebSocketStreamHandler(WebsocketRouteHandler):
             await socket.send_data(data=data, mode=send_mode)
 
         @functools.wraps(stream_fn)
-        async def handler_fn(*args: Any, socket: WebSocket, **kw: Any) -> None:
-            if receives_socket_parameter:
-                kw["socket"] = socket
-
+        async def handler_fn(*args: Any, __litestar_stream_socket__: WebSocket, **kw: Any) -> None:
             await send_websocket_stream(
-                socket=socket,
+                socket=__litestar_stream_socket__,
                 stream=stream_fn(*args, **kw),
                 mode=send_mode,
                 close=True,
@@ -292,20 +297,17 @@ class WebSocketStreamHandler(WebsocketRouteHandler):
                 send_handler=send_handler,
             )
 
-        self.fn = handler_fn  # pyright: ignore
-
+        self.fn = handler_fn  # pyright: ignore[reportGeneralTypeIssues]
         super().on_registration(route, app)
 
 
 class _WebSocketStreamOptions:
     def __init__(
         self,
-        generator_fn: Callable[..., AsyncGenerator[Any, Any]],
         listen_for_disconnect: bool,
         warn_on_data_discard: bool,
         send_mode: WebSocketMode,
     ) -> None:
-        self.generator_fn = generator_fn
         self.listen_for_disconnect = listen_for_disconnect
         self.warn_on_data_discard = warn_on_data_discard
         self.send_mode = send_mode

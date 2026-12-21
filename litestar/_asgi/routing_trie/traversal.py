@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from litestar._asgi.routing_trie.types import PathParameterSentinel
-from litestar.exceptions import MethodNotAllowedException, NotFoundException
+from litestar.exceptions import ClientException, MethodNotAllowedException, NotFoundException
 from litestar.utils import normalize_path
 
 __all__ = ("parse_node_handlers", "parse_path_params", "parse_path_to_route", "traverse_route_map")
@@ -84,8 +84,11 @@ def parse_node_handlers(
         try:
             return node.asgi_handlers[method]
         except KeyError as e:
-            raise MethodNotAllowedException(headers={"allowed": ", ".join(node.asgi_handlers.keys())}) from e
-    return node.asgi_handlers["websocket"]
+            raise MethodNotAllowedException(headers={"allow": ", ".join(node.asgi_handlers.keys())}) from e
+    try:
+        return node.asgi_handlers["websocket"]
+    except KeyError as e:
+        raise ClientException() from e
 
 
 @lru_cache(1024)
@@ -106,7 +109,7 @@ def parse_path_params(
     """
     return {
         param_definition.name: param_definition.parser(value) if param_definition.parser else value
-        for param_definition, value in zip(parameter_definitions, path_param_values)
+        for param_definition, value in zip(parameter_definitions, path_param_values, strict=False)
     }
 
 
@@ -117,7 +120,7 @@ def parse_path_to_route(
     path: str,
     plain_routes: set[str],
     root_node: RouteTrieNode,
-) -> tuple[ASGIApp, RouteHandlerType, str, dict[str, Any], str]:
+) -> tuple[ASGIApp, RouteHandlerType, str, dict[str, Any], str, bool]:
     """Given a scope object, retrieve the asgi_handlers and is_mount boolean values from correct trie node.
 
     Args:
@@ -133,45 +136,47 @@ def parse_path_to_route(
         NotFoundException: If no correlating node is found or if path params can not be parsed into values according to the node definition.
 
     Returns:
-        A tuple containing the stack of middlewares and the route handler that is wrapped by it.
+        A tuple containing the stack of middlewares and the route handler that is wrapped by it, the resolved path, the
+        parsed path parameters, the path template, and whether the route is an ASGI route.
     """
 
     try:
         if path in plain_routes:
-            asgi_app, handler = parse_node_handlers(node=root_node.children[path], method=method)
-            return asgi_app, handler, path, {}, path
+            node = root_node.children[path]
+            asgi_app, handler = parse_node_handlers(node=node, method=method)
+            return asgi_app, handler, path, {}, path, node.is_asgi
 
-        if mount_paths_regex and (match := mount_paths_regex.match(path)):
-            mount_path = path[: match.end()]
-            mount_node = mount_routes[mount_path]
-            remaining_path = path[match.end() :]
-            # since we allow regular handlers under static paths, we must validate that the request does not match
-            # any such handler.
-            children = (
-                normalize_path(sub_route)
-                for sub_route in mount_node.children or []
-                if sub_route != mount_path and isinstance(sub_route, str)
-            )
-            if not any(remaining_path.startswith(f"{sub_route}/") for sub_route in children):
+        mount_path = path[: match.end()] if mount_paths_regex and (match := mount_paths_regex.match(path)) else None
+        trie_node: RouteTrieNode | None
+        if mount_path is None:
+            trie_node, path_parameters, path = traverse_route_map(root_node=root_node, path=path)
+        else:
+            path_parameters = []
+            try:
+                trie_node, path_parameters, path = traverse_route_map(root_node=root_node, path=path)
+            except NotFoundException:
+                trie_node = None
+
+            if (
+                trie_node is None
+                or trie_node.is_mount
+                or (mount_path != "/" and not trie_node.path_template.startswith(f"{mount_path}/"))
+            ):
+                mount_node = mount_routes[mount_path]
                 asgi_app, handler = parse_node_handlers(node=mount_node, method=method)
+                remaining_path = path if mount_path == "/" else path[len(mount_path) :]
                 remaining_path = remaining_path or "/"
                 remaining_path = remaining_path if remaining_path.endswith("/") else f"{remaining_path}/"
-                return asgi_app, handler, remaining_path, {}, root_node.path_template
+                return asgi_app, handler, remaining_path, {}, root_node.path_template, mount_node.is_asgi
 
-        node, path_parameters, path = traverse_route_map(
-            root_node=root_node,
-            path=path,
-        )
-        asgi_app, handler = parse_node_handlers(node=node, method=method)
-        key = method or ("asgi" if node.is_asgi else "websocket")
-        parsed_path_parameters = parse_path_params(node.path_parameters[key], tuple(path_parameters))
+        asgi_app, handler = parse_node_handlers(node=trie_node, method=method)
+        key: Method | Literal["websocket", "asgi"] = "asgi" if trie_node.is_asgi else (method or "websocket")
+        parsed_path_parameters = parse_path_params(trie_node.path_parameters[key], tuple(path_parameters))
 
-        return (
-            asgi_app,
-            handler,
-            path,
-            parsed_path_parameters,
-            node.path_template,
-        )
+        return asgi_app, handler, path, parsed_path_parameters, trie_node.path_template, trie_node.is_asgi
+    except NotFoundException:
+        # NotFoundException is a subclass of ValueError, so without this clause the handler below would catch it and
+        # wrap it in a second NotFoundException
+        raise
     except ValueError as e:
         raise NotFoundException() from e

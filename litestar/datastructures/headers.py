@@ -12,6 +12,7 @@ from typing import (
     Optional,
     Union,
     cast,
+    overload,
 )
 
 import msgspec
@@ -43,10 +44,10 @@ def _encode_headers(headers: Iterable[tuple[str, str]]) -> "RawHeadersList":
     return [(key.lower().encode("latin-1"), value.encode("latin-1")) for key, value in headers]
 
 
-class Headers(CIMultiDictProxy[str], MultiMixin[str]):  # pyright: ignore
+class Headers(CIMultiDictProxy[str], MultiMixin[str]):  # pyright: ignore[reportIncompatibleMethodOverride]
     """An immutable, case-insensitive multi dict for HTTP headers."""
 
-    def __init__(self, headers: Optional[Union[Mapping[str, str], "RawHeaders", MultiDict[str]]] = None) -> None:  # pyright: ignore
+    def __init__(self, headers: Union[Mapping[str, str], "RawHeaders", MultiDict[str]] | None = None) -> None:
         """Initialize ``Headers``.
 
         Args:
@@ -56,14 +57,14 @@ class Headers(CIMultiDictProxy[str], MultiMixin[str]):  # pyright: ignore
             headers_: Union[Mapping[str, str], list[tuple[str, str]]] = {}
             if headers:
                 if isinstance(headers, Mapping):
-                    headers_ = headers  # pyright: ignore
+                    headers_ = headers  # pyright: ignore[reportAssignmentType]
                 else:
                     headers_ = [(key.decode("latin-1"), value.decode("latin-1")) for key, value in headers]
 
             super().__init__(CIMultiDict(headers_))
         else:
             super().__init__(headers)
-        self._header_list: Optional[RawHeadersList] = None
+        self._header_list: RawHeadersList | None = None
 
     @classmethod
     def from_scope(cls, scope: "Scope") -> "Headers":
@@ -148,7 +149,21 @@ class MutableScopeHeaders(MutableMapping):
         """
         self.headers.append((key.lower().encode("latin-1"), value.encode("latin-1")))
 
-    def getall(self, key: str, default: Optional[list[str]] = None) -> list[str]:
+    def setdefaults(self, defaults: Mapping[str, str]) -> None:
+        """Add the headers of ``defaults`` that are not set yet.
+
+        Args:
+            defaults: A mapping of header keys to values.
+
+        Returns:
+            None.
+        """
+        names = {name.lower() for name, _ in self.headers}
+        for key, value in defaults.items():
+            if (name := key.lower().encode("latin-1")) not in names:
+                self.headers.append((name, value.encode("latin-1")))
+
+    def getall(self, key: str, default: list[str] | None = None) -> list[str]:
         """Get all values of a header.
 
         Args:
@@ -168,9 +183,9 @@ class MutableScopeHeaders(MutableMapping):
             if header_name.decode("latin-1").lower() == name
         ]
         if not values:
-            if default:
+            if default is not None:
                 return default
-            raise KeyError
+            raise KeyError(key)
         return values
 
     def extend_header_value(self, key: str, value: str) -> None:
@@ -198,7 +213,7 @@ class MutableScopeHeaders(MutableMapping):
         for header in self.headers:
             if header[0].decode("latin-1").lower() == name:
                 return header[1].decode("latin-1")
-        raise KeyError
+        raise KeyError(key)
 
     def _find_indices(self, key: str) -> list[int]:
         name = key.lower()
@@ -209,7 +224,7 @@ class MutableScopeHeaders(MutableMapping):
         name_encoded = key.lower().encode("latin-1")
         value_encoded = value.encode("latin-1")
         if indices := self._find_indices(key):
-            for i in indices[1:]:
+            for i in indices[:0:-1]:
                 del self.headers[i]
             self.headers[indices[0]] = (name_encoded, value_encoded)
         else:
@@ -270,29 +285,29 @@ class CacheControlHeader(Header):
 
     HEADER_NAME: ClassVar[str] = "cache-control"
 
-    max_age: Optional[int] = None
+    max_age: int | None = None
     """Accessor for the ``max-age`` directive."""
-    s_maxage: Optional[int] = None
+    s_maxage: int | None = None
     """Accessor for the ``s-maxage`` directive."""
-    no_cache: Optional[bool] = None
+    no_cache: bool | None = None
     """Accessor for the ``no-cache`` directive."""
-    no_store: Optional[bool] = None
+    no_store: bool | None = None
     """Accessor for the ``no-store`` directive."""
-    private: Optional[bool] = None
+    private: bool | None = None
     """Accessor for the ``private`` directive."""
-    public: Optional[bool] = None
+    public: bool | None = None
     """Accessor for the ``public`` directive."""
-    no_transform: Optional[bool] = None
+    no_transform: bool | None = None
     """Accessor for the ``no-transform`` directive."""
-    must_revalidate: Optional[bool] = None
+    must_revalidate: bool | None = None
     """Accessor for the ``must-revalidate`` directive."""
-    proxy_revalidate: Optional[bool] = None
+    proxy_revalidate: bool | None = None
     """Accessor for the ``proxy-revalidate`` directive."""
-    must_understand: Optional[bool] = None
+    must_understand: bool | None = None
     """Accessor for the ``must-understand`` directive."""
-    immutable: Optional[bool] = None
+    immutable: bool | None = None
     """Accessor for the ``immutable`` directive."""
-    stale_while_revalidate: Optional[int] = None
+    stale_while_revalidate: int | None = None
     """Accessor for the ``stale-while-revalidate`` directive."""
 
     def _get_header_value(self) -> str:
@@ -348,7 +363,7 @@ class ETag(Header):
     HEADER_NAME: ClassVar[str] = "etag"
 
     weak: bool = False
-    value: Optional[str] = None  # only ASCII characters
+    value: str | None = None  # only ASCII characters
 
     def _get_header_value(self) -> str:
         value = f'"{self.value}"'
@@ -397,15 +412,16 @@ class MediaTypeHeader:
         # Use fixed point values with two decimals to avoid problems
         # when comparing float values
         quality = 100
-        if "q" in self.params:
+        qparam = self.params.get("q")
+        if qparam is not None:
             with suppress(ValueError):
-                quality = int(100 * float(self.params["q"]))
+                quality = int(100 * float(qparam))
 
         if self.maintype == "*":
             specificity = 0
         elif self.subtype == "*":
             specificity = 1
-        elif not self.params or ("q" in self.params and len(self.params) == 1):
+        elif not self.params or (qparam is not None and len(self.params) == 1):
             # no params or 'q' is the only one which we ignore
             specificity = 2
         else:
@@ -440,7 +456,13 @@ class Accept:
     def __iter__(self) -> Iterator[str]:
         return map(str, self._accepted_types)
 
-    def best_match(self, provided_types: list[str], default: Optional[str] = None) -> Optional[str]:
+    @overload
+    def best_match(self, provided_types: list[str], default: None = None) -> str | None: ...
+
+    @overload
+    def best_match(self, provided_types: list[str], default: str) -> str: ...
+
+    def best_match(self, provided_types: list[str], default: str | None = None) -> str | None:
         """Find the best matching media type for the request.
 
         Args:

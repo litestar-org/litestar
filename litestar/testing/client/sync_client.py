@@ -15,11 +15,13 @@ from litestar.testing.client._base import (
 from litestar.testing.life_span_handler import LifeSpanHandler
 from litestar.testing.transport import ConnectionUpgradeExceptionError, SyncTestClientTransport
 from litestar.testing.websocket_test_session import WebSocketTestSession
-from litestar.types import AnyIOBackend, ASGIApp
+from litestar.types import ASGIApp
+from litestar.utils._exceptions import _collapse_exception_groups
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
     from types import TracebackType
+    from typing import Self
 
     from httpx._client import UseClientDefault
     from httpx._types import (
@@ -28,7 +30,6 @@ if TYPE_CHECKING:
         HeaderTypes,
         QueryParamTypes,
     )
-    from typing_extensions import Self
 
     from litestar.middleware.session.base import BaseBackendConfig, BaseSessionBackend
 
@@ -43,11 +44,10 @@ class TestClient(Client, Generic[T]):
         self,
         app: T,
         base_url: str = "http://testserver.local",
-        raise_server_exceptions: bool = True,
+        raise_server_exceptions: bool = False,
         root_path: str = "",
         timeout: float | None = None,
         cookies: CookieTypes | None = None,
-        backend: AnyIOBackend = "asyncio",
         backend_options: dict[str, Any] | None = None,
         session_config: BaseBackendConfig | None = None,
     ) -> None:
@@ -61,8 +61,7 @@ class TestClient(Client, Generic[T]):
             root_path: Path prefix for requests.
             timeout: Request timeout
             cookies: Cookies to set on the client.
-            backend: The async backend to use, options are "asyncio" or "trio".
-            backend_options: ``anyio`` options.
+            backend_options: ``anyio`` options of the asyncio backend.
             session_config: Session backend configuration
         """
         if "." not in base_url:
@@ -81,11 +80,12 @@ class TestClient(Client, Generic[T]):
         self.exit_stack = contextlib.ExitStack()
         self.blocking_portal = self.exit_stack.enter_context(
             anyio.from_thread.start_blocking_portal(
-                backend=backend,
+                backend="asyncio",
                 backend_options=backend_options,
                 name="test_client",
             )
         )
+        self._initialized = False
 
         super().__init__(
             base_url=base_url,
@@ -99,10 +99,12 @@ class TestClient(Client, Generic[T]):
             ),
             timeout=timeout,
         )
-        # warn on usafe if client not initialized
 
     def __enter__(self) -> Self:
         self.exit_stack.enter_context(self.blocking_portal.wrap_async_context_manager(LifeSpanHandler(self.app)))
+        super().__enter__()
+        self.exit_stack.push(super().__exit__)
+        self._initialized = True
         return self
 
     def __exit__(
@@ -111,8 +113,12 @@ class TestClient(Client, Generic[T]):
         exc_value: BaseException | None = None,
         traceback: TracebackType | None = None,
     ) -> None:
-        self.exit_stack.__exit__(exc_type, exc_value, traceback)
-        super().__exit__(exc_type)
+        try:
+            self.exit_stack.__exit__(exc_type, exc_value, traceback)
+            self._initialized = False
+        except Exception as exc:
+            exc = _collapse_exception_groups(exc)
+            raise exc
 
     def websocket_connect(
         self,

@@ -12,14 +12,17 @@ from unittest.mock import MagicMock, Mock, patch
 import pytest
 from _pytest.fixtures import FixtureRequest
 from pytest_mock import MockerFixture
-from time_machine import Coordinates
+from time_machine import Traveller
 
+from litestar import Litestar, get
+from litestar.config.response_cache import ResponseCacheConfig
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.stores.file import FileStore
 from litestar.stores.memory import MemoryStore
 from litestar.stores.redis import RedisStore
 from litestar.stores.registry import StoreRegistry
 from litestar.stores.valkey import ValkeyStore
+from litestar.testing import create_test_client
 
 if TYPE_CHECKING:
     from redis.asyncio import Redis
@@ -69,7 +72,7 @@ async def test_set_special_chars_key(store: Store, key: str) -> None:
     assert await store.get(key) == value
 
 
-async def test_expires(store: Store, frozen_datetime: Coordinates) -> None:
+async def test_expires(store: Store, frozen_datetime: Traveller) -> None:
     await store.set("foo", b"bar", expires_in=1)
 
     frozen_datetime.shift(2)
@@ -85,9 +88,20 @@ async def test_expires(store: Store, frozen_datetime: Coordinates) -> None:
     assert stored_value is None
 
 
+@pytest.mark.parametrize("store_fixture", ["memory_store", "file_store"])
+@pytest.mark.parametrize("expires_in", [0, timedelta(0)])
+async def test_expires_in_zero_expires_immediately(
+    request: FixtureRequest, store_fixture: str, expires_in: int | timedelta
+) -> None:
+    store = cast("Store", request.getfixturevalue(store_fixture))
+    await store.set("foo", b"bar", expires_in=expires_in)
+
+    assert await store.get("foo") is None
+
+
 @pytest.mark.flaky(reruns=5)
 @pytest.mark.parametrize("renew_for", [10, timedelta(seconds=10)])
-async def test_get_and_renew(store: Store, renew_for: int | timedelta, frozen_datetime: Coordinates) -> None:
+async def test_get_and_renew(store: Store, renew_for: int | timedelta, frozen_datetime: Traveller) -> None:
     if isinstance(store, (RedisStore, ValkeyStore)):
         pytest.skip()
 
@@ -133,6 +147,22 @@ async def test_get_and_renew_valkey(valkey_store: ValkeyStore, renew_for: int | 
     assert stored_value is not None
 
 
+@pytest.mark.xdist_group("redis")
+async def test_get_and_renew_redis_timedelta_longer_than_a_day(redis_store: RedisStore) -> None:
+    await redis_store.set("foo", b"bar", expires_in=10)
+
+    assert await redis_store.get("foo", renew_for=timedelta(days=1)) == b"bar"
+    assert await redis_store.expires_in("foo") == pytest.approx(86400, abs=5)
+
+
+@pytest.mark.xdist_group("valkey")
+async def test_get_and_renew_valkey_timedelta_longer_than_a_day(valkey_store: ValkeyStore) -> None:
+    await valkey_store.set("foo", b"bar", expires_in=10)
+
+    assert await valkey_store.get("foo", renew_for=timedelta(days=1)) == b"bar"
+    assert await valkey_store.expires_in("foo") == pytest.approx(86400, abs=5)
+
+
 async def test_delete(store: Store) -> None:
     key = "key"
     await store.set(key, b"value", 60)
@@ -176,7 +206,7 @@ async def test_delete_all(store: Store) -> None:
         assert await store.get(key) is None
 
 
-async def test_expires_in(store: Store, frozen_datetime: Coordinates) -> None:
+async def test_expires_in(store: Store, frozen_datetime: Traveller) -> None:
     if not isinstance(store, (RedisStore, ValkeyStore)):
         pytest.xfail("bug in FileStore and MemoryStore")
 
@@ -234,6 +264,34 @@ def test_redis_with_non_default(connection_pool_from_url_mock: Mock, mock_redis:
     )
     mock_redis.assert_called_once_with(connection_pool=connection_pool_from_url_mock.return_value)
     assert backend._redis is mock_redis.return_value
+
+
+@patch("litestar.stores.redis.Redis")
+@patch("litestar.stores.redis.ConnectionPool.from_url")
+async def test_redis_set_with_expires_in_and_keep_ttl_raises(
+    connection_pool_from_url_mock: Mock, mock_redis: Mock
+) -> None:
+    """Test that setting both expires_in and keep_ttl raises ValueError."""
+    store = RedisStore.with_client()
+
+    with pytest.raises(ValueError, match="Cannot set both 'expires_in' and 'keep_ttl'"):
+        await store.set("key", b"value", expires_in=60, keep_ttl=True)  # type: ignore[call-overload]
+
+
+@pytest.mark.xdist_group("redis")
+async def test_redis_set_with_keep_ttl(redis_store: RedisStore) -> None:
+    """Test that keep_ttl=True preserves the existing TTL."""
+    # Set key with initial TTL
+    await redis_store.set("foo", b"bar", expires_in=100)
+    initial_ttl = await redis_store.expires_in("foo")
+    assert initial_ttl is not None and initial_ttl > 0
+
+    # Update value with keep_ttl=True - TTL should be preserved
+    await redis_store.set("foo", b"updated", keep_ttl=True)
+    new_ttl = await redis_store.expires_in("foo")
+
+    assert new_ttl is not None and new_ttl > 0
+    assert await redis_store.get("foo") == b"updated"
 
 
 @patch("litestar.stores.valkey.Valkey")
@@ -369,7 +427,41 @@ async def test_file_init_subdirectory_negative(file_store_create_directories_fla
 async def test_file_path(file_store: FileStore) -> None:
     await file_store.set("foo", b"bar")
 
-    assert await (file_store.path / "foo").exists()
+    assert await (file_store.path / file_store._path_from_key("foo")).exists()
+
+
+@pytest.mark.parametrize(
+    "key_one, key_two",
+    [
+        ("foo/bar", "foobar"),  # os path separator
+        ("foo\\bar", "foobar"),  # os path separator
+        ("foo/../bar", "foobar"),  # directory traversal
+        ("fook-", "fook45"),  # char encoding
+        ("fooK", "fooK"),  # unicode confusable (Kelvin symbol vs K) # noqa: RUF001
+        ("foo\\n", "foo92n"),  # a newline?
+        ("foo\r\nbar", "foobar"),  # a CRLF
+        ("foo\u0000bar", "foobar"),  # NUL byte stripping
+        ("Foo", "foo"),  # lowercasing
+        ("fooß", "fooss"),  # ß folding (relevant in de_DE)
+        ("fooß", "fooẞ"),  # lower an uppercase ß
+        ("café", "cafe\u0301"),  # composed vs decomposed é
+        ("Å", "A\u030a"),  # ring-above normalization
+        ("Å", "Å"),  # Angstrom sign vs A-ring
+        ("fooΟ", "fooO"),  # greek omicron vs latin O  # noqa: RUF001
+        ("fooа", "fooa"),  # cyrillic a vs Latin a  # noqa: RUF001
+        ("foo\u00a0bar", "foo bar"),  # non-breaking space vs space
+        ("foo\tbar", "foo bar"),  # tab normalization
+        ("foo%2Fbar", "foo/bar"),  # percent-encoded slash
+        ("foo%2e%2e%2fbar", "foo/../bar"),  # encoded traversal
+        ("a" * 255 + "X", "a" * 255 + "Y"),  # filesystem length truncation
+    ],
+)
+async def test_file_normalize_key(file_store: FileStore, key_one: str, key_two: str) -> None:
+    await file_store.set(key_one, b"one")
+    await file_store.set(key_two, b"two")
+
+    assert await file_store.get(key_one) == b"one"
+    assert await file_store.get(key_two) == b"two"
 
 
 def test_file_with_namespace(file_store: FileStore) -> None:
@@ -426,7 +518,7 @@ async def test_namespaced_store_delete_all_propagates_down(namespaced_store: Nam
 
 
 @pytest.mark.parametrize("store_fixture", ["memory_store", "file_store"])
-async def test_memory_delete_expired(store_fixture: str, request: FixtureRequest, frozen_datetime: Coordinates) -> None:
+async def test_memory_delete_expired(store_fixture: str, request: FixtureRequest, frozen_datetime: Traveller) -> None:
     store = request.getfixturevalue(store_fixture)
 
     expect_expired: list[str] = []
@@ -487,7 +579,9 @@ async def test_file_store_handle_rename_fail(file_store: FileStore, mocker: Mock
 
     await file_store.set("foo", "bar")
     mock_unlink.assert_called_once()
-    assert Path(mock_unlink.call_args_list[0].args[0]).with_suffix("") == file_store.path.joinpath("foo")
+    assert Path(mock_unlink.call_args_list[0].args[0]).with_suffix("") == file_store.path.joinpath(
+        file_store._path_from_key("foo")
+    )
 
 
 @pytest.mark.xdist_group("redis")
@@ -512,7 +606,182 @@ async def test_valkey_store_with_client_shutdown(valkey_service: None) -> None:
     # the check on connection is a mimic of https://github.com/redis/redis-py/blob/d529c2ad8d2cf4dcfb41bfd93ea68cfefd81aa66/tests/test_asyncio/test_connection_pool.py#L35-L39
     await valkey_store._shutdown()
     assert not any(
-        x.is_connected
+        x.is_connected  # pyright: ignore[reportAttributeAccessIssue]
         for x in valkey_store._valkey.connection_pool._available_connections
         + list(valkey_store._valkey.connection_pool._in_use_connections)
     )
+
+
+async def test_memory_max_size_evicts_oldest() -> None:
+    store = MemoryStore(max_size=12)
+
+    await store.set("a", b"12345")
+    await store.set("b", b"12345")
+    await store.set("a", b"54321")
+    assert await store.get("a") == b"54321"
+    assert await store.get("b") == b"12345"
+
+    await store.set("c", "1")
+
+    assert await store.get("b") is None
+    assert await store.get("a") == b"54321"
+    assert await store.get("c") == b"1"
+
+
+async def test_memory_max_size_value_too_large() -> None:
+    store = MemoryStore(max_size=12)
+
+    await store.set("a", b"12345")
+    await store.set("b", b"12345")
+    await store.set("a", b"123456789012")
+
+    assert await store.get("a") is None
+    assert await store.get("b") == b"12345"
+
+
+@pytest.mark.parametrize("free", ["delete", "delete_all", "delete_expired", "get"])
+async def test_memory_max_size_freed_space_is_reusable(free: str, frozen_datetime: Traveller) -> None:
+    store = MemoryStore(max_size=12)
+    await store.set("a", b"12345", expires_in=1)
+    await store.set("b", b"12345", expires_in=1)
+    frozen_datetime.shift(2)
+
+    if free == "delete":
+        await store.delete("a")
+        await store.delete("b")
+    elif free == "delete_all":
+        await store.delete_all()
+    elif free == "delete_expired":
+        await store.delete_expired()
+    else:
+        assert await store.get("a") is None
+        assert await store.get("b") is None
+
+    await store.set("c", b"12345")
+    await store.set("d", b"12345")
+
+    assert await store.get("c") == b"12345"
+    assert await store.get("d") == b"12345"
+
+
+async def test_memory_max_entries_evicts_oldest() -> None:
+    store = MemoryStore(max_entries=2)
+
+    await store.set("a", b"1")
+    await store.set("b", b"2")
+    await store.set("a", b"3")
+    await store.set("c", b"4")
+
+    assert await store.get("b") is None
+    assert await store.get("a") == b"3"
+    assert await store.get("c") == b"4"
+
+
+async def test_memory_max_size_and_max_entries() -> None:
+    store = MemoryStore(max_size=12, max_entries=3)
+
+    for key in "abcd":
+        await store.set(key, b"1")
+    assert list(store._store) == ["b", "c", "d"]
+
+    await store.set("e", b"12345678")
+    assert list(store._store) == ["d", "e"]
+
+
+async def test_memory_max_size_get_and_renew(frozen_datetime: Traveller) -> None:
+    store = MemoryStore(max_size=12)
+    await store.set("a", b"12345", expires_in=10)
+    await store.set("b", b"12345", expires_in=10)
+
+    frozen_datetime.shift(5)
+    assert await store.get("a", renew_for=10) == b"12345"
+    assert list(store._store) == ["a", "b"]
+
+    frozen_datetime.shift(6)
+    assert await store.get("b") is None
+    await store.set("c", b"12345")
+
+    assert list(store._store) == ["a", "c"]
+
+
+def test_default_response_cache_store_is_bounded() -> None:
+    app = Litestar([])
+
+    response_cache_store = app.stores.get("response_cache")
+    other_store = app.stores.get("sessions")
+
+    assert isinstance(response_cache_store, MemoryStore)
+    assert response_cache_store._max_size == 100 * 1024 * 1024
+    assert response_cache_store._max_entries == 100_000
+    assert isinstance(other_store, MemoryStore)
+    assert other_store._max_size is None
+    assert other_store._max_entries is None
+
+
+def test_default_response_cache_store_follows_config_name() -> None:
+    app = Litestar([], response_cache_config=ResponseCacheConfig(store="my_cache"))
+
+    assert cast("MemoryStore", app.stores.get("my_cache"))._max_size == 100 * 1024 * 1024
+
+
+def test_registered_response_cache_store_is_kept(memory_store: MemoryStore) -> None:
+    assert Litestar([], stores={"response_cache": memory_store}).stores.get("response_cache") is memory_store
+
+    app = Litestar([])
+    app.stores.register("response_cache", memory_store)
+    assert app.stores.get("response_cache") is memory_store
+
+    registry = StoreRegistry()
+    app = Litestar([], stores=registry)
+    assert app.stores is registry
+    assert cast("MemoryStore", app.stores.get("response_cache"))._max_size is None
+
+
+def test_response_cache_does_not_grow_without_bound() -> None:
+    @get("/", cache=True, sync_to_thread=False)
+    def handler() -> str:
+        return "x" * 1000
+
+    with (
+        patch("litestar.app.DEFAULT_STORE_MAX_SIZE", 20_000),
+        create_test_client([handler]) as client,
+    ):
+        for i in range(100):
+            assert client.get(f"/?u={i}").status_code == 200
+
+        store = cast("MemoryStore", client.app.stores.get("response_cache"))
+
+    assert 0 < len(store._store) < 20
+    assert sum(len(key) + len(obj.data) for key, obj in store._store.items()) <= 20_000
+
+
+async def test_memory_negative_limit_stores_nothing() -> None:
+    store = MemoryStore(max_entries=-1)
+
+    await store.set("a", b"1")
+
+    assert await store.get("a") is None
+
+
+async def test_memory_max_size_counts_encoded_str_value() -> None:
+    store = MemoryStore(max_size=5)
+
+    await store.set("a", "éé")
+    assert await store.get("a") == "éé".encode()
+
+    await store.set("a", "ééé")
+    assert await store.get("a") is None
+
+
+async def test_memory_max_size_counts_non_ascii_key() -> None:
+    store = MemoryStore(max_size=10)
+
+    await store.set("ab", b"12345678")
+    assert await store.get("ab") == b"12345678"
+
+    await store.set("a😀", b"123")
+    assert await store.get("a😀") is None
+
+    await store.set("a😀", b"12")
+    assert await store.get("a😀") == b"12"
+    assert await store.get("ab") is None

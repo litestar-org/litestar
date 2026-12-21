@@ -121,12 +121,11 @@ check-all: lint test-all coverage                   ## Run all linting, tests, a
 # =============================================================================
 # Docs
 # =============================================================================
-# XXX: docs commands are pinned to Python 3.12 due to picologging not being compatible with 3.13
 
 .PHONY: docs-install
 docs-install: 										## Install docs dependencies
 	@echo "=> Installing documentation dependencies"
-	@uv sync --python 3.12 --group docs
+	@uv sync --group docs
 	@echo "=> Installed documentation dependencies"
 
 docs-clean: 										## Dump the existing built docs
@@ -134,18 +133,34 @@ docs-clean: 										## Dump the existing built docs
 	@rm -rf docs/_build
 	@echo "=> Removed existing documentation build assets"
 
-docs-serve: docs-clean 								## Serve the docs locally
+docs-serve:  								## Serve the docs locally
 	@echo "=> Serving documentation"
-	uv run --isolated --python 3.12 sphinx-autobuild docs docs/_build/ -j auto --watch litestar --watch docs --watch tests --watch CONTRIBUTING.rst --open-browser --port=0
+	uv run --isolated sphinx-autobuild docs docs/_build/ -j auto --watch litestar --watch docs --watch tests --watch CONTRIBUTING.rst --open-browser --port=0
 
 docs: docs-clean 									## Dump the existing built docs and rebuild them
 	@echo "=> Building documentation"
-	@uv run --isolated --python 3.12 sphinx-build -M html docs docs/_build/ -E -a -j auto -W --keep-going
+	@uv run --isolated sphinx-build -M html docs docs/_build/ -E -a -j auto -W --keep-going
 
 .PHONY: docs-linkcheck
 docs-linkcheck: 									## Run the link check on the docs
-	@uv run --isolated --python 3.12 sphinx-build -b linkcheck ./docs ./docs/_build -D linkcheck_ignore='http://.*','https://.*'
+	@uv run --isolated sphinx-build -b linkcheck ./docs ./docs/_build -D linkcheck_ignore='http://.*','https://.*'
 
 .PHONY: docs-linkcheck-full
 docs-linkcheck-full: 									## Run the full link check on the docs
-	@uv run --isolated --python 3.12 sphinx-build -b linkcheck ./docs ./docs/_build -D linkcheck_anchors=0
+	@uv run --isolated sphinx-build -b linkcheck ./docs ./docs/_build -D linkcheck_anchors=0
+
+# =============================================================================
+# Release
+# =============================================================================
+
+.PHONY: release-preview
+release-preview: 									## Preview a release (no writes). Usage: make release-preview BUMP=stable
+	@uv run python -m tools.prepare_release preview "$(or $(VERSION),$(BUMP),patch)"
+
+.PHONY: release-prepare
+release-prepare: 									## Prepare a release locally (branch+bump+changelog+commit, no push). Usage: make release-prepare BUMP=minor | VERSION=4.0.0b1
+	@uv run python -m tools.prepare_release prepare "$(or $(VERSION),$(BUMP),patch)"
+
+.PHONY: release-draft
+release-draft: 										## Create the draft GitHub release for the version on main (after the release PR is merged)
+	@uv run python -m tools.prepare_release draft

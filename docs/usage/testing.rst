@@ -5,6 +5,14 @@ Testing a Litestar application is made simple by the testing utilities provided 
 Based on `httpx <https://www.python-httpx.org/>`_, they come with a familiar interface and integrate seamlessly into
 synchronous or asynchronous tests.
 
+``httpx`` is not installed by default. It is bundled in the ``testing`` extra, which you will need to
+install to use anything from :mod:`litestar.testing`:
+
+.. code-block:: shell
+    :caption: Install the testing extra
+
+    pip install 'litestar[testing]'
+
 
 Test Clients
 ------------
@@ -50,8 +58,6 @@ We would then test it using the test client like so:
 
             from my_app.main import app
 
-            app.debug = True
-
 
             def test_health_check():
                 with TestClient(app=app) as client:
@@ -69,8 +75,6 @@ We would then test it using the test client like so:
             from litestar.testing import AsyncTestClient
 
             from my_app.main import app
-
-            app.debug = True
 
 
             async def test_health_check():
@@ -102,8 +106,6 @@ Since we would probably need to use the client in multiple places, it's better t
             if TYPE_CHECKING:
                 from litestar import Litestar
 
-            app.debug = True
-
 
             @pytest.fixture(scope="function")
             def test_client() -> Iterator[TestClient[Litestar]]:
@@ -127,8 +129,6 @@ Since we would probably need to use the client in multiple places, it's better t
 
             if TYPE_CHECKING:
                 from litestar import Litestar
-
-            app.debug = True
 
 
             @pytest.fixture(scope="function")
@@ -272,7 +272,7 @@ Running async functions on TestClient
 +++++++++++++++++++++++++++++++++++++
 
 When using the synchronous :class:`TestClient <.testing.TestClient>`, it runs the application in a separate thread,
-which provides the event loop. For this, it makes use of :class:`anyio.BlockingPortal <anyio.abc.BlockingPortal>`.
+which provides the event loop. For this, it makes use of :class:`anyio.BlockingPortal <anyio.from_thread.BlockingPortal>`.
 
 ``TestClient`` makes this portal public, so it can be used to run arbitrary asynchronous code in the same event loop as
 the application:
@@ -329,6 +329,16 @@ with the regular test client setup:
 
 .. literalinclude:: /examples/testing/test_subprocess_sse.py
     :language: python
+
+By default, the subprocess client will capture all output from the litestar instance. To discard output in the main (testing) process, set the ``capture_output`` argument to ``False`` when creating the client:
+
+.. code-block:: python
+
+    @pytest.fixture(name="async_client")
+    async def fx_async_client() -> AsyncIterator[httpx.AsyncClient]:
+        async with subprocess_async_client(workdir=ROOT, app="subprocess_sse_app:app", capture_output=False) as client:
+            yield client
+
 
 RequestFactory
 --------------

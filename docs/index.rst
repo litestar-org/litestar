@@ -49,12 +49,14 @@
    :doc:`OpenAPI schema generation </usage/openapi/index>`, `MessagePack <https://msgpack.org/>`_,
    :doc:`middlewares </usage/middleware/index>`, a great :doc:`CLI </usage/cli>` experience, and much more.
 
-.. container:: buttons
+.. container:: buttons wrap
 
-    :doc:`Get Started <getting-started>`
-    `Usage Docs <usage>`_
-    `API Docs <reference>`_
-    `Blog <https://blog.litestar.dev>`_
+   .. raw:: html
+
+      <a href="getting-started.html" class="btn-no-wrap">Get Started</a>
+      <a href="usage/index.html" class="btn-no-wrap">Usage Docs</a>
+      <a href="reference/index.html" class="btn-no-wrap">API Docs</a>
+      <a href="https://litestar.dev/blog/" class="btn-no-wrap">Blog</a>
 
 .. grid:: 1 1 2 3
     :padding: 0
@@ -132,26 +134,13 @@ A huge thank you to our current sponsors:
 
          `Telemetry Sports <https://telemetrysports.com/>`_
 
-      .. grid-item-card::
-         :link: https://www.stok.kr/
-
-         .. image:: https://avatars.githubusercontent.com/u/144093421
-            :alt: Stok
-            :class: sponsor
-
-         `Stok <https://www.stok.kr/>`_
-
 We invite organizations and individuals to join our sponsorship program.
-By becoming a sponsor on platforms like `Polar <sponsor-polar_>`_, `GitHub <sponsor-github_>`_
-and `Open Collective <sponsor-oc_>`_, you can play a pivotal role in our project's growth.
-
-On top of regular sponsorship, we engage in pledge-based sponsorship opportunities through `Polar <sponsor-polar_>`_,
-where you can pledge an amount towards an issue or feature you would like to see implemented.
+By becoming a sponsor on `GitHub <sponsor-github_>`_ or `Open Collective <sponsor-oc_>`_,
+you can play a pivotal role in our project's growth.
 
 
 .. _sponsor-github: https://github.com/sponsors/litestar-org
 .. _sponsor-oc: https://opencollective.com/litestar
-.. _sponsor-polar: https://polar.sh/litestar-org
 
 .. toctree::
     :titlesonly:
@@ -168,7 +157,7 @@ where you can pledge an amount towards an issue or feature you would like to see
     :caption: Guides
     :hidden:
 
-    migration/index
+    onboarding/index
     topics/index
     tutorials/index
 

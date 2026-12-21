@@ -8,12 +8,16 @@ import pytest
 from pytest_lazy_fixtures import lf
 
 from litestar import Controller, Litestar, Request, WebSocket
-from litestar.datastructures import State
-from litestar.di import Provide
+from litestar.connection import ASGIConnection
+from litestar.datastructures import MultiDict, State
+from litestar.di import NamedDependency, Provide
+from litestar.di.exceptions import MissingProviderError
 from litestar.dto import DataclassDTO, dto_field
-from litestar.exceptions import ImproperlyConfiguredException
+from litestar.exceptions import ImproperlyConfiguredException, LitestarDeprecationWarning
 from litestar.handlers import WebsocketListenerRouteHandler
+from litestar.handlers.base import BaseRouteHandler
 from litestar.handlers.websocket_handlers import WebsocketListener, websocket_listener
+from litestar.params import FromPath, QueryParams
 from litestar.routes import WebSocketRoute
 from litestar.testing import create_test_client
 from litestar.types.asgi_types import WebSocketMode
@@ -22,7 +26,7 @@ from litestar.types.asgi_types import WebSocketMode
 @pytest.fixture
 def listener_class(mock: MagicMock) -> type[WebsocketListener]:
     class Listener(WebsocketListener):
-        def on_receive(self, data: str) -> str:  # pyright: ignore
+        def on_receive(self, data: str) -> str:
             mock(data)
             return data
 
@@ -58,8 +62,7 @@ def async_listener_callable(mock: MagicMock) -> WebsocketListenerRouteHandler:
 def test_basic_listener(
     mock: MagicMock, listener: Union[WebsocketListenerRouteHandler, type[WebsocketListener]]
 ) -> None:
-    client = create_test_client([listener])
-    with client.websocket_connect("/") as ws:
+    with create_test_client([listener]) as client, client.websocket_connect("/") as ws:
         ws.send_text("foo")
         assert ws.receive_text() == "foo"
         ws.send_text("bar")
@@ -76,8 +79,7 @@ def test_listener_receive_bytes(receive_mode: WebSocketMode, mock: MagicMock) ->
     def handler(data: bytes) -> None:
         mock(data)
 
-    client = create_test_client([handler])
-    with client.websocket_connect("/") as ws:
+    with create_test_client([handler]) as client, client.websocket_connect("/") as ws:
         ws.send("foo", mode=receive_mode)
 
     mock.assert_called_once_with(b"foo")
@@ -89,8 +91,7 @@ def test_listener_receive_string(receive_mode: WebSocketMode, mock: MagicMock) -
     def handler(data: str) -> None:
         mock(data)
 
-    client = create_test_client([handler])
-    with client.websocket_connect("/") as ws:
+    with create_test_client([handler]) as client, client.websocket_connect("/") as ws:
         ws.send("foo", mode=receive_mode)
 
     mock.assert_called_once_with("foo")
@@ -102,8 +103,7 @@ def test_listener_receive_json(receive_mode: WebSocketMode, mock: MagicMock) -> 
     def handler(data: list[str]) -> None:
         mock(data)
 
-    client = create_test_client([handler])
-    with client.websocket_connect("/") as ws:
+    with create_test_client([handler]) as client, client.websocket_connect("/") as ws:
         ws.send_json(["foo", "bar"], mode=receive_mode)
 
     mock.assert_called_once_with(["foo", "bar"])
@@ -125,8 +125,7 @@ def test_listener_receive_with_dto(receive_mode: WebSocketMode) -> None:
         nonlocal value
         value = data
 
-    client = create_test_client([handler], openapi_config=None)
-    with client.websocket_connect("/") as ws:
+    with create_test_client([handler], openapi_config=None) as client, client.websocket_connect("/") as ws:
         ws.send_json({"name": "litestar user", "hidden": "whoops"}, mode=receive_mode)
 
     assert isinstance(value, User)
@@ -140,8 +139,7 @@ def test_listener_return_bytes(send_mode: WebSocketMode) -> None:
     def handler(data: str) -> bytes:
         return data.encode("utf-8")
 
-    client = create_test_client([handler])
-    with client.websocket_connect("/") as ws:
+    with create_test_client([handler]) as client, client.websocket_connect("/") as ws:
         ws.send_text("foo")
         if send_mode == "text":
             assert ws.receive_text() == "foo"
@@ -155,8 +153,7 @@ def test_listener_send_json(send_mode: WebSocketMode) -> None:
     def handler(data: str) -> dict[str, str]:
         return {"data": data}
 
-    client = create_test_client([handler])
-    with client.websocket_connect("/") as ws:
+    with create_test_client([handler]) as client, client.websocket_connect("/") as ws:
         ws.send_text("foo")
         assert ws.receive_json(mode=send_mode) == {"data": "foo"}
 
@@ -174,8 +171,7 @@ def test_listener_send_with_dto(send_mode: WebSocketMode, mock: MagicMock) -> No
     def handler(data: User) -> User:
         return data
 
-    client = create_test_client([handler])
-    with client.websocket_connect("/") as ws:
+    with create_test_client([handler]) as client, client.websocket_connect("/") as ws:
         ws.send_json({"name": "litestar user"})
         assert ws.receive_json(mode=send_mode) == {"name": "litestar user"}
 
@@ -185,21 +181,29 @@ def test_listener_return_none() -> None:
     def handler(data: str) -> None:
         return data  # type: ignore[return-value]
 
-    client = create_test_client([handler])
-    with client.websocket_connect("/") as ws:
+    with create_test_client([handler]) as client, client.websocket_connect("/") as ws:
         ws.send_text("foo")
 
 
 def test_listener_return_optional_none() -> None:
-    @websocket_listener("/")
-    def handler(data: str) -> Optional[str]:
+    @websocket_listener("/s")
+    def str_handler(data: str) -> Optional[str]:
         return "world" if data == "hello" else None
 
-    client = create_test_client([handler])
-    with client.websocket_connect("/") as ws:
-        ws.send_text("hello")
-        assert ws.receive_text() == "world"
-        ws.send_text("goodbye")
+    @websocket_listener("/d")
+    def dict_handler(data: str) -> Optional[dict[str, str]]:
+        return {"message": "world"} if data == "hello" else None
+
+    with create_test_client([str_handler, dict_handler]) as client:
+        with client.websocket_connect("/s") as ws:
+            ws.send_text("hello")
+            assert ws.receive_text() == "world"
+            ws.send_text("goodbye")
+
+        with client.websocket_connect("/d") as ws:
+            ws.send_text("hello")
+            assert ws.receive_json() == {"message": "world"}
+            ws.send_text("goodbye")
 
 
 def test_listener_pass_socket(mock: MagicMock) -> None:
@@ -208,8 +212,7 @@ def test_listener_pass_socket(mock: MagicMock) -> None:
         mock(socket=socket)
         return {"data": data}
 
-    client = create_test_client([handler])
-    with client.websocket_connect("/") as ws:
+    with create_test_client([handler]) as client, client.websocket_connect("/") as ws:
         ws.send_text("foo")
         assert ws.receive_json() == {"data": "foo"}
 
@@ -224,13 +227,13 @@ def test_listener_pass_additional_dependencies(mock: MagicMock) -> None:
         return cast("int", state.foo)
 
     @websocket_listener("/", dependencies={"foo": Provide(foo_dependency)})
-    def handler(data: str, foo: int) -> dict[str, Union[str, int]]:
+    def handler(data: str, foo: NamedDependency[int]) -> dict[str, Union[str, int]]:
         return {"data": data, "foo": foo}
 
-    client = create_test_client([handler])
-    with client.websocket_connect("/") as ws:
+    with create_test_client([handler]) as client, client.websocket_connect("/") as ws:
         ws.send_text("something")
         ws.send_text("something")
+        assert ws.receive_json() == {"data": "something", "foo": 1}
         assert ws.receive_json() == {"data": "something", "foo": 1}
 
 
@@ -243,20 +246,12 @@ def test_listener_callback_no_data_arg_raises() -> None:
         handler.on_registration(WebSocketRoute(path="/", route_handler=handler), app=Litestar())
 
 
-def test_listener_callback_request_and_body_arg_raises() -> None:
-    with pytest.raises(ImproperlyConfiguredException):
+def test_listener_callback_request_arg_raises() -> None:
+    @websocket_listener("/")
+    def handler(data: str, request: Request) -> None: ...
 
-        @websocket_listener("/")
-        def handler_request(data: str, request: Request) -> None: ...
-
-        handler_request.on_registration(WebSocketRoute(path="/", route_handler=handler_request), app=Litestar())
-
-    with pytest.raises(ImproperlyConfiguredException):
-
-        @websocket_listener("/")
-        def handler_body(data: str, body: bytes) -> None: ...
-
-        handler_body.on_registration(WebSocketRoute(path="/", route_handler=handler_body), app=Litestar())
+    with pytest.raises(MissingProviderError, match="has no provider for dependency Request"):
+        Litestar([handler])
 
 
 def test_listener_accept_connection_callback() -> None:
@@ -267,8 +262,7 @@ def test_listener_accept_connection_callback() -> None:
     def handler(data: bytes) -> None:
         return None
 
-    client = create_test_client([handler])
-    with client.websocket_connect("/") as ws:
+    with create_test_client([handler]) as client, client.websocket_connect("/") as ws:
         assert ws.extra_headers == [(b"cookie", b"custom-cookie")]
 
 
@@ -286,8 +280,7 @@ def test_connection_callbacks() -> None:
     def handler(data: bytes) -> None:
         pass
 
-    client = create_test_client([handler])
-    with client.websocket_connect("/"):
+    with create_test_client([handler]) as client, client.websocket_connect("/"):
         pass
 
     on_accept_mock.assert_called_once()
@@ -310,8 +303,7 @@ def test_connection_lifespan() -> None:
     def handler(data: bytes) -> None:
         pass
 
-    client = create_test_client([handler])
-    with client.websocket_connect("/", timeout=1):
+    with create_test_client([handler]) as client, client.websocket_connect("/", timeout=1):
         pass
 
     on_accept.assert_called_once()
@@ -338,7 +330,7 @@ def test_lifespan_dependencies() -> None:
     mock = MagicMock()
 
     @asynccontextmanager
-    async def lifespan(name: str, state: State, query: dict) -> AsyncGenerator[None, None]:
+    async def lifespan(name: FromPath[str], state: State, query: QueryParams) -> AsyncGenerator[None, None]:
         mock(name=name, state=state, query=query)
         yield
 
@@ -346,12 +338,14 @@ def test_lifespan_dependencies() -> None:
     async def handler(data: str) -> None:
         pass
 
-    with create_test_client([handler]) as client, client.websocket_connect("/foo") as ws:
+    with pytest.warns(LitestarDeprecationWarning, match="'QueryParams', which is deprecated"):
+        client = create_test_client([handler])
+    with client, client.websocket_connect("/foo") as ws:
         ws.send_text("")
 
     assert mock.call_args_list[0].kwargs["name"] == "foo"
     assert isinstance(mock.call_args_list[0].kwargs["state"], State)
-    assert isinstance(mock.call_args_list[0].kwargs["query"], dict)
+    assert isinstance(mock.call_args_list[0].kwargs["query"], MultiDict)
 
 
 def test_hook_dependencies() -> None:
@@ -361,33 +355,32 @@ def test_hook_dependencies() -> None:
     def some_dependency() -> str:
         return "hello"
 
-    def on_accept(name: str, state: State, query: dict, some: str) -> None:
+    def on_accept(name: FromPath[str], state: State, query: QueryParams, some: NamedDependency[str]) -> None:
         on_accept_mock(name=name, state=state, query=query, some=some)
 
-    def on_disconnect(name: str, state: State, query: dict, some: str) -> None:
+    def on_disconnect(name: FromPath[str], state: State, query: QueryParams, some: NamedDependency[str]) -> None:
         on_disconnect_mock(name=name, state=state, query=query, some=some)
 
     @websocket_listener("/{name: str}", on_accept=on_accept, on_disconnect=on_disconnect)
     def handler(data: bytes) -> None:
         pass
 
-    with (
-        create_test_client([handler], dependencies={"some": some_dependency}) as client,
-        client.websocket_connect("/foo") as ws,
-    ):
+    with pytest.warns(LitestarDeprecationWarning, match="'QueryParams', which is deprecated"):
+        client = create_test_client([handler], dependencies={"some": some_dependency})
+    with client, client.websocket_connect("/foo") as ws:
         ws.send_text("")
 
     on_accept_kwargs = on_accept_mock.call_args_list[0].kwargs
     assert on_accept_kwargs["name"] == "foo"
     assert on_accept_kwargs["some"] == "hello"
     assert isinstance(on_accept_kwargs["state"], State)
-    assert isinstance(on_accept_kwargs["query"], dict)
+    assert isinstance(on_accept_kwargs["query"], MultiDict)
 
     on_disconnect_kwargs = on_disconnect_mock.call_args_list[0].kwargs
     assert on_disconnect_kwargs["name"] == "foo"
     assert on_disconnect_kwargs["some"] == "hello"
     assert isinstance(on_disconnect_kwargs["state"], State)
-    assert isinstance(on_disconnect_kwargs["query"], dict)
+    assert isinstance(on_disconnect_kwargs["query"], MultiDict)
 
 
 def test_websocket_listener_class_hook_dependencies() -> None:
@@ -400,32 +393,33 @@ def test_websocket_listener_class_hook_dependencies() -> None:
     class Listener(WebsocketListener):
         path = "/{name: str}"
 
-        def on_accept(self, name: str, state: State, query: dict, some: str) -> None:  # pyright: ignore
+        def on_accept(self, name: FromPath[str], state: State, query: QueryParams, some: NamedDependency[str]) -> None:
             on_accept_mock(name=name, state=state, query=query, some=some)
 
-        def on_disconnect(self, name: str, state: State, query: dict, some: str) -> None:  # pyright: ignore
+        def on_disconnect(
+            self, name: FromPath[str], state: State, query: QueryParams, some: NamedDependency[str]
+        ) -> None:
             on_disconnect_mock(name=name, state=state, query=query, some=some)
 
-        def on_receive(self, data: bytes) -> None:  # pyright: ignore
+        def on_receive(self, data: bytes) -> None:
             pass
 
-    with (
-        create_test_client([Listener], dependencies={"some": some_dependency}) as client,
-        client.websocket_connect("/foo") as ws,
-    ):
+    with pytest.warns(LitestarDeprecationWarning, match="'QueryParams', which is deprecated"):
+        client = create_test_client([Listener], dependencies={"some": some_dependency})
+    with client, client.websocket_connect("/foo") as ws:
         ws.send_text("")
 
     on_accept_kwargs = on_accept_mock.call_args_list[0].kwargs
     assert on_accept_kwargs["name"] == "foo"
     assert on_accept_kwargs["some"] == "hello"
     assert isinstance(on_accept_kwargs["state"], State)
-    assert isinstance(on_accept_kwargs["query"], dict)
+    assert isinstance(on_accept_kwargs["query"], MultiDict)
 
     on_disconnect_kwargs = on_disconnect_mock.call_args_list[0].kwargs
     assert on_disconnect_kwargs["name"] == "foo"
     assert on_disconnect_kwargs["some"] == "hello"
     assert isinstance(on_disconnect_kwargs["state"], State)
-    assert isinstance(on_disconnect_kwargs["query"], dict)
+    assert isinstance(on_disconnect_kwargs["query"], MultiDict)
 
 
 @pytest.mark.parametrize("hook_name", ["on_accept", "on_disconnect", "connection_accept_handler"])
@@ -438,6 +432,24 @@ def test_listeners_lifespan_hooks_and_manager_raises(hook_name: str) -> None:
 
     with pytest.raises(ImproperlyConfiguredException):
 
-        @websocket_listener("/", **{hook_name: hook_callback}, connection_lifespan=lifespan)  # pyright: ignore
+        @websocket_listener("/", **{hook_name: hook_callback}, connection_lifespan=lifespan)  # pyright: ignore[reportArgumentType, reportCallIssue]
         def handler(data: bytes) -> None:
             pass
+
+
+def test_websocket_listener_applies_guards() -> None:
+    guard_called = False
+
+    async def custom_guard(connection: ASGIConnection, _: BaseRouteHandler) -> None:
+        nonlocal guard_called
+        guard_called = True
+
+    @websocket_listener("/", guards=[custom_guard])
+    async def handler(data: str) -> str:
+        return data
+
+    with create_test_client([handler]) as client, client.websocket_connect("/") as ws:
+        ws.send_text("test")
+
+        assert ws.receive_text() == "test"
+        assert guard_called is True
