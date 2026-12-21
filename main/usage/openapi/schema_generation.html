@@ -449,6 +449,7 @@ data-aria-dark="Switch to auto color mode">
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#">Configuring schema generation</a><ul>
 <li><a class="reference internal" href="#disabling-schema-generation">Disabling schema generation</a></li>
+<li><a class="reference internal" href="#serving-behind-a-path-prefix">Serving behind a path prefix</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#configuring-schema-generation-on-a-route-handler">Configuring schema generation on a route handler</a></li>
@@ -574,6 +575,25 @@ value for <code class="docutils literal notranslate"><span class="pre">openapi_c
 </span><span data-line="3"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span><span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="o">...</span><span class="p">],</span> <span class="n">openapi_config</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
 </span></pre></div>
 </div>
+</section>
+<section id="serving-behind-a-path-prefix">
+<h2>Serving behind a path prefix<a class="headerlink" href="#serving-behind-a-path-prefix" title="Link to this heading">¶</a></h2>
+<p>The schema’s <code class="docutils literal notranslate"><span class="pre">servers</span></code> default to <code class="docutils literal notranslate"><span class="pre">[{&quot;url&quot;:</span> <span class="pre">&quot;/&quot;}]</span></code> and do not follow the ASGI <code class="docutils literal notranslate"><span class="pre">root_path</span></code>.
+If the application is served under a path prefix, for example behind a reverse proxy or with
+<code class="docutils literal notranslate"><span class="pre">uvicorn</span> <span class="pre">--root-path</span> <span class="pre">/api</span></code>, set the prefix in
+<a class="reference internal" href="../../reference/openapi/openapi.html#litestar.openapi.OpenAPIConfig.servers" title="litestar.openapi.OpenAPIConfig.servers"><code class="xref py py-attr docutils literal notranslate"><span class="pre">OpenAPIConfig.servers</span></code></a> so that the UIs send requests to the right URL:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span>
+</span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.openapi</span><span class="w"> </span><span class="kn">import</span> <span class="n">OpenAPIConfig</span>
+</span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.openapi.spec</span><span class="w"> </span><span class="kn">import</span> <span class="n">Server</span>
+</span><span data-line="4">
+</span><span data-line="5"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span>
+</span><span data-line="6">    <span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="o">...</span><span class="p">],</span>
+</span><span data-line="7">    <span class="n">openapi_config</span><span class="o">=</span><span class="n">OpenAPIConfig</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="s2">&quot;My API&quot;</span><span class="p">,</span> <span class="n">version</span><span class="o">=</span><span class="s2">&quot;1.0.0&quot;</span><span class="p">,</span> <span class="n">servers</span><span class="o">=</span><span class="p">[</span><span class="n">Server</span><span class="p">(</span><span class="n">url</span><span class="o">=</span><span class="s2">&quot;/api&quot;</span><span class="p">)]),</span>
+</span><span data-line="8"><span class="p">)</span>
+</span></pre></div>
+</div>
+<p>This value is used everywhere the schema is produced, including <a class="reference internal" href="../../reference/app.html#litestar.app.Litestar.openapi_schema" title="litestar.app.Litestar.openapi_schema"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Litestar.openapi_schema</span></code></a> and
+<code class="docutils literal notranslate"><span class="pre">litestar</span> <span class="pre">schema</span> <span class="pre">openapi</span></code>.</p>
 </section>
 </section>
 <section id="configuring-schema-generation-on-a-route-handler">
