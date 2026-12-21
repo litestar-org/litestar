@@ -971,3 +971,124 @@ def test_routes_command_format_json_with_invalid_exclude_pattern(
     assert result.exception is None
     assert "Invalid regex pattern supplied" in result.stderr
     assert len(json.loads(result.stdout)) == 6
+
+
+SHELL_APP_FILE_CONTENT = """
+from typing import Any
+
+from litestar import Litestar
+from litestar.plugins import CLIPlugin
+
+
+class ShellPlugin(CLIPlugin):
+    def populate_repl_namespace(self, app: Litestar) -> dict[str, Any]:
+        return {"answer": 42}
+
+
+app = Litestar(plugins=[ShellPlugin()])
+"""
+
+
+@pytest.mark.usefixtures("unset_env")
+def test_shell_command_repl(runner: CliRunner, create_app_file: CreateAppFileFixture) -> None:
+    path = create_app_file("_shell_app.py", content=SHELL_APP_FILE_CONTENT)
+    result = runner.invoke(
+        cli_command,
+        ["--app", f"{path.stem}:app", "shell", "--repl", "repl"],
+        input="print(type(app).__name__, answer)\n",
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "answer = 42" in result.output
+    assert "Litestar 42" in result.output
+
+
+@pytest.mark.usefixtures("unset_env")
+def test_shell_command_ipython(runner: CliRunner, create_app_file: CreateAppFileFixture, mocker: MockerFixture) -> None:
+    start_ipython = mocker.patch("IPython.start_ipython")
+    path = create_app_file("_shell_app.py", content=SHELL_APP_FILE_CONTENT)
+    result = runner.invoke(cli_command, ["--app", f"{path.stem}:app", "shell", "--repl", "ipython"])
+
+    assert result.exit_code == 0, result.output
+    user_ns = start_ipython.call_args.kwargs["user_ns"]
+    assert type(user_ns["app"]).__name__ == "Litestar"
+    assert user_ns["answer"] == 42
+
+
+@pytest.mark.skipif(sys.version_info < (3, 13), reason="asyncio REPL requires Python 3.13+")
+@pytest.mark.usefixtures("unset_env")
+def test_shell_command_asyncio(
+    runner: CliRunner,
+    create_app_file: CreateAppFileFixture,
+    mock_subprocess_run: MagicMock,
+    monkeypatch: MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("PYTHONSTARTUP", raising=False)
+    monkeypatch.setenv("LITESTAR_APP", "not_this:app")
+    mock_subprocess_run.return_value.returncode = 3
+    path = create_app_file("_shell_app.py", directory="shell_app_dir", content=SHELL_APP_FILE_CONTENT)
+    result = runner.invoke(
+        cli_command, ["--app-dir", "shell_app_dir", "--app", f"{path.stem}:app", "shell", "--repl", "asyncio"]
+    )
+
+    assert result.exit_code == 3, result.output
+    child_env = mock_subprocess_run.call_args.kwargs["env"]
+    assert child_env["LITESTAR_APP"] == f"{path.stem}:app"
+    assert child_env["PYTHONPATH"].split(os.pathsep)[0].endswith("shell_app_dir")
+    assert child_env["PYTHONSTARTUP"].endswith("_shell_startup.py")
+
+
+@pytest.mark.skipif(sys.version_info < (3, 13), reason="asyncio REPL requires Python 3.13+")
+@pytest.mark.usefixtures("unset_env")
+def test_shell_command_asyncio_pythonstartup_set(
+    runner: CliRunner,
+    create_app_file: CreateAppFileFixture,
+    mock_subprocess_run: MagicMock,
+    monkeypatch: MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PYTHONSTARTUP", "user_startup.py")
+    path = create_app_file("_shell_app.py", content=SHELL_APP_FILE_CONTENT)
+    result = runner.invoke(cli_command, ["--app", f"{path.stem}:app", "shell", "--repl", "asyncio"])
+
+    assert result.exit_code == 1
+    assert "PYTHONSTARTUP" in result.output
+    mock_subprocess_run.assert_not_called()
+
+
+@pytest.mark.usefixtures("unset_env")
+def test_shell_startup_file(
+    create_app_file: CreateAppFileFixture, monkeypatch: MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import runpy
+
+    path = create_app_file("_shell_app.py", content=SHELL_APP_FILE_CONTENT)
+    monkeypatch.setenv("LITESTAR_APP", f"{path.stem}:app")
+    monkeypatch.syspath_prepend(str(path.parent))
+    namespace = runpy.run_path(str(Path(core.__file__).parent.parent / "_shell_startup.py"))
+
+    assert type(namespace["app"]).__name__ == "Litestar"
+    assert namespace["answer"] == 42
+    assert "answer = 42" in capsys.readouterr().out
+
+
+@pytest.mark.usefixtures("unset_env")
+def test_shell_command_autoselects_ipython(
+    runner: CliRunner, create_app_file: CreateAppFileFixture, mocker: MockerFixture
+) -> None:
+    start_ipython = mocker.patch("IPython.start_ipython")
+    path = create_app_file("_shell_app.py", content=SHELL_APP_FILE_CONTENT)
+    result = runner.invoke(cli_command, ["--app", f"{path.stem}:app", "shell"])
+
+    assert result.exit_code == 0, result.output
+    assert "autoselected REPL 'ipython'" in result.output
+    start_ipython.assert_called_once()
+
+
+@pytest.mark.skipif(sys.version_info >= (3, 13), reason="asyncio REPL is supported on Python 3.13+")
+@pytest.mark.usefixtures("unset_env")
+def test_shell_command_asyncio_unsupported(runner: CliRunner, create_app_file: CreateAppFileFixture) -> None:
+    path = create_app_file("_shell_app.py", content=SHELL_APP_FILE_CONTENT)
+    result = runner.invoke(cli_command, ["--app", f"{path.stem}:app", "shell", "--repl", "asyncio"])
+
+    assert result.exit_code == 1
+    assert "requires Python 3.13" in result.output

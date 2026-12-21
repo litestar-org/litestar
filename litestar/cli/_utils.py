@@ -637,7 +637,7 @@ def isatty() -> bool:
 
 
 def populate_repl_globals(app: Litestar) -> tuple[dict[str, Any], str]:
-    repl_locals = {"app": Litestar}
+    repl_locals: dict[str, Any] = {"app": app}
     banner = "app = Litestar(...)\n\n"
     for plugin in app.plugins.cli:
         plugin_provided = plugin.populate_repl_namespace(app=app)
@@ -645,5 +645,5 @@ def populate_repl_globals(app: Litestar) -> tuple[dict[str, Any], str]:
             banner += f"Plugin {type(plugin).__name__!r} provided:\n"
             for name, value in plugin_provided.items():
                 repl_locals[name] = value
-                banner += f"name = {value!r}\n"
+                banner += f"{name} = {value!r}\n"
     return repl_locals, banner
