@@ -1,0 +1,303 @@
+import asyncio
+from collections.abc import AsyncGenerator
+from typing import Any
+
+import pytest
+
+from litestar import Controller, Litestar, Request, Router, get, post
+from litestar.background_tasks import BackgroundTask
+from litestar.di import NamedDependency
+from litestar.exceptions import ImproperlyConfiguredException
+from litestar.middleware import ASGIMiddleware
+from litestar.params import JSONBody
+from litestar.response import Stream
+from litestar.testing import create_test_client
+from litestar.types import ASGIApp, Message, Receive, Scope, Send
+
+
+@pytest.fixture(autouse=True)
+def short_listen_delay(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("litestar.handlers.http_handlers._disconnect.LISTEN_DELAY", 0.01)
+
+
+class Client:
+    """A server-like ``receive`` that records concurrent callers."""
+
+    def __init__(self, *messages: dict[str, Any]) -> None:
+        self.messages = list(messages)
+        self.gone = asyncio.Event()
+        self.receiving = False
+        self.conflict = False
+        self.sent: list[Any] = []
+
+    async def receive(self) -> Any:
+        self.conflict |= self.receiving
+        self.receiving = True
+        try:
+            if self.messages:
+                return self.messages.pop(0)
+            await self.gone.wait()
+            return {"type": "http.disconnect"}
+        finally:
+            self.receiving = False
+
+    async def send(self, message: Any) -> None:
+        self.sent.append(message)
+        if message["type"] == "http.response.body" and not message.get("more_body"):
+            self.gone.set()
+
+    async def request(
+        self, app: Litestar, method: str = "GET", http_version: str = "1.1", headers: Any = (), leave_after: Any = None
+    ) -> None:
+        scope: Any = {
+            "type": "http",
+            "asgi": {"version": "3.0", "spec_version": "2.3"},
+            "http_version": http_version,
+            "method": method,
+            "scheme": "http",
+            "path": "/",
+            "raw_path": b"/",
+            "root_path": "",
+            "query_string": b"",
+            "headers": list(headers),
+            "client": None,
+            "server": None,
+        }
+        if leave_after is not None:
+            asyncio.get_running_loop().call_later(leave_after, self.gone.set)
+        async with app.lifespan(), asyncio.timeout(3):
+            await app(scope, self.receive, self.send)
+        assert not self.receiving
+        assert not self.conflict
+
+
+EMPTY = {"type": "http.request", "body": b"", "more_body": False}
+BODY = {"type": "http.request", "body": b"{}", "more_body": False}
+LENGTH = [(b"content-length", b"2"), (b"content-type", b"application/json")]
+CHUNKED = [(b"transfer-encoding", b"chunked"), (b"content-type", b"application/json")]
+
+
+@pytest.mark.parametrize(
+    "method, version, headers",
+    [("GET", "1.1", ()), ("GET", "2", ()), ("POST", "1.1", ()), ("POST", "1.1", [(b"content-length", b"0")])],
+)
+async def test_cancels_and_cleans_up(method: str, version: str, headers: Any) -> None:
+    events: list[str] = []
+
+    async def dependency() -> AsyncGenerator[int, None]:
+        try:
+            yield 1
+        finally:
+            await asyncio.sleep(0.01)
+            events.append("dependency closed")
+
+    async def hook(request: Request) -> None:
+        events.append("after_response")
+
+    async def handler(dep: NamedDependency[int]) -> str:
+        try:
+            await asyncio.sleep(10)
+        finally:
+            await asyncio.sleep(0.01)
+            events.append("handler closed")
+        return ""
+
+    route = (get if method == "GET" else post)(
+        "/", cancel_on_disconnect=True, after_response=hook, background=BackgroundTask(events.append, "background")
+    )(handler)
+    client = Client(EMPTY)
+    await client.request(Litestar([route], dependencies={"dep": dependency}), method, version, headers, leave_after=0.1)
+    assert events == ["handler closed", "dependency closed"]
+    assert not client.sent
+
+
+@pytest.mark.parametrize("duration", [0, 0.1])
+async def test_completes(duration: float) -> None:
+    events: list[str] = []
+
+    async def background() -> None:
+        await asyncio.sleep(0.01)
+        events.append("background")
+
+    async def hook(request: Request) -> None:
+        await asyncio.sleep(0.01)
+        events.append("after_response")
+
+    @get("/", cancel_on_disconnect=True, after_response=hook, background=BackgroundTask(background))
+    async def handler() -> str:
+        await asyncio.sleep(duration)
+        return "done"
+
+    client = Client(EMPTY)
+    await client.request(Litestar([handler]))
+    assert client.sent[1]["body"] == b"done"
+    assert events == ["background", "after_response"]
+
+
+async def test_cancels_after_data_was_read() -> None:
+    @post("/", cancel_on_disconnect=True)
+    async def handler(data: JSONBody[dict[str, Any]]) -> None:
+        await asyncio.sleep(10)
+
+    client = Client(BODY)
+    await client.request(Litestar([handler]), "POST", headers=LENGTH, leave_after=0.1)
+    assert not client.sent
+
+
+@pytest.mark.parametrize("version, headers", [("1.1", LENGTH), ("1.1", CHUNKED), ("2", ())])
+async def test_does_not_take_body_from_handler(version: str, headers: Any) -> None:
+    bodies: list[bytes] = []
+
+    @post("/", cancel_on_disconnect=True)
+    async def handler(request: Request) -> None:
+        await asyncio.sleep(0.1)
+        bodies.append(await request.body())
+        await asyncio.sleep(10)
+
+    client = Client(BODY)
+    await client.request(Litestar([handler]), "POST", version, headers, leave_after=0.2)
+    assert bodies == [b"{}"]
+    assert not client.sent
+
+
+async def test_read_body_is_kept() -> None:
+    bodies: list[bytes] = []
+
+    @post("/", cancel_on_disconnect=True)
+    async def handler(request: Request, data: JSONBody[dict[str, Any]]) -> None:
+        await asyncio.sleep(0.1)
+        bodies.append(await request.body())
+
+    await Client(BODY).request(Litestar([handler]), "POST", headers=LENGTH)
+    assert bodies == [b"{}"]
+
+
+@pytest.mark.parametrize("duration", [0, 0.1])
+async def test_stream_response_is_the_only_receiver(duration: float) -> None:
+    async def stream() -> AsyncGenerator[bytes, None]:
+        await asyncio.sleep(0.05)
+        yield b"done"
+
+    @get("/", cancel_on_disconnect=True)
+    async def handler() -> Stream:
+        await asyncio.sleep(duration)
+        return Stream(stream())
+
+    client = Client(EMPTY)
+    await client.request(Litestar([handler]))
+    assert b"done" in [message.get("body") for message in client.sent]
+
+
+async def test_empty_body_can_be_read_by_another_request_instance() -> None:
+    bodies: list[bytes] = []
+
+    async def before_send(message: Message, scope: Scope) -> None:
+        bodies.append(await Request[Any, Any, Any](scope, client.receive).body())
+
+    @get("/", cancel_on_disconnect=True)
+    async def handler() -> None:
+        await asyncio.sleep(0.1)
+
+    client = Client(EMPTY)
+    await client.request(Litestar([handler], before_send=[before_send]))
+    assert bodies == [b"", b""]
+
+
+async def test_empty_body_can_be_read_while_listening() -> None:
+    @get("/", cancel_on_disconnect=True)
+    async def handler(request: Request) -> bytes:
+        await asyncio.sleep(0.1)
+        return await request.body() + b"done"
+
+    client = Client(EMPTY)
+    await client.request(Litestar([handler]))
+    assert b"done" in client.sent[1]["body"]
+
+
+async def test_outer_cancellation_wins_over_disconnect() -> None:
+    @get("/", cancel_on_disconnect=True)
+    async def handler() -> None:
+        try:
+            await asyncio.sleep(10)
+        finally:
+            task.cancel()
+
+    client = Client(EMPTY)
+    task = asyncio.create_task(client.request(Litestar([handler]), leave_after=0.1))
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+
+def test_handler_timeout_error_is_not_a_disconnect() -> None:
+    @get("/", cancel_on_disconnect=True)
+    async def handler() -> None:
+        raise TimeoutError("own")
+
+    with create_test_client(handler, debug=True) as client:
+        assert "own" in client.get("/").text
+
+
+@pytest.mark.parametrize("sync_to_thread", [True, False])
+def test_sync_handler_raises(sync_to_thread: bool) -> None:
+    def handler() -> None: ...
+
+    with pytest.raises(ImproperlyConfiguredException, match="cancel_on_disconnect"):
+        get("/", cancel_on_disconnect=True, sync_to_thread=sync_to_thread)(handler)
+
+
+def test_layers() -> None:
+    @get("/inherit")
+    async def inherit() -> None: ...
+
+    @get("/override", cancel_on_disconnect=False)
+    async def override() -> None: ...
+
+    @get("/sync", sync_to_thread=False)
+    def sync() -> None: ...
+
+    @get("/thread", sync_to_thread=True)
+    def thread() -> None: ...
+
+    class On(Controller):
+        path = "/on"
+        cancel_on_disconnect = True
+
+        @get("/")
+        async def handler(self) -> None: ...
+
+    def resolve(app: Litestar) -> dict[str, bool]:
+        return {
+            route.path: handler.cancel_on_disconnect
+            for route in app.routes
+            for handler in route.route_handlers  # type: ignore[union-attr]
+            if "GET" in handler.http_methods
+        }
+
+    handlers: Any = [inherit, override, sync, thread]
+    expected = {"/inherit": True, "/override": False, "/sync": False, "/thread": False}
+    assert resolve(Litestar(handlers, cancel_on_disconnect=True, openapi_config=None)) == expected
+    router = Router("/", route_handlers=handlers, cancel_on_disconnect=True)
+    assert resolve(Litestar([router], openapi_config=None)) == expected
+    router = Router("/", route_handlers=[inherit, On], cancel_on_disconnect=False)
+    assert resolve(Litestar([router], cancel_on_disconnect=True, openapi_config=None)) == {
+        "/inherit": False,
+        "/on": True,
+    }
+    assert resolve(Litestar([inherit], openapi_config=None)) == {"/inherit": False}
+
+
+async def test_cancels_after_middleware_parsed_form() -> None:
+    class FormMiddleware(ASGIMiddleware):
+        async def handle(self, scope: Scope, receive: Receive, send: Send, next_app: ASGIApp) -> None:
+            assert await Request[Any, Any, Any](scope, receive, send).form()
+            await next_app(scope, receive, send)
+
+    @post("/", cancel_on_disconnect=True, middleware=[FormMiddleware()])
+    async def handler() -> None:
+        await asyncio.sleep(10)
+
+    body = b'--x\r\nContent-Disposition: form-data; name="a"\r\n\r\n1\r\n--x--\r\n'
+    client = Client({"type": "http.request", "body": body, "more_body": False})
+    headers = [(b"content-type", b"multipart/form-data; boundary=x"), (b"content-length", str(len(body)).encode())]
+    await client.request(Litestar([handler]), "POST", headers=headers, leave_after=0.1)
+    assert not client.sent

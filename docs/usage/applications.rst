@@ -252,6 +252,7 @@ Parameters that support layering are:
 * :ref:`after_response <after_response>`
 * :ref:`before_request <before_request>`
 * :ref:`cache_control <usage/responses:cache control>`
+* :ref:`cancel_on_disconnect <usage/requests:client disconnects>`
 * :doc:`dependencies </usage/dependency-injection>`
 * :doc:`dto </usage/dto/0-basic-use>`
 * :ref:`etag <usage/responses:etag>`

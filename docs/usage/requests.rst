@@ -356,3 +356,28 @@ To disable this limit for a specific handler / router / controller, it can be se
     delegated to the ASGI server (e.g. uvicorn). This ensures compatibility with
     request decompression middleware, where the decompressed body may legitimately
     exceed the wire-format ``Content-Length``.
+
+
+Client disconnects
+------------------
+
+By default, a route handler runs to completion even if the client disconnects. Set
+``cancel_on_disconnect=True`` to cancel it instead, for example to stop an expensive query
+nobody is waiting for anymore. It can be set on all layers.
+
+.. code-block:: python
+
+    @get("/report", cancel_on_disconnect=True)
+    async def get_report() -> Report: ...
+
+The route handler function receives an :exc:`asyncio.CancelledError` shortly after the client
+disconnected. No response is sent, and background tasks and ``after_response`` hooks do not
+run. Generator dependencies are closed as if the route handler had raised an exception.
+
+Only the route handler function itself is cancelled, not its dependencies. Sync route
+handlers cannot be cancelled: they ignore a value set on another layer, and setting
+``cancel_on_disconnect=True`` on one directly is an error.
+
+.. note::
+    A disconnect is only noticed once the request body has been read. A route handler that
+    receives a request body, but never reads it, is not cancelled.

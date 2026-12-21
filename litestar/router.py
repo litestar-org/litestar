@@ -57,6 +57,7 @@ class Router:
         "after_response",
         "before_request",
         "cache_control",
+        "cancel_on_disconnect",
         "dependencies",
         "dto",
         "etag",
@@ -92,6 +93,7 @@ class Router:
         after_response: AfterResponseHookHandler | None = None,
         before_request: BeforeRequestHookHandler | None = None,
         cache_control: CacheControlHeader | None = None,
+        cancel_on_disconnect: bool | EmptyType = Empty,
         dependencies: Dependencies | None = None,
         dto: type[AbstractDTO] | None | EmptyType = Empty,
         etag: ETag | None = None,
@@ -131,6 +133,8 @@ class Router:
             cache_control: A ``cache-control`` header of type
                 :class:`CacheControlHeader <.datastructures.CacheControlHeader>` to add to route handlers of
                 this router. Can be overridden by route handlers.
+            cancel_on_disconnect: Cancel async route handlers if the client disconnects while they are running. Sync
+                route handlers are not affected.
             dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
             dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for (de)serializing and
                 validation of request data.
@@ -184,6 +188,7 @@ class Router:
         )
         self.before_request = ensure_async_callable(before_request) if before_request else None
         self.cache_control = cache_control
+        self.cancel_on_disconnect = cancel_on_disconnect
         self.dto = dto
         self.etag = etag
         self.dependencies = narrow_dependencies(dependencies)
