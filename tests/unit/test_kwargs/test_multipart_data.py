@@ -12,7 +12,7 @@ import msgspec
 import pytest
 from httpx2 import Response
 
-from litestar import Request, post
+from litestar import Controller, Request, Router, post
 from litestar._multipart import get_charset_table
 from litestar.config.app import AppConfig
 from litestar.constants import DEFAULT_MULTIPART_FORM_ALLOWED_CHARSETS
@@ -1129,3 +1129,57 @@ def test_missing_or_empty_boundary_parameter_returns_400() -> None:
 
         response_2 = client.post("/form", content=b"", headers={"Content-Type": "multipart/form-data; boundary="})
         assert response_2.status_code == HTTP_400_BAD_REQUEST
+
+
+class AppUploadFile(UploadFile): ...
+
+
+class RouterUploadFile(UploadFile): ...
+
+
+class ControllerUploadFile(UploadFile): ...
+
+
+class HandlerUploadFile(UploadFile): ...
+
+
+def test_upload_file_class_of_closest_layer() -> None:
+    async def handler(data: MultipartBody[UploadFile]) -> str:
+        return type(data).__name__
+
+    class FileController(Controller):
+        path = "/controller"
+        upload_file_class = ControllerUploadFile
+
+        @post("/")
+        async def upload(self, data: MultipartBody[UploadFile]) -> str:
+            return type(data).__name__
+
+    router = Router(
+        "/router",
+        route_handlers=[post("/")(handler), post("/handler", upload_file_class=HandlerUploadFile)(handler)],
+        upload_file_class=RouterUploadFile,
+    )
+
+    with create_test_client([post("/")(handler), FileController, router], upload_file_class=AppUploadFile) as client:
+        names = {
+            path: client.post(path, files={"file": b"content"}).text
+            for path in ("/", "/controller", "/router", "/router/handler")
+        }
+
+    assert names == {
+        "/": "AppUploadFile",
+        "/controller": "ControllerUploadFile",
+        "/router": "RouterUploadFile",
+        "/router/handler": "HandlerUploadFile",
+    }
+
+
+def test_upload_file_class_in_request_form() -> None:
+    @post("/", upload_file_class=HandlerUploadFile)
+    async def handler(request: Request[Any, Any, Any]) -> str:
+        form = await request.form()
+        return type(form["file"]).__name__
+
+    with create_test_client(handler) as client:
+        assert client.post("/", files={"file": b"content"}).text == "HandlerUploadFile"
