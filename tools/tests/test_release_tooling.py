@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import click
-import httpx2
+import httpx
 import pytest
 from click.testing import CliRunner
 from tools import prepare_release
@@ -71,13 +71,13 @@ class TestDraftRelease:
     def _sent(monkeypatch: pytest.MonkeyPatch, version: str) -> dict[str, Any]:
         sent: dict[str, Any] = {}
 
-        def post(url: str, **kwargs: Any) -> httpx2.Response:
+        def post(url: str, **kwargs: Any) -> httpx.Response:
             sent.update(url=url, **kwargs["json"])
-            return httpx2.Response(
-                201, json={"html_url": "https://example.com/release"}, request=httpx2.Request("POST", url)
+            return httpx.Response(
+                201, json={"html_url": "https://example.com/release"}, request=httpx.Request("POST", url)
             )
 
-        monkeypatch.setattr(httpx2, "post", post)
+        monkeypatch.setattr(httpx, "post", post)
         assert (
             create_draft_release(gh_token="token", version=version, target="abc123", body="notes")
             == "https://example.com/release"

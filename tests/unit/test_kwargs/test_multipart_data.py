@@ -10,7 +10,7 @@ from typing import Annotated, Any, Optional
 
 import msgspec
 import pytest
-from httpx2 import Response
+from httpx import Response
 
 from litestar import Controller, Request, Router, post
 from litestar._multipart import get_charset_table
