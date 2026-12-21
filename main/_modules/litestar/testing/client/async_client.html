@@ -508,7 +508,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="5"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Generic</span>
 </span><span data-line="6">
 </span><span data-line="7"><span class="kn">import</span><span class="w"> </span><span class="nn">anyio</span>
-</span><span data-line="8"><span class="kn">from</span><span class="w"> </span><span class="nn">httpx2</span><span class="w"> </span><span class="kn">import</span> <span class="n">USE_CLIENT_DEFAULT</span><span class="p">,</span> <span class="n">AsyncClient</span>
+</span><span data-line="8"><span class="kn">from</span><span class="w"> </span><span class="nn">httpx</span><span class="w"> </span><span class="kn">import</span> <span class="n">USE_CLIENT_DEFAULT</span><span class="p">,</span> <span class="n">AsyncClient</span>
 </span><span data-line="9">
 </span><span data-line="10"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.testing.life_span_handler</span><span class="w"> </span><span class="kn">import</span> <span class="n">LifeSpanHandler</span>
 </span><span data-line="11"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.testing.transport</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConnectionUpgradeExceptionError</span><span class="p">,</span> <span class="n">TestClientTransport</span>
@@ -520,8 +520,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="17">    <span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">TracebackType</span>
 </span><span data-line="18">    <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Self</span>
 </span><span data-line="19">
-</span><span data-line="20">    <span class="kn">from</span><span class="w"> </span><span class="nn">httpx2._client</span><span class="w"> </span><span class="kn">import</span> <span class="n">UseClientDefault</span>
-</span><span data-line="21">    <span class="kn">from</span><span class="w"> </span><span class="nn">httpx2._types</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+</span><span data-line="20">    <span class="kn">from</span><span class="w"> </span><span class="nn">httpx._client</span><span class="w"> </span><span class="kn">import</span> <span class="n">UseClientDefault</span>
+</span><span data-line="21">    <span class="kn">from</span><span class="w"> </span><span class="nn">httpx._types</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
 </span><span data-line="22">        <span class="n">AuthTypes</span><span class="p">,</span>
 </span><span data-line="23">        <span class="n">CookieTypes</span><span class="p">,</span>
 </span><span data-line="24">        <span class="n">HeaderTypes</span><span class="p">,</span>
@@ -539,7 +539,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="36"><span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
 </span><span data-line="37">    <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
 </span><span data-line="38">
-</span><span data-line="39">    <span class="kn">from</span><span class="w"> </span><span class="nn">httpx2._types</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+</span><span data-line="39">    <span class="kn">from</span><span class="w"> </span><span class="nn">httpx._types</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
 </span><span data-line="40">        <span class="n">CookieTypes</span><span class="p">,</span>
 </span><span data-line="41">        <span class="n">HeaderTypes</span><span class="p">,</span>
 </span><span data-line="42">        <span class="n">QueryParamTypes</span><span class="p">,</span>
