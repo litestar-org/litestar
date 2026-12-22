@@ -1,0 +1,5 @@
+.. change:: Fix ``sync_to_thread=True`` on controller methods
+    :type: bugfix
+
+    Fix a bug where the application failed to start when a synchronous
+    :class:`~litestar.controller.Controller` method set ``sync_to_thread=True``.
