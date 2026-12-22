@@ -47,7 +47,13 @@ class Client:
             self.gone.set()
 
     async def request(
-        self, app: Litestar, method: str = "GET", http_version: str = "1.1", headers: Any = (), leave_after: Any = None
+        self,
+        app: Litestar,
+        method: str = "GET",
+        http_version: str = "1.1",
+        headers: Any = (),
+        leave_after: Any = None,
+        path: str = "/",
     ) -> None:
         scope: Any = {
             "type": "http",
@@ -55,8 +61,8 @@ class Client:
             "http_version": http_version,
             "method": method,
             "scheme": "http",
-            "path": "/",
-            "raw_path": b"/",
+            "path": path,
+            "raw_path": path.encode(),
             "root_path": "",
             "query_string": b"",
             "headers": list(headers),
@@ -326,3 +332,25 @@ async def test_cancels_after_middleware_parsed_form() -> None:
     headers = [(b"content-type", b"multipart/form-data; boundary=x"), (b"content-length", str(len(body)).encode())]
     await client.request(Litestar([handler]), "POST", headers=headers, leave_after=0.1)
     assert not client.sent
+
+
+@pytest.mark.parametrize("cancel_on_disconnect", [True, False])
+async def test_disconnect_while_reading_body_sends_no_response(cancel_on_disconnect: bool) -> None:
+    raised: list[Exception] = []
+
+    async def after_exception(exc: Exception, scope: Scope) -> None:
+        raised.append(exc)
+
+    @post("/data", cancel_on_disconnect=cancel_on_disconnect)
+    async def with_data(data: JSONBody[dict[str, Any]]) -> None: ...
+
+    @post("/request", cancel_on_disconnect=cancel_on_disconnect)
+    async def with_request(request: Request) -> None:
+        await request.body()
+
+    app = Litestar([with_data, with_request], after_exception=[after_exception])
+    for path in ("/data", "/request"):
+        client = Client({**BODY, "more_body": True})
+        await client.request(app, "POST", headers=LENGTH, leave_after=0.05, path=path)
+        assert not client.sent
+    assert not raised

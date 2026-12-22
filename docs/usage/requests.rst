@@ -381,3 +381,7 @@ handlers cannot be cancelled: they ignore a value set on another layer, and sett
 .. note::
     A disconnect is only noticed once the request body has been read. A route handler that
     receives a request body, but never reads it, is not cancelled.
+
+If the client disconnects while the request body is being read,
+:exc:`~litestar.exceptions.ClientDisconnect` is raised, regardless of
+``cancel_on_disconnect``. No response is sent if the route handler does not catch it.

@@ -18,6 +18,7 @@ from litestar.status_codes import (
 from litestar.types.empty import Empty, EmptyType
 
 __all__ = (
+    "ClientDisconnect",
     "ClientException",
     "HTTPException",
     "ImproperlyConfiguredException",
@@ -140,6 +141,10 @@ class InternalServerException(HTTPException):
     """Server encountered an unexpected condition that prevented it from fulfilling the request."""
 
     status_code: int = HTTP_500_INTERNAL_SERVER_ERROR
+
+
+class ClientDisconnect(InternalServerException):
+    """The client disconnected before the request was handled."""
 
 
 class ServiceUnavailableException(InternalServerException):

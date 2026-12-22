@@ -16,6 +16,7 @@ from litestar import Request, asgi, get, post
 from litestar.connection.base import AuthT, StateT, UserT, empty_send
 from litestar.datastructures import Address, Cookie, State
 from litestar.exceptions import (
+    ClientDisconnect,
     InternalServerException,
     LitestarException,
     LitestarWarning,
@@ -348,7 +349,7 @@ def test_request_raw_path() -> None:
 
 
 async def test_request_disconnect(create_scope: Callable[..., Scope]) -> None:
-    """If a client disconnect occurs while reading request body then InternalServerException should be raised."""
+    """If a client disconnect occurs while reading request body then ClientDisconnect should be raised."""
 
     async def app(scope: Scope, receive: Receive, send: Send) -> None:
         request = Request[Any, Any, State](scope, receive)
@@ -357,7 +358,7 @@ async def test_request_disconnect(create_scope: Callable[..., Scope]) -> None:
     async def receiver() -> dict[str, str]:
         return {"type": "http.disconnect"}
 
-    with pytest.raises(InternalServerException):
+    with pytest.raises(ClientDisconnect):
         await app(
             create_scope(type="http", route_handler=_route_handler, method="POST", path="/"),
             receiver,  # type: ignore[arg-type]

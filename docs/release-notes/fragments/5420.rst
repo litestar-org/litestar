@@ -9,5 +9,11 @@
         @get("/report", cancel_on_disconnect=True)
         async def get_report() -> Report: ...
 
+    Reading the body of a request whose client has disconnected now raises
+    :exc:`~litestar.exceptions.ClientDisconnect`, a subclass of
+    :exc:`~litestar.exceptions.InternalServerException`. If a route handler does not catch
+    it, the request ends without a ``500`` response being sent, and without calling
+    exception handlers or ``after_exception`` hooks.
+
     .. seealso::
         :ref:`usage/requests:client disconnects`

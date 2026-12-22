@@ -13,11 +13,12 @@ from litestar.datastructures import CacheControlHeader, ETag, FormMultiDict, Hea
 from litestar.datastructures.response_header import ResponseHeader
 from litestar.enums import HttpMethod, MediaType
 from litestar.exceptions import (
+    ClientDisconnect,
     HTTPException,
     ImproperlyConfiguredException,
 )
 from litestar.handlers.base import BaseRouteHandler
-from litestar.handlers.http_handlers._disconnect import ClientDisconnect, call_until_disconnect
+from litestar.handlers.http_handlers._disconnect import call_until_disconnect
 from litestar.handlers.http_handlers._utils import (
     create_data_handler,
     create_generic_asgi_response_handler,

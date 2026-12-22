@@ -3,19 +3,15 @@ from collections.abc import Awaitable
 from contextlib import suppress
 from typing import TYPE_CHECKING, Any, Final
 
-from litestar.exceptions import InternalServerException, LitestarException
+from litestar.exceptions import ClientDisconnect
 from litestar.types.empty import Empty
 
 if TYPE_CHECKING:
     from litestar.connection import Request
 
-__all__ = ("ClientDisconnect", "call_until_disconnect")
+__all__ = ("call_until_disconnect",)
 
 LISTEN_DELAY: Final = 0.05
-
-
-class ClientDisconnect(LitestarException):
-    """The client disconnected while the handler was running."""
 
 
 def _is_body_unread(request: "Request[Any, Any, Any]") -> bool:
@@ -34,7 +30,7 @@ def _is_body_expected(request: "Request[Any, Any, Any]") -> bool:
 async def _listen(request: "Request[Any, Any, Any]", scope: asyncio.Timeout) -> None:
     while (is_unread := _is_body_unread(request)) and _is_body_expected(request):
         await asyncio.sleep(LISTEN_DELAY)
-    with suppress(InternalServerException):
+    with suppress(ClientDisconnect):
         if is_unread:
             await request.body()
         if (await request.receive())["type"] != "http.disconnect":
