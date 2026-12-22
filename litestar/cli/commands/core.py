@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib.resources
-import importlib.util
 import inspect
 import json
 import multiprocessing
@@ -509,6 +508,8 @@ class _RouteTree(Tree):
 
 
 def _autoselect_repl_module() -> Literal["repl", "asyncio", "ipython"]:
+    import importlib.util
+
     if importlib.util.find_spec("IPython"):
         return "ipython"
 
@@ -521,12 +522,16 @@ def _autoselect_repl_module() -> Literal["repl", "asyncio", "ipython"]:
 @click.command(name="shell")
 @click.option(
     "--repl",
+    default=None,
     type=click.Choice(("repl", "asyncio", "ipython")),
     envvar="LITESTAR_REPL",
-    help="REPL to use. Defaults to IPython if installed, else the asyncio REPL on Python 3.13+, else the standard REPL",
+    required=False,
+    help="Start a Python shell with the Litestar application and other values provided by plugins preloaded",
 )
-def shell_command(env: LitestarEnv, repl: Literal["repl", "asyncio", "ipython"] | None = None) -> None:
-    """Start a Python shell with the Litestar application and values provided by plugins preloaded."""
+def shell_command(
+    app: Litestar,
+    repl: Literal["repl", "asyncio", "ipython"] | None = None,
+) -> None:  # pragma: no cover
     if repl is None:
         repl = _autoselect_repl_module()
         click.secho(f"Starting Litestar shell using autoselected REPL {repl!r}", fg="blue")
@@ -535,11 +540,17 @@ def shell_command(env: LitestarEnv, repl: Literal["repl", "asyncio", "ipython"] 
         if sys.version_info < (3, 13):
             click.secho("Litestar shell using the asyncio REPL requires Python 3.13 or greater", fg="red")
             click.secho(
-                "To use an async REPL on this version of Python, install IPython and start the shell with "
-                "'litestar shell --repl=ipython', or set 'LITESTAR_REPL=ipython'",
+                "To use the Litestar shell with an async REPL in this version of Python, y"
+                "ou can install Litestar with the 'ipython' extra (litestar[ipython]) "
+                "and then select ipython as the repl, either by starting he Litestar "
+                "shell with 'litestar shell --repl=ipython' or setting the "
+                "'LITESTAR_REPL=ipython' environment variable",
                 fg="blue",
             )
-            sys.exit(1)
+            quit(1)
+
+        # since it's currently not possible to customise e.g. the namespace of the
+        # asyncio REPL, we have to get a bit creative here
 
         if "PYTHONSTARTUP" in os.environ:  # type: ignore[unreachable]
             click.secho(
@@ -549,32 +560,31 @@ def shell_command(env: LitestarEnv, repl: Literal["repl", "asyncio", "ipython"] 
                 "different REPL ('repl' or 'ipython').",
                 fg="red",
             )
-            sys.exit(1)
 
-        python_path = os.pathsep.join(filter(None, (str(env.cwd), os.environ.get("PYTHONPATH"))))
-        result = subprocess.run(  # noqa: S603
+        subprocess.run(  # noqa: S603
             [sys.executable, "-m", "asyncio"],
             check=False,
             env={
                 **os.environ,
-                "LITESTAR_APP": env.app_path,
-                "PYTHONPATH": python_path,
-                "PYTHONSTARTUP": str(importlib.resources.files("litestar.cli").joinpath("_shell_startup.py")),
+                "PYTHONSTARTUP": str(importlib.resources.files("litestar.cli").joinpath("_shell_startup")) + ".py",
             },
         )
-        sys.exit(result.returncode)
-
-    repl_locals, banner = populate_repl_globals(app=env.app)
-
-    if repl == "repl":
+    elif repl == "repl":
         import code
 
-        code.InteractiveConsole(locals=repl_locals).interact(banner=banner)
-    else:
+        repl_locals, banner = populate_repl_globals(app=app)
+        interpreter = code.InteractiveConsole(locals=repl_locals)
+        interpreter.interact(banner=banner)
+    elif repl == "ipython":
         import IPython
         from traitlets.config.loader import Config
+
+        repl_locals, banner = populate_repl_globals(app=app)
 
         config = Config()
         config.TerminalInteractiveShell.banner2 = banner
 
-        IPython.start_ipython(argv=[], user_ns=repl_locals, config=config)
+        IPython.start_ipython(argv=[], user_ns=repl_locals, config=config)  # type: ignore[no-untyped-call]
+    else:
+        click.secho(f"Unsupported REPL {repl!r}")  # type: ignore[unreachable]
+        quit(1)
