@@ -201,6 +201,13 @@ async def raising_wrapper_guard(connection: ASGIConnection, handler: BaseRouteHa
     raise NotAuthorizedException
 
 
+class GuardDecorator:
+    def __init__(self, fn: Any) -> None:
+        functools.update_wrapper(self, fn)
+
+    async def __call__(self, connection: ASGIConnection, handler: BaseRouteHandler) -> None: ...
+
+
 @pytest.mark.parametrize(
     "guard_",
     [
@@ -210,6 +217,7 @@ async def raising_wrapper_guard(connection: ASGIConnection, handler: BaseRouteHa
         functools.partial(parametrized_guard, role="admin"),
         wrapping_guard,
         raising_wrapper_guard,
+        GuardDecorator(sync_guard),
     ],
 )
 def test_guards(guard_: Any) -> None:

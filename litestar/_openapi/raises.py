@@ -43,11 +43,10 @@ def detect_raises(route_handler: "HTTPRouteHandler") -> "Iterator[type[HTTPExcep
 
 
 def _detect_raises_of_callable(fn: Any) -> "Iterator[type[HTTPException]]":
-    fn = unwrap_partial(unwrap_partial(fn))
-    if not inspect.isroutine(fn):
-        fn = getattr(fn, "__init__" if isinstance(fn, type) else "__call__")
     while fn is not None:
-        yield from _detect_raises_of_function(getattr(fn, "__func__", fn))
+        fn = unwrap_partial(unwrap_partial(fn))
+        function = fn if inspect.isroutine(fn) else getattr(fn, "__init__" if isinstance(fn, type) else "__call__")
+        yield from _detect_raises_of_function(getattr(function, "__func__", function))
         fn = getattr(fn, "__wrapped__", None)
 
 
