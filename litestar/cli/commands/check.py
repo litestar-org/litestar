@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 try:
     import rich_click as click
@@ -23,6 +23,9 @@ __all__ = ("check_group",)
 class _CommaSplittedCode(StringParamType):
     envvar_list_splitter = ","
 
+    def convert(self, value: Any, param: click.Parameter | None, ctx: click.Context | None) -> str:
+        return str(super().convert(value, param, ctx)).strip()
+
 
 def _get_checks(app: Litestar) -> "dict[str, CheckPlugin]":
     checks: dict[str, CheckPlugin] = {}
@@ -30,16 +33,17 @@ def _get_checks(app: Litestar) -> "dict[str, CheckPlugin]":
         name = getattr(plugin, "check_name", None)
         if name is None:
             raise LitestarCLIException(f"{type(plugin).__name__} does not set a 'check_name'")
-        if name == "all" or name in checks:
+        if name == "all" or name in checks or name in check_group.commands:
             raise LitestarCLIException(f"The check name {name!r} of {type(plugin).__name__} is already in use")
         checks[name] = plugin
     return checks
 
 
 def _is_ignored(finding: "CheckFinding", ignore: tuple[str, ...]) -> bool:
-    return finding.code in ignore or (
-        finding.route_handler is not None and finding.code in finding.route_handler.opt.get("check_ignore", ())
-    )
+    handler_ignore = finding.route_handler.opt.get("check_ignore", ()) if finding.route_handler else ()
+    if isinstance(handler_ignore, str):
+        raise LitestarCLIException(f"'check_ignore' of {finding.route_handler} must be a list of codes")
+    return finding.code in ignore or finding.code in handler_ignore
 
 
 def _findings_to_json(findings: "list[CheckFinding]") -> str:

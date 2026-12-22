@@ -200,7 +200,8 @@ def test_command_added_by_cli_plugin(invoke_check: InvokeCheck, monkeypatch: pyt
     [
         (["--ignore", "mine.warn", "--ignore", "undocumented.error"], {}, "No problems found."),
         ([], {"LITESTAR_CHECK_IGNORE": "mine.warn,undocumented.error"}, "No problems found."),
-        (["--ignore", "unknown"], {}, "Found 1 error and 1 warning."),
+        ([], {"LITESTAR_CHECK_IGNORE": "mine.warn, undocumented.error"}, "No problems found."),
+        (["--ignore", "unknown"], {"LITESTAR_CHECK_IGNORE": "mine.warn"}, "Found 1 error and 1 warning."),
     ],
 )
 def test_ignore(invoke_check: InvokeCheck, args: list[str], env: dict[str, str], output: str) -> None:
@@ -223,6 +224,32 @@ def test_ignore(invoke_check: InvokeCheck, args: list[str], env: dict[str, str],
 )
 def test_check_ignore_opt(invoke_check: InvokeCheck, handler: str, output: str) -> None:
     assert output in invoke_check(f"create({handler})", "mine").stdout
+
+
+def test_json_ignore_and_fail_on_warning(invoke_check: InvokeCheck) -> None:
+    app = 'create(one, get("/", opt={"check_ignore": ["mine.warn"]})(two.fn), debug=True)'
+
+    result = invoke_check(app, "all", "--format", "json", "--fail-on-warning", "--ignore", "undocumented.error")
+
+    (finding,) = json.loads(result.stdout)["findings"]
+    assert finding["route_handler"] == "check_app.one"
+    assert result.exit_code == 1
+
+
+def test_check_ignore_opt_is_a_string(invoke_check: InvokeCheck) -> None:
+    result = invoke_check('create(get("/", opt={"check_ignore": "mine.warning"})(one.fn))', "mine")
+
+    assert result.exit_code == 1
+    assert "must be a list of codes" in result.output
+
+
+def test_name_collision_with_command(invoke_check: InvokeCheck, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(check_group, "commands", {"mine": check_group})
+
+    result = invoke_check(NO_FINDINGS, "all")
+
+    assert result.exit_code == 1
+    assert "The check name 'mine' of MyCheck is already in use" in result.output
 
 
 @pytest.mark.parametrize("name", ["all", "mine"])
