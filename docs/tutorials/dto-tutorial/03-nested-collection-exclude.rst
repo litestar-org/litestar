@@ -11,6 +11,18 @@ we use the index of the type parameter to indicate which type the exclusion shou
 excludes the ``b`` field from the first type parameter of ``a``, ``a.1.b`` excludes the ``b`` field from the second type
 parameter of ``a``, and so on.
 
+The index is the position of a type parameter, not of an item in the collection: for ``children: list[Person]``,
+``"children.0.email"`` excludes ``email`` from every item of ``children``.
+
+A union is a generic type as well, so a collection of a union needs a second index, selecting the member of the
+union in the order they are declared. For ``pets: list[Dog | Cat]``, ``"pets.0.0.name"`` refers to ``Dog.name`` and
+``"pets.0.1.name"`` to ``Cat.name``. The same paths are used by ``include`` and ``rename_fields``.
+
+.. note::
+
+    A path that does not match a field is ignored, without an error. If a field you excluded is still part of the
+    output, check that every generic type and union along the path has its index.
+
 To demonstrate, lets add a self-referencing ``children`` relationship to our ``Person`` model:
 
 .. literalinclude:: /examples/data_transfer_objects/factory/tutorial/nested_collection_exclude.py

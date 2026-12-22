@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import types
 from collections import defaultdict
-from operator import attrgetter
 from typing import TYPE_CHECKING, Any, cast
 
 from litestar._layers.utils import narrow_response_cookies, narrow_response_headers
@@ -21,7 +20,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from litestar.connection import Request, WebSocket
-    from litestar.datastructures import CacheControlHeader, ETag
+    from litestar.datastructures import CacheControlHeader, ETag, UploadFile
     from litestar.dto import AbstractDTO
     from litestar.openapi.spec import SecurityRequirement
     from litestar.response import Response
@@ -34,7 +33,7 @@ if TYPE_CHECKING:
         ExceptionHandlersMap,
         Guard,
         Middleware,
-        ParametersMap,
+        Parameters,
         ResponseCookies,
         TypeEncodersMap,
     )
@@ -75,6 +74,7 @@ class Controller:
         "tags",
         "type_decoders",
         "type_encoders",
+        "upload_file_class",
         "websocket_class",
     )
 
@@ -101,7 +101,7 @@ class Controller:
     Can be overridden by route handlers.
     """
     dependencies: Dependencies | None
-    """A string keyed dictionary of dependency :class:`Provider <.di.Provide>` instances."""
+    """A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables."""
     dto: type[AbstractDTO] | None | EmptyType
     """:class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for (de)serializing and validation of request data."""
     etag: ETag | None
@@ -121,8 +121,10 @@ class Controller:
     """A string key mapping of arbitrary values that can be accessed in :class:`Guards <.types.Guard>` or wherever you
     have access to :class:`Request <.connection.Request>` or :class:`ASGI Scope <.types.Scope>`.
     """
-    parameters: ParametersMap | None
-    """A mapping of :class:`Parameter <.params.Parameter>` definitions available to all application paths."""
+    parameters: Parameters | None
+    """A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``, available to all
+    application paths. A mapping of them is deprecated.
+    """
     path: str
     """A path fragment for the controller.
 
@@ -164,6 +166,9 @@ class Controller:
     """A sequence of tuples, each composed of a predicate testing for type identity and a msgspec hook for deserialization."""
     type_encoders: TypeEncodersMap | None
     """A mapping of types to callables that transform them into types supported for serialization."""
+    upload_file_class: type[UploadFile] | None
+    """A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart form uploads
+    """
     websocket_class: type[WebSocket] | None
     """A custom subclass of :class:`WebSocket <.connection.WebSocket>` to be used as the default websocket for all route
     handlers under the controller.
@@ -234,6 +239,7 @@ class Controller:
             tags=self.tags,
             type_encoders=self.type_encoders,
             type_decoders=self.type_decoders,
+            upload_file_class=self.upload_file_class,
             websocket_class=self.websocket_class,
             request_max_body_size=self.request_max_body_size,
         )
@@ -247,12 +253,12 @@ class Controller:
 
         route_handlers: list[BaseRouteHandler] = []
         controller_names = set(dir(Controller))
+        names = dict.fromkeys([*(name for cls in reversed(type(self).__mro__) for name in vars(cls)), *dir(self)])
         self_handlers: list[BaseRouteHandler] = [
             getattr(self, name)
-            for name in dir(self)
+            for name in names
             if name not in controller_names and isinstance(getattr(self, name), BaseRouteHandler)
         ]
-        self_handlers.sort(key=attrgetter("handler_id"))
         for self_handler in self_handlers:
             # at the point we get a reference to the handler function, it's unbound, so
             # we replace it with a regular bound method here

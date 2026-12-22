@@ -1,6 +1,8 @@
 # pyright: reportUnnecessaryTypeIgnoreComment=false
 
+import importlib
 import io
+import json
 import os
 import re
 import sys
@@ -437,6 +439,215 @@ def test_run_command_debug(
     assert os.getenv("LITESTAR_DEBUG") == "1"
 
 
+@pytest.mark.usefixtures("unset_env")
+def test_run_command_passes_uvicorn_env_options(
+    app_file: Path, runner: CliRunner, monkeypatch: MonkeyPatch, mock_uvicorn_run: MagicMock
+) -> None:
+    monkeypatch.setenv("UVICORN_LOOP", "asyncio")
+    monkeypatch.setenv("UVICORN_HEADERS", "x-foo:bar")
+    monkeypatch.setenv("UVICORN_SSL_KEYFILE", "key.pem")
+    monkeypatch.setenv("UVICORN_HOST", "0.0.0.0")
+    monkeypatch.setenv("UVICORN_PORT", "not-a-number")
+    monkeypatch.setenv("UVICORN_WORKERS", "4")
+    monkeypatch.setenv("UVICORN_RELOAD", "1")
+    monkeypatch.setenv("UVICORN_VERSION", "1")
+
+    result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run", "--uds", "/tmp/litestar.sock"])
+
+    assert result.exit_code == 0, result.output
+    mock_uvicorn_run.assert_called_once_with(
+        app=f"{app_file.stem}:app",
+        host="127.0.0.1",
+        port=8000,
+        fd=None,
+        uds="/tmp/litestar.sock",
+        factory=False,
+        ssl_certfile=None,
+        ssl_keyfile="key.pem",
+        loop="asyncio",
+        headers=[["x-foo", "bar"]],
+    )
+
+
+@pytest.mark.usefixtures("unset_env")
+def test_run_command_option_takes_precedence_over_uvicorn_env(
+    app_file: Path, runner: CliRunner, monkeypatch: MonkeyPatch, mock_uvicorn_run: MagicMock
+) -> None:
+    monkeypatch.setenv("UVICORN_UDS", "/tmp/uvicorn.sock")
+
+    result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run", "--uds", "/tmp/litestar.sock"])
+
+    assert result.exit_code == 0, result.output
+    assert mock_uvicorn_run.call_args.kwargs["uds"] == "/tmp/litestar.sock"
+
+
+@pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")
+def test_run_command_with_invalid_uvicorn_env_option(
+    app_file: Path, runner: CliRunner, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.setenv("UVICORN_LIMIT_CONCURRENCY", "not-a-number")
+
+    result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run"])
+
+    assert result.exit_code == 1
+    assert "UVICORN_LIMIT_CONCURRENCY" in result.output
+
+
+@pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")
+@pytest.mark.parametrize(
+    "run_args, expected_debug",
+    [
+        (["--debug"], True),
+        (["-d"], True),
+        (["-qd"], True),
+        (["--port", "8001", "--debug"], True),
+        ([], False),
+        (["--host", "--debug"], False),
+    ],
+)
+def test_run_command_debug_with_app_instance(
+    app_file: Path,
+    runner: CliRunner,
+    monkeypatch: MonkeyPatch,
+    mock_uvicorn_run: MagicMock,
+    run_args: list[str],
+    expected_debug: bool,
+) -> None:
+    monkeypatch.delenv("LITESTAR_DEBUG", raising=False)
+    monkeypatch.setattr(cli_command, "_prepare_done", False)
+
+    result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run", *run_args])
+
+    assert result.exit_code == 0, result.output
+    mock_uvicorn_run.assert_called_once()
+    assert sys.modules[app_file.stem].app.debug is expected_debug
+
+
+@pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")
+@pytest.mark.parametrize("run_args", [["--http", "2", "--debug"], ["--unknown-flag", "-d"]])
+def test_run_command_debug_after_unknown_option(
+    app_file: Path, runner: CliRunner, monkeypatch: MonkeyPatch, run_args: list[str]
+) -> None:
+    monkeypatch.delenv("LITESTAR_DEBUG", raising=False)
+    monkeypatch.setattr(cli_command, "_prepare_done", False)
+
+    result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run", *run_args])
+
+    assert result.exit_code == 2
+    assert sys.modules[app_file.stem].app.debug is True
+
+
+@pytest.mark.usefixtures("unset_env")
+def test_debug_option_of_other_command_is_not_applied(
+    app_file: Path, runner: CliRunner, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.delenv("LITESTAR_DEBUG", raising=False)
+    monkeypatch.setattr(cli_command, "_prepare_done", False)
+
+    runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "info", "--debug"])
+
+    assert sys.modules[app_file.stem].app.debug is False
+    assert "LITESTAR_FORCE_DEBUG" not in os.environ
+
+
+@pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")
+@pytest.mark.filterwarnings("ignore::litestar.utils.warnings.LitestarWarning:")
+@pytest.mark.parametrize(
+    "app_kwarg, option, app_attr",
+    [("debug=False", "--debug", "debug"), ("pdb_on_exception=False", "--pdb", "pdb_on_exception")],
+)
+def test_run_command_option_overrides_app_argument(
+    runner: CliRunner,
+    monkeypatch: MonkeyPatch,
+    create_app_file: CreateAppFileFixture,
+    app_kwarg: str,
+    option: str,
+    app_attr: str,
+) -> None:
+    monkeypatch.setattr(cli_command, "_prepare_done", False)
+    path = create_app_file(
+        "_explicit_app.py", content=f"from litestar import Litestar\napp = Litestar([], {app_kwarg})\n"
+    )
+
+    result = runner.invoke(cli_command, ["--app", f"{path.stem}:app", "run", option])
+
+    assert result.exit_code == 0, result.output
+    assert getattr(sys.modules[path.stem].app, app_attr) is True
+    assert "has no effect" not in result.output
+
+
+@pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")
+@pytest.mark.parametrize(
+    "app_kwarg, env_name, app_attr",
+    [("debug=False", "LITESTAR_DEBUG", "debug"), ("pdb_on_exception=False", "LITESTAR_PDB", "pdb_on_exception")],
+)
+def test_run_command_env_does_not_override_app_argument(
+    runner: CliRunner,
+    monkeypatch: MonkeyPatch,
+    create_app_file: CreateAppFileFixture,
+    app_kwarg: str,
+    env_name: str,
+    app_attr: str,
+) -> None:
+    monkeypatch.setenv(env_name, "1")
+    monkeypatch.setattr(cli_command, "_prepare_done", False)
+    path = create_app_file(
+        "_explicit_app.py", content=f"from litestar import Litestar\napp = Litestar([], {app_kwarg})\n"
+    )
+
+    result = runner.invoke(cli_command, ["--app", f"{path.stem}:app", "run"])
+
+    assert result.exit_code == 0, result.output
+    assert getattr(sys.modules[path.stem].app, app_attr) is False
+    assert "has no effect" not in result.output
+
+
+@pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")
+@pytest.mark.parametrize("option", ["--debug", "--pdb"])
+def test_run_command_warns_if_app_created_before_option(
+    runner: CliRunner, monkeypatch: MonkeyPatch, app_file: Path, option: str
+) -> None:
+    monkeypatch.delenv("LITESTAR_DEBUG", raising=False)
+    monkeypatch.delenv("LITESTAR_PDB", raising=False)
+    monkeypatch.setattr(cli_command, "_prepare_done", False)
+    monkeypatch.syspath_prepend(str(app_file.parent))
+    importlib.import_module(app_file.stem)
+
+    result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run", option])
+
+    assert result.exit_code == 0, result.output
+    assert f"'{option}' has no effect" in result.output.replace("\n", " ")
+
+
+@pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")
+def test_run_command_debug_from_env_with_app_instance(
+    app_file: Path, runner: CliRunner, monkeypatch: MonkeyPatch, mock_uvicorn_run: MagicMock
+) -> None:
+    monkeypatch.setenv("LITESTAR_DEBUG", "1")
+    monkeypatch.setattr(cli_command, "_prepare_done", False)
+
+    result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run"])
+
+    assert result.exit_code == 0, result.output
+    mock_uvicorn_run.assert_called_once()
+    assert sys.modules[app_file.stem].app.debug is True
+
+
+@pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")
+def test_run_command_pdb_with_app_instance(
+    app_file: Path, runner: CliRunner, monkeypatch: MonkeyPatch, mock_uvicorn_run: MagicMock
+) -> None:
+    monkeypatch.delenv("LITESTAR_PDB", raising=False)
+    monkeypatch.setattr(cli_command, "_prepare_done", False)
+
+    with pytest.warns(LitestarWarning, match="Python Debugger on exception enabled"):
+        result = runner.invoke(cli_command, ["--app", f"{app_file.stem}:app", "run", "--pdb"])
+
+    assert result.exit_code == 0, result.output
+    mock_uvicorn_run.assert_called_once()
+    assert sys.modules[app_file.stem].app.pdb_on_exception is True
+
+
 @pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")
 def test_run_command_quiet_console(
     app_file: Path,
@@ -625,6 +836,84 @@ def test_routes_command_options(
     assert expected_result_routes_count == len(result_routes)
 
 
+APP_FILE_CONTENT_ROUTES_FORMAT = """
+from litestar import Litestar, WebSocket, asgi, get, route, websocket
+from litestar.types import Receive, Scope, Send
+
+
+@get("/", name="root", sync_to_thread=False)
+def hello_world() -> str:
+    return ""
+
+
+@route("/multi", http_method=["POST", "GET"])
+async def multi() -> str:
+    return ""
+
+
+@websocket("/ws")
+async def ws_handler(socket: WebSocket) -> None: ...
+
+
+@asgi("/asgi")
+async def asgi_handler(scope: Scope, receive: Receive, send: Send) -> None: ...
+
+
+app = Litestar(route_handlers=[hello_world, multi, ws_handler, asgi_handler])
+"""
+
+
+@pytest.mark.xdist_group("cli_autodiscovery")
+def test_routes_command_format_json(runner: CliRunner, create_app_file: CreateAppFileFixture) -> None:
+    create_app_file("app.py", content=APP_FILE_CONTENT_ROUTES_FORMAT)
+
+    result = runner.invoke(cli_command, "routes --format json")
+
+    assert result.exception is None
+    assert json.loads(result.output) == [
+        {"path": "/", "methods": ["GET"], "handler": "hello_world", "name": "root", "type": "http"},
+        {"path": "/", "methods": ["OPTIONS"], "handler": "options_handler", "name": None, "type": "http"},
+        {"path": "/asgi", "methods": [], "handler": "asgi_handler", "name": None, "type": "asgi"},
+        {"path": "/multi", "methods": ["GET", "POST"], "handler": "multi", "name": None, "type": "http"},
+        {"path": "/multi", "methods": ["OPTIONS"], "handler": "options_handler", "name": None, "type": "http"},
+        {"path": "/ws", "methods": [], "handler": "ws_handler", "name": None, "type": "websocket"},
+    ]
+
+
+@pytest.mark.parametrize(
+    "options, expected_paths",
+    [
+        ("", {"/", "/foo", "/schema/all/foo/bar/schema"}),
+        ("--exclude=/foo --exclude=/schema/.*", {"/"}),
+        ("--schema --exclude=/api-docs/.+", {"/", "/foo", "/schema/all/foo/bar/schema", "/api-docs"}),
+    ],
+)
+@pytest.mark.xdist_group("cli_autodiscovery")
+def test_routes_command_format_json_options(
+    runner: CliRunner, create_app_file: CreateAppFileFixture, options: str, expected_paths: set[str]
+) -> None:
+    create_app_file("app.py", content=APP_FILE_CONTENT_ROUTES_EXAMPLE)
+
+    result = runner.invoke(cli_command, f"routes --format json {options}")
+
+    assert result.exception is None
+    assert {route["path"] for route in json.loads(result.output)} == expected_paths
+
+
+@pytest.mark.xdist_group("cli_autodiscovery")
+def test_routes_command_format_tree_is_default(runner: CliRunner, create_app_file: CreateAppFileFixture) -> None:
+    create_app_file("app.py", content=APP_FILE_CONTENT_ROUTES_FORMAT)
+
+    default_result = runner.invoke(cli_command, "routes")
+    tree_result = runner.invoke(cli_command, "routes --format tree")
+
+    assert tree_result.exception is None
+    assert "/ws (WS)" in tree_result.output
+    assert "root sync GET" in tree_result.output
+    assert tree_result.output.count("multi async GET, POST") == 1
+    assert tree_result.output == default_result.output
+
+
 def test_remove_default_schema_routes() -> None:
     routes = [
         "/",
@@ -634,7 +923,6 @@ def test_remove_default_schema_routes() -> None:
         "/schema/openapi.json",
         "/schema/openapi.yaml",
         "/schema/openapi.yml",
-        "/schema/rapidoc",
         "/schema/redoc",
         "/schema/swagger",
         "/destroy/all/foo/bar/schema",
@@ -670,3 +958,16 @@ def test_remove_routes_with_patterns() -> None:
     assert len(paths) == 2
     for route in ["/", "/foo"]:
         assert route in paths
+
+
+@pytest.mark.xdist_group("cli_autodiscovery")
+def test_routes_command_format_json_with_invalid_exclude_pattern(
+    runner: CliRunner, create_app_file: CreateAppFileFixture
+) -> None:
+    create_app_file("app.py", content=APP_FILE_CONTENT_ROUTES_FORMAT)
+
+    result = runner.invoke(cli_command, ["routes", "--format", "json", "--exclude", "("])
+
+    assert result.exception is None
+    assert "Invalid regex pattern supplied" in result.stderr
+    assert len(json.loads(result.stdout)) == 6

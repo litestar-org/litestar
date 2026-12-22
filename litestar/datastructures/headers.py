@@ -149,6 +149,20 @@ class MutableScopeHeaders(MutableMapping):
         """
         self.headers.append((key.lower().encode("latin-1"), value.encode("latin-1")))
 
+    def setdefaults(self, defaults: Mapping[str, str]) -> None:
+        """Add the headers of ``defaults`` that are not set yet.
+
+        Args:
+            defaults: A mapping of header keys to values.
+
+        Returns:
+            None.
+        """
+        names = {name.lower() for name, _ in self.headers}
+        for key, value in defaults.items():
+            if (name := key.lower().encode("latin-1")) not in names:
+                self.headers.append((name, value.encode("latin-1")))
+
     def getall(self, key: str, default: list[str] | None = None) -> list[str]:
         """Get all values of a header.
 
@@ -169,9 +183,9 @@ class MutableScopeHeaders(MutableMapping):
             if header_name.decode("latin-1").lower() == name
         ]
         if not values:
-            if default:
+            if default is not None:
                 return default
-            raise KeyError
+            raise KeyError(key)
         return values
 
     def extend_header_value(self, key: str, value: str) -> None:
@@ -199,7 +213,7 @@ class MutableScopeHeaders(MutableMapping):
         for header in self.headers:
             if header[0].decode("latin-1").lower() == name:
                 return header[1].decode("latin-1")
-        raise KeyError
+        raise KeyError(key)
 
     def _find_indices(self, key: str) -> list[int]:
         name = key.lower()
@@ -210,7 +224,7 @@ class MutableScopeHeaders(MutableMapping):
         name_encoded = key.lower().encode("latin-1")
         value_encoded = value.encode("latin-1")
         if indices := self._find_indices(key):
-            for i in indices[1:]:
+            for i in indices[:0:-1]:
                 del self.headers[i]
             self.headers[indices[0]] = (name_encoded, value_encoded)
         else:

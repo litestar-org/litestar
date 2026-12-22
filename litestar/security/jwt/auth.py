@@ -8,7 +8,6 @@ from typing_extensions import TypeVar
 
 from litestar.datastructures import Cookie
 from litestar.enums import MediaType
-from litestar.middleware import DefineMiddleware
 from litestar.openapi.spec import Components, OAuthFlow, OAuthFlows, SecurityRequirement, SecurityScheme
 from litestar.security.base import AbstractSecurityConfig
 from litestar.security.jwt.middleware import JWTAuthenticationMiddleware, JWTCookieAuthenticationMiddleware
@@ -24,7 +23,7 @@ if TYPE_CHECKING:
 
     from litestar import Response
     from litestar.connection import ASGIConnection
-    from litestar.di import Provide
+    from litestar.types import Dependencies
 
 
 UserType = TypeVar("UserType")
@@ -73,6 +72,8 @@ class BaseJWTAuth(Generic[UserType, TokenT], AbstractSecurityConfig[UserType, To
     """
     token_cls: type[Token] = Token
     """Target type the JWT payload will be converted into"""
+    leeway: int = 0
+    """The number of potential seconds as a clock error for expired tokens."""
     accepted_audiences: Sequence[str] | None = None
     """Audiences to accept when verifying the token. If given, and the audience in the
     token does not match, a 401 response is returned
@@ -107,7 +108,6 @@ class BaseJWTAuth(Generic[UserType, TokenT], AbstractSecurityConfig[UserType, To
                 self.openapi_security_scheme_name: SecurityScheme(
                     type="http",
                     scheme="Bearer",
-                    name=self.auth_header,
                     bearer_format="JWT",
                     description=self.description,
                 )
@@ -128,18 +128,17 @@ class BaseJWTAuth(Generic[UserType, TokenT], AbstractSecurityConfig[UserType, To
         return {self.openapi_security_scheme_name: []}
 
     @property
-    def middleware(self) -> DefineMiddleware:
-        """Create :class:`JWTAuthenticationMiddleware` wrapped in
-        :class:`DefineMiddleware <.middleware.base.DefineMiddleware>`.
+    def middleware(self) -> JWTAuthenticationMiddleware:
+        """Create :class:`JWTAuthenticationMiddleware`.
 
         Returns:
-            An instance of :class:`DefineMiddleware <.middleware.base.DefineMiddleware>`.
+            An instance of :class:`JWTAuthenticationMiddleware`.
         """
-        return DefineMiddleware(
-            self.authentication_middleware_class,
+        return self.authentication_middleware_class(
             algorithm=self.algorithm,
             auth_header=self.auth_header,
             exclude=self.exclude,
+            exclude_path_pattern=self.exclude_path_pattern,
             exclude_opt_key=self.exclude_opt_key,
             exclude_http_methods=self.exclude_http_methods,
             retrieve_user_handler=self.retrieve_user_handler,
@@ -153,6 +152,7 @@ class BaseJWTAuth(Generic[UserType, TokenT], AbstractSecurityConfig[UserType, To
             verify_expiry=self.verify_expiry,
             verify_not_before=self.verify_not_before,
             strict_audience=self.strict_audience,
+            leeway=self.leeway,
         )
 
     def login(
@@ -288,7 +288,13 @@ class JWTAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, TokenT]):
     guards: Iterable[Guard] | None = field(default=None)
     """An iterable of guards to call for requests, providing authorization functionalities."""
     exclude: str | list[str] | None = field(default=None)
-    """A pattern or list of patterns to skip in the authentication middleware."""
+    """A pattern or list of patterns to skip in the authentication middleware, matched against the request path."""
+    exclude_path_pattern: str | list[str] | None = field(default=None)
+    """A pattern or list of patterns to skip in the authentication middleware, matched against the handler path at
+    startup.
+
+    See :attr:`~litestar.middleware.ASGIMiddleware.exclude_path_pattern`.
+    """
     exclude_opt_key: str = field(default="exclude_from_auth")
     """An identifier to use on routes to disable authentication and authorization checks for a particular route."""
     exclude_http_methods: Sequence[Method] | None = field(
@@ -300,8 +306,8 @@ class JWTAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, TokenT]):
     processed."""
     route_handlers: Iterable[ControllerRouterHandler] | None = field(default=None)
     """An optional iterable of route handlers to register."""
-    dependencies: dict[str, Provide] | None = field(default=None)
-    """An optional dictionary of dependency providers."""
+    dependencies: Dependencies | None = field(default=None)
+    """A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables."""
 
     type_encoders: TypeEncodersMap | None = field(default=None)
     """A mapping of types to callables that transform them into types supported for serialization."""
@@ -326,6 +332,8 @@ class JWTAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, TokenT]):
     """
     token_cls: type[Token] = Token
     """Target type the JWT payload will be converted into"""
+    leeway: int = 0
+    """The number of potential seconds as a clock error for expired tokens."""
     accepted_audiences: Sequence[str] | None = None
     """Audiences to accept when verifying the token. If given, and the audience in the
     token does not match, a 401 response is returned
@@ -379,7 +387,13 @@ class JWTCookieAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, TokenT]):
     guards: Iterable[Guard] | None = field(default=None)
     """An iterable of guards to call for requests, providing authorization functionalities."""
     exclude: str | list[str] | None = field(default=None)
-    """A pattern or list of patterns to skip in the authentication middleware."""
+    """A pattern or list of patterns to skip in the authentication middleware, matched against the request path."""
+    exclude_path_pattern: str | list[str] | None = field(default=None)
+    """A pattern or list of patterns to skip in the authentication middleware, matched against the handler path at
+    startup.
+
+    See :attr:`~litestar.middleware.ASGIMiddleware.exclude_path_pattern`.
+    """
     exclude_opt_key: str = field(default="exclude_from_auth")
     """An identifier to use on routes to disable authentication and authorization checks for a particular route."""
     scopes: Scopes | None = field(default=None)
@@ -391,8 +405,8 @@ class JWTCookieAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, TokenT]):
     """A sequence of http methods that do not require authentication. Defaults to ['OPTIONS', 'HEAD']"""
     route_handlers: Iterable[ControllerRouterHandler] | None = field(default=None)
     """An optional iterable of route handlers to register."""
-    dependencies: dict[str, Provide] | None = field(default=None)
-    """An optional dictionary of dependency providers."""
+    dependencies: Dependencies | None = field(default=None)
+    """A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables."""
 
     type_encoders: TypeEncodersMap | None = field(default=None)
     """A mapping of types to callables that transform them into types supported for serialization."""
@@ -430,6 +444,8 @@ class JWTCookieAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, TokenT]):
     """
     token_cls: type[Token] = Token
     """Target type the JWT payload will be converted into"""
+    leeway: int = 0
+    """The number of potential seconds as a clock error for expired tokens."""
     accepted_audiences: Sequence[str] | None = None
     """Audiences to accept when verifying the token. If given, and the audience in the
     token does not match, a 401 response is returned
@@ -473,19 +489,18 @@ class JWTCookieAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, TokenT]):
         )
 
     @property
-    def middleware(self) -> DefineMiddleware:
-        """Create :class:`JWTCookieAuthenticationMiddleware` wrapped in
-            :class:`DefineMiddleware <.middleware.base.DefineMiddleware>`.
+    def middleware(self) -> JWTCookieAuthenticationMiddleware:
+        """Create :class:`JWTCookieAuthenticationMiddleware`.
 
         Returns:
-            An instance of :class:`DefineMiddleware <.middleware.base.DefineMiddleware>`.
+            An instance of :class:`JWTCookieAuthenticationMiddleware`.
         """
-        return DefineMiddleware(
-            self.authentication_middleware_class,
+        return self.authentication_middleware_class(
             algorithm=self.algorithm,
             auth_cookie_key=self.key,
             auth_header=self.auth_header,
             exclude=self.exclude,
+            exclude_path_pattern=self.exclude_path_pattern,
             exclude_opt_key=self.exclude_opt_key,
             exclude_http_methods=self.exclude_http_methods,
             retrieve_user_handler=self.retrieve_user_handler,
@@ -499,6 +514,7 @@ class JWTCookieAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, TokenT]):
             verify_expiry=self.verify_expiry,
             verify_not_before=self.verify_not_before,
             strict_audience=self.strict_audience,
+            leeway=self.leeway,
         )
 
     def login(
@@ -617,7 +633,13 @@ class OAuth2PasswordBearerAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, 
     guards: Iterable[Guard] | None = field(default=None)
     """An iterable of guards to call for requests, providing authorization functionalities."""
     exclude: str | list[str] | None = field(default=None)
-    """A pattern or list of patterns to skip in the authentication middleware."""
+    """A pattern or list of patterns to skip in the authentication middleware, matched against the request path."""
+    exclude_path_pattern: str | list[str] | None = field(default=None)
+    """A pattern or list of patterns to skip in the authentication middleware, matched against the handler path at
+    startup.
+
+    See :attr:`~litestar.middleware.ASGIMiddleware.exclude_path_pattern`.
+    """
     exclude_opt_key: str = field(default="exclude_from_auth")
     """An identifier to use on routes to disable authentication and authorization checks for a particular route."""
     exclude_http_methods: Sequence[Method] | None = field(
@@ -629,8 +651,8 @@ class OAuth2PasswordBearerAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, 
     processed."""
     route_handlers: Iterable[ControllerRouterHandler] | None = field(default=None)
     """An optional iterable of route handlers to register."""
-    dependencies: dict[str, Provide] | None = field(default=None)
-    """An optional dictionary of dependency providers."""
+    dependencies: Dependencies | None = field(default=None)
+    """A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables."""
     type_encoders: TypeEncodersMap | None = field(default=None)
     """A mapping of types to callables that transform them into types supported for serialization."""
     algorithm: str = field(default="HS256")
@@ -670,6 +692,8 @@ class OAuth2PasswordBearerAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, 
     """
     token_cls: type[Token] = Token
     """Target type the JWT payload will be converted into"""
+    leeway: int = 0
+    """The number of potential seconds as a clock error for expired tokens."""
     accepted_audiences: Sequence[str] | None = None
     """Audiences to accept when verifying the token. If given, and the audience in the
     token does not match, a 401 response is returned
@@ -693,19 +717,18 @@ class OAuth2PasswordBearerAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, 
     """
 
     @property
-    def middleware(self) -> DefineMiddleware:
-        """Create ``JWTCookieAuthenticationMiddleware`` wrapped in
-            :class:`DefineMiddleware <.middleware.base.DefineMiddleware>`.
+    def middleware(self) -> JWTCookieAuthenticationMiddleware:
+        """Create :class:`JWTCookieAuthenticationMiddleware`.
 
         Returns:
-            An instance of :class:`DefineMiddleware <.middleware.base.DefineMiddleware>`.
+            An instance of :class:`JWTCookieAuthenticationMiddleware`.
         """
-        return DefineMiddleware(
-            self.authentication_middleware_class,
+        return self.authentication_middleware_class(
             algorithm=self.algorithm,
             auth_cookie_key=self.key,
             auth_header=self.auth_header,
             exclude=self.exclude,
+            exclude_path_pattern=self.exclude_path_pattern,
             exclude_opt_key=self.exclude_opt_key,
             exclude_http_methods=self.exclude_http_methods,
             retrieve_user_handler=self.retrieve_user_handler,
@@ -719,6 +742,7 @@ class OAuth2PasswordBearerAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, 
             verify_expiry=self.verify_expiry,
             verify_not_before=self.verify_not_before,
             strict_audience=self.strict_audience,
+            leeway=self.leeway,
         )
 
     @property

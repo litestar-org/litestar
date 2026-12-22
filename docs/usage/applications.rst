@@ -234,7 +234,7 @@ develop third-party application configuration systems.
 Layered architecture
 --------------------
 
-Litestar has a layered architecture compromising of 4 layers:
+Litestar has a layered architecture comprising of 4 layers:
 
 #. :class:`The application object <litestar.app.Litestar>`
 #. :class:`Routers <.router.Router>`
@@ -269,4 +269,5 @@ Parameters that support layering are:
 * ``tags``
 * :doc:`type_decoders </usage/custom-types>`
 * :doc:`type_encoders </usage/custom-types>`
+* :ref:`upload_file_class <usage/requests:Customising UploadFile>`
 * :ref:`websocket_class <usage/websockets:custom websocket>`

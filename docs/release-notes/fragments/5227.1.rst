@@ -1,0 +1,8 @@
+.. change:: Apply the constraints of a layer parameter to corresponding handler / DI parameters
+    :type: bugfix
+    :breaking:
+    :pr: 5227
+
+    Fix a bug that would cause the constraints of a layer parameter, e.g.
+    ``parameters={"limit": QueryParameter(gt=0)}``, to not be applied for a
+    corresponding handler or dependency parameter.
