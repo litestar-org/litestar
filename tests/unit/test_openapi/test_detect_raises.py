@@ -29,6 +29,9 @@ class OutOfStockException(HTTPException):
     detail = "Out of stock"
 
 
+shadowed_status_code = 418
+
+
 class CustomInitException(HTTPException):
     def __init__(self, status_code: int) -> None:
         super().__init__(status_code=status_code)
@@ -77,14 +80,14 @@ def test_handler() -> None:
 
 def test_status_code_argument() -> None:
     @get("/")
-    async def handler(name: FromQuery[str], status: FromQuery[int]) -> None:
+    async def handler(name: FromQuery[str], shadowed_status_code: FromQuery[int]) -> None:
         if name == "literal":
             raise HTTPException("a", status_code=402)
         if name == "constant":
             raise HTTPException(status_code=HTTP_409_CONFLICT)
         if name == "enum":
             raise HTTPException(status_code=HTTPStatus.GONE)
-        raise HTTPException(status_code=status)
+        raise HTTPException(status_code=shadowed_status_code)
 
     responses = get_error_responses(handler)
 

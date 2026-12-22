@@ -86,7 +86,7 @@ def _resolve(node: ast.AST | None, fn: "Callable[..., Any]") -> Any:
     match node:
         case ast.Constant():
             return node.value
-        case ast.Name():
+        case ast.Name() if node.id not in fn.__code__.co_varnames + fn.__code__.co_cellvars:
             closure = dict(zip(fn.__code__.co_freevars, fn.__closure__ or (), strict=True))
             if node.id not in closure:
                 return fn.__globals__.get(node.id)
