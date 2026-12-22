@@ -1,0 +1,9 @@
+.. change:: Document the exceptions raised by route handlers, guards and dependencies
+    :type: feature
+    :pr: 5423
+    :issue: 2416
+
+    Add :attr:`OpenAPIConfig.detect_raises <litestar.openapi.OpenAPIConfig.detect_raises>`.
+    When enabled, the ``HTTPException`` subclasses in the ``raise`` statements of a route
+    handler, its guards and its dependencies are added to the OpenAPI schema, in addition
+    to the ones declared in ``raises``. It is disabled by default.
