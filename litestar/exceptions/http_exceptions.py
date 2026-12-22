@@ -146,6 +146,8 @@ class InternalServerException(HTTPException):
 class ClientDisconnect(InternalServerException):
     """The client disconnected before the request was handled."""
 
+    status_code = 499
+
 
 class ServiceUnavailableException(InternalServerException):
     """Server is not ready to handle the request."""

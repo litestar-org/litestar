@@ -370,9 +370,14 @@ nobody is waiting for anymore. It can be set on all layers.
     @get("/report", cancel_on_disconnect=True)
     async def get_report() -> Report: ...
 
-The route handler function, or the dependency being resolved for it, receives an
-:exc:`asyncio.CancelledError` shortly after the client disconnected. No response is sent, and background tasks and ``after_response`` hooks do not
-run. Generator dependencies are closed as if the route handler had raised an exception.
+Whatever is running for the request, i.e. a guard, a ``before_request`` or ``after_request``
+hook, a dependency or the route handler function, receives an :exc:`asyncio.CancelledError`
+shortly after the client disconnected. The request then ends with a
+:exc:`~litestar.exceptions.ClientDisconnect`, which has the status code ``499``. It is handled
+like any other exception: generator dependencies are closed, and exception handlers and
+``after_exception`` hooks are called. Background tasks and ``after_response`` hooks do not run.
+
+App-scoped dependencies are shared between requests, so their creation is never cancelled.
 
 Sync route handlers cannot be cancelled: they ignore a value set on another layer, and setting
 ``cancel_on_disconnect=True`` on one directly is an error.
@@ -382,9 +387,9 @@ Sync route handlers cannot be cancelled: they ignore a value set on another laye
     receives a request body, but never reads it, is not cancelled.
 
 .. warning::
-    Sync dependencies running in a thread cannot be stopped, and may keep running after the
+    Functions running in a thread cannot be stopped, and may keep running after the
     resources they use were closed.
 
 If the client disconnects while the request body is being read,
 :exc:`~litestar.exceptions.ClientDisconnect` is raised, regardless of
-``cancel_on_disconnect``. No response is sent if the route handler does not catch it.
+``cancel_on_disconnect``.

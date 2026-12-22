@@ -7,7 +7,7 @@ import pytest
 from litestar import Controller, Litestar, Request, Router, get, post
 from litestar.background_tasks import BackgroundTask
 from litestar.di import NamedDependency, Provider
-from litestar.exceptions import ImproperlyConfiguredException
+from litestar.exceptions import ClientDisconnect, ImproperlyConfiguredException
 from litestar.middleware import ASGIMiddleware
 from litestar.params import JSONBody
 from litestar.response import Stream
@@ -29,6 +29,10 @@ class Client:
         self.receiving = False
         self.conflict = False
         self.sent: list[Any] = []
+
+    @property
+    def status(self) -> int:
+        return self.sent[0]["status"]  # type: ignore[no-any-return]
 
     async def receive(self) -> Any:
         self.conflict |= self.receiving
@@ -118,7 +122,7 @@ async def test_cancels_and_cleans_up(method: str, version: str, headers: Any) ->
     client = Client(EMPTY)
     await client.request(Litestar([route], dependencies={"dep": dependency}), method, version, headers, leave_after=0.1)
     assert events == ["handler closed", "dependency closed"]
-    assert not client.sent
+    assert client.status == 499
 
 
 async def test_cancels_dependency_and_cleans_up() -> None:
@@ -145,24 +149,47 @@ async def test_cancels_dependency_and_cleans_up() -> None:
     client = Client(EMPTY)
     await client.request(Litestar([handler], dependencies={"session": session, "result": result}), leave_after=0.1)
     assert events == ["query cancelled", "session closed"]
-    assert not client.sent
+    assert client.status == 499
 
 
-async def test_shared_dependency_is_created_for_remaining_request() -> None:
+async def test_app_scoped_dependency_is_not_cancelled() -> None:
+    events: list[str] = []
+
     async def shared() -> str:
+        events.append("start")
         await asyncio.sleep(0.2)
+        events.append("end")
         return "shared"
 
     @get("/", cancel_on_disconnect=True)
-    async def handler(shared: NamedDependency[str]) -> str:
-        return shared
+    async def handler(shared: NamedDependency[str]) -> None:
+        await asyncio.sleep(10)
 
     app = Litestar([handler], dependencies=[Provider(shared, key="shared", scope="app")])
-    leaving, staying = Client(EMPTY), Client(EMPTY)
     async with app.lifespan():
-        await asyncio.gather(leaving.call(app, leave_after=0.05), staying.call(app))
-    assert not leaving.sent
-    assert staying.sent[1]["body"] == b"shared"
+        for _ in range(2):
+            client = Client(EMPTY)
+            await client.call(app, leave_after=0.05)
+            assert client.status == 499
+    assert events == ["start", "end"]
+
+
+async def test_before_send_and_after_exception_run_on_disconnect() -> None:
+    events: list[Any] = []
+
+    async def before_send(message: Message, scope: Scope) -> None:
+        events.append(message["type"])
+
+    async def after_exception(exc: Exception, scope: Scope) -> None:
+        events.append(type(exc))
+
+    @get("/", cancel_on_disconnect=True)
+    async def handler() -> None:
+        await asyncio.sleep(10)
+
+    app = Litestar([handler], before_send=[before_send], after_exception=[after_exception])
+    await Client(EMPTY).request(app, leave_after=0.05)
+    assert events == [ClientDisconnect, "http.response.start", "http.response.body"]
 
 
 @pytest.mark.parametrize("duration", [0, 0.1])
@@ -195,7 +222,7 @@ async def test_cancels_after_data_was_read() -> None:
 
     client = Client(BODY)
     await client.request(Litestar([handler]), "POST", headers=LENGTH, leave_after=0.1)
-    assert not client.sent
+    assert client.status == 499
 
 
 @pytest.mark.parametrize("version, headers", [("1.1", LENGTH), ("1.1", CHUNKED), ("2", ())])
@@ -211,7 +238,7 @@ async def test_does_not_take_body_from_handler(version: str, headers: Any) -> No
     client = Client(BODY)
     await client.request(Litestar([handler]), "POST", version, headers, leave_after=0.2)
     assert bodies == [b"{}"]
-    assert not client.sent
+    assert client.status == 499
 
 
 async def test_read_body_is_kept() -> None:
@@ -238,7 +265,7 @@ async def test_unannounced_body_is_kept() -> None:
     client = Client({**BODY, "body": b"{", "more_body": True}, {**BODY, "body": b"}"})
     await client.request(Litestar([handler]), http_version="2", leave_after=0.2)
     assert bodies == [b"{}"]
-    assert not client.sent
+    assert client.status == 499
 
 
 async def test_disconnect_before_empty_body_was_received() -> None:
@@ -248,7 +275,7 @@ async def test_disconnect_before_empty_body_was_received() -> None:
 
     client = Client()
     await client.request(Litestar([handler]), leave_after=0)
-    assert not client.sent
+    assert client.status == 499
 
 
 @pytest.mark.parametrize("duration", [0, 0.1])
@@ -379,15 +406,14 @@ async def test_cancels_after_middleware_parsed_form() -> None:
     client = Client({"type": "http.request", "body": body, "more_body": False})
     headers = [(b"content-type", b"multipart/form-data; boundary=x"), (b"content-length", str(len(body)).encode())]
     await client.request(Litestar([handler]), "POST", headers=headers, leave_after=0.1)
-    assert not client.sent
+    assert client.status == 499
 
 
 @pytest.mark.parametrize("cancel_on_disconnect", [True, False])
-async def test_disconnect_while_reading_body_sends_no_response(cancel_on_disconnect: bool) -> None:
-    raised: list[Exception] = []
-
-    async def after_exception(exc: Exception, scope: Scope) -> None:
-        raised.append(exc)
+async def test_disconnect_while_reading_body(cancel_on_disconnect: bool) -> None:
+    class BodyMiddleware(ASGIMiddleware):
+        async def handle(self, scope: Scope, receive: Receive, send: Send, next_app: ASGIApp) -> None:
+            await Request[Any, Any, Any](scope, receive, send).body()
 
     @post("/data", cancel_on_disconnect=cancel_on_disconnect)
     async def with_data(data: JSONBody[dict[str, Any]]) -> None: ...
@@ -396,9 +422,11 @@ async def test_disconnect_while_reading_body_sends_no_response(cancel_on_disconn
     async def with_request(request: Request) -> None:
         await request.body()
 
-    app = Litestar([with_data, with_request], after_exception=[after_exception])
-    for path in ("/data", "/request"):
+    @post("/middleware", cancel_on_disconnect=cancel_on_disconnect, middleware=[BodyMiddleware()])
+    async def with_middleware() -> None: ...
+
+    app = Litestar([with_data, with_request, with_middleware])
+    for path in ("/data", "/request", "/middleware"):
         client = Client({**BODY, "more_body": True})
         await client.request(app, "POST", headers=LENGTH, leave_after=0.05, path=path)
-        assert not client.sent
-    assert not raised
+        assert client.status == 499

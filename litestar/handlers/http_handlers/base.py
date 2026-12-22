@@ -13,7 +13,6 @@ from litestar.datastructures import CacheControlHeader, ETag, FormMultiDict, Hea
 from litestar.datastructures.response_header import ResponseHeader
 from litestar.enums import HttpMethod, MediaType
 from litestar.exceptions import (
-    ClientDisconnect,
     HTTPException,
     ImproperlyConfiguredException,
 )
@@ -212,10 +211,10 @@ class HTTPRouteHandler(BaseRouteHandler):
                 :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
             cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
                 of the cache key if caching is configured on the application level.
-            cancel_on_disconnect: Cancel the handler function and its dependencies if the client disconnects while they
-                are running. A disconnect is only noticed once the request body has been read. No response is sent in
-                that case, and background tasks and ``after_response`` hooks do not run. Only supported for ``async``
-                handler functions.
+            cancel_on_disconnect: Cancel the handler function, its dependencies, guards and ``before_request`` /
+                ``after_request`` hooks if the client disconnects while they are running, by raising
+                :exc:`~litestar.exceptions.ClientDisconnect`. A disconnect is only noticed once the request body has
+                been read. Only supported for ``async`` handler functions.
             dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
             dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for (de)serializing and
                 validation of request data.
@@ -722,7 +721,6 @@ class HTTPRouteHandler(BaseRouteHandler):
         """
 
         setup = self._injection_setup
-        cancel_on_disconnect = self._cancel_on_disconnect is True
         try:
             # the seeds of the handler context. the validated request parameters
             # the guards and their dependencies declare, and the connection
@@ -733,18 +731,16 @@ class HTTPRouteHandler(BaseRouteHandler):
             if setup.fn_has_dependencies_to_resolve or setup.guards_take_dependencies:
                 async with self._create_di_handler_context(connection, seeds) as handler_context:
                     call = self._call_handler_function(connection, seeds, handler_context)
-                    response = await (call_until_disconnect(connection, call) if cancel_on_disconnect else call)
+                    response = await (call_until_disconnect(connection, call) if self.cancel_on_disconnect else call)
             else:
                 # nothing to resolve
                 call = self._call_handler_function(connection, seeds, None)
-                response = await (call_until_disconnect(connection, call) if cancel_on_disconnect else call)
+                response = await (call_until_disconnect(connection, call) if self.cancel_on_disconnect else call)
 
             await response(connection.scope, connection.receive, connection.send)
 
             if after_response_handler := self.after_response:
                 await after_response_handler(connection)
-        except ClientDisconnect:
-            return
         finally:
             scope_state = ScopeState.from_scope(connection.scope)
             # the handler context holds the connection, which holds the scope state,

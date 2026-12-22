@@ -35,6 +35,9 @@ async def _listen(request: "Request[Any, Any, Any]", scope: asyncio.Timeout) -> 
             await request.body()
         if (await request.receive())["type"] != "http.disconnect":
             return
+    app_context = request.app.dependency_context
+    while app_context is not None and any(slot.running for slot in app_context._slots.values()):
+        await asyncio.sleep(LISTEN_DELAY)
     scope.reschedule(asyncio.get_running_loop().time())
 
 
@@ -66,5 +69,5 @@ async def call_until_disconnect(request: "Request[Any, Any, Any]", handler_call:
                     await asyncio.wait((listener,))
     except TimeoutError:
         if scope.expired():
-            raise ClientDisconnect from None
+            raise ClientDisconnect("client disconnected") from None
         raise
