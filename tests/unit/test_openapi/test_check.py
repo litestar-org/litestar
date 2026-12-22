@@ -110,18 +110,19 @@ def test_undocumented_exception() -> None:
 
 
 @pytest.mark.parametrize(
-    "exception, kwargs",
+    "kwargs",
     [
-        (NotFoundException, {"raises": [NotFoundException]}),
-        (NotFoundException, {"responses": {404: ResponseSpec(data_container=dict[str, str])}}),
-        (ClientException, {}),
+        {"raises": [NotFoundException]},
+        {"responses": {404: ResponseSpec(data_container=dict[str, str])}},
     ],
-    ids=["raises", "responses", "status_400"],
+    ids=["raises", "responses"],
 )
-def test_documented_exception(exception: type[HTTPException], kwargs: dict[str, Any]) -> None:
+def test_documented_exception(kwargs: dict[str, Any]) -> None:
     @get("/", sync_to_thread=False, **kwargs)
-    def handler() -> None:
-        raise exception
+    def handler(name: FromQuery[str]) -> None:
+        if name == "invalid":
+            raise ClientException
+        raise NotFoundException
 
     assert _check(Litestar([handler])) == []
 

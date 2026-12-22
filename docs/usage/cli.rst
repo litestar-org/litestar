@@ -130,7 +130,8 @@ The built-in ``openapi`` check reports:
 ``openapi.undocumented-response``
     A warning for an :class:`~.exceptions.HTTPException` raised by a route handler, its guards or their dependencies,
     whose status code is in neither ``raises`` nor ``responses`` of the route handler. Add the exception to ``raises``,
-    or ignore the finding with ``check_ignore``.
+    or its status code to ``responses`` if it is given with ``status_code``. If the finding is wrong, ignore it with
+    ``check_ignore``.
 
 .. note::
 

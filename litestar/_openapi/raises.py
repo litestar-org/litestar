@@ -2,11 +2,11 @@ import ast
 import contextlib
 import inspect
 import tokenize
-from functools import lru_cache
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from litestar.di import InjectionTarget, Provider
 from litestar.exceptions import HTTPException
+from litestar.security.guards import ComposableGuard
 from litestar.utils.helpers import unwrap_partial
 
 if TYPE_CHECKING:
@@ -28,8 +28,6 @@ def detect_raises(route_handler: "HTTPRouteHandler") -> "Iterator[DetectedRaise]
     """Yield the HTTP exceptions in the ``raise`` statements of a handler's function, its guards and the
     dependencies these use.
     """
-    from litestar.security.guards import ComposableGuard
-
     registry = route_handler._injection_setup.registry
     callables: list[Any] = [
         route_handler._fn_injection_target,
@@ -52,13 +50,12 @@ def _detect_raises_of_callable(fn: Any) -> "Iterator[DetectedRaise]":
         fn = getattr(fn, "__wrapped__", None) or getattr(function, "__wrapped__", None)
 
 
-@lru_cache
-def _detect_raises_of_function(fn: Any) -> tuple[DetectedRaise, ...]:
+def _detect_raises_of_function(fn: Any) -> list[DetectedRaise]:
     try:
         source = inspect.getsource(fn.__code__)
         tree = ast.parse(f"{'if True:' if source[0].isspace() else ''}\n{source}")
     except (AttributeError, OSError, SyntaxError, tokenize.TokenError):
-        return ()
+        return []
 
     raises = []
     for node in ast.walk(tree):
@@ -79,7 +76,7 @@ def _detect_raises_of_function(fn: Any) -> tuple[DetectedRaise, ...]:
         if isinstance(status_code, int):
             line = fn.__code__.co_firstlineno + node.lineno - 2
             raises.append(DetectedRaise(status_code, exception.__name__, fn.__code__.co_filename, line))
-    return tuple(sorted(raises, key=lambda raised: raised.line))
+    return sorted(raises, key=lambda raised: raised.line)
 
 
 def _resolve(node: ast.AST | None, fn: Any) -> Any:

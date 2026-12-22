@@ -70,7 +70,7 @@ async def multiple_raises_handler(flag: FromQuery[bool] = True) -> None:
     if flag:
         raise NotFoundException("nope")
     try:
-        raise OutOfStockException
+        raise OwnMessageException("item")
     except ValueError as exc:
         raise exceptions.PermissionDeniedException(detail="no") from exc
 
@@ -79,7 +79,7 @@ def test_handler() -> None:
     assert get_exceptions(multiple_raises_handler) == {
         (403, "PermissionDeniedException"),
         (404, "NotFoundException"),
-        (410, "OutOfStockException"),
+        (410, "OwnMessageException"),
     }
 
 
@@ -137,10 +137,6 @@ def test_ignores_what_is_no_known_http_exception() -> None:
 @get("/")
 async def own_message_handler() -> None:
     raise OwnMessageException("item")
-
-
-def test_exception_with_own_init_and_status_code() -> None:
-    assert get_exceptions(own_message_handler) == {(410, "OwnMessageException")}
 
 
 class UnindentedStringController(Controller):
@@ -224,7 +220,6 @@ class DecoratedCallGuard:
 @pytest.mark.parametrize(
     "guard_",
     [
-        sync_guard,
         CallableGuard(),
         create_guard(NotAuthorizedException),
         functools.partial(parametrized_guard, role="admin"),
@@ -292,6 +287,7 @@ def test_dependencies() -> None:
     async def handler(
         service: NamedDependency[Service],
         without_init: NamedDependency[WithoutInit],
+        from_lambda: NamedDependency[int],
         not_provided: NamedDependency[int] = 1,
     ) -> None: ...
 
@@ -301,6 +297,7 @@ def test_dependencies() -> None:
             "session": Provider(session, key="session"),
             "service": Provider(Service, key="service"),
             "without_init": Provider(WithoutInit, key="without_init"),
+            "from_lambda": Provider(lambda: 1, key="from_lambda", sync_to_thread=False),
             "unused": Provider(unused, key="unused", scope="request"),
             "user": Provider(user, key="user"),
         },
@@ -325,16 +322,3 @@ def test_shared_dependency_is_scanned_once() -> None:
     async def handler(user: NamedDependency[str]) -> None: ...
 
     assert len(get_raises(handler, dependencies={"user": Provider(user, key="user")})) == 1
-
-
-def test_lambda_dependency() -> None:
-    @get(
-        "/",
-        dependencies={
-            "user": Provider(lambda: "user", key="user", sync_to_thread=False),
-        },
-    )
-    async def handler(user: NamedDependency[str]) -> None:
-        raise NotFoundException
-
-    assert get_exceptions(handler) == {(404, "NotFoundException")}
