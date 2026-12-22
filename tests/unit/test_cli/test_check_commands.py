@@ -68,8 +68,8 @@ def invoke_check(
     runner: CliRunner, create_app_file: CreateAppFileFixture, root_command: LitestarExtensionGroup
 ) -> InvokeCheck:
     def invoke(app: str, *args: str, **kwargs: Any) -> Result:
-        create_app_file("app.py", content=f"{APP}\n\napp = {app}\n")
-        return runner.invoke(root_command, ["check", *args], **kwargs)
+        create_app_file("check_app.py", content=f"{APP}\n\napp = {app}\n")
+        return runner.invoke(root_command, ["--app", "check_app:app", "check", *args], **kwargs)
 
     return invoke
 
@@ -132,7 +132,7 @@ def test_terminal_output(invoke_check: InvokeCheck) -> None:
     result = invoke_check(WARNING_AND_ERROR, "all")
 
     assert result.stdout == (
-        "x.py:3: warning mine.warn is [bad]: app.one\n"
+        "x.py:3: warning mine.warn is [bad]: check_app.one\n"
         "error undocumented.error is broken\n"
         "Found 1 error and 1 warning.\n"
     )
@@ -142,7 +142,7 @@ def test_terminal_groups_handlers(invoke_check: InvokeCheck) -> None:
     result = invoke_check("create(one, two, three)", "mine")
 
     assert result.stdout == (
-        "x.py:3: warning mine.warn is [bad]: app.one, app.two and 1 more\nFound 0 errors and 3 warnings.\n"
+        "x.py:3: warning mine.warn is [bad]: check_app.one, check_app.two and 1 more\nFound 0 errors and 3 warnings.\n"
     )
 
 
@@ -159,8 +159,8 @@ def test_json_output(invoke_check: InvokeCheck) -> None:
     warning = {"code": "mine.warn", "level": "warning", "message": "is [bad]", "file": "x.py", "line": 3}
     assert json.loads(result.stdout) == {
         "findings": [
-            {**warning, "handler": "app.one"},
-            {**warning, "handler": "app.two"},
+            {**warning, "handler": "check_app.one"},
+            {**warning, "handler": "check_app.two"},
             {
                 "code": "undocumented.error",
                 "level": "error",
