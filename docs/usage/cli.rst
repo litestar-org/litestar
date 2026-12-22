@@ -123,8 +123,22 @@ Checking an application
 ``litestar check`` reports problems in an application. ``litestar check all`` runs every check,
 ``litestar check <name>`` runs a single one, and ``litestar check --help`` lists the checks that are available.
 
-The built-in ``openapi`` check reports an OpenAPI schema that cannot be generated, with the code
-``openapi.schema-error``.
+The built-in ``openapi`` check reports:
+
+``openapi.schema-error``
+    An error for an OpenAPI schema that cannot be generated.
+``openapi.undocumented-response``
+    A warning for an :class:`~.exceptions.HTTPException` raised by a route handler, its guards or their dependencies,
+    whose status code is in neither ``raises`` nor ``responses`` of the route handler. Add the exception to ``raises``,
+    or ignore the finding with ``check_ignore``.
+
+.. note::
+
+    ``openapi.undocumented-response`` reads the ``raise`` statements in the source code, so it does not find every
+    exception. It does not see functions that the route handler calls, middleware, lifecycle hooks or status codes that
+    are only known at runtime, and it never reports status code ``400``. It may also report an exception that no client
+    receives, because it is caught in the same function, raised in a nested function that is not called, or converted by
+    an exception handler.
 
 .. code-block:: bash
     :caption: Running all checks, failing on warnings, with JSON output
@@ -148,7 +162,7 @@ their :ref:`layers <usage/applications:layered architecture>`. The closest layer
 .. code-block:: python
     :caption: Ignoring a finding for a route handler
 
-    @get("/", opt={"check_ignore": ["my-check.some-code"]})
+    @get("/", opt={"check_ignore": ["openapi.undocumented-response"]})
     async def handler() -> None: ...
 
 See `Adding a check`_ to add your own.
