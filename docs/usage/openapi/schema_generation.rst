@@ -29,6 +29,29 @@ value for ``openapi_config``:
    app = Litestar(route_handlers=[...], openapi_config=None)
 
 
+Serving behind a path prefix
+++++++++++++++++++++++++++++
+
+The schema's ``servers`` default to ``[{"url": "/"}]`` and do not follow the ASGI ``root_path``.
+If the application is served under a path prefix, for example behind a reverse proxy or with
+``uvicorn --root-path /api``, set the prefix in
+:attr:`OpenAPIConfig.servers <litestar.openapi.OpenAPIConfig.servers>` so that the UIs send requests to the right URL:
+
+.. code-block:: python
+
+   from litestar import Litestar
+   from litestar.openapi import OpenAPIConfig
+   from litestar.openapi.spec import Server
+
+   app = Litestar(
+       route_handlers=[...],
+       openapi_config=OpenAPIConfig(title="My API", version="1.0.0", servers=[Server(url="/api")]),
+   )
+
+This value is used everywhere the schema is produced, including :attr:`Litestar.openapi_schema <litestar.app.Litestar.openapi_schema>` and
+``litestar schema openapi``.
+
+
 
 Configuring schema generation on a route handler
 -------------------------------------------------

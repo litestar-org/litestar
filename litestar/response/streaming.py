@@ -40,7 +40,7 @@ class ASGIStreamingResponse(ASGIResponse):
         content_length: int | None = None,
         cookies: Iterable[Cookie] | None = None,
         encoding: str = "utf-8",
-        headers: dict[str, Any] | None = None,
+        headers: dict[str, Any] | Iterable[tuple[str, str]] | None = None,
         is_head_response: bool = False,
         media_type: MediaType | str | None = None,
         status_code: int | None = None,
@@ -180,7 +180,7 @@ class Stream(Response[StreamType[Union[str, bytes]]]):
         status_code: int | None = None,
         type_encoders: TypeEncodersMap | None = None,
     ) -> ASGIResponse:
-        """Create an ASGIStreamingResponse from a StremaingResponse instance.
+        """Create an ASGIStreamingResponse from a StreamingResponse instance.
 
         Args:
             background: Background task(s) to be executed after the response is sent.

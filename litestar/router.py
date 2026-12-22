@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
-from litestar._layers.utils import narrow_response_cookies, narrow_response_headers
+from litestar._layers.utils import (
+    narrow_dependencies,
+    narrow_response_cookies,
+    narrow_response_headers,
+    warn_parameters_mapping,
+)
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.types.empty import Empty
 from litestar.utils import normalize_path
@@ -15,12 +21,13 @@ __all__ = ("Router",)
 
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Sequence
 
     from litestar.connection import Request, WebSocket
-    from litestar.datastructures import CacheControlHeader, ETag
+    from litestar.datastructures import CacheControlHeader, ETag, UploadFile
     from litestar.dto import AbstractDTO
     from litestar.openapi.spec import SecurityRequirement
+    from litestar.params import ParameterKwarg
     from litestar.response import Response
     from litestar.types import (
         AfterRequestHookHandler,
@@ -30,7 +37,7 @@ if TYPE_CHECKING:
         ExceptionHandlersMap,
         Guard,
         Middleware,
-        ParametersMap,
+        Parameters,
         ResponseCookies,
         TypeEncodersMap,
     )
@@ -73,6 +80,7 @@ class Router:
         "tags",
         "type_decoders",
         "type_encoders",
+        "upload_file_class",
         "websocket_class",
     )
 
@@ -92,7 +100,7 @@ class Router:
         include_in_schema: bool | EmptyType = Empty,
         middleware: Sequence[Middleware] | None = None,
         opt: Mapping[str, Any] | None = None,
-        parameters: ParametersMap | None = None,
+        parameters: Parameters | None = None,
         request_class: type[Request] | None = None,
         response_class: type[Response] | None = None,
         response_cookies: ResponseCookies | None = None,
@@ -105,6 +113,7 @@ class Router:
         tags: Sequence[str] | None = None,
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
+        upload_file_class: type[UploadFile] | None = None,
         websocket_class: type[WebSocket] | None = None,
         request_max_body_size: int | None | EmptyType = Empty,
     ) -> None:
@@ -122,7 +131,7 @@ class Router:
             cache_control: A ``cache-control`` header of type
                 :class:`CacheControlHeader <.datastructures.CacheControlHeader>` to add to route handlers of
                 this router. Can be overridden by route handlers.
-            dependencies: A string keyed mapping of dependency :class:`Provide <.di.Provide>` instances.
+            dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
             dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for (de)serializing and
                 validation of request data.
             etag: An ``etag`` header of type :class:`ETag <.datastructures.ETag>` to add to route handlers of this app.
@@ -133,8 +142,8 @@ class Router:
             opt: A string keyed mapping of arbitrary values that can be accessed in :data:`Guards <.types.Guard>` or
                 wherever you have access to :class:`Request <.connection.Request>` or
                 :data:`ASGI Scope <.types.Scope>`.
-            parameters: A mapping of :func:`Parameter <.params.Parameter>` definitions available to all application
-                paths.
+            parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``, available to all
+                application paths. A mapping of them is deprecated.
             path: A path fragment that is prefixed to all route handlers, controllers and other routers associated
                 with the router instance.
             request_class: A custom subclass of :class:`Request <.connection.Request>` to be used as the default for
@@ -161,6 +170,8 @@ class Router:
                 application.
             type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec hook for deserialization.
             type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+            upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` that the files of a multipart form are
+                instances of.
             websocket_class: A custom subclass of :class:`WebSocket <.connection.WebSocket>` to be used as the default for
                 all route handlers, controllers and other routers associated with the router instance.
         """
@@ -175,13 +186,16 @@ class Router:
         self.cache_control = cache_control
         self.dto = dto
         self.etag = etag
-        self.dependencies = dict(dependencies or {})
+        self.dependencies = narrow_dependencies(dependencies)
         self.exception_handlers = dict(exception_handlers or {})
         self.guards = tuple(guards or [])
         self.include_in_schema = include_in_schema
         self.middleware = list(middleware or [])
         self.opt = dict(opt or {})
-        self.parameters = dict(parameters or {})
+        warn_parameters_mapping(parameters)
+        self.parameters: dict[str, ParameterKwarg] | tuple[ParameterKwarg, ...] = (
+            dict(parameters or {}) if parameters is None or isinstance(parameters, Mapping) else tuple(parameters)
+        )
         self.path = normalize_path(path)
         self.request_class = request_class
         self.response_class = response_class
@@ -196,6 +210,7 @@ class Router:
         self.registered_route_handler_ids: set[int] = set()
         self.type_encoders = dict(type_encoders) if type_encoders is not None else {}
         self.type_decoders = list(type_decoders) if type_decoders is not None else ()
+        self.upload_file_class = upload_file_class
         self.websocket_class = websocket_class
         self.request_max_body_size = request_max_body_size
 
