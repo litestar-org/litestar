@@ -95,15 +95,11 @@ def _create_command(name: str, help_text: str | None = None) -> click.Command:
         envvar="LITESTAR_CHECK_IGNORE",
         show_envvar=True,
     )
-    @click.option(
-        "--fail-on",
-        help="Lowest level of a finding that makes the command exit with status 1",
-        type=click.Choice(["error", "warning"]),
-        default="error",
-        show_default=True,
-    )
+    @click.option("--fail-on-warning", help="Exit with status 1 on warnings too", is_flag=True)
     @_inject_args
-    def command(app: Litestar, ctx: click.Context, output_format: str, ignore: tuple[str, ...], fail_on: str) -> None:
+    def command(
+        app: Litestar, ctx: click.Context, output_format: str, ignore: tuple[str, ...], fail_on_warning: bool
+    ) -> None:
         checks = _get_checks(app)
         found = (
             finding
@@ -113,7 +109,7 @@ def _create_command(name: str, help_text: str | None = None) -> click.Command:
         )
         findings = list(dict.fromkeys(found))
         click.echo(_findings_to_json(findings) if output_format == "json" else _findings_to_text(findings))
-        ctx.exit(int(any(fail_on == "warning" or finding.level == "error" for finding in findings)))
+        ctx.exit(int(any(fail_on_warning or finding.level == "error" for finding in findings)))
 
     return command
 

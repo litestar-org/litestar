@@ -174,16 +174,16 @@ def test_json_output(invoke_check: InvokeCheck) -> None:
 
 
 @pytest.mark.parametrize(
-    "app, fail_on, exit_code",
+    "app, args, exit_code",
     [
-        (WARNING, "error", 0),
-        (WARNING, "warning", 1),
-        (ERROR, "error", 1),
-        (ERROR, "warning", 1),
+        (WARNING, [], 0),
+        (WARNING, ["--fail-on-warning"], 1),
+        (ERROR, [], 1),
+        (ERROR, ["--fail-on-warning"], 1),
     ],
 )
-def test_exit_code(invoke_check: InvokeCheck, app: str, fail_on: str, exit_code: int) -> None:
-    assert invoke_check(app, "all", "--fail-on", fail_on).exit_code == exit_code
+def test_exit_code(invoke_check: InvokeCheck, app: str, args: list[str], exit_code: int) -> None:
+    assert invoke_check(app, "all", *args).exit_code == exit_code
 
 
 def test_command_added_by_cli_plugin(invoke_check: InvokeCheck, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -193,10 +193,6 @@ def test_command_added_by_cli_plugin(invoke_check: InvokeCheck, monkeypatch: pyt
     })()])"""
 
     assert invoke_check(app, "extra").stdout == "extra ran\n"
-
-
-def test_does_not_fail_on_warnings_by_default(invoke_check: InvokeCheck) -> None:
-    assert invoke_check(WARNING, "all").exit_code == 0
 
 
 @pytest.mark.parametrize(
