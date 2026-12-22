@@ -240,7 +240,7 @@ def test_check_name_is_required(invoke_check: InvokeCheck) -> None:
     assert "NamelessCheck does not set a 'check_name'" in result.output
 
 
-@pytest.mark.parametrize("args, exit_code", [([], 0), (["--fail-on", "warning"], 1)])
+@pytest.mark.parametrize("args, exit_code", [([], 0), (["--fail-on-warning"], 1)])
 def test_undocumented_exit_code(invoke_check: InvokeCheck, args: list[str], exit_code: int) -> None:
     result = invoke_check("create(raising)", "openapi", *args)
 
