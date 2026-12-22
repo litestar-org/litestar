@@ -1,0 +1,7 @@
+.. change:: Report undocumented HTTP exceptions with ``litestar check openapi``
+    :type: feature
+    :pr: 5426
+    :issue: 2416
+
+    ``litestar check openapi`` warns about an :class:`~litestar.exceptions.HTTPException` raised by a route handler,
+    its guards or their dependencies whose status code is in neither ``raises`` nor ``responses`` of the route handler.
