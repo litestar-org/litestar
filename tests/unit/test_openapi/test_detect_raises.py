@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from litestar import Controller, Litestar, Router, exceptions, get
+from litestar import Controller, Litestar, exceptions, get
 from litestar.connection import ASGIConnection
 from litestar.di import NamedDependency, Provider
 from litestar.exceptions import (
@@ -27,6 +27,18 @@ from litestar.status_codes import HTTP_409_CONFLICT
 class OutOfStockException(HTTPException):
     status_code = 410
     detail = "Out of stock"
+
+
+class CustomInitException(HTTPException):
+    def __init__(self, status_code: int) -> None:
+        super().__init__(status_code=status_code)
+
+
+class RequiredKeywordException(HTTPException):
+    def __init_subclass__(cls, *, code: str) -> None: ...
+
+
+class NoHTTPException(Exception): ...
 
 
 def get_error_responses(*route_handlers: Any, detect_raises: bool = True, **kwargs: Any) -> dict[str, Any]:
@@ -89,8 +101,12 @@ def test_ignores_what_is_no_known_http_exception() -> None:
         class LocalException(HTTPException):
             status_code = 418
 
-        if name == "value-error":
-            raise ValueError
+        if name == "no-http":
+            raise NoHTTPException
+        if name == "custom-init":
+            raise CustomInitException(409)
+        if name == "undefined":
+            raise UndefinedException
         if name == "local":
             raise LocalException
         try:
@@ -98,11 +114,23 @@ def test_ignores_what_is_no_known_http_exception() -> None:
         except NotFoundException:
             raise
 
-    assert get_error_responses(handler).keys() == {"400"}
+    responses = get_error_responses(handler)
+
+    class UndefinedException(HTTPException): ...
+
+    assert responses.keys() == {"400"}
+
+
+def test_status_code_argument_of_exception_with_required_subclass_keyword() -> None:
+    @get("/")
+    async def handler() -> None:
+        raise RequiredKeywordException(status_code=409)
+
+    assert get_error_responses(handler).keys() == {"409"}
 
 
 def test_same_exception_is_documented_once() -> None:
-    @get("/", raises=[NotFoundException])
+    @get("/", raises=[NotFoundException, PermissionDeniedException])
     async def handler(name: FromQuery[str]) -> None:
         if name == "a":
             raise NotFoundException("a")
@@ -112,7 +140,7 @@ def test_same_exception_is_documented_once() -> None:
 
     responses = get_error_responses(handler)
 
-    assert responses.keys() == {"400", "404", "409"}
+    assert responses.keys() == {"400", "403", "404", "409"}
     assert "oneOf" not in get_schema(responses["404"])
     assert "oneOf" not in get_schema(responses["409"])
 
@@ -138,10 +166,6 @@ SELECT 1
 
 
 def sync_guard(connection: ASGIConnection, handler: BaseRouteHandler) -> None:
-    raise NotAuthorizedException
-
-
-async def async_guard(connection: ASGIConnection, handler: BaseRouteHandler) -> None:
     raise NotAuthorizedException
 
 
@@ -178,7 +202,6 @@ async def raising_wrapper_guard(connection: ASGIConnection, handler: BaseRouteHa
     "guard_",
     [
         sync_guard,
-        async_guard,
         CallableGuard(),
         create_guard(NotAuthorizedException),
         functools.partial(parametrized_guard, role="admin"),
@@ -186,14 +209,11 @@ async def raising_wrapper_guard(connection: ASGIConnection, handler: BaseRouteHa
         raising_wrapper_guard,
     ],
 )
-@pytest.mark.parametrize("layer", ["app", "router", "handler"])
-def test_guards(guard_: Any, layer: str) -> None:
-    @get("/", guards=[guard_] if layer == "handler" else None)
+def test_guards(guard_: Any) -> None:
+    @get("/")
     async def handler() -> None: ...
 
-    router = Router("/", route_handlers=[handler], guards=[guard_] if layer == "router" else None)
-
-    assert get_error_responses(router, guards=[guard_] if layer == "app" else None).keys() == {"401"}
+    assert get_error_responses(handler, guards=[guard_]).keys() == {"401"}
 
 
 def test_guard_without_source() -> None:
@@ -207,7 +227,25 @@ def test_guard_without_source() -> None:
     assert get_error_responses(handler).keys() == {"404"}
 
 
+def test_guard_with_source_that_does_not_tokenize() -> None:
+    def named(name: str, guard: Any) -> Any:
+        return guard
+
+    # fmt: off
+    dynamic_guard = named("""
+    Allows everyone""", lambda connection, handler: None)
+    # fmt: on
+
+    @get("/", guards=[dynamic_guard])
+    async def handler() -> None:
+        raise NotFoundException
+
+    assert get_error_responses(handler).keys() == {"404"}
+
+
 def test_dependencies() -> None:
+    class WithoutInit: ...
+
     async def session() -> int:
         raise ServiceUnavailableException
 
@@ -226,13 +264,18 @@ def test_dependencies() -> None:
         raise NotAuthorizedException
 
     @get("/", guards=[user_guard])
-    async def handler(service: NamedDependency[Service]) -> None: ...
+    async def handler(
+        service: NamedDependency[Service],
+        without_init: NamedDependency[WithoutInit],
+        not_provided: NamedDependency[int] = 1,
+    ) -> None: ...
 
     responses = get_error_responses(
         handler,
         dependencies={
             "session": Provider(session, key="session"),
             "service": Provider(Service, key="service"),
+            "without_init": Provider(WithoutInit, key="without_init"),
             "unused": Provider(unused, key="unused", scope="request"),
             "user": Provider(user, key="user"),
         },

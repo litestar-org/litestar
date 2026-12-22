@@ -2,6 +2,7 @@
 
 import ast
 import inspect
+import tokenize
 from functools import cache, lru_cache
 from typing import TYPE_CHECKING, Any
 
@@ -21,7 +22,7 @@ def detect_raises(route_handler: "HTTPRouteHandler") -> "Iterator[type[HTTPExcep
     """Yield the HTTP exceptions in the ``raise`` statements of a handler's function, its guards and the
     dependencies these use.
 
-    An exception raised with a ``status_code`` argument is yielded as a subclass with that status code.
+    An exception raised with a ``status_code`` argument is yielded as a class of the same name with that status code.
     """
     from litestar.security.guards import ComposableGuard
 
@@ -43,10 +44,8 @@ def detect_raises(route_handler: "HTTPRouteHandler") -> "Iterator[type[HTTPExcep
 
 def _detect_raises_of_callable(fn: Any) -> "Iterator[type[HTTPException]]":
     fn = unwrap_partial(unwrap_partial(fn))
-    if isinstance(fn, type):
-        fn = fn.__init__  # type: ignore[misc]
-    elif not inspect.isroutine(fn):
-        fn = fn.__call__
+    if not inspect.isroutine(fn):
+        fn = getattr(fn, "__init__" if isinstance(fn, type) else "__call__")
     while fn is not None:
         yield from _detect_raises_of_function(getattr(fn, "__func__", fn))
         fn = getattr(fn, "__wrapped__", None)
@@ -57,7 +56,7 @@ def _detect_raises_of_function(fn: "Callable[..., Any]") -> tuple[type[HTTPExcep
     try:
         source = inspect.getsource(fn.__code__)
         tree = ast.parse(f"if True:\n{source}" if source[0].isspace() else source)
-    except (AttributeError, OSError, SyntaxError):
+    except (AttributeError, OSError, SyntaxError, tokenize.TokenError):
         return ()
 
     exceptions = []
@@ -71,7 +70,12 @@ def _detect_raises_of_function(fn: "Callable[..., Any]") -> tuple[type[HTTPExcep
         exception = _resolve(target, fn)
         if not (isinstance(exception, type) and issubclass(exception, HTTPException)):
             continue
-        status_code = _resolve(status_code_node, fn) if status_code_node else exception.status_code
+        if status_code_node:
+            status_code = _resolve(status_code_node, fn)
+        elif exception.status_code == HTTPException.status_code and exception.__init__ is not HTTPException.__init__:
+            continue
+        else:
+            status_code = exception.status_code
         if isinstance(status_code, int):
             exceptions.append(_with_status_code(exception, int(status_code)))  # type: ignore[arg-type]
     return tuple(exceptions)
@@ -84,7 +88,12 @@ def _resolve(node: ast.AST | None, fn: "Callable[..., Any]") -> Any:
             return node.value
         case ast.Name():
             closure = dict(zip(fn.__code__.co_freevars, fn.__closure__ or (), strict=True))
-            return closure[node.id].cell_contents if node.id in closure else fn.__globals__.get(node.id)
+            if node.id not in closure:
+                return fn.__globals__.get(node.id)
+            try:
+                return closure[node.id].cell_contents
+            except ValueError:
+                return None
         case ast.Attribute():
             return getattr(_resolve(node.value, fn), node.attr, None)
     return None
@@ -94,4 +103,5 @@ def _resolve(node: ast.AST | None, fn: "Callable[..., Any]") -> Any:
 def _with_status_code(exception: type[HTTPException], status_code: int) -> type[HTTPException]:
     if exception.status_code == status_code:
         return exception
-    return type(exception.__name__, (exception,), {"status_code": status_code})
+    detail = getattr(exception, "detail", "")
+    return type(exception.__name__, (HTTPException,), {"status_code": status_code, "detail": detail})
