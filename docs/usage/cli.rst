@@ -137,21 +137,39 @@ The built-in ``openapi`` check reports an OpenAPI schema that cannot be generate
 ``--fail-on-warning``
     Exit with status ``1`` on warnings too.
 ``--ignore``
-    Code of the findings to ignore. Can be given multiple times, or set as a comma-separated list with the
-    ``LITESTAR_CHECK_IGNORE`` environment variable.
+    Code of the findings to ignore, see `Ignoring findings`_.
 
 The command exits with status ``1`` if there are errors, and ``0`` otherwise.
 
-To ignore a finding for some route handlers only, set ``check_ignore`` in their ``opt``, or in the ``opt`` of one of
-their :ref:`layers <usage/applications:layered architecture>`. The closest layer wins, the lists are not merged:
+See `Adding a check`_ to add your own.
+
+Ignoring findings
+^^^^^^^^^^^^^^^^^
+
+Findings of all checks are ignored by their code, which is shown in the output. It consists of the name of the check and
+the problem, for example ``openapi.schema-error``.
+
+To ignore a code for the whole application, use ``--ignore``, which can be given multiple times, or set the
+``LITESTAR_CHECK_IGNORE`` environment variable to a comma-separated list. ``--ignore`` replaces the variable:
+
+.. code-block:: bash
+    :caption: Ignoring two codes
+
+    litestar check all --ignore openapi.schema-error --ignore summary.missing
+
+    LITESTAR_CHECK_IGNORE=openapi.schema-error,summary.missing litestar check all
+
+To ignore a code for some route handlers only, set ``check_ignore`` in their ``opt``, or in the ``opt`` of one of their
+:ref:`layers <usage/applications:layered architecture>`. The closest layer wins, the lists are not merged:
 
 .. code-block:: python
-    :caption: Ignoring a finding for a route handler
+    :caption: Ignoring a code for a route handler
 
-    @get("/", opt={"check_ignore": ["my-check.some-code"]})
+    @get("/", opt={"check_ignore": ["summary.missing"]})
     async def handler() -> None: ...
 
-See `Adding a check`_ to add your own.
+``check_ignore`` only applies to findings about a route handler. A finding about the application as a whole, like
+``openapi.schema-error``, can only be ignored with ``--ignore`` or the environment variable.
 
 
 Extending the CLI
@@ -269,6 +287,9 @@ Plugins can add their own checks by inheriting from :class:`~.plugins.CheckPlugi
 
 
     app = Litestar(plugins=[SummaryCheckPlugin()])
+
+Start the code of a finding with the name of the check, so that it is unique, and set ``route_handler`` if the finding is
+about a route handler, so that it can be ignored with ``check_ignore``.
 
 A command that needs options of its own can be added to the ``check`` group by a :class:`~.plugins.CLIPlugin`. It is not
 part of ``litestar check all``:
