@@ -270,6 +270,19 @@ Plugins can add their own checks by inheriting from :class:`~.plugins.CheckPlugi
 
     app = Litestar(plugins=[SummaryCheckPlugin()])
 
+A command that needs options of its own can be added to the ``check`` group by a :class:`~.plugins.CLIPlugin`. It is not
+part of ``litestar check all``:
+
+.. code-block:: python
+    :caption: Adding a command to the ``check`` group
+
+    class ConnectionPlugin(CLIPlugin):
+        def on_cli_init(self, cli: Group) -> None:
+            @cli.commands["check"].command("connection")
+            @click.option("--timeout", default=5)
+            def check_connection(app: Litestar, timeout: int) -> None:
+                """Check the database connection."""
+
 Accessing the app instance
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
