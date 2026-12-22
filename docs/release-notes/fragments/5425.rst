@@ -1,0 +1,7 @@
+.. change:: Add the ``litestar check`` command
+    :type: feature
+    :pr: 5425
+
+    Add ``litestar check <name>`` and ``litestar check all``, which report problems in an application as text or
+    JSON, and :class:`~litestar.plugins.CheckPlugin` for plugins to add their own checks.
+    The built-in ``openapi`` check reports an OpenAPI schema that cannot be generated.
