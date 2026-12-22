@@ -129,17 +129,16 @@ The built-in ``openapi`` check reports:
     An error for an OpenAPI schema that cannot be generated.
 ``openapi.undocumented-response``
     A warning for an :class:`~.exceptions.HTTPException` raised by a route handler, its guards or their dependencies,
-    whose status code is in neither ``raises`` nor ``responses`` of the route handler. Add the exception to ``raises``,
-    or its status code to ``responses`` if it is given with ``status_code``. If the finding is wrong, ignore it with
-    ``check_ignore``.
+    whose status code is in neither ``raises`` nor ``responses`` of the route handler. Add the exception to ``raises``.
+    If its status code is given with the ``status_code`` argument, raise a subclass that sets ``status_code`` instead, or
+    add the status code to ``responses``. If the finding is wrong, ignore it with ``check_ignore``.
 
 .. note::
 
     ``openapi.undocumented-response`` reads the ``raise`` statements in the source code, so it does not find every
-    exception. It does not see functions that the route handler calls, middleware, lifecycle hooks or status codes that
+    exception. It does not see functions that the route handler calls or defines, middleware, lifecycle hooks or status codes that
     are only known at runtime, and it never reports status code ``400``. It may also report an exception that no client
-    receives, because it is caught in the same function, raised in a nested function that is not called, or converted by
-    an exception handler.
+    receives, because it is caught in the same function or converted by an exception handler.
 
 .. code-block:: bash
     :caption: Running all checks, failing on warnings, with JSON output

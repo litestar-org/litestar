@@ -1,7 +1,8 @@
 import ast
 import contextlib
 import inspect
-import tokenize
+import linecache
+from functools import cache
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from litestar.di import InjectionTarget, Provider
@@ -50,16 +51,13 @@ def _detect_raises_of_callable(fn: Any) -> "Iterator[DetectedRaise]":
         fn = getattr(fn, "__wrapped__", None) or getattr(function, "__wrapped__", None)
 
 
-def _detect_raises_of_function(fn: Any) -> list[DetectedRaise]:
-    try:
-        source = inspect.getsource(fn.__code__)
-        tree = ast.parse(f"{'if True:' if source[0].isspace() else ''}\n{source}")
-    except (AttributeError, OSError, SyntaxError, tokenize.TokenError):
-        return []
+def _detect_raises_of_function(fn: Any) -> "Iterator[DetectedRaise]":
+    if not (code := getattr(fn, "__code__", None)):
+        return
 
-    raises = []
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Raise):
+    lines = {line for *_, line in code.co_lines()}
+    for node in _parse_raises(code.co_filename):
+        if node.lineno not in lines:
             continue
         target, status_code_node = node.exc, None
         if isinstance(target, ast.Call):
@@ -74,9 +72,13 @@ def _detect_raises_of_function(fn: Any) -> list[DetectedRaise]:
         elif status_code == HTTPException.status_code and exception.__init__ is not HTTPException.__init__:
             continue
         if isinstance(status_code, int):
-            line = fn.__code__.co_firstlineno + node.lineno - 2
-            raises.append(DetectedRaise(status_code, exception.__name__, fn.__code__.co_filename, line))
-    return sorted(raises, key=lambda raised: raised.line)
+            yield DetectedRaise(status_code, exception.__name__, code.co_filename, node.lineno)
+
+
+@cache
+def _parse_raises(file: str) -> list[ast.Raise]:
+    tree = ast.parse("".join(linecache.getlines(file)))
+    return sorted((node for node in ast.walk(tree) if isinstance(node, ast.Raise)), key=lambda node: node.lineno)
 
 
 def _resolve(node: ast.AST | None, fn: Any) -> Any:

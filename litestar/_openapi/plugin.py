@@ -217,7 +217,10 @@ class OpenAPIPlugin(InitPlugin, ReceiveRoutePlugin, CheckPlugin):
             self.included_routes[route.path] = route
 
     def check(self, app: Litestar) -> Iterator[CheckFinding]:
-        """Check the OpenAPI schema."""
+        """Check that the OpenAPI schema can be generated and documents the raised HTTP exceptions.
+
+        Exceptions raised by functions that a route handler calls are not found.
+        """
         if self._openapi_config is None:
             return
 

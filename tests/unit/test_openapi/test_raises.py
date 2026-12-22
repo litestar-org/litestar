@@ -247,20 +247,13 @@ def test_guard_without_source() -> None:
     assert get_exceptions(handler) == {(404, "NotFoundException")}
 
 
-def test_guard_with_source_that_does_not_tokenize() -> None:
-    def named(name: str, guard: Any) -> Any:
-        return guard
-
-    # fmt: off
-    dynamic_guard = named("""
-    Allows everyone""", lambda connection, handler: None)
-    # fmt: on
-
-    @get("/", guards=[dynamic_guard])
+def test_ignores_nested_functions() -> None:
+    @get("/")
     async def handler() -> None:
-        raise NotFoundException
+        def nested() -> None:
+            raise NotFoundException
 
-    assert get_exceptions(handler) == {(404, "NotFoundException")}
+    assert get_exceptions(handler) == set()
 
 
 def test_dependencies() -> None:
