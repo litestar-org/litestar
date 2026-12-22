@@ -15,7 +15,7 @@ from litestar.response import Response
 from litestar.router import Router
 from litestar.routes import HTTPRoute
 from litestar.serialization import encode_json, get_serializer
-from litestar.status_codes import HTTP_404_NOT_FOUND
+from litestar.status_codes import HTTP_400_BAD_REQUEST, HTTP_404_NOT_FOUND
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -229,3 +229,28 @@ class OpenAPIPlugin(InitPlugin, ReceiveRoutePlugin, CheckPlugin):
                 message=f"{getattr(exc, 'detail', None) or repr(exc)} (run 'litestar schema openapi' for the traceback)",
                 level="error",
             )
+
+        from litestar._openapi.raises import detect_raises
+
+        handlers = dict.fromkeys(handler for route in self.included_routes.values() for handler in route.route_handlers)
+        for handler in handlers:
+            if not handler.include_in_schema:
+                continue
+            documented = {
+                HTTP_400_BAD_REQUEST,
+                *(exception.status_code for exception in handler.raises or ()),
+                *(handler.responses or ()),
+            }
+            for raised in detect_raises(handler):
+                if raised.status_code in documented:
+                    continue
+                documented.add(raised.status_code)
+                yield CheckFinding(
+                    code="openapi.undocumented-response",
+                    message=f"can respond with {raised.status_code} ({raised.name}), "
+                    "which is not in 'raises' or 'responses'",
+                    level="warning",
+                    route_handler=handler,
+                    file=raised.file,
+                    line=raised.line,
+                )

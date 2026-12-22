@@ -79,7 +79,7 @@ def _detect_raises_of_function(fn: Any) -> tuple[DetectedRaise, ...]:
         if isinstance(status_code, int):
             line = fn.__code__.co_firstlineno + node.lineno - 2
             raises.append(DetectedRaise(status_code, exception.__name__, fn.__code__.co_filename, line))
-    return tuple(raises)
+    return tuple(sorted(raises, key=lambda raised: raised.line))
 
 
 def _resolve(node: ast.AST | None, fn: Any) -> Any:
