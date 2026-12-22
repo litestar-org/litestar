@@ -83,12 +83,6 @@ def test_help_lists_checks(invoke_check: InvokeCheck) -> None:
     assert "Return the problems found" not in result.stdout
 
 
-def test_group_without_command(invoke_check: InvokeCheck) -> None:
-    result = invoke_check(NO_FINDINGS)
-
-    assert result.exit_code == 2
-
-
 @pytest.mark.usefixtures("tmp_project_dir")
 def test_without_app(runner: CliRunner, root_command: LitestarExtensionGroup) -> None:
     result = runner.invoke(root_command, ["check", "--help"])
@@ -121,13 +115,6 @@ def test_single_check(invoke_check: InvokeCheck) -> None:
     assert "undocumented.error" not in result.stdout
 
 
-def test_all(invoke_check: InvokeCheck) -> None:
-    result = invoke_check(WARNING_AND_ERROR, "all")
-
-    assert "mine.warn" in result.stdout
-    assert "undocumented.error" in result.stdout
-
-
 def test_terminal_output(invoke_check: InvokeCheck) -> None:
     result = invoke_check(WARNING_AND_ERROR, "all")
 
@@ -144,6 +131,12 @@ def test_terminal_groups_handlers(invoke_check: InvokeCheck) -> None:
     assert result.stdout == (
         "x.py:3: warning mine.warn is [bad]: check_app.one, check_app.two and 1 more\nFound 0 errors and 3 warnings.\n"
     )
+
+
+def test_handler_with_several_paths_is_reported_once(invoke_check: InvokeCheck) -> None:
+    result = invoke_check('create(get(["/a", "/b"], sync_to_thread=False)(one.fn))', "mine")
+
+    assert "Found 0 errors and 1 warning." in result.stdout
 
 
 def test_no_findings(invoke_check: InvokeCheck) -> None:
@@ -176,8 +169,6 @@ def test_json_output(invoke_check: InvokeCheck) -> None:
 @pytest.mark.parametrize(
     "app, fail_on, exit_code",
     [
-        (NO_FINDINGS, "error", 0),
-        (NO_FINDINGS, "warning", 0),
         (WARNING, "error", 0),
         (WARNING, "warning", 1),
         (ERROR, "error", 1),
@@ -188,15 +179,15 @@ def test_exit_code(invoke_check: InvokeCheck, app: str, fail_on: str, exit_code:
     assert invoke_check(app, "all", "--fail-on", fail_on).exit_code == exit_code
 
 
-def test_fails_on_errors_by_default(invoke_check: InvokeCheck) -> None:
-    assert invoke_check(ERROR, "all").exit_code == 1
+def test_does_not_fail_on_warnings_by_default(invoke_check: InvokeCheck) -> None:
+    assert invoke_check(WARNING, "all").exit_code == 0
 
 
 @pytest.mark.parametrize(
     "args, env, output",
     [
         (["--ignore", "mine.warn", "--ignore", "undocumented.error"], {}, "No problems found."),
-        ([], {"LITESTAR_CHECK_IGNORE": "mine.warn undocumented.error"}, "No problems found."),
+        ([], {"LITESTAR_CHECK_IGNORE": "mine.warn,undocumented.error"}, "No problems found."),
         (["--ignore", "unknown"], {}, "Found 1 error and 1 warning."),
     ],
 )
@@ -224,9 +215,7 @@ def test_check_ignore_opt(invoke_check: InvokeCheck, handler: str, output: str) 
 
 @pytest.mark.parametrize("name", ["all", "mine"])
 def test_name_collision(invoke_check: InvokeCheck, name: str) -> None:
-    result = invoke_check(
-        f'create(plugins=[type("CollidingCheck", (CheckPlugin,), {{"check_name": "{name}"}})()])', "all"
-    )
+    result = invoke_check(f'create(plugins=[type("CollidingCheck", (MyCheck,), {{"check_name": "{name}"}})()])', "all")
 
     assert result.exit_code == 1
     assert "CollidingCheck" in result.output

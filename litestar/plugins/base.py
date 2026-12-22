@@ -175,7 +175,7 @@ class CLIPlugin:
         yield
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class CheckFinding:
     """A problem found by a :class:`CheckPlugin`.
 
@@ -196,7 +196,7 @@ class CheckFinding:
     """The line of :attr:`file` the problem is located at."""
 
 
-class CheckPlugin:
+class CheckPlugin(abc.ABC):
     """Add a check to the ``litestar check`` command.
 
     The docstring of :meth:`check` is the help text of the subcommand.
@@ -209,6 +209,7 @@ class CheckPlugin:
     check_name: str
     """Name of the subcommand that runs the check: ``litestar check <check_name>``."""
 
+    @abc.abstractmethod
     def check(self, app: Litestar) -> Iterable[CheckFinding]:
         """Return the problems found in ``app``."""
         raise NotImplementedError()

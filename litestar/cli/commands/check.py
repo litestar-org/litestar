@@ -1,12 +1,15 @@
 # pyright: reportUnnecessaryTypeIgnoreComment=false
 
 import json
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 try:
     import rich_click as click
 except ImportError:
     import click  # type: ignore[no-redef]
+
+from click.types import StringParamType
 
 from litestar import Litestar
 from litestar.cli._utils import LitestarCLIException, LitestarEnv, LitestarGroup, _inject_args
@@ -15,6 +18,10 @@ if TYPE_CHECKING:
     from litestar.plugins import CheckFinding, CheckPlugin
 
 __all__ = ("check_group",)
+
+
+class _CommaSplittedCode(StringParamType):
+    envvar_list_splitter = ","
 
 
 def _get_checks(app: Litestar) -> "dict[str, CheckPlugin]":
@@ -53,18 +60,17 @@ def _findings_to_text(findings: "list[CheckFinding]") -> str:
     if not findings:
         return "No problems found."
 
-    handlers_by_problem: dict[tuple[str, str, str | None, int | None, str], list[str]] = {}
+    handlers_by_problem: dict[CheckFinding, list[str]] = {}
     for finding in findings:
-        handlers = handlers_by_problem.setdefault(
-            (finding.level, finding.code, finding.file, finding.line, finding.message), []
-        )
+        handlers = handlers_by_problem.setdefault(replace(finding, route_handler=None), [])
         if finding.route_handler:
             handlers.append(str(finding.route_handler))
 
     lines = []
-    for (level, code, file, line, message), handlers in handlers_by_problem.items():
-        place = ":".join(str(part) for part in (file, line) if part is not None)
-        text = f"{click.style(level, fg='red' if level == 'error' else 'yellow')} {code} {message}"
+    for problem, handlers in handlers_by_problem.items():
+        level = click.style(problem.level, fg="red" if problem.level == "error" else "yellow")
+        text = f"{level} {problem.code} {problem.message}"
+        place = ":".join(str(part) for part in (problem.file, problem.line) if part is not None)
         if place:
             text = f"{place}: {text}"
         if handlers:
@@ -94,6 +100,7 @@ def _create_command(name: str, help_text: str | None = None) -> click.Command:
     @click.option(
         "--ignore",
         help="Code of the findings to ignore. Can be given multiple times.",
+        type=_CommaSplittedCode(),
         multiple=True,
         envvar="LITESTAR_CHECK_IGNORE",
         show_envvar=True,
@@ -108,14 +115,15 @@ def _create_command(name: str, help_text: str | None = None) -> click.Command:
     @_inject_args
     def command(app: Litestar, ctx: click.Context, output_format: str, ignore: tuple[str, ...], fail_on: str) -> None:
         checks = _get_checks(app)
-        findings = [
+        found = (
             finding
             for check in (checks.values() if name == "all" else [checks[name]])
             for finding in check.check(app)
             if not _is_ignored(finding, ignore)
-        ]
+        )
+        findings = list(dict.fromkeys(found))
         click.echo(_findings_to_json(findings) if output_format == "json" else _findings_to_text(findings))
-        ctx.exit(int(any(fail_on == "warning" or finding.level == "error" for finding in findings)))
+        ctx.exit(int(any(finding.level in {"error", fail_on} for finding in findings)))
 
     return command
 

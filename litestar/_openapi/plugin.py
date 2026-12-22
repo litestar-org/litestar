@@ -225,5 +225,7 @@ class OpenAPIPlugin(InitPlugin, ReceiveRoutePlugin, CheckPlugin):
             encode_json(self._build_openapi().to_schema(), serializer=get_serializer(app.type_encoders))
         except Exception as exc:  # noqa: BLE001
             yield CheckFinding(
-                code="openapi.schema-error", message=getattr(exc, "detail", None) or repr(exc), level="error"
+                code="openapi.schema-error",
+                message=f"{getattr(exc, 'detail', None) or repr(exc)} (run 'litestar schema openapi' for the traceback)",
+                level="error",
             )

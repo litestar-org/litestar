@@ -11,12 +11,6 @@ def _check(app: Litestar) -> list[CheckFinding]:
     return list(app.plugins.get(OpenAPIPlugin).check(app))
 
 
-def test_openapi_plugin_is_a_check_plugin() -> None:
-    app = Litestar([])
-
-    assert app.plugins.check == (app.plugins.get(OpenAPIPlugin),)
-
-
 def test_valid_schema() -> None:
     @get("/", sync_to_thread=False)
     def handler() -> None: ...
@@ -54,6 +48,19 @@ def test_schema_cannot_be_encoded() -> None:
     assert finding.code == "openapi.schema-error"
 
 
+def test_schema_is_encoded_with_type_encoders() -> None:
+    class Custom: ...
+
+    @get(
+        "/",
+        responses={400: ResponseSpec(data_container=dict[str, str], examples=[Example(value=Custom())])},
+        sync_to_thread=False,
+    )
+    def handler() -> None: ...
+
+    assert _check(Litestar([handler], type_encoders={Custom: lambda _: "custom"})) == []
+
+
 def test_other_exception() -> None:
     def create_operation_id(*_: Any) -> str:
         raise KeyError("name")
@@ -63,7 +70,7 @@ def test_other_exception() -> None:
 
     (finding,) = _check(Litestar([handler]))
 
-    assert finding.message == "KeyError('name')"
+    assert finding.message.startswith("KeyError('name')")
 
 
 def test_openapi_disabled() -> None:

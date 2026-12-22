@@ -115,6 +115,45 @@ controlled by the options of ``litestar run`` and their ``LITESTAR_*`` variables
     UVICORN_LOOP=asyncio litestar run
 
 
+Checking an application
+-----------------------
+
+.. versionadded:: 3.0.0
+
+``litestar check`` reports problems in an application. ``litestar check all`` runs every check,
+``litestar check <name>`` runs a single one, and ``litestar check --help`` lists the checks that are available.
+
+The built-in ``openapi`` check reports an OpenAPI schema that cannot be generated, with the code
+``openapi.schema-error``.
+
+.. code-block:: bash
+    :caption: Running all checks, failing on warnings, with JSON output
+
+    litestar check all --fail-on warning --format json
+
+``--format``
+    ``terminal`` (default) or ``json``. The JSON output has one entry per finding, while the terminal output shows
+    the same problem of several route handlers once.
+``--fail-on``
+    Lowest level of a finding that makes the command fail: ``error`` (default) or ``warning``.
+``--ignore``
+    Code of the findings to ignore. Can be given multiple times, or set as a comma-separated list with the
+    ``LITESTAR_CHECK_IGNORE`` environment variable.
+
+The command exits with status ``1`` if there are findings of the ``--fail-on`` level or above, and ``0`` otherwise.
+
+To ignore a finding for some route handlers only, set ``check_ignore`` in their ``opt``, or in the ``opt`` of one of
+their :ref:`layers <usage/applications:layered architecture>`:
+
+.. code-block:: python
+    :caption: Ignoring a finding for a route handler
+
+    @get("/", opt={"check_ignore": ["my-check.some-code"]})
+    async def handler() -> None: ...
+
+See `Adding a check`_ to add your own.
+
+
 Extending the CLI
 -----------------
 
@@ -198,42 +237,8 @@ and receive the root :class:`click.Group` as its first argument, which can then 
 
     app = Litestar(plugins=[MyPlugin()])
 
-Checking an application
-^^^^^^^^^^^^^^^^^^^^^^^
-
-.. versionadded:: 3.0.0
-
-``litestar check`` reports problems in an application. ``litestar check all`` runs every check,
-``litestar check <name>`` runs a single one, and ``litestar check --help`` lists the checks that are available.
-
-The built-in ``openapi`` check reports an OpenAPI schema that cannot be generated, with the code
-``openapi.schema-error``.
-
-.. code-block:: bash
-    :caption: Running all checks, failing on warnings, with JSON output
-
-    litestar check all --fail-on warning --format json
-
-``--format``
-    ``terminal`` (default) or ``json``. The JSON output has one entry per finding, while the terminal output shows
-    the same problem of several route handlers once.
-``--fail-on``
-    Lowest level of a finding that makes the command fail: ``error`` (default) or ``warning``.
-``--ignore``
-    Code of the findings to ignore. Can be given multiple times, or set as a space-separated list with the
-    ``LITESTAR_CHECK_IGNORE`` environment variable.
-
-The command exits with status ``1`` if there are findings of the ``--fail-on`` level or above, and ``0`` otherwise.
-
-To ignore a finding for some route handlers only, set ``check_ignore`` in their ``opt``, or in the ``opt`` of one of
-their :ref:`layers <usage/applications:layered architecture>`. As with any other ``opt`` key, the value of a route
-handler replaces the one of its router:
-
-.. code-block:: python
-    :caption: Ignoring a finding for a route handler
-
-    @get("/", opt={"check_ignore": ["my-check.some-code"]})
-    async def handler() -> None: ...
+Adding a check
+^^^^^^^^^^^^^^
 
 Plugins can add their own checks by inheriting from :class:`~.plugins.CheckPlugin`. The docstring of
 :meth:`~.plugins.CheckPlugin.check` is the help text of the command:
@@ -257,11 +262,6 @@ Plugins can add their own checks by inheriting from :class:`~.plugins.CheckPlugi
 
 
     app = Litestar(plugins=[DebugCheckPlugin()], debug=True)
-
-.. note::
-
-    A route handler with several paths appears once per path in ``app.routes``. Checks that iterate over the routes
-    should skip the route handlers they have already seen.
 
 Accessing the app instance
 ^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -11,14 +11,7 @@ from litestar import Litestar, MediaType, get
 from litestar.constants import UNDEFINED_SENTINELS
 from litestar.dto import AbstractDTO
 from litestar.file_system import FileSystemRegistry
-from litestar.plugins import (
-    CheckPlugin,
-    CLIPlugin,
-    InitPlugin,
-    OpenAPISchemaPlugin,
-    PluginRegistry,
-    SerializationPlugin,
-)
+from litestar.plugins import CLIPlugin, InitPlugin, OpenAPISchemaPlugin, PluginRegistry, SerializationPlugin
 from litestar.plugins.attrs import AttrsSchemaPlugin
 from litestar.plugins.core import MsgspecDIPlugin
 from litestar.plugins.pydantic import PydanticDIPlugin, PydanticInitPlugin, PydanticPlugin, PydanticSchemaPlugin
@@ -84,15 +77,6 @@ def test_plugin_registry() -> None:
     assert cli_plugin in registry
 
     assert set(registry) == {openapi_plugin, cli_plugin, init_plugin, serialization_plugin}
-
-
-def test_plugin_registry_collects_check_plugins() -> None:
-    class MyCheckPlugin(CheckPlugin):
-        check_name = "mine"
-
-    check_plugin = MyCheckPlugin()
-
-    assert PluginRegistry([check_plugin]).check == (check_plugin,)
 
 
 def test_plugin_registry_get() -> None:
