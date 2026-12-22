@@ -32,6 +32,22 @@ class OutOfStockException(HTTPException):
 shadowed_status_code = 418
 
 
+class OwnMessageException(HTTPException):
+    status_code = 410
+
+    def __init__(self, item: str) -> None:
+        super().__init__(f"{item} is gone")
+
+
+class LazySettings:
+    @property
+    def status_code(self) -> int:
+        raise RuntimeError("not loaded")
+
+
+lazy_settings = LazySettings()
+
+
 class CustomInitException(HTTPException):
     def __init__(self, status_code: int) -> None:
         super().__init__(status_code=status_code)
@@ -108,6 +124,8 @@ def test_ignores_what_is_no_known_http_exception() -> None:
             raise NoHTTPException
         if name == "custom-init":
             raise CustomInitException(409)
+        if name == "settings":
+            raise HTTPException(status_code=lazy_settings.status_code)
         if name == "undefined":
             raise UndefinedException
         if name == "local":
@@ -130,6 +148,14 @@ def test_status_code_argument_of_exception_with_required_subclass_keyword() -> N
         raise RequiredKeywordException(status_code=409)
 
     assert get_error_responses(handler).keys() == {"409"}
+
+
+def test_exception_with_own_init_and_status_code() -> None:
+    @get("/")
+    async def handler() -> None:
+        raise OwnMessageException("item")
+
+    assert get_error_responses(handler).keys() == {"410"}
 
 
 def test_same_exception_is_documented_once() -> None:
@@ -208,6 +234,20 @@ class GuardDecorator:
     async def __call__(self, connection: ASGIConnection, handler: BaseRouteHandler) -> None: ...
 
 
+def wrap(fn: Any) -> Any:
+    @functools.wraps(fn)
+    async def wrapper(*args: Any, **kwargs: Any) -> None:
+        await fn(*args, **kwargs)
+
+    return wrapper
+
+
+class DecoratedCallGuard:
+    @wrap
+    async def __call__(self, connection: ASGIConnection, handler: BaseRouteHandler) -> None:
+        raise NotAuthorizedException
+
+
 @pytest.mark.parametrize(
     "guard_",
     [
@@ -218,6 +258,7 @@ class GuardDecorator:
         wrapping_guard,
         raising_wrapper_guard,
         GuardDecorator(sync_guard),
+        DecoratedCallGuard(),
     ],
 )
 def test_guards(guard_: Any) -> None:

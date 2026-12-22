@@ -228,8 +228,8 @@ not detected if they are raised by a function that one of these callables calls,
 or if their class or ``status_code`` is only known at runtime. List these in ``raises``, or in ``responses`` if the
 ``__init__`` of the exception sets the ``status_code``.
 
-Every ``raise`` statement counts, also if the exception is caught in the same function. Exceptions cannot be excluded for
-a single route handler.
+Every ``raise`` statement counts, also if the exception is caught in the same function or raised in a nested function.
+Exceptions cannot be excluded for a single route handler.
 
 
 Accessing the OpenAPI schema in code

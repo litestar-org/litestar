@@ -1,6 +1,7 @@
 # pyright: reportUnnecessaryTypeIgnoreComment=false
 
 import ast
+import contextlib
 import inspect
 import tokenize
 from functools import cache, lru_cache
@@ -47,7 +48,7 @@ def _detect_raises_of_callable(fn: Any) -> "Iterator[type[HTTPException]]":
         fn = unwrap_partial(unwrap_partial(fn))
         function = fn if inspect.isroutine(fn) else getattr(fn, "__init__" if isinstance(fn, type) else "__call__")
         yield from _detect_raises_of_function(getattr(function, "__func__", function))
-        fn = getattr(fn, "__wrapped__", None)
+        fn = getattr(fn, "__wrapped__", None) or getattr(function, "__wrapped__", None)
 
 
 @lru_cache
@@ -69,12 +70,11 @@ def _detect_raises_of_function(fn: "Callable[..., Any]") -> tuple[type[HTTPExcep
         exception = _resolve(target, fn)
         if not (isinstance(exception, type) and issubclass(exception, HTTPException)):
             continue
+        status_code = exception.status_code
         if status_code_node:
             status_code = _resolve(status_code_node, fn)
-        elif exception.status_code == HTTPException.status_code and exception.__init__ is not HTTPException.__init__:
+        elif status_code == HTTPException.status_code and exception.__init__ is not HTTPException.__init__:
             continue
-        else:
-            status_code = exception.status_code
         if isinstance(status_code, int):
             exceptions.append(_with_status_code(exception, int(status_code)))  # type: ignore[arg-type]
     return tuple(exceptions)
@@ -94,7 +94,8 @@ def _resolve(node: ast.AST | None, fn: "Callable[..., Any]") -> Any:
             except ValueError:
                 return None
         case ast.Attribute():
-            return getattr(_resolve(node.value, fn), node.attr, None)
+            with contextlib.suppress(Exception):
+                return getattr(_resolve(node.value, fn), node.attr)
     return None
 
 
