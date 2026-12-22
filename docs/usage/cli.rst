@@ -123,8 +123,23 @@ Checking an application
 ``litestar check`` reports problems in an application. ``litestar check all`` runs every check,
 ``litestar check <name>`` runs a single one, and ``litestar check --help`` lists the checks that are available.
 
-The built-in ``openapi`` check reports an OpenAPI schema that cannot be generated, with the code
-``openapi.schema-error``.
+The built-in ``openapi`` check reports:
+
+``openapi.schema-error``
+    An error for an OpenAPI schema that cannot be generated.
+``openapi.undocumented-response``
+    A warning for an :class:`~.exceptions.HTTPException` raised by a route handler, its guards, their dependencies
+    or its ``before_request`` and ``after_request`` hooks, whose status code is in neither ``raises`` nor ``responses``
+    of the route handler. Add the exception to ``raises``. If its status code is given with the ``status_code``
+    argument, raise a subclass that sets ``status_code`` instead, or add the status code to ``responses``. If the
+    finding is wrong, ignore it with ``check_ignore``.
+
+.. note::
+
+    ``openapi.undocumented-response`` reads the ``raise`` statements in the source code, so it does not find every
+    exception. It does not see functions that the route handler calls or defines, middleware, exceptions imported inside
+    a function or status codes that are only known at runtime. It may also report an exception that no client receives,
+    because it is caught in the same function or converted by an exception handler.
 
 .. code-block:: bash
     :caption: Running all checks, failing on warnings, with JSON output
@@ -155,9 +170,9 @@ To ignore a code for the whole application, use ``--ignore``, which can be given
 .. code-block:: bash
     :caption: Ignoring two codes
 
-    litestar check all --ignore openapi.schema-error --ignore summary.missing
+    litestar check all --ignore openapi.schema-error --ignore openapi.undocumented-response
 
-    LITESTAR_CHECK_IGNORE=openapi.schema-error,summary.missing litestar check all
+    LITESTAR_CHECK_IGNORE=openapi.schema-error,openapi.undocumented-response litestar check all
 
 To ignore a code for some route handlers only, set ``check_ignore`` in their ``opt``, or in the ``opt`` of one of their
 :ref:`layers <usage/applications:layered architecture>`. The closest layer wins, the lists are not merged:
@@ -165,7 +180,7 @@ To ignore a code for some route handlers only, set ``check_ignore`` in their ``o
 .. code-block:: python
     :caption: Ignoring a code for a route handler
 
-    @get("/", opt={"check_ignore": ["summary.missing"]})
+    @get("/", opt={"check_ignore": ["openapi.undocumented-response"]})
     async def handler() -> None: ...
 
 ``check_ignore`` only applies to findings about a route handler. A finding about the application as a whole, like

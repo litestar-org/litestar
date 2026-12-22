@@ -11,6 +11,7 @@ from tests.unit.test_cli.conftest import CreateAppFileFixture
 
 APP = """
 from litestar import Litestar, Router, get
+from litestar.exceptions import NotFoundException
 from litestar.plugins import CheckFinding, CheckPlugin, CLIPlugin
 
 
@@ -50,6 +51,11 @@ def two() -> None: ...
 
 @get("/three", sync_to_thread=False)
 def three() -> None: ...
+
+
+@get("/raising", sync_to_thread=False)
+def raising() -> None:
+    raise NotFoundException
 
 
 def create(*route_handlers, debug=False, plugins=()):
@@ -259,3 +265,12 @@ def test_check_name_is_required(invoke_check: InvokeCheck) -> None:
 
     assert result.exit_code == 1
     assert "NamelessCheck does not set a 'check_name'" in result.output
+
+
+@pytest.mark.parametrize("args, exit_code", [([], 0), (["--fail-on-warning"], 1)])
+def test_undocumented_exit_code(invoke_check: InvokeCheck, args: list[str], exit_code: int) -> None:
+    result = invoke_check("create(raising)", "openapi", *args)
+
+    assert "check_app.py:" in result.stdout
+    assert "openapi.undocumented-response" in result.stdout
+    assert result.exit_code == exit_code
