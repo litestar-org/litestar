@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from litestar.openapi.config import OpenAPIConfig
     from litestar.openapi.spec import SecurityRequirement
     from litestar.params import ParameterKwarg
-    from litestar.plugins import PluginProtocol
+    from litestar.plugins import PluginConfig, PluginProtocol
     from litestar.stores.base import Store
     from litestar.stores.registry import StoreRegistry
     from litestar.types import (
@@ -214,6 +214,8 @@ class AppConfig:
     """A list of tuples, each composed of a predicate testing for type identity and a msgspec hook for deserialization."""
     type_encoders: dict[Any, Callable[[Any], Any]] | None = field(default=None)
     """A dictionary of types to callables that transform them into types supported for serialization."""
+    plugin_configs: list[PluginConfig] | None = field(default=None)
+    """A list of :class:`PluginConfig <.plugins.PluginConfig>` instances"""
     upload_file_class: type[UploadFile] | None = field(default=None)
     """A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart form uploads
     """

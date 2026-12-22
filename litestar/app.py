@@ -48,6 +48,7 @@ from litestar.plugins import (
     InitPluginProtocol,
     PluginProtocol,
     PluginRegistry,
+    TypePlugin,
 )
 from litestar.router import Router
 from litestar.routes import ASGIRoute, HTTPRoute, WebSocketRoute
@@ -73,6 +74,7 @@ if TYPE_CHECKING:
     from litestar.events.listener import EventListener
     from litestar.openapi.spec import SecurityRequirement
     from litestar.openapi.spec.open_api import OpenAPI
+    from litestar.plugins import PluginConfig
     from litestar.plugins.opentelemetry import OpenTelemetryPlugin
     from litestar.response import Response
     from litestar.stores.base import Store
@@ -190,6 +192,7 @@ class Litestar(Router):
         template_config: TemplateConfigType | None = None,
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
+        plugin_configs: Sequence[PluginConfig] | None = None,
         upload_file_class: type[UploadFile] | None = None,
         websocket_class: type[WebSocket] | None = None,
         lifespan: Sequence[Callable[[Litestar], AbstractAsyncContextManager] | AbstractAsyncContextManager]
@@ -301,6 +304,7 @@ class Litestar(Router):
             type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec
                 hook for deserialization.
             type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+            plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
             upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
                 form uploads
             websocket_class: An optional subclass of :class:`WebSocket <.connection.WebSocket>` to use for websocket
@@ -368,6 +372,7 @@ class Litestar(Router):
             tags=list(tags or []),
             template_config=template_config,
             type_encoders=dict(type_encoders) if type_encoders is not None else None,
+            plugin_configs=list(plugin_configs) if plugin_configs is not None else None,
             type_decoders=list(type_decoders) if type_decoders is not None else None,
             upload_file_class=upload_file_class,
             websocket_class=websocket_class,
@@ -388,6 +393,7 @@ class Litestar(Router):
             config = handler(config)
 
         self.plugins = PluginRegistry(config.plugins)
+        self._apply_type_plugins(config)
 
         self._debug: bool = True
         self.stores: StoreRegistry = (
@@ -465,6 +471,7 @@ class Litestar(Router):
             signature_types=config.signature_types,
             tags=config.tags,
             type_encoders=config.type_encoders,
+            plugin_configs=config.plugin_configs,
             type_decoders=config.type_decoders,
             include_in_schema=config.include_in_schema,
             upload_file_class=config.upload_file_class,
@@ -527,6 +534,27 @@ class Litestar(Router):
         except ImportError:
             pass
         return config
+
+    def _apply_type_plugins(self, config: AppConfig) -> None:
+        """Add the type_decoders and type_encoders corresponding to ``TypePlugin`` instances
+        that have a config on the app
+        """
+        # the type decoder and the type encoder of a type plugin are partials of its 'decode' and 'encode'. A route
+        # handler replaces them for the configurations of its layers
+        configs: dict[TypePlugin[Any], PluginConfig] = {}
+        for declared in config.plugin_configs or ():
+            for plugin in self.plugins.get_configurable(declared.plugin_class):
+                if isinstance(plugin, TypePlugin):
+                    configs[plugin] = declared
+        type_plugins: tuple[TypePlugin[Any], ...] = self.plugins.get_configurable(TypePlugin)
+        for plugin in type_plugins:
+            merged = configs.get(plugin)
+            if type(plugin).decode is not TypePlugin.decode:
+                decoder = (plugin.is_supported_type, partial(plugin.decode, config=merged))
+                config.type_decoders = [*(config.type_decoders or ()), decoder]
+            if type(plugin).encode is not TypePlugin.encode:
+                encoder = {plugin.supported_type: partial(plugin.encode, config=merged)}
+                config.type_encoders = {**encoder, **(config.type_encoders or {})}
 
     @staticmethod
     def _get_default_plugins(plugins: list[PluginProtocol]) -> list[PluginProtocol]:

@@ -43,6 +43,7 @@ if TYPE_CHECKING:
     from litestar import Litestar, Router
     from litestar.di import NamedDependency
     from litestar.dto import AbstractDTO
+    from litestar.plugins import PluginConfig
     from litestar.routes import BaseRoute
     from litestar.types.asgi_types import WebSocketMode
     from litestar.types.composite_types import Parameters, TypeDecodersSequence
@@ -88,6 +89,7 @@ class WebsocketListenerRouteHandler(WebsocketRouteHandler):
         signature_namespace: Mapping[str, Any] | None = None,
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
+        plugin_configs: Sequence[PluginConfig] | None = None,
         websocket_class: type[WebSocket] | None = None,
         parameters: Parameters | None = None,
         **kwargs: Any,
@@ -115,6 +117,7 @@ class WebsocketListenerRouteHandler(WebsocketRouteHandler):
         signature_namespace: Mapping[str, Any] | None = None,
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
+        plugin_configs: Sequence[PluginConfig] | None = None,
         websocket_class: type[WebSocket] | None = None,
         parameters: Parameters | None = None,
         **kwargs: Any,
@@ -142,6 +145,7 @@ class WebsocketListenerRouteHandler(WebsocketRouteHandler):
         signature_namespace: Mapping[str, Any] | None = None,
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
+        plugin_configs: Sequence[PluginConfig] | None = None,
         websocket_class: type[WebSocket] | None = None,
         parameters: Parameters | None = None,
         **kwargs: Any,
@@ -180,6 +184,7 @@ class WebsocketListenerRouteHandler(WebsocketRouteHandler):
             type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec
                 hook for deserialization.
             type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+            plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
             websocket_class: A custom subclass of :class:`WebSocket <.connection.WebSocket>` to be used as route handler's
                 default websocket class.
             parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
@@ -228,6 +233,7 @@ class WebsocketListenerRouteHandler(WebsocketRouteHandler):
             return_dto=return_dto,
             type_decoders=type_decoders,
             type_encoders=type_encoders,
+            plugin_configs=plugin_configs,
             websocket_class=websocket_class,
             parameters=parameters,
             **kwargs,
@@ -359,6 +365,10 @@ class WebsocketListener(ABC):
     """
     type_encoders: A mapping of types to callables that transform them into types supported for serialization.
     """
+    plugin_configs: Sequence[PluginConfig] | None = None
+    """
+    plugin_config: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
+    """
     websocket_class: type[WebSocket] | None = None
     """
     websocket_class: A custom subclass of :class:`WebSocket <.connection.WebSocket>` to be used as route handler's
@@ -386,6 +396,7 @@ class WebsocketListener(ABC):
             signature_namespace=self.signature_namespace,
             type_decoders=self.type_decoders,
             type_encoders=self.type_encoders,
+            plugin_configs=self.plugin_configs,
             websocket_class=self.websocket_class,
             fn=self.on_receive,
         )
@@ -432,6 +443,7 @@ def websocket_listener(
     signature_namespace: Mapping[str, Any] | None = None,
     type_decoders: TypeDecodersSequence | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
     websocket_class: type[WebSocket] | None = None,
     **kwargs: Any,
 ) -> Callable[[AnyCallable], WebsocketListenerRouteHandler]: ...
@@ -457,6 +469,7 @@ def websocket_listener(
     signature_namespace: Mapping[str, Any] | None = None,
     type_decoders: TypeDecodersSequence | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
     websocket_class: type[WebSocket] | None = None,
     **kwargs: Any,
 ) -> Callable[[AnyCallable], WebsocketListenerRouteHandler]: ...
@@ -482,6 +495,7 @@ def websocket_listener(
     signature_namespace: Mapping[str, Any] | None = None,
     type_decoders: TypeDecodersSequence | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
     websocket_class: type[WebSocket] | None = None,
     **kwargs: Any,
 ) -> Callable[[AnyCallable], WebsocketListenerRouteHandler]:
@@ -518,6 +532,7 @@ def websocket_listener(
         type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec
             hook for deserialization.
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
         **kwargs: Any additional kwarg - will be set in the opt dictionary.
         websocket_class: A custom subclass of :class:`WebSocket <.connection.WebSocket>` to be used as route handler's
             default websocket class.
@@ -544,6 +559,7 @@ def websocket_listener(
             signature_namespace=signature_namespace,
             type_decoders=type_decoders,
             type_encoders=type_encoders,
+            plugin_configs=plugin_configs,
             websocket_class=websocket_class,
             **kwargs,
         )
