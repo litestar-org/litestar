@@ -159,6 +159,17 @@ def test_guard_and_dependency() -> None:
     ] == [("one", "can respond with 403"), ("two", "can respond with 403"), ("two", "can respond with 401")]
 
 
+@pytest.mark.parametrize("path, expected", [("/", 1), ("/{name:str}", 0), (["/", "/{name:str}"], 1)])
+def test_bad_request(path: Any, expected: int) -> None:
+    @get(path, sync_to_thread=False)
+    def handler() -> None:
+        raise ClientException
+
+    findings = _check(Litestar([handler]))
+
+    assert [finding.message[:20] for finding in findings] == ["can respond with 400"] * expected
+
+
 def test_excluded_handler() -> None:
     @get("/", include_in_schema=False, sync_to_thread=False)
     def handler() -> None:

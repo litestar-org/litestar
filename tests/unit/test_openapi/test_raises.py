@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from litestar import Controller, Litestar, exceptions, get
+from litestar import Controller, Litestar, Request, Response, exceptions, get
 from litestar._openapi.raises import DetectedRaise, detect_raises
 from litestar.connection import ASGIConnection
 from litestar.di import NamedDependency, Provider
@@ -106,6 +106,7 @@ def test_status_code_argument() -> None:
 
 def test_ignores_what_is_no_known_http_exception() -> None:
     error = NotFoundException()
+    unpacked: dict[str, Any] = {"status_code": 409}
 
     @get("/")
     async def handler(name: FromQuery[str]) -> None:
@@ -120,6 +121,11 @@ def test_ignores_what_is_no_known_http_exception() -> None:
             raise HTTPException(status_code=lazy_settings.status_code)
         if name == "undefined":
             raise UndefinedException
+        if name == "unpacked":
+            raise NotFoundException(**unpacked)
+        if name == "closure":
+            shadowed_status_code = len(name)
+            raise HTTPException(status_code=shadowed_status_code, extra=[lambda: shadowed_status_code])
         if name == "local":
             raise LocalException
         try:
@@ -245,6 +251,37 @@ def test_guard_without_source() -> None:
         raise NotFoundException
 
     assert get_exceptions(handler) == {(404, "NotFoundException")}
+
+
+@pytest.mark.filterwarnings("error::SyntaxWarning")
+@pytest.mark.parametrize("source", ["cdef int number", 'pattern = "\\d"'])
+def test_source_that_does_not_compile_cleanly(tmp_path: Path, source: str) -> None:
+    file = tmp_path / "source.pyx"
+    file.write_text(source)
+    namespace: dict[str, Any] = {}
+    exec(compile("async def compiled_guard(connection, handler): ...", file, "exec"), namespace)
+
+    @get("/", guards=[namespace["compiled_guard"]])
+    async def handler() -> None:
+        raise NotFoundException
+
+    assert get_exceptions(handler) == {(404, "NotFoundException")}
+
+
+def test_request_hooks() -> None:
+    def before_request(request: Request) -> None:
+        raise NotAuthorizedException
+
+    async def after_request(response: Response) -> Response:
+        raise ServiceUnavailableException
+
+    @get("/")
+    async def handler() -> None: ...
+
+    assert get_exceptions(handler, before_request=before_request, after_request=after_request) == {
+        (401, "NotAuthorizedException"),
+        (503, "ServiceUnavailableException"),
+    }
 
 
 def test_ignores_nested_functions() -> None:

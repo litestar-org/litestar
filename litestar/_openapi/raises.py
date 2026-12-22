@@ -2,6 +2,7 @@ import ast
 import contextlib
 import inspect
 import linecache
+import warnings
 from functools import cache
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -26,13 +27,15 @@ class DetectedRaise(NamedTuple):
 
 
 def detect_raises(route_handler: "HTTPRouteHandler") -> "Iterator[DetectedRaise]":
-    """Yield the HTTP exceptions in the ``raise`` statements of a handler's function, its guards and the
-    dependencies these use.
+    """Yield the HTTP exceptions in the ``raise`` statements of a handler's function, its guards, their
+    dependencies and the ``before_request`` and ``after_request`` hooks.
     """
     registry = route_handler._injection_setup.registry
     callables: list[Any] = [
         route_handler._fn_injection_target,
         *(guard.injection_target if isinstance(guard, ComposableGuard) else guard for guard in route_handler.guards),
+        route_handler.before_request,
+        route_handler.after_request,
     ]
     for callable_ in callables:
         fn = callable_
@@ -61,7 +64,7 @@ def _detect_raises_of_function(fn: Any) -> "Iterator[DetectedRaise]":
             continue
         target, status_code_node = node.exc, None
         if isinstance(target, ast.Call):
-            status_code_node = next((kw.value for kw in target.keywords if kw.arg == "status_code"), None)
+            status_code_node = next((kw.value for kw in target.keywords if kw.arg in {"status_code", None}), None)
             target = target.func
         exception = _resolve(target, fn)
         if not (isinstance(exception, type) and issubclass(exception, HTTPException)):
@@ -77,7 +80,11 @@ def _detect_raises_of_function(fn: Any) -> "Iterator[DetectedRaise]":
 
 @cache
 def _parse_raises(file: str) -> list[ast.Raise]:
-    tree = ast.parse("".join(linecache.getlines(file)))
+    try:
+        with warnings.catch_warnings(action="ignore"):
+            tree = ast.parse("".join(linecache.getlines(file)))
+    except SyntaxError:
+        return []
     return sorted((node for node in ast.walk(tree) if isinstance(node, ast.Raise)), key=lambda node: node.lineno)
 
 
@@ -89,7 +96,7 @@ def _resolve(node: ast.AST | None, fn: Any) -> Any:
                 return node.value
             case ast.Name() if node.id in fn.__code__.co_freevars:
                 return fn.__closure__[fn.__code__.co_freevars.index(node.id)].cell_contents
-            case ast.Name() if node.id not in fn.__code__.co_varnames:
+            case ast.Name() if node.id not in fn.__code__.co_varnames + fn.__code__.co_cellvars:
                 return fn.__globals__.get(node.id)
             case ast.Attribute():
                 return getattr(_resolve(node.value, fn), node.attr)

@@ -4,4 +4,5 @@
     :issue: 2416
 
     ``litestar check openapi`` warns about an :class:`~litestar.exceptions.HTTPException` raised by a route handler,
-    its guards or their dependencies whose status code is in neither ``raises`` nor ``responses`` of the route handler.
+    its guards, their dependencies or its ``before_request`` and ``after_request`` hooks whose status code is
+    in neither ``raises`` nor ``responses`` of the route handler.

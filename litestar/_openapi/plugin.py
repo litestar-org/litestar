@@ -224,8 +224,11 @@ class OpenAPIPlugin(InitPlugin, ReceiveRoutePlugin, CheckPlugin):
         if self._openapi_config is None:
             return
 
+        paths: dict[str, PathItem] = {}
         try:
-            encode_json(self._build_openapi().to_schema(), serializer=get_serializer(app.type_encoders))
+            openapi = self._build_openapi()
+            paths = openapi.paths or {}
+            encode_json(openapi.to_schema(), serializer=get_serializer(app.type_encoders))
         except Exception as exc:  # noqa: BLE001
             yield CheckFinding(
                 code="openapi.schema-error",
@@ -236,14 +239,23 @@ class OpenAPIPlugin(InitPlugin, ReceiveRoutePlugin, CheckPlugin):
         from litestar._openapi.raises import detect_raises
 
         handlers = dict.fromkeys(handler for route in self.included_routes.values() for handler in route.route_handlers)
+        without_bad_request = {
+            handler
+            for route in self.included_routes.values()
+            for handler in route.route_handlers
+            for method in handler.http_methods
+            if (operation := getattr(paths.get(route.path_format or "/"), method.lower(), None))
+            and str(HTTP_400_BAD_REQUEST) not in operation.responses
+        }
         for handler in handlers:
             if not handler.include_in_schema:
                 continue
             documented = {
-                HTTP_400_BAD_REQUEST,
                 *(exception.status_code for exception in handler.raises or ()),
                 *(handler.responses or ()),
             }
+            if handler not in without_bad_request:
+                documented.add(HTTP_400_BAD_REQUEST)
             for raised in detect_raises(handler):
                 if raised.status_code in documented:
                     continue

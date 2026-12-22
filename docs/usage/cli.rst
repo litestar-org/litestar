@@ -128,17 +128,18 @@ The built-in ``openapi`` check reports:
 ``openapi.schema-error``
     An error for an OpenAPI schema that cannot be generated.
 ``openapi.undocumented-response``
-    A warning for an :class:`~.exceptions.HTTPException` raised by a route handler, its guards or their dependencies,
-    whose status code is in neither ``raises`` nor ``responses`` of the route handler. Add the exception to ``raises``.
-    If its status code is given with the ``status_code`` argument, raise a subclass that sets ``status_code`` instead, or
-    add the status code to ``responses``. If the finding is wrong, ignore it with ``check_ignore``.
+    A warning for an :class:`~.exceptions.HTTPException` raised by a route handler, its guards, their dependencies
+    or its ``before_request`` and ``after_request`` hooks, whose status code is in neither ``raises`` nor ``responses``
+    of the route handler. Add the exception to ``raises``. If its status code is given with the ``status_code``
+    argument, raise a subclass that sets ``status_code`` instead, or add the status code to ``responses``. If the
+    finding is wrong, ignore it with ``check_ignore``.
 
 .. note::
 
     ``openapi.undocumented-response`` reads the ``raise`` statements in the source code, so it does not find every
-    exception. It does not see functions that the route handler calls or defines, middleware, lifecycle hooks or status codes that
-    are only known at runtime, and it never reports status code ``400``. It may also report an exception that no client
-    receives, because it is caught in the same function or converted by an exception handler.
+    exception. It does not see functions that the route handler calls or defines, middleware, exceptions imported inside
+    a function or status codes that are only known at runtime. It may also report an exception that no client receives,
+    because it is caught in the same function or converted by an exception handler.
 
 .. code-block:: bash
     :caption: Running all checks, failing on warnings, with JSON output
