@@ -2,7 +2,8 @@
     :type: feature
 
     Add the ``cancel_on_disconnect`` option to all layers. When set to ``True``, an
-    ``async`` route handler is cancelled if the client disconnects while it is running.
+    ``async`` route handler and its dependencies are cancelled if the client disconnects
+    while they are running.
 
     .. code-block:: python
 

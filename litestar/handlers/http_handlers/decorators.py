@@ -128,9 +128,10 @@ def route(
             of seconds (e.g. ``120``) to cache the response.
         cache_control: A ``cache-control`` header of type
             :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
-        cancel_on_disconnect: Cancel the handler function if the client disconnects while it is running. A
-            disconnect is only noticed once the request body has been read. No response is sent in that case, and
-            background tasks and ``after_response`` hooks do not run. Only supported for ``async`` handler functions.
+        cancel_on_disconnect: Cancel the handler function and its dependencies if the client disconnects while they
+            are running. A disconnect is only noticed once the request body has been read. No response is sent in
+            that case, and background tasks and ``after_response`` hooks do not run. Only supported for ``async``
+            handler functions.
         cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
             of the cache key if caching is configured on the application level.
         dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
@@ -307,9 +308,10 @@ def get(
             of seconds (e.g. ``120``) to cache the response.
         cache_control: A ``cache-control`` header of type
             :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
-        cancel_on_disconnect: Cancel the handler function if the client disconnects while it is running. A
-            disconnect is only noticed once the request body has been read. No response is sent in that case, and
-            background tasks and ``after_response`` hooks do not run. Only supported for ``async`` handler functions.
+        cancel_on_disconnect: Cancel the handler function and its dependencies if the client disconnects while they
+            are running. A disconnect is only noticed once the request body has been read. No response is sent in
+            that case, and background tasks and ``after_response`` hooks do not run. Only supported for ``async``
+            handler functions.
         cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
             of the cache key if caching is configured on the application level.
         dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
@@ -488,9 +490,10 @@ def head(
             of seconds (e.g. ``120``) to cache the response.
         cache_control: A ``cache-control`` header of type
             :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
-        cancel_on_disconnect: Cancel the handler function if the client disconnects while it is running. A
-            disconnect is only noticed once the request body has been read. No response is sent in that case, and
-            background tasks and ``after_response`` hooks do not run. Only supported for ``async`` handler functions.
+        cancel_on_disconnect: Cancel the handler function and its dependencies if the client disconnects while they
+            are running. A disconnect is only noticed once the request body has been read. No response is sent in
+            that case, and background tasks and ``after_response`` hooks do not run. Only supported for ``async``
+            handler functions.
         cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
             of the cache key if caching is configured on the application level.
         dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
@@ -666,9 +669,10 @@ def patch(
             of seconds (e.g. ``120``) to cache the response.
         cache_control: A ``cache-control`` header of type
             :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
-        cancel_on_disconnect: Cancel the handler function if the client disconnects while it is running. A
-            disconnect is only noticed once the request body has been read. No response is sent in that case, and
-            background tasks and ``after_response`` hooks do not run. Only supported for ``async`` handler functions.
+        cancel_on_disconnect: Cancel the handler function and its dependencies if the client disconnects while they
+            are running. A disconnect is only noticed once the request body has been read. No response is sent in
+            that case, and background tasks and ``after_response`` hooks do not run. Only supported for ``async``
+            handler functions.
         cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
             of the cache key if caching is configured on the application level.
         dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
@@ -847,9 +851,10 @@ def post(
             of seconds (e.g. ``120``) to cache the response.
         cache_control: A ``cache-control`` header of type
             :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
-        cancel_on_disconnect: Cancel the handler function if the client disconnects while it is running. A
-            disconnect is only noticed once the request body has been read. No response is sent in that case, and
-            background tasks and ``after_response`` hooks do not run. Only supported for ``async`` handler functions.
+        cancel_on_disconnect: Cancel the handler function and its dependencies if the client disconnects while they
+            are running. A disconnect is only noticed once the request body has been read. No response is sent in
+            that case, and background tasks and ``after_response`` hooks do not run. Only supported for ``async``
+            handler functions.
         cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
             of the cache key if caching is configured on the application level.
         dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
@@ -1028,9 +1033,10 @@ def put(
             of seconds (e.g. ``120``) to cache the response.
         cache_control: A ``cache-control`` header of type
             :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
-        cancel_on_disconnect: Cancel the handler function if the client disconnects while it is running. A
-            disconnect is only noticed once the request body has been read. No response is sent in that case, and
-            background tasks and ``after_response`` hooks do not run. Only supported for ``async`` handler functions.
+        cancel_on_disconnect: Cancel the handler function and its dependencies if the client disconnects while they
+            are running. A disconnect is only noticed once the request body has been read. No response is sent in
+            that case, and background tasks and ``after_response`` hooks do not run. Only supported for ``async``
+            handler functions.
         cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
             of the cache key if caching is configured on the application level.
         dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
@@ -1207,9 +1213,10 @@ def delete(
             of seconds (e.g. ``120``) to cache the response.
         cache_control: A ``cache-control`` header of type
             :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
-        cancel_on_disconnect: Cancel the handler function if the client disconnects while it is running. A
-            disconnect is only noticed once the request body has been read. No response is sent in that case, and
-            background tasks and ``after_response`` hooks do not run. Only supported for ``async`` handler functions.
+        cancel_on_disconnect: Cancel the handler function and its dependencies if the client disconnects while they
+            are running. A disconnect is only noticed once the request body has been read. No response is sent in
+            that case, and background tasks and ``after_response`` hooks do not run. Only supported for ``async``
+            handler functions.
         cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
             of the cache key if caching is configured on the application level.
         dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for (de)serializing and

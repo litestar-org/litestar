@@ -6,7 +6,7 @@ import pytest
 
 from litestar import Controller, Litestar, Request, Router, get, post
 from litestar.background_tasks import BackgroundTask
-from litestar.di import NamedDependency
+from litestar.di import NamedDependency, Provider
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.middleware import ASGIMiddleware
 from litestar.params import JSONBody
@@ -46,7 +46,11 @@ class Client:
         if message["type"] == "http.response.body" and not message.get("more_body"):
             self.gone.set()
 
-    async def request(
+    async def request(self, app: Litestar, *args: Any, **kwargs: Any) -> None:
+        async with app.lifespan():
+            await self.call(app, *args, **kwargs)
+
+    async def call(
         self,
         app: Litestar,
         method: str = "GET",
@@ -71,7 +75,7 @@ class Client:
         }
         if leave_after is not None:
             asyncio.get_running_loop().call_later(leave_after, self.gone.set)
-        async with app.lifespan(), asyncio.timeout(3):
+        async with asyncio.timeout(3):
             await app(scope, self.receive, self.send)
         assert not self.receiving
         assert not self.conflict
@@ -115,6 +119,50 @@ async def test_cancels_and_cleans_up(method: str, version: str, headers: Any) ->
     await client.request(Litestar([route], dependencies={"dep": dependency}), method, version, headers, leave_after=0.1)
     assert events == ["handler closed", "dependency closed"]
     assert not client.sent
+
+
+async def test_cancels_dependency_and_cleans_up() -> None:
+    events: list[str] = []
+
+    async def session() -> AsyncGenerator[int, None]:
+        try:
+            yield 1
+        finally:
+            await asyncio.sleep(0.01)
+            events.append("session closed")
+
+    async def result(session: NamedDependency[int]) -> int:
+        try:
+            await asyncio.sleep(10)
+        finally:
+            events.append("query cancelled")
+        return session
+
+    @get("/", cancel_on_disconnect=True)
+    async def handler(result: NamedDependency[int]) -> None:
+        events.append("handler")
+
+    client = Client(EMPTY)
+    await client.request(Litestar([handler], dependencies={"session": session, "result": result}), leave_after=0.1)
+    assert events == ["query cancelled", "session closed"]
+    assert not client.sent
+
+
+async def test_shared_dependency_is_created_for_remaining_request() -> None:
+    async def shared() -> str:
+        await asyncio.sleep(0.2)
+        return "shared"
+
+    @get("/", cancel_on_disconnect=True)
+    async def handler(shared: NamedDependency[str]) -> str:
+        return shared
+
+    app = Litestar([handler], dependencies=[Provider(shared, key="shared", scope="app")])
+    leaving, staying = Client(EMPTY), Client(EMPTY)
+    async with app.lifespan():
+        await asyncio.gather(leaving.call(app, leave_after=0.05), staying.call(app))
+    assert not leaving.sent
+    assert staying.sent[1]["body"] == b"shared"
 
 
 @pytest.mark.parametrize("duration", [0, 0.1])
