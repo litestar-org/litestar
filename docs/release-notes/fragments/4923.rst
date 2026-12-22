@@ -1,0 +1,13 @@
+.. change:: Include every path component in default operation IDs
+    :type: bugfix
+    :breaking:
+    :pr: 4923
+
+    The default ``operationId`` left out a path component whose name was already
+    contained in the components before it. Handlers sharing a function name on
+    ``/users`` and ``/users/{user:str}`` therefore got the same ID, and generating the
+    OpenAPI schema failed. Every path component is now included.
+
+    This changes the generated IDs of the affected paths, such as
+    ``/users/{user:str}``, which can rename operations in generated clients. Set
+    ``operation_id`` on a handler to keep its previous ID.

@@ -39,11 +39,7 @@ def default_operation_id_creator(
     )
 
     components_namespace = ""
-    seen_components: set[str] = set()
     for component in (c.name if isinstance(c, PathParameterDefinition) else c for c in path_components):
-        title = component.title()
-        if title not in seen_components:
-            seen_components.add(title)
-            components_namespace += title
+        components_namespace += component.title()
 
     return SEPARATORS_CLEANUP_PATTERN.sub("", components_namespace + handler_namespace)
