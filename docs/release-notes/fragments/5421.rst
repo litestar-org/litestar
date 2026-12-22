@@ -1,6 +1,6 @@
 .. change:: Add a ``litestar shell`` command
     :type: feature
-    :pr: 4390
+    :pr: 5421
 
     Add a ``litestar shell`` command that starts an interactive shell with the application preloaded and
     support for top-level ``await``, using IPython if it is installed. Plugins can add names to the shell namespace by
