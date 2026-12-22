@@ -129,18 +129,18 @@ The built-in ``openapi`` check reports an OpenAPI schema that cannot be generate
 .. code-block:: bash
     :caption: Running all checks, failing on warnings, with JSON output
 
-    litestar check all --fail-on warning --format json
+    litestar check all --fail-on-warning --format json
 
 ``--format``
     ``terminal`` (default) or ``json``. The JSON output has one entry per finding, while the terminal output shows
     the same problem of several route handlers once and names two of them.
-``--fail-on``
-    Lowest level of a finding that makes the command fail: ``error`` (default) or ``warning``.
+``--fail-on-warning``
+    Exit with status ``1`` on warnings too.
 ``--ignore``
     Code of the findings to ignore. Can be given multiple times, or set as a comma-separated list with the
     ``LITESTAR_CHECK_IGNORE`` environment variable.
 
-The command exits with status ``1`` if there are findings of the ``--fail-on`` level or above, and ``0`` otherwise.
+The command exits with status ``1`` if there are errors, and ``0`` otherwise.
 
 To ignore a finding for some route handlers only, set ``check_ignore`` in their ``opt``, or in the ``opt`` of one of
 their :ref:`layers <usage/applications:layered architecture>`. The closest layer wins, the lists are not merged:
