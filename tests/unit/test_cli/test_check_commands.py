@@ -6,11 +6,12 @@ import pytest
 from click.testing import CliRunner, Result
 
 from litestar.cli._utils import LitestarExtensionGroup
+from litestar.cli.commands.check import check_group
 from tests.unit.test_cli.conftest import CreateAppFileFixture
 
 APP = """
 from litestar import Litestar, Router, get
-from litestar.plugins import CheckFinding, CheckPlugin
+from litestar.plugins import CheckFinding, CheckPlugin, CLIPlugin
 
 
 class MyCheck(CheckPlugin):
@@ -152,13 +153,13 @@ def test_json_output(invoke_check: InvokeCheck) -> None:
     warning = {"code": "mine.warn", "level": "warning", "message": "is [bad]", "file": "x.py", "line": 3}
     assert json.loads(result.stdout) == {
         "findings": [
-            {**warning, "handler": "check_app.one"},
-            {**warning, "handler": "check_app.two"},
+            {**warning, "route_handler": "check_app.one"},
+            {**warning, "route_handler": "check_app.two"},
             {
                 "code": "undocumented.error",
                 "level": "error",
                 "message": "is broken",
-                "handler": None,
+                "route_handler": None,
                 "file": None,
                 "line": None,
             },
@@ -177,6 +178,15 @@ def test_json_output(invoke_check: InvokeCheck) -> None:
 )
 def test_exit_code(invoke_check: InvokeCheck, app: str, fail_on: str, exit_code: int) -> None:
     assert invoke_check(app, "all", "--fail-on", fail_on).exit_code == exit_code
+
+
+def test_command_added_by_cli_plugin(invoke_check: InvokeCheck, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(check_group, "commands", {})
+    app = """create(plugins=[type("ExtendingPlugin", (CLIPlugin,), {
+        "on_cli_init": lambda self, cli: cli.commands["check"].command("extra")(lambda: print("extra ran"))
+    })()])"""
+
+    assert invoke_check(app, "extra").stdout == "extra ran\n"
 
 
 def test_does_not_fail_on_warnings_by_default(invoke_check: InvokeCheck) -> None:
@@ -219,3 +229,10 @@ def test_name_collision(invoke_check: InvokeCheck, name: str) -> None:
 
     assert result.exit_code == 1
     assert "CollidingCheck" in result.output
+
+
+def test_check_name_is_required(invoke_check: InvokeCheck) -> None:
+    result = invoke_check('create(plugins=[type("NamelessCheck", (MyCheck,), {"check_name": None})()])', "all")
+
+    assert result.exit_code == 1
+    assert "NamelessCheck does not set a 'check_name'" in result.output

@@ -27,11 +27,12 @@ class _CommaSplittedCode(StringParamType):
 def _get_checks(app: Litestar) -> "dict[str, CheckPlugin]":
     checks: dict[str, CheckPlugin] = {}
     for plugin in app.plugins.check:
-        if plugin.check_name == "all" or plugin.check_name in checks:
-            raise LitestarCLIException(
-                f"The check name {plugin.check_name!r} of {type(plugin).__name__} is already in use"
-            )
-        checks[plugin.check_name] = plugin
+        name = getattr(plugin, "check_name", None)
+        if name is None:
+            raise LitestarCLIException(f"{type(plugin).__name__} does not set a 'check_name'")
+        if name == "all" or name in checks:
+            raise LitestarCLIException(f"The check name {name!r} of {type(plugin).__name__} is already in use")
+        checks[name] = plugin
     return checks
 
 
@@ -42,18 +43,7 @@ def _is_ignored(finding: "CheckFinding", ignore: tuple[str, ...]) -> bool:
 
 
 def _findings_to_json(findings: "list[CheckFinding]") -> str:
-    result = [
-        {
-            "code": finding.code,
-            "level": finding.level,
-            "message": finding.message,
-            "handler": str(finding.route_handler) if finding.route_handler else None,
-            "file": finding.file,
-            "line": finding.line,
-        }
-        for finding in findings
-    ]
-    return json.dumps({"findings": result}, indent=2)
+    return json.dumps({"findings": [vars(finding) for finding in findings]}, indent=2, default=str)
 
 
 def _findings_to_text(findings: "list[CheckFinding]") -> str:
@@ -123,7 +113,7 @@ def _create_command(name: str, help_text: str | None = None) -> click.Command:
         )
         findings = list(dict.fromkeys(found))
         click.echo(_findings_to_json(findings) if output_format == "json" else _findings_to_text(findings))
-        ctx.exit(int(any(finding.level in {"error", fail_on} for finding in findings)))
+        ctx.exit(int(any(fail_on == "warning" or finding.level == "error" for finding in findings)))
 
     return command
 
@@ -131,7 +121,7 @@ def _create_command(name: str, help_text: str | None = None) -> click.Command:
 class _CheckGroup(LitestarGroup):
     def list_commands(self, ctx: click.Context) -> list[str]:
         checks = _get_checks(ctx.obj.app) if isinstance(ctx.obj, LitestarEnv) else {}
-        return ["all", *checks]
+        return ["all", *checks, *super().list_commands(ctx)]
 
     def get_command(self, ctx: click.Context, cmd_name: str) -> click.Command | None:
         if cmd_name == "all":
@@ -140,7 +130,7 @@ class _CheckGroup(LitestarGroup):
             return _create_command(cmd_name)
         if check := _get_checks(ctx.obj.app).get(cmd_name):
             return _create_command(cmd_name, check.check.__doc__)
-        return None
+        return super().get_command(ctx, cmd_name)
 
 
 @click.group(cls=_CheckGroup, name="check")

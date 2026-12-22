@@ -133,7 +133,7 @@ The built-in ``openapi`` check reports an OpenAPI schema that cannot be generate
 
 ``--format``
     ``terminal`` (default) or ``json``. The JSON output has one entry per finding, while the terminal output shows
-    the same problem of several route handlers once.
+    the same problem of several route handlers once and names two of them.
 ``--fail-on``
     Lowest level of a finding that makes the command fail: ``error`` (default) or ``warning``.
 ``--ignore``
@@ -143,7 +143,7 @@ The built-in ``openapi`` check reports an OpenAPI schema that cannot be generate
 The command exits with status ``1`` if there are findings of the ``--fail-on`` level or above, and ``0`` otherwise.
 
 To ignore a finding for some route handlers only, set ``check_ignore`` in their ``opt``, or in the ``opt`` of one of
-their :ref:`layers <usage/applications:layered architecture>`:
+their :ref:`layers <usage/applications:layered architecture>`. The closest layer wins, the lists are not merged:
 
 .. code-block:: python
     :caption: Ignoring a finding for a route handler
@@ -244,24 +244,31 @@ Plugins can add their own checks by inheriting from :class:`~.plugins.CheckPlugi
 :meth:`~.plugins.CheckPlugin.check` is the help text of the command:
 
 .. code-block:: python
-    :caption: Adding a check, available as ``litestar check debug``
+    :caption: Adding a check, available as ``litestar check summary``
 
     from collections.abc import Iterable
 
     from litestar import Litestar
     from litestar.plugins import CheckFinding, CheckPlugin
+    from litestar.routes import HTTPRoute
 
 
-    class DebugCheckPlugin(CheckPlugin):
-        check_name = "debug"
+    class SummaryCheckPlugin(CheckPlugin):
+        check_name = "summary"
 
         def check(self, app: Litestar) -> Iterable[CheckFinding]:
-            """Check that debug mode is off."""
-            if app.debug:
-                yield CheckFinding(code="debug.enabled", message="the application runs in debug mode", level="warning")
+            """Check that route handlers have a summary."""
+            for route in app.routes:
+                if not isinstance(route, HTTPRoute):
+                    continue
+                for handler in route.route_handlers:
+                    if handler.include_in_schema and not handler.summary:
+                        yield CheckFinding(
+                            code="summary.missing", message="has no summary", level="warning", route_handler=handler
+                        )
 
 
-    app = Litestar(plugins=[DebugCheckPlugin()], debug=True)
+    app = Litestar(plugins=[SummaryCheckPlugin()])
 
 Accessing the app instance
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
