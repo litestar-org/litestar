@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from litestar import get
-from litestar.exceptions.http_exceptions import HTTPException, ValidationException
+from litestar.exceptions.http_exceptions import ClientDisconnect, HTTPException, ValidationException
 from litestar.plugins.problem_details import ProblemDetailsConfig, ProblemDetailsException, ProblemDetailsPlugin
 from litestar.testing.helpers import create_test_client
 
@@ -91,6 +91,18 @@ def test_enable_for_all_http_exceptions(enable: bool) -> None:
             assert response.headers["content-type"] == "application/problem+json"
         else:
             assert response.headers["content-type"] != "application/problem+json"
+
+
+def test_enable_for_all_http_exceptions_with_non_standard_status_code() -> None:
+    @get("/")
+    async def handler() -> None:
+        raise ClientDisconnect
+
+    config = ProblemDetailsConfig(enable_for_all_http_exceptions=True)
+    with create_test_client([handler], plugins=[ProblemDetailsPlugin(config)]) as client:
+        response = client.get("/")
+        assert response.status_code == 499
+        assert response.json()["title"] == "Client disconnected"
 
 
 def test_exception_to_problem_detail_map() -> None:

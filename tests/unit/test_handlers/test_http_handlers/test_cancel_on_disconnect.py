@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from litestar import Controller, Litestar, Request, Router, get, post
+from litestar import Controller, Litestar, Request, Router, get, post, route
 from litestar.background_tasks import BackgroundTask
 from litestar.di import NamedDependency, Provider
 from litestar.exceptions import ClientDisconnect, ImproperlyConfiguredException
@@ -32,7 +32,7 @@ class Client:
 
     @property
     def status(self) -> int:
-        return self.sent[0]["status"]  # type: ignore[no-any-return]
+        return int(self.sent[0]["status"])
 
     async def receive(self) -> Any:
         self.conflict |= self.receiving
@@ -93,9 +93,15 @@ CHUNKED = [(b"transfer-encoding", b"chunked"), (b"content-type", b"application/j
 
 @pytest.mark.parametrize(
     "method, version, headers",
-    [("GET", "1.1", ()), ("GET", "2", ()), ("POST", "1.1", ()), ("POST", "1.1", [(b"content-length", b"0")])],
+    [
+        ("GET", "1.1", ()),
+        ("GET", "2", ()),
+        ("HEAD", "2", ()),
+        ("POST", "1.1", ()),
+        ("POST", "1.1", [(b"content-length", b"0")]),
+    ],
 )
-async def test_cancels_and_cleans_up(method: str, version: str, headers: Any) -> None:
+async def test_cancels_and_cleans_up(method: Any, version: str, headers: Any) -> None:
     events: list[str] = []
 
     async def dependency() -> AsyncGenerator[int, None]:
@@ -108,19 +114,24 @@ async def test_cancels_and_cleans_up(method: str, version: str, headers: Any) ->
     async def hook(request: Request) -> None:
         events.append("after_response")
 
-    async def handler(dep: NamedDependency[int]) -> str:
+    @route(
+        "/",
+        http_method=method,
+        cancel_on_disconnect=True,
+        after_response=hook,
+        background=BackgroundTask(events.append, "background"),
+    )
+    async def handler(dep: NamedDependency[int]) -> None:
         try:
             await asyncio.sleep(10)
         finally:
             await asyncio.sleep(0.01)
             events.append("handler closed")
-        return ""
 
-    route = (get if method == "GET" else post)(
-        "/", cancel_on_disconnect=True, after_response=hook, background=BackgroundTask(events.append, "background")
-    )(handler)
     client = Client(EMPTY)
-    await client.request(Litestar([route], dependencies={"dep": dependency}), method, version, headers, leave_after=0.1)
+    await client.request(
+        Litestar([handler], dependencies={"dep": dependency}), method, version, headers, leave_after=0.1
+    )
     assert events == ["handler closed", "dependency closed"]
     assert client.status == 499
 
@@ -209,10 +220,29 @@ async def test_completes(duration: float) -> None:
         await asyncio.sleep(duration)
         return "done"
 
-    client = Client(EMPTY)
+    client = Client(EMPTY, EMPTY)
     await client.request(Litestar([handler]))
     assert client.sent[1]["body"] == b"done"
     assert events == ["background", "after_response"]
+
+
+async def test_is_off_by_default() -> None:
+    async def dependency() -> int:
+        return 1
+
+    @get("/without")
+    async def without_dependency() -> None:
+        await asyncio.sleep(0.1)
+
+    @get("/with")
+    async def with_dependency(dep: NamedDependency[int]) -> None:
+        await asyncio.sleep(0.1)
+
+    app = Litestar([without_dependency, with_dependency], dependencies={"dep": dependency})
+    for path in ("/without", "/with"):
+        client = Client(EMPTY)
+        await client.request(app, leave_after=0.02, path=path)
+        assert client.status == 200
 
 
 async def test_cancels_after_data_was_read() -> None:
@@ -225,6 +255,44 @@ async def test_cancels_after_data_was_read() -> None:
     assert client.status == 499
 
 
+async def test_cancels_after_middleware_read_body() -> None:
+    class BodyMiddleware(ASGIMiddleware):
+        async def handle(self, scope: Scope, receive: Receive, send: Send, next_app: ASGIApp) -> None:
+            await Request[Any, Any, Any](scope, receive, send).body()
+            await next_app(scope, receive, send)
+
+    @post("/", cancel_on_disconnect=True, middleware=[BodyMiddleware()])
+    async def handler() -> None:
+        await asyncio.sleep(10)
+
+    client = Client(BODY)
+    await client.request(Litestar([handler]), "POST", headers=LENGTH, leave_after=0.1)
+    assert client.status == 499
+
+
+async def test_cancels_after_stream_was_read() -> None:
+    @post("/", cancel_on_disconnect=True)
+    async def handler(request: Request) -> None:
+        async for _ in request.stream():
+            pass
+        await asyncio.sleep(10)
+
+    client = Client(BODY)
+    await client.request(Litestar([handler]), "POST", headers=LENGTH, leave_after=0.1)
+    assert client.status == 499
+
+
+async def test_cancels_after_empty_form_was_read() -> None:
+    @get("/", cancel_on_disconnect=True)
+    async def handler(request: Request) -> None:
+        await request.form()
+        await asyncio.sleep(10)
+
+    client = Client(EMPTY)
+    await client.request(Litestar([handler]), leave_after=0.1)
+    assert client.status == 499
+
+
 @pytest.mark.parametrize("version, headers", [("1.1", LENGTH), ("1.1", CHUNKED), ("2", ())])
 async def test_does_not_take_body_from_handler(version: str, headers: Any) -> None:
     bodies: list[bytes] = []
@@ -232,6 +300,7 @@ async def test_does_not_take_body_from_handler(version: str, headers: Any) -> No
     @post("/", cancel_on_disconnect=True)
     async def handler(request: Request) -> None:
         await asyncio.sleep(0.1)
+        assert client.messages
         bodies.append(await request.body())
         await asyncio.sleep(10)
 
@@ -324,9 +393,10 @@ async def test_outer_cancellation_wins_over_disconnect() -> None:
     @get("/", cancel_on_disconnect=True)
     async def handler() -> None:
         try:
-            await asyncio.sleep(10)
-        finally:
+            await asyncio.sleep(1)
+        except asyncio.CancelledError:
             task.cancel()
+            raise
 
     client = Client(EMPTY)
     task = asyncio.create_task(client.request(Litestar([handler]), leave_after=0.1))
@@ -384,6 +454,8 @@ def test_layers() -> None:
     assert resolve(Litestar(handlers, cancel_on_disconnect=True, openapi_config=None)) == expected
     router = Router("/", route_handlers=handlers, cancel_on_disconnect=True)
     assert resolve(Litestar([router], openapi_config=None)) == expected
+    router = Router("/", route_handlers=handlers)
+    assert resolve(Litestar([router], cancel_on_disconnect=True, openapi_config=None)) == expected
     router = Router("/", route_handlers=[inherit, On], cancel_on_disconnect=False)
     assert resolve(Litestar([router], cancel_on_disconnect=True, openapi_config=None)) == {
         "/inherit": False,

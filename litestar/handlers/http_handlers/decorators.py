@@ -129,7 +129,7 @@ def route(
         cache_control: A ``cache-control`` header of type
             :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
         cancel_on_disconnect: Cancel the handler function, its dependencies, guards and ``before_request`` /
-            ``after_request`` hooks if the client disconnects while they are running, by raising
+            ``after_request`` hooks if the client disconnects while they are running. The request then ends with a
             :exc:`~litestar.exceptions.ClientDisconnect`. A disconnect is only noticed once the request body has
             been read. Only supported for ``async`` handler functions.
         cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
@@ -309,7 +309,7 @@ def get(
         cache_control: A ``cache-control`` header of type
             :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
         cancel_on_disconnect: Cancel the handler function, its dependencies, guards and ``before_request`` /
-            ``after_request`` hooks if the client disconnects while they are running, by raising
+            ``after_request`` hooks if the client disconnects while they are running. The request then ends with a
             :exc:`~litestar.exceptions.ClientDisconnect`. A disconnect is only noticed once the request body has
             been read. Only supported for ``async`` handler functions.
         cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
@@ -491,7 +491,7 @@ def head(
         cache_control: A ``cache-control`` header of type
             :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
         cancel_on_disconnect: Cancel the handler function, its dependencies, guards and ``before_request`` /
-            ``after_request`` hooks if the client disconnects while they are running, by raising
+            ``after_request`` hooks if the client disconnects while they are running. The request then ends with a
             :exc:`~litestar.exceptions.ClientDisconnect`. A disconnect is only noticed once the request body has
             been read. Only supported for ``async`` handler functions.
         cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
@@ -670,7 +670,7 @@ def patch(
         cache_control: A ``cache-control`` header of type
             :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
         cancel_on_disconnect: Cancel the handler function, its dependencies, guards and ``before_request`` /
-            ``after_request`` hooks if the client disconnects while they are running, by raising
+            ``after_request`` hooks if the client disconnects while they are running. The request then ends with a
             :exc:`~litestar.exceptions.ClientDisconnect`. A disconnect is only noticed once the request body has
             been read. Only supported for ``async`` handler functions.
         cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
@@ -852,7 +852,7 @@ def post(
         cache_control: A ``cache-control`` header of type
             :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
         cancel_on_disconnect: Cancel the handler function, its dependencies, guards and ``before_request`` /
-            ``after_request`` hooks if the client disconnects while they are running, by raising
+            ``after_request`` hooks if the client disconnects while they are running. The request then ends with a
             :exc:`~litestar.exceptions.ClientDisconnect`. A disconnect is only noticed once the request body has
             been read. Only supported for ``async`` handler functions.
         cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
@@ -1034,7 +1034,7 @@ def put(
         cache_control: A ``cache-control`` header of type
             :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
         cancel_on_disconnect: Cancel the handler function, its dependencies, guards and ``before_request`` /
-            ``after_request`` hooks if the client disconnects while they are running, by raising
+            ``after_request`` hooks if the client disconnects while they are running. The request then ends with a
             :exc:`~litestar.exceptions.ClientDisconnect`. A disconnect is only noticed once the request body has
             been read. Only supported for ``async`` handler functions.
         cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
@@ -1214,7 +1214,7 @@ def delete(
         cache_control: A ``cache-control`` header of type
             :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
         cancel_on_disconnect: Cancel the handler function, its dependencies, guards and ``before_request`` /
-            ``after_request`` hooks if the client disconnects while they are running, by raising
+            ``after_request`` hooks if the client disconnects while they are running. The request then ends with a
             :exc:`~litestar.exceptions.ClientDisconnect`. A disconnect is only noticed once the request body has
             been read. Only supported for ``async`` handler functions.
         cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization

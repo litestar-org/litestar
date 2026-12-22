@@ -358,12 +358,13 @@ async def test_request_disconnect(create_scope: Callable[..., Scope]) -> None:
     async def receiver() -> dict[str, str]:
         return {"type": "http.disconnect"}
 
-    with pytest.raises(ClientDisconnect):
+    with pytest.raises(InternalServerException) as exc_info:
         await app(
             create_scope(type="http", route_handler=_route_handler, method="POST", path="/"),
             receiver,  # type: ignore[arg-type]
             empty_send,
         )
+    assert type(exc_info.value) is ClientDisconnect
 
 
 def test_request_state() -> None:

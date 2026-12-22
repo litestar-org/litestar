@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import suppress
 from http import HTTPStatus
 from typing import Any
 
@@ -78,7 +79,8 @@ class HTTPException(LitestarException):
         self.extra = extra if extra is not Empty else self.extra
         self.headers = headers if headers is not Empty else self.headers
         if not self.detail:
-            self.detail = HTTPStatus(self.status_code).phrase
+            with suppress(ValueError):
+                self.detail = HTTPStatus(self.status_code).phrase
         self.args = (f"{self.status_code}: {self.detail}", *self.args)
 
     def __repr__(self) -> str:
@@ -147,6 +149,7 @@ class ClientDisconnect(InternalServerException):
     """The client disconnected before the request was handled."""
 
     status_code = 499
+    detail = "Client disconnected"
 
 
 class ServiceUnavailableException(InternalServerException):

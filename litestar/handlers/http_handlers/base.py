@@ -212,9 +212,9 @@ class HTTPRouteHandler(BaseRouteHandler):
             cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
                 of the cache key if caching is configured on the application level.
             cancel_on_disconnect: Cancel the handler function, its dependencies, guards and ``before_request`` /
-                ``after_request`` hooks if the client disconnects while they are running, by raising
-                :exc:`~litestar.exceptions.ClientDisconnect`. A disconnect is only noticed once the request body has
-                been read. Only supported for ``async`` handler functions.
+                ``after_request`` hooks if the client disconnects while they are running. The request then ends
+                with a :exc:`~litestar.exceptions.ClientDisconnect`. A disconnect is only noticed once the request
+                body has been read. Only supported for ``async`` handler functions.
             dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
             dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for (de)serializing and
                 validation of request data.

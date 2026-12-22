@@ -384,7 +384,9 @@ Sync route handlers cannot be cancelled: they ignore a value set on another laye
 
 .. note::
     A disconnect is only noticed once the request body has been read. A route handler that
-    receives a request body, but never reads it, is not cancelled.
+    receives a request body, but never reads it, is not cancelled. The same applies to HTTP/2
+    requests other than ``GET`` and ``HEAD`` that have neither a body nor a ``Content-Length``
+    header.
 
 .. warning::
     Functions running in a thread cannot be stopped, and may keep running after the

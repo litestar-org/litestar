@@ -8,4 +8,5 @@
 
     ``ClientDisconnect`` is a subclass of ``InternalServerException``, so code catching
     the latter keeps working. Exception handlers registered for the status code ``500``
-    are no longer called for it, and have to be registered for ``ClientDisconnect``.
+    are no longer called for it. Register them for ``ClientDisconnect`` or the status code
+    ``499`` instead.
