@@ -105,7 +105,7 @@ You can also modify the generated schema for the route handler using the followi
     method/function). For custom exceptions, a `detail` class property should be defined, which will be integrated
     into the OpenAPI schema. If `detail` isn't specified and the exception's status code matches one
     from `stdlib status code <https://docs.python.org/3/library/http.html#http-status-codes>`_, a generic message
-    will be applied.
+    will be applied. To document exceptions without listing them, see `Detecting raised exceptions`_.
 
 ``responses``
     A dictionary of additional status codes and a description of their expected content.
@@ -189,6 +189,43 @@ app instance itself. For example:
            ),
        ),
    )
+
+
+Detecting raised exceptions
+---------------------------
+
+With :attr:`OpenAPIConfig.detect_raises <litestar.openapi.OpenAPIConfig.detect_raises>`, the ``HTTPException`` subclasses
+that a route handler, its guards and the dependencies these use raise are added to the responses of the operation:
+
+.. code-block:: python
+
+   from litestar import Litestar, get
+   from litestar.connection import ASGIConnection
+   from litestar.exceptions import HTTPException, NotAuthorizedException
+   from litestar.handlers import BaseRouteHandler
+   from litestar.openapi import OpenAPIConfig
+
+
+   async def auth_guard(connection: ASGIConnection, handler: BaseRouteHandler) -> None:
+       if "Authorization" not in connection.headers:
+           raise NotAuthorizedException
+
+
+   @get("/", guards=[auth_guard])
+   async def handler() -> None:
+       raise HTTPException(status_code=409)
+
+
+   app = Litestar(
+       route_handlers=[handler],
+       openapi_config=OpenAPIConfig(title="My API", version="1.0.0", detect_raises=True),
+   )
+
+The operation documents the status codes ``401`` and ``409``.
+
+The exceptions are read from the ``raise`` statements in the source code, when the schema is generated. Exceptions are
+not detected if they are raised by a function that one of these callables calls, by middleware or by a lifecycle hook,
+or if their class or ``status_code`` is only known at runtime. List these in ``raises``.
 
 
 Accessing the OpenAPI schema in code

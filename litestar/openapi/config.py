@@ -115,6 +115,15 @@ class OpenAPIConfig:
     Handlers to serve the OpenAPI schema and documentation sites are added to this router according to
     :attr:`render_plugins`, so routes shouldn't be added that conflict with these.
     """
+    detect_raises: bool = field(default=False)
+    """Document the :class:`HTTPException <litestar.exceptions.HTTPException>` subclasses that a route handler, its guards
+    and its dependencies raise, in addition to the ones declared in ``raises``.
+
+    They are read from the ``raise`` statements in the source code of these callables. Exceptions raised by the functions
+    they call, by middleware or by lifecycle hooks are not detected.
+
+    .. versionadded:: 3.0.0
+    """
 
     def __post_init__(self) -> None:
         self.path = normalize_path(self.path)

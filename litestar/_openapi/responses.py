@@ -8,6 +8,7 @@ from http import HTTPStatus
 from operator import attrgetter
 from typing import TYPE_CHECKING, Any
 
+from litestar._openapi.raises import detect_raises
 from litestar._openapi.schema_generation import SchemaCreator
 from litestar._openapi.schema_generation.utils import get_formatted_examples
 from litestar.enums import MediaType
@@ -103,6 +104,8 @@ class ResponseFactory:
         }
 
         exceptions = list(self.route_handler.raises or [])
+        if self.context.openapi_config.detect_raises:
+            exceptions = list(dict.fromkeys((*exceptions, *detect_raises(self.route_handler))))
         if raises_validation_error and ValidationException not in exceptions:
             exceptions.append(ValidationException)
 
