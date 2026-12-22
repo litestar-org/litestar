@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import abc
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Any, Protocol, TypeVar, Union, cast, runtime_checkable
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Literal, Protocol, TypeVar, Union, cast, runtime_checkable
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterable, Iterator
     from inspect import Signature
 
     from click import Group
@@ -16,12 +17,15 @@ if TYPE_CHECKING:
     from litestar.app import Litestar
     from litestar.config.app import AppConfig
     from litestar.dto import AbstractDTO
+    from litestar.handlers import BaseRouteHandler
     from litestar.openapi.spec import Reference, Schema
     from litestar.routes import BaseRoute
     from litestar.typing import FieldDefinition
 
 __all__ = (
     "CLIPlugin",
+    "CheckFinding",
+    "CheckPlugin",
     "DIPlugin",
     "InitPlugin",
     "InitPluginProtocol",
@@ -171,6 +175,45 @@ class CLIPlugin:
         yield
 
 
+@dataclass(frozen=True)
+class CheckFinding:
+    """A problem found by a :class:`CheckPlugin`.
+
+    .. versionadded:: 3.0.0
+    """
+
+    code: str
+    """Identifier of the kind of problem. Starts with the name of the check, e.g. ``openapi.schema-error``."""
+    message: str
+    """Description of the problem. Does not name the route handler, which is shown separately."""
+    level: Literal["error", "warning"]
+    """``error`` for a certain problem, ``warning`` for one that may be a false positive."""
+    route_handler: BaseRouteHandler | None = None
+    """The route handler concerned. The finding is ignored if its ``opt["check_ignore"]`` contains :attr:`code`."""
+    file: str | None = None
+    """The file the problem is located in."""
+    line: int | None = None
+    """The line of :attr:`file` the problem is located at."""
+
+
+class CheckPlugin:
+    """Add a check to the ``litestar check`` command.
+
+    The docstring of :meth:`check` is the help text of the subcommand.
+
+    .. versionadded:: 3.0.0
+    """
+
+    __slots__ = ()
+
+    check_name: str
+    """Name of the subcommand that runs the check: ``litestar check <check_name>``."""
+
+    def check(self, app: Litestar) -> Iterable[CheckFinding]:
+        """Return the problems found in ``app``."""
+        raise NotImplementedError()
+
+
 class SerializationPlugin(abc.ABC):
     """Abstract base class for plugins that extend DTO functionality"""
 
@@ -287,6 +330,7 @@ PluginProtocol = Union[
     ReceiveRoutePlugin,
     SerializationPlugin,
     DIPlugin,
+    CheckPlugin,
 ]
 
 PluginT = TypeVar("PluginT", bound=PluginProtocol)
@@ -300,6 +344,7 @@ class PluginRegistry:
         "serialization": "Plugins that implement SerializationPlugin",
         "cli": "Plugins that implement CLIPlugin",
         "di": "DIPlugin instances",
+        "check": "CheckPlugin instances",
         "_plugins_by_type": None,
         "_plugins": None,
         "_get_plugins_of_type": None,
@@ -314,6 +359,7 @@ class PluginRegistry:
         self.serialization = tuple(p for p in plugins if isinstance(p, SerializationPlugin))
         self.cli = tuple(p for p in plugins if isinstance(p, CLIPlugin))
         self.di = tuple(p for p in plugins if isinstance(p, DIPlugin))
+        self.check = tuple(p for p in plugins if isinstance(p, CheckPlugin))
 
     def get(self, type_: type[PluginT] | str) -> PluginT:
         """Return the registered plugin of ``type_``.
