@@ -10,13 +10,16 @@ from litestar.exceptions import ImproperlyConfiguredException, NotFoundException
 from litestar.handlers import get
 from litestar.openapi.plugins import JsonRenderPlugin
 from litestar.plugins import InitPlugin
-from litestar.plugins.base import ReceiveRoutePlugin
+from litestar.plugins.base import CheckFinding, CheckPlugin, ReceiveRoutePlugin
 from litestar.response import Response
 from litestar.router import Router
 from litestar.routes import HTTPRoute
+from litestar.serialization import encode_json, get_serializer
 from litestar.status_codes import HTTP_404_NOT_FOUND
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from litestar.app import Litestar
     from litestar.config.app import AppConfig
     from litestar.connection import Request
@@ -52,7 +55,7 @@ def handle_schema_path_not_found(path: FromPath[str] = "/") -> Response:
     return Response(content, media_type=MediaType.HTML, status_code=HTTP_404_NOT_FOUND)
 
 
-class OpenAPIPlugin(InitPlugin, ReceiveRoutePlugin):
+class OpenAPIPlugin(InitPlugin, ReceiveRoutePlugin, CheckPlugin):
     __slots__ = (
         "_openapi",
         "_openapi_config",
@@ -60,6 +63,8 @@ class OpenAPIPlugin(InitPlugin, ReceiveRoutePlugin):
         "app",
         "included_routes",
     )
+
+    check_name = "openapi"
 
     def __init__(self, app: Litestar) -> None:
         self.app = app
@@ -210,3 +215,15 @@ class OpenAPIPlugin(InitPlugin, ReceiveRoutePlugin):
             self._openapi = None
             self._openapi_schema = None
             self.included_routes[route.path] = route
+
+    def check(self, app: Litestar) -> Iterator[CheckFinding]:
+        """Check the OpenAPI schema."""
+        if self._openapi_config is None:
+            return
+
+        try:
+            encode_json(self._build_openapi().to_schema(), serializer=get_serializer(app.type_encoders))
+        except Exception as exc:  # noqa: BLE001
+            yield CheckFinding(
+                code="openapi.schema-error", message=getattr(exc, "detail", None) or repr(exc), level="error"
+            )
