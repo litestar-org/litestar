@@ -172,6 +172,31 @@ async def test_read_body_is_kept() -> None:
     assert bodies == [b"{}"]
 
 
+async def test_unannounced_body_is_kept() -> None:
+    bodies: list[bytes] = []
+
+    @get("/", cancel_on_disconnect=True)
+    async def handler(request: Request) -> None:
+        await asyncio.sleep(0.1)
+        bodies.append(await request.body())
+        await asyncio.sleep(10)
+
+    client = Client({**BODY, "body": b"{", "more_body": True}, {**BODY, "body": b"}"})
+    await client.request(Litestar([handler]), http_version="2", leave_after=0.2)
+    assert bodies == [b"{}"]
+    assert not client.sent
+
+
+async def test_disconnect_before_empty_body_was_received() -> None:
+    @get("/", cancel_on_disconnect=True)
+    async def handler() -> None:
+        await asyncio.sleep(10)
+
+    client = Client()
+    await client.request(Litestar([handler]), leave_after=0)
+    assert not client.sent
+
+
 @pytest.mark.parametrize("duration", [0, 0.1])
 async def test_stream_response_is_the_only_receiver(duration: float) -> None:
     async def stream() -> AsyncGenerator[bytes, None]:

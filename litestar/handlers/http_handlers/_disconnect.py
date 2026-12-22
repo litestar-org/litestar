@@ -1,8 +1,9 @@
 import asyncio
 from collections.abc import Awaitable
+from contextlib import suppress
 from typing import TYPE_CHECKING, Any, Final
 
-from litestar.exceptions import LitestarException
+from litestar.exceptions import InternalServerException, LitestarException
 from litestar.types.empty import Empty
 
 if TYPE_CHECKING:
@@ -17,12 +18,12 @@ class ClientDisconnect(LitestarException):
     """The client disconnected while the handler was running."""
 
 
-def _is_body_pending(request: "Request[Any, Any, Any]") -> bool:
+def _is_body_unread(request: "Request[Any, Any, Any]") -> bool:
     state = request._connection_state
-    if not request.is_connected or state.body is not Empty:
-        return False
-    if state.form is not Empty and state.form:
-        return False
+    return request.is_connected and state.body is Empty and (state.form is Empty or not state.form)
+
+
+def _is_body_expected(request: "Request[Any, Any, Any]") -> bool:
     if "transfer-encoding" in request.headers:
         return True
     if (content_length := request.headers.get("content-length")) is not None:
@@ -31,12 +32,13 @@ def _is_body_pending(request: "Request[Any, Any, Any]") -> bool:
 
 
 async def _listen(request: "Request[Any, Any, Any]", scope: asyncio.Timeout) -> None:
-    while _is_body_pending(request):
+    while (is_unread := _is_body_unread(request)) and _is_body_expected(request):
         await asyncio.sleep(LISTEN_DELAY)
-    if request.is_connected and request._connection_state.body is Empty:
-        request._body = request._connection_state.body = b""
-    while (await request.receive())["type"] != "http.disconnect":
-        pass
+    with suppress(InternalServerException):
+        if is_unread:
+            await request.body()
+        if (await request.receive())["type"] != "http.disconnect":
+            return
     scope.reschedule(asyncio.get_running_loop().time())
 
 
