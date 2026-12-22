@@ -207,7 +207,7 @@ class CheckPlugin(abc.ABC):
     __slots__ = ()
 
     check_name: str
-    """Name of the subcommand that runs the check: ``litestar check <check_name>``."""
+    """Name of the subcommand that runs the check, as in ``litestar check <check_name>``."""
 
     @abc.abstractmethod
     def check(self, app: Litestar) -> Iterable[CheckFinding]:
