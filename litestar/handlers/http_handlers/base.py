@@ -71,6 +71,7 @@ if TYPE_CHECKING:
     from litestar.dto import AbstractDTO
     from litestar.openapi.datastructures import ResponseSpec
     from litestar.openapi.spec import SecurityRequirement
+    from litestar.plugins import PluginConfig
     from litestar.routes import BaseRoute
     from litestar.types.callable_types import (
         AsyncAfterRequestHookHandler,
@@ -181,6 +182,7 @@ class HTTPRouteHandler(BaseRouteHandler):
         tags: Sequence[str] | None = None,
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
+        plugin_configs: Sequence[PluginConfig] | None = None,
         upload_file_class: type[UploadFile] | None = None,
         parameters: Parameters | None = None,
         **kwargs: Any,
@@ -260,6 +262,7 @@ class HTTPRouteHandler(BaseRouteHandler):
             tags: A sequence of string tags that will be appended to the OpenAPI schema.
             type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec hook for deserialization.
             type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+            plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
             upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart form uploads
             parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
                 A mapping of them is deprecated.
@@ -298,6 +301,7 @@ class HTTPRouteHandler(BaseRouteHandler):
             signature_namespace=signature_namespace,
             type_decoders=type_decoders,
             type_encoders=type_encoders,
+            plugin_configs=plugin_configs,
             parameters=parameters,
             **kwargs,
         )

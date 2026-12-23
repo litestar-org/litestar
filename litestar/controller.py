@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from litestar.datastructures import CacheControlHeader, ETag, UploadFile
     from litestar.dto import AbstractDTO
     from litestar.openapi.spec import SecurityRequirement
+    from litestar.plugins import PluginConfig
     from litestar.response import Response
     from litestar.router import Router
     from litestar.types import (
@@ -62,6 +63,7 @@ class Controller:
         "opt",
         "parameters",
         "path",
+        "plugin_configs",
         "request_class",
         "request_max_body_size",
         "response_class",
@@ -166,6 +168,8 @@ class Controller:
     """A sequence of tuples, each composed of a predicate testing for type identity and a msgspec hook for deserialization."""
     type_encoders: TypeEncodersMap | None
     """A mapping of types to callables that transform them into types supported for serialization."""
+    plugin_configs: Sequence[PluginConfig] | None
+    """A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances"""
     upload_file_class: type[UploadFile] | None
     """A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart form uploads
     """
@@ -238,6 +242,7 @@ class Controller:
             signature_namespace=self.signature_namespace,
             tags=self.tags,
             type_encoders=self.type_encoders,
+            plugin_configs=self.plugin_configs,
             type_decoders=self.type_decoders,
             upload_file_class=self.upload_file_class,
             websocket_class=self.websocket_class,
