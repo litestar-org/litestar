@@ -362,8 +362,7 @@ class SchemaCreator:
             result = self.process_schema_result(field_definition, result)
 
         if isinstance(result, Reference):
-            wrapper = Schema()
-            self._apply_kwarg_definition_metadata(field_definition, wrapper)
+            wrapper = self.process_schema_result(field_definition, Schema())
             if wrapper != Schema():
                 wrapper.all_of = [result]
                 return wrapper
@@ -636,7 +635,6 @@ class SchemaCreator:
         schema = self.schema_registry.get_schema_for_field_definition(field_definition)
         schema.type = enum_type
         schema.enum = enum_values
-        self.process_schema_result(field_definition, schema)
         if schema.title is None:
             schema.title = get_name(field_definition.annotation)
         if schema.description is None:
@@ -663,12 +661,22 @@ class SchemaCreator:
                         setattr(schema, schema_key, value)
 
     def process_schema_result(self, field: FieldDefinition, schema: Schema) -> Schema | Reference:
-        if field.kwarg_definition and field.is_const and field.has_default and schema.const is None:
+        ref = (
+            self.schema_registry.get_reference_for_field_definition(field)
+            if (schema.title and schema.type == OpenAPIType.OBJECT and not field.is_union)
+            else None
+        )
+        if ref is None and field.kwarg_definition and field.is_const and field.has_default and schema.const is None:
             schema.const = field.default
 
-        self._apply_kwarg_definition_metadata(field, schema)
+        if ref is None:
+            self._apply_kwarg_definition_metadata(field, schema)
 
-        if isinstance(field.kwarg_definition, KwargDefinition) and (extra := field.kwarg_definition.schema_extra):
+        if (
+            ref is None
+            and isinstance(field.kwarg_definition, KwargDefinition)
+            and (extra := field.kwarg_definition.schema_extra)
+        ):
             field_aliases = schema.field_aliases()
             for schema_key, value in extra.items():
                 schema_key = field_aliases.get(schema_key, schema_key)
@@ -678,17 +686,15 @@ class SchemaCreator:
                     )
                 setattr(schema, schema_key, value)
 
-        if schema.default is None and field.default is not Empty:
+        if ref is None and schema.default is None and field.default is not Empty:
             schema.default = field.default
 
-        if not schema.examples and self.generate_examples:
+        if ref is None and not schema.examples and self.generate_examples:
             from litestar._openapi.schema_generation.examples import create_examples_for_field
 
             schema.examples = get_json_schema_formatted_examples(create_examples_for_field(field))
 
-        if schema.title and schema.type == OpenAPIType.OBJECT:
-            return self.schema_registry.get_reference_for_field_definition(field) or schema
-        return schema
+        return ref or schema
 
     def create_component_schema(
         self,
