@@ -59,6 +59,9 @@ Installation
     :ref:`OpenAPI YAML rendering <usage/openapi/ui_plugins:Using OpenAPI UI Plugins>`
         :code:`pip install 'litestar[yaml]'`
 
+    :ref:`IPython for the interactive shell <usage/cli:Interactive shell>`
+        :code:`pip install 'litestar[shell]'`
+
     Standard Installation (includes CLI, Uvicorn, and Jinja2 templating):
         :code:`pip install 'litestar[standard]'`
 

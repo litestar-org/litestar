@@ -21,7 +21,7 @@ from litestar import __version__ as litestar_version
 from litestar.cli import _utils
 from litestar.cli.commands import core
 from litestar.cli.main import litestar_group as cli_command
-from litestar.exceptions import LitestarWarning
+from litestar.exceptions import LitestarWarning, MissingDependencyException
 
 from . import (
     APP_FACTORY_FILE_CONTENT_SERVER_LIFESPAN_PLUGIN,
@@ -971,3 +971,116 @@ def test_routes_command_format_json_with_invalid_exclude_pattern(
     assert result.exception is None
     assert "Invalid regex pattern supplied" in result.stderr
     assert len(json.loads(result.stdout)) == 6
+
+
+SHELL_APP_FILE_CONTENT = """
+from typing import Any
+
+from litestar import Litestar
+from litestar.plugins import CLIPlugin
+
+
+class ShellPlugin(CLIPlugin):
+    def populate_repl_namespace(self, app: Litestar) -> dict[str, Any]:
+        return {"answer": 42}
+
+
+app = Litestar(plugins=[ShellPlugin()])
+"""
+
+
+@pytest.mark.usefixtures("unset_env")
+def test_shell_command_repl(runner: CliRunner, create_app_file: CreateAppFileFixture) -> None:
+    path = create_app_file("_shell_app.py", content=SHELL_APP_FILE_CONTENT)
+    result = runner.invoke(
+        cli_command,
+        ["--app", f"{path.stem}:app", "shell", "--repl", "repl"],
+        input="print(type(app).__name__, answer)\n",
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "answer = 42" in result.output
+    assert "Litestar 42" in result.output
+
+
+@pytest.mark.usefixtures("unset_env")
+def test_shell_command_repl_await_uses_single_loop(runner: CliRunner, create_app_file: CreateAppFileFixture) -> None:
+    path = create_app_file("_shell_app.py", content=SHELL_APP_FILE_CONTENT)
+    result = runner.invoke(
+        cli_command,
+        ["--app", f"{path.stem}:app", "shell", "--repl", "repl"],
+        input=(
+            "import asyncio\n"
+            "async def get_loop(): return asyncio.get_running_loop()\n\n"
+            "print('same loop:', await get_loop() is await get_loop())\n"
+        ),
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "same loop: True" in result.output
+
+
+@pytest.mark.usefixtures("unset_env")
+def test_shell_command_repl_continues_after_coroutine_error(
+    runner: CliRunner, create_app_file: CreateAppFileFixture
+) -> None:
+    path = create_app_file("_shell_app.py", content=SHELL_APP_FILE_CONTENT)
+    result = runner.invoke(
+        cli_command,
+        ["--app", f"{path.stem}:app", "shell", "--repl", "repl"],
+        input="import asyncio\nawait asyncio.sleep('x')\nprint('still', 'alive')\nawait asyncio.sleep(0, exit(3))\n",
+    )
+
+    assert result.exit_code == 3, result.output
+    assert "TypeError" in result.output
+    assert "still alive" in result.output
+
+
+@pytest.mark.usefixtures("unset_env")
+def test_shell_command_autoselects_repl_without_ipython(
+    runner: CliRunner, create_app_file: CreateAppFileFixture, mocker: MockerFixture
+) -> None:
+    mocker.patch("litestar.cli.commands.core.importlib.util.find_spec", return_value=None)
+    path = create_app_file("_shell_app.py", content=SHELL_APP_FILE_CONTENT)
+    result = runner.invoke(cli_command, ["--app", f"{path.stem}:app", "shell"], input="print(answer + 1)\n")
+
+    assert result.exit_code == 0, result.output
+    assert "autoselected REPL 'repl'" in result.output
+    assert "43" in result.output
+
+
+@pytest.mark.usefixtures("unset_env")
+def test_shell_command_ipython(runner: CliRunner, create_app_file: CreateAppFileFixture, mocker: MockerFixture) -> None:
+    start_ipython = mocker.patch("IPython.start_ipython")
+    path = create_app_file("_shell_app.py", content=SHELL_APP_FILE_CONTENT)
+    result = runner.invoke(cli_command, ["--app", f"{path.stem}:app", "shell", "--repl", "ipython"])
+
+    assert result.exit_code == 0, result.output
+    user_ns = start_ipython.call_args.kwargs["user_ns"]
+    assert type(user_ns["app"]).__name__ == "Litestar"
+    assert user_ns["answer"] == 42
+
+
+@pytest.mark.usefixtures("unset_env")
+def test_shell_command_ipython_not_installed(
+    runner: CliRunner, create_app_file: CreateAppFileFixture, monkeypatch: MonkeyPatch
+) -> None:
+    monkeypatch.setitem(sys.modules, "IPython", None)
+    path = create_app_file("_shell_app.py", content=SHELL_APP_FILE_CONTENT)
+    result = runner.invoke(cli_command, ["--app", f"{path.stem}:app", "shell", "--repl", "ipython"])
+
+    assert isinstance(result.exception, MissingDependencyException)
+    assert "litestar[shell]" in str(result.exception)
+
+
+@pytest.mark.usefixtures("unset_env")
+def test_shell_command_autoselects_ipython(
+    runner: CliRunner, create_app_file: CreateAppFileFixture, mocker: MockerFixture
+) -> None:
+    start_ipython = mocker.patch("IPython.start_ipython")
+    path = create_app_file("_shell_app.py", content=SHELL_APP_FILE_CONTENT)
+    result = runner.invoke(cli_command, ["--app", f"{path.stem}:app", "shell"])
+
+    assert result.exit_code == 0, result.output
+    assert "autoselected REPL 'ipython'" in result.output
+    start_ipython.assert_called_once()

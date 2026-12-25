@@ -115,6 +115,29 @@ controlled by the options of ``litestar run`` and their ``LITESTAR_*`` variables
     UVICORN_LOOP=asyncio litestar run
 
 
+Interactive shell
+-----------------
+
+``litestar shell`` starts an interactive Python shell with the application available as ``app`` and support for top-level
+``await``. It uses `IPython <https://ipython.org/>`_ if it is installed, and a built-in REPL otherwise.
+
+IPython is an optional dependency, available through the ``shell`` extra:
+
+.. code-block:: shell
+    :caption: Install IPython for the interactive shell
+
+    pip install 'litestar[standard,shell]'
+
+A specific REPL can be selected with ``--repl`` or the ``LITESTAR_REPL`` environment variable:
+
+.. code-block:: bash
+    :caption: Starting the shell with the built-in REPL
+
+    litestar shell --repl=repl
+
+The shell does not run the application's lifespan or startup hooks.
+
+
 Extending the CLI
 -----------------
 
@@ -245,6 +268,26 @@ This makes them suitable for tasks that should happen exactly once, like initial
 
     def create_app() -> Litestar:
         return Litestar(route_handlers=[], plugins=[StartupPrintPlugin()])
+
+
+Populating the shell namespace
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+:meth:`~.plugins.CLIPlugin.populate_repl_namespace` returns a dictionary of names that are added to the namespace of
+``litestar shell``:
+
+.. code-block:: python
+    :caption: Adding names to the shell namespace
+
+    from typing import Any
+
+    from litestar import Litestar
+    from litestar.plugins import CLIPlugin
+
+
+    class SettingsPlugin(CLIPlugin):
+        def populate_repl_namespace(self, app: Litestar) -> dict[str, Any]:
+            return {"settings": app.state.settings}
 
 
 CLI Reference
