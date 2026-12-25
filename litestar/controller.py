@@ -53,6 +53,7 @@ class Controller:
         "after_response",
         "before_request",
         "cache_control",
+        "cancel_on_disconnect",
         "dependencies",
         "dto",
         "etag",
@@ -101,6 +102,10 @@ class Controller:
     controller.
 
     Can be overridden by route handlers.
+    """
+    cancel_on_disconnect: bool | EmptyType
+    """Cancel async route handlers if the client disconnects while they are running. Sync route handlers are not
+    affected.
     """
     dependencies: Dependencies | None
     """A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables."""
@@ -195,6 +200,9 @@ class Controller:
         if not hasattr(self, "return_dto"):
             self.return_dto = Empty
 
+        if not hasattr(self, "cancel_on_disconnect"):
+            self.cancel_on_disconnect = Empty
+
         if not hasattr(self, "include_in_schema"):
             self.include_in_schema = Empty
 
@@ -223,6 +231,7 @@ class Controller:
             after_response=self.after_response,
             before_request=self.before_request,
             cache_control=self.cache_control,
+            cancel_on_disconnect=self.cancel_on_disconnect,
             dependencies=self.dependencies,
             dto=self.dto,
             etag=self.etag,

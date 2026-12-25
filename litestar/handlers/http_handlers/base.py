@@ -17,6 +17,7 @@ from litestar.exceptions import (
     ImproperlyConfiguredException,
 )
 from litestar.handlers.base import BaseRouteHandler
+from litestar.handlers.http_handlers._disconnect import call_until_disconnect
 from litestar.handlers.http_handlers._utils import (
     create_data_handler,
     create_generic_asgi_response_handler,
@@ -88,6 +89,7 @@ __all__ = ("HTTPRouteHandler",)
 
 class HTTPRouteHandler(BaseRouteHandler):
     __slots__ = (
+        "_cancel_on_disconnect",
         "_default_response_handler",
         "_fn_injection_target",
         "_fn_seed_parameters",
@@ -147,6 +149,7 @@ class HTTPRouteHandler(BaseRouteHandler):
         cache: bool | int | type[CACHE_FOREVER] = False,
         cache_control: CacheControlHeader | None = None,
         cache_key_builder: CacheKeyBuilder | None = None,
+        cancel_on_disconnect: bool | EmptyType = Empty,
         dependencies: Dependencies | None = None,
         dto: type[AbstractDTO] | None | EmptyType = Empty,
         etag: ETag | None = None,
@@ -210,6 +213,10 @@ class HTTPRouteHandler(BaseRouteHandler):
                 :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
             cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
                 of the cache key if caching is configured on the application level.
+            cancel_on_disconnect: Cancel the handler function, its dependencies, guards and ``before_request`` /
+                ``after_request`` hooks if the client disconnects while they are running. The request then ends
+                with a :exc:`~litestar.exceptions.ClientDisconnect`. A disconnect is only noticed once the request
+                body has been read. Only supported for ``async`` handler functions.
             dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
             dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for (de)serializing and
                 validation of request data.
@@ -282,6 +289,11 @@ class HTTPRouteHandler(BaseRouteHandler):
 
         has_sync_callable = not is_async_callable(fn)
 
+        if has_sync_callable:
+            if cancel_on_disconnect is True:
+                raise ImproperlyConfiguredException("'cancel_on_disconnect' requires an async handler function")
+            cancel_on_disconnect = False
+
         if has_sync_callable and sync_to_thread:
             fn = ensure_async_callable(fn)
             has_sync_callable = False
@@ -320,6 +332,7 @@ class HTTPRouteHandler(BaseRouteHandler):
         self.cache = cache
         self.cache_control = cache_control
         self.cache_key_builder = cache_key_builder
+        self._cancel_on_disconnect = cancel_on_disconnect
         self.etag = etag
         self.media_type: MediaType | str = media_type or ""
         self._request_class = request_class
@@ -408,6 +421,10 @@ class HTTPRouteHandler(BaseRouteHandler):
         merge_opts["request_max_body_size"] = value_or_default(
             self._request_max_body_size,
             next((o.request_max_body_size for o in others if o.request_max_body_size is not Empty), Empty),
+        )
+        merge_opts["cancel_on_disconnect"] = value_or_default(
+            self._cancel_on_disconnect,
+            next((o.cancel_on_disconnect for o in others if o.cancel_on_disconnect is not Empty), Empty),
         )
         merge_opts["include_in_schema"] = value_or_default(
             self._include_in_schema, merge_opts.get("include_in_schema", Empty)
@@ -549,6 +566,10 @@ class HTTPRouteHandler(BaseRouteHandler):
     @property
     def request_max_body_size(self) -> int | None:
         return value_or_default(self._request_max_body_size, None)  # pyright: ignore[reportReturnType]
+
+    @property
+    def cancel_on_disconnect(self) -> bool:
+        return self._cancel_on_disconnect is True
 
     def _instrument_callables(self, injection_targets: HandlerInjectionTargets) -> None:
         super()._instrument_callables(injection_targets)
@@ -713,10 +734,12 @@ class HTTPRouteHandler(BaseRouteHandler):
                 seeds[key] = connection
             if setup.fn_has_dependencies_to_resolve or setup.guards_take_dependencies:
                 async with self._create_di_handler_context(connection, seeds) as handler_context:
-                    response = await self._call_handler_function(connection, seeds, handler_context)
+                    call = self._call_handler_function(connection, seeds, handler_context)
+                    response = await (call_until_disconnect(connection, call) if self.cancel_on_disconnect else call)
             else:
                 # nothing to resolve
-                response = await self._call_handler_function(connection, seeds, None)
+                call = self._call_handler_function(connection, seeds, None)
+                response = await (call_until_disconnect(connection, call) if self.cancel_on_disconnect else call)
 
             await response(connection.scope, connection.receive, connection.send)
 

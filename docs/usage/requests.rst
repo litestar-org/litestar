@@ -356,3 +356,42 @@ To disable this limit for a specific handler / router / controller, it can be se
     delegated to the ASGI server (e.g. uvicorn). This ensures compatibility with
     request decompression middleware, where the decompressed body may legitimately
     exceed the wire-format ``Content-Length``.
+
+
+Client disconnects
+------------------
+
+By default, a route handler runs to completion even if the client disconnects. Set
+``cancel_on_disconnect=True`` to cancel it instead, for example to stop an expensive query
+nobody is waiting for anymore. It can be set on all layers.
+
+.. code-block:: python
+
+    @get("/report", cancel_on_disconnect=True)
+    async def get_report() -> Report: ...
+
+Whatever is running for the request, i.e. a guard, a ``before_request`` or ``after_request``
+hook, a dependency or the route handler function, receives an :exc:`asyncio.CancelledError`
+shortly after the client disconnected. The request then ends with a
+:exc:`~litestar.exceptions.ClientDisconnect`, which has the status code ``499``. It is handled
+like any other exception: generator dependencies are closed, and exception handlers and
+``after_exception`` hooks are called. Background tasks and ``after_response`` hooks do not run.
+
+App-scoped dependencies are shared between requests, so their creation is never cancelled.
+
+Sync route handlers cannot be cancelled: they ignore a value set on another layer, and setting
+``cancel_on_disconnect=True`` on one directly is an error.
+
+.. note::
+    A disconnect is only noticed once the request body has been read. A route handler that
+    receives a request body, but never reads it, is not cancelled. The same applies to HTTP/2
+    requests other than ``GET`` and ``HEAD`` that have neither a body nor a ``Content-Length``
+    header.
+
+.. warning::
+    Functions running in a thread cannot be stopped, and may keep running after the
+    resources they use were closed.
+
+If the client disconnects while the request body is being read,
+:exc:`~litestar.exceptions.ClientDisconnect` is raised, regardless of
+``cancel_on_disconnect``.

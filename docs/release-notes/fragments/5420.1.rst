@@ -1,0 +1,14 @@
+.. change:: Cancel route handlers when the client disconnects
+    :type: feature
+
+    Add the ``cancel_on_disconnect`` option to all layers. When set to ``True``, an
+    ``async`` route handler and its dependencies are cancelled if the client disconnects
+    while they are running.
+
+    .. code-block:: python
+
+        @get("/report", cancel_on_disconnect=True)
+        async def get_report() -> Report: ...
+
+    .. seealso::
+        :ref:`usage/requests:client disconnects`

@@ -1,0 +1,12 @@
+.. change:: Raise ``ClientDisconnect`` when the client disconnects while the request body is read
+    :type: feature
+    :breaking:
+
+    Reading the body of a request whose client has disconnected now raises
+    :exc:`~litestar.exceptions.ClientDisconnect` with the status code ``499``, instead of
+    an :exc:`~litestar.exceptions.InternalServerException` with the status code ``500``.
+
+    ``ClientDisconnect`` is a subclass of ``InternalServerException``, so code catching
+    the latter keeps working. Exception handlers registered for the status code ``500``
+    are no longer called for it. Register them for ``ClientDisconnect`` or the status code
+    ``499`` instead.
