@@ -1,0 +1,4 @@
+.. change:: Faster ``default_serializer``
+    :type: misc
+
+    Stop building a merged dict of type encoders on every call.
