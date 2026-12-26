@@ -10,7 +10,7 @@ from types import ModuleType
 from typing import Annotated, Any, Generic, NotRequired, Optional, Required, TypeVar, Union, get_args, get_type_hints
 
 import pytest
-from typing_extensions import TypedDict
+from typing_extensions import TypeAliasType, TypedDict
 
 from litestar import Controller, post
 from litestar.exceptions import ImproperlyConfiguredException
@@ -60,6 +60,18 @@ def test_get_fn_type_hints_class_no_init() -> None:
     class C: ...
 
     assert get_fn_type_hints(C) == {}
+
+
+IntAlias = TypeAliasType("IntAlias", int)
+NestedIntAlias = TypeAliasType("NestedIntAlias", IntAlias)
+BodyAlias = TypeAliasType("BodyAlias", JSONBody[int])
+
+
+def test_get_fn_type_hints_resolves_type_alias() -> None:
+    def fn(a: NestedIntAlias, b: BodyAlias) -> IntAlias:
+        return a
+
+    assert get_fn_type_hints(fn) == {"a": int, "b": JSONBody[int], "return": int}
 
 
 @pytest.mark.parametrize(
