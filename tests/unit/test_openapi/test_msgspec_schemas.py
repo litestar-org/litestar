@@ -1059,5 +1059,5 @@ def test_recursive_alias_msgspec_cannot_decode_is_an_error() -> None:
     exec("type Tree = dict[str, Tree] | int", namespace)
     holder = msgspec.defstruct("Holder", [("tree", namespace["Tree"])])
 
-    with pytest.raises(ImproperlyConfiguredException, match="Cannot document .*Holder.*: maximum recursion depth"):
+    with pytest.raises(ImproperlyConfiguredException, match="Cannot document .*Holder'>: .* while analyzing a type"):
         document([body_only(holder)])
