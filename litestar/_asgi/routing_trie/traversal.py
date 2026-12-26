@@ -120,7 +120,7 @@ def parse_path_to_route(
     path: str,
     plain_routes: set[str],
     root_node: RouteTrieNode,
-) -> tuple[ASGIApp, RouteHandlerType, str, dict[str, Any], str, bool]:
+) -> tuple[ASGIApp, RouteHandlerType, str, dict[str, Any], str]:
     """Given a scope object, retrieve the asgi_handlers and is_mount boolean values from correct trie node.
 
     Args:
@@ -137,14 +137,13 @@ def parse_path_to_route(
 
     Returns:
         A tuple containing the stack of middlewares and the route handler that is wrapped by it, the resolved path, the
-        parsed path parameters, the path template, and whether the route is an ASGI route.
+        parsed path parameters, and the path template.
     """
 
     try:
         if path in plain_routes:
-            node = root_node.children[path]
-            asgi_app, handler = parse_node_handlers(node=node, method=method)
-            return asgi_app, handler, path, {}, path, node.is_asgi
+            asgi_app, handler = parse_node_handlers(node=root_node.children[path], method=method)
+            return asgi_app, handler, path, {}, path
 
         mount_path = path[: match.end()] if mount_paths_regex and (match := mount_paths_regex.match(path)) else None
         trie_node: RouteTrieNode | None
@@ -167,13 +166,13 @@ def parse_path_to_route(
                 remaining_path = path if mount_path == "/" else path[len(mount_path) :]
                 remaining_path = remaining_path or "/"
                 remaining_path = remaining_path if remaining_path.endswith("/") else f"{remaining_path}/"
-                return asgi_app, handler, remaining_path, {}, root_node.path_template, mount_node.is_asgi
+                return asgi_app, handler, remaining_path, {}, root_node.path_template
 
         asgi_app, handler = parse_node_handlers(node=trie_node, method=method)
         key: Method | Literal["websocket", "asgi"] = "asgi" if trie_node.is_asgi else (method or "websocket")
         parsed_path_parameters = parse_path_params(trie_node.path_parameters[key], tuple(path_parameters))
 
-        return asgi_app, handler, path, parsed_path_parameters, trie_node.path_template, trie_node.is_asgi
+        return asgi_app, handler, path, parsed_path_parameters, trie_node.path_template
     except NotFoundException:
         # NotFoundException is a subclass of ValueError, so without this clause the handler below would catch it and
         # wrap it in a second NotFoundException

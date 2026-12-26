@@ -175,7 +175,7 @@ class HandlerInjectionTargets:
                 definition for key, definition in definitions.items() if key not in guard_keys
             ),
             connection_seed_keys=connection_seed_keys,
-            takes_dependencies=bool(self._targets or self._guards),
+            needs_request_context=bool(self._targets or self._guards),
             guards_take_dependencies=bool(self._guards),
             fn_has_dependencies_to_resolve=function is not None
             and any(
@@ -353,8 +353,8 @@ class HandlerInjectionSetup:
     from up to :class:`~litestar.connection.ASGIConnection`
     """
 
-    takes_dependencies: bool
-    """Whether one of the handler's callables takes dependencies"""
+    needs_request_context: bool
+    """Whether a request to the handler needs a request context"""
 
     guards_take_dependencies: bool
     """Whether one of the handler's guards takes dependencies"""
