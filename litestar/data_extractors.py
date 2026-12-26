@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 
 
 def _obfuscate(values: dict[str, Any], fields_to_obfuscate: set[str]) -> dict[str, Any]:
-    """Obfuscate values in a dictionary, replacing values with `******`
+    """Obfuscate values in a dictionary, replacing values with ``*****``.
 
     Args:
         values: A dictionary of strings
@@ -431,7 +431,11 @@ class ResponseDataExtractor:
         )
 
     def extract_cookies(self, messages: tuple[HTTPResponseStartEvent, HTTPResponseBodyEvent]) -> dict[str, str]:
-        """Extract cookies from a ``Message``
+        """Extract cookies from a ``Message``.
+
+        Only the leading ``name=value`` cookie-pair of each ``Set-Cookie`` header is
+        extracted; ``Set-Cookie`` attributes (such as ``Path``, ``Domain``, ``Expires``,
+        ``Max-Age``, ``HttpOnly``, ``Secure``, and ``SameSite``) are ignored.
 
         Args:
             messages: A tuple containing
@@ -439,11 +443,14 @@ class ResponseDataExtractor:
                 and :class:`HTTPResponseBodyEvent <litestar.types.asgi_types.HTTPResponseBodyEvent>`.
 
         Returns:
-            The Response's cookies dict.
+            A dictionary mapping response cookie names to their values.
         """
-        if cookie_string := ";".join(
-            [x[1].decode("latin-1") for x in filter(lambda x: x[0].lower() == b"set-cookie", messages[0]["headers"])]
-        ):
-            parsed_cookies = parse_cookie_string(cookie_string)
+        cookie_pairs = [
+            pair
+            for key, value in messages[0]["headers"]
+            if key.lower() == b"set-cookie" and (pair := value.decode("latin-1").partition(";")[0].strip())
+        ]
+        if cookie_pairs:
+            parsed_cookies = parse_cookie_string(";".join(cookie_pairs))
             return _obfuscate(parsed_cookies, self.obfuscate_cookies) if self.obfuscate_cookies else parsed_cookies
         return {}
