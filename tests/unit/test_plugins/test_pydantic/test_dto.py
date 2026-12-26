@@ -150,6 +150,24 @@ def test_forbid_unknown_fields_if_forbid_extra_is_set_v2(
     assert dto.config.max_nested_depth == 2
 
 
+@pytest.mark.parametrize("excluded_name", ["user's note", "other'] = 2 #"])
+def test_excluded_field_name_not_valid_as_string_literal(excluded_name: str) -> None:
+    model = pydantic_v2.create_model("QuotedFieldName", **{"other": (int, 0), excluded_name: (int, 0)})  # type: ignore[call-overload]
+    dto_config = DTOConfig(exclude={excluded_name})
+
+    @post(
+        dto=PydanticDTO[Annotated[model, dto_config]], return_dto=None, signature_namespace={"QuotedFieldName": model}
+    )
+    def handler(data: JSONBody[QuotedFieldName]) -> dict[str, int]:  # type: ignore[name-defined]  # noqa: F821
+        return data.model_dump()  # type: ignore[no-any-return]
+
+    with create_test_client(handler) as client:
+        response = client.post("/", json={"other": 1})
+
+    assert response.status_code == HTTP_201_CREATED
+    assert response.json() == {"other": 1, excluded_name: 0}
+
+
 def test_dtos_over_a_model_forbidding_extra_share_one_transfer_model() -> None:
     class Model(pydantic_v2.BaseModel):
         model_config = pydantic_v2.ConfigDict(extra="forbid")
