@@ -23,8 +23,8 @@ except ImportError:
     TypeAliasType = TeTypeAliasType  # type: ignore[misc]
 
 from litestar import get
-from litestar.exceptions import LitestarWarning
-from litestar.params import DependencyKwarg, KwargDefinition, ParameterKwarg, QueryParameter
+from litestar.exceptions import LitestarDeprecationWarning, LitestarWarning
+from litestar.params import DependencyKwarg, FromQuery, KwargDefinition, ParameterKwarg, QueryParameter
 from litestar.typing import FieldDefinition
 from tests.unit.test_utils.test_signature import T, _check_field_definition, field_definition_int, test_type_hints
 
@@ -176,6 +176,21 @@ def test_field_definition_with_annotated_kwarg_definition() -> None:
     kwarg_definition = KwargDefinition()
     fd = FieldDefinition.from_annotation(Annotated[str, kwarg_definition])
     assert fd.kwarg_definition is kwarg_definition
+
+
+@pytest.mark.parametrize(
+    ("annotation", "expected"),
+    [
+        pytest.param(Annotated[int, QueryParameter(gt=1)], True, id="constrained"),
+        pytest.param(FromQuery[int], False, id="marker"),
+        pytest.param(int, False, id="unmarked"),
+    ],
+)
+def test_is_non_marker_parameter_field_is_deprecated(annotation: Any, expected: bool) -> None:
+    field_definition = FieldDefinition.from_annotation(annotation)
+
+    with pytest.warns(LitestarDeprecationWarning, match="deprecated property 'is_non_marker_parameter_field'"):
+        assert field_definition.is_non_marker_parameter_field is expected
 
 
 def test_field_definition_from_union_annotation() -> None:

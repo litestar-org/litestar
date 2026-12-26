@@ -158,7 +158,7 @@ class ParameterFactory:
         """
         layer_field = self.layered_parameters[field_name]
 
-        field = field_definition if field_definition.is_non_marker_parameter_field else layer_field
+        field = field_definition if field_definition._is_non_marker_parameter_field else layer_field
         default = layer_field.default if field_definition.has_default else field_definition.default
         annotation = field_definition.annotation if field_definition is not Empty else layer_field.annotation
 
@@ -211,7 +211,7 @@ class ParameterFactory:
                 continue
 
             if provider := self.dependency_providers.get(field_name):
-                self.create_parameters_for_field_definitions(fields=provider.parsed_fn_signature.parameters)
+                self.create_parameters_for_field_definitions(fields=provider._parsed_fn_signature.parameters)
             else:
                 self.parameters.add(self.create_parameter(field_definition=field_definition, parameter_name=field_name))
 
@@ -239,7 +239,7 @@ class ParameterFactory:
             and field.kwarg_definition.name in self.path_parameters
         }
         dependency_fields = {
-            name for dep in self.dependency_providers.values() for name in dep.parsed_fn_signature.parameters
+            name for dep in self.dependency_providers.values() for name in dep._parsed_fn_signature.parameters
         }
         unconsumed_path_parameters = (
             set(self.path_parameters) - consumed_via_field_name - consumed_via_alias - dependency_fields

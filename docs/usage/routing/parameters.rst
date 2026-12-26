@@ -398,3 +398,11 @@ The :func:`~.params.Parameter` function itself is **not** removed and can still 
 (``description``, ``gt``, etc.) when wrapped in :class:`~typing.Annotated`. Only its ``header``, ``cookie``, and
 ``query`` keyword arguments are deprecated — passing any of those emits a :exc:`DeprecationWarning` independently of
 the handler-level warning.
+
+.. note::
+
+    A parameter declared with a query, header or cookie marker gets the value of a path parameter of the same name,
+    e.g. ``limit: FromQuery[int]`` on ``/{limit:int}``. This is a bug, which Litestar 3.0 fixes: there the parameter
+    gets its value from the query, header or cookie. Such a parameter emits a
+    :class:`~.exceptions.LitestarDeprecationWarning`. Declare it as ``FromPath[int]`` to keep getting the path
+    parameter.

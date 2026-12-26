@@ -332,6 +332,48 @@ def test_deprecated_implicit_layer_style_dependency() -> None:
         Litestar([handler], parameters={"limit": QueryParameter(annotation=int)})
 
 
+@pytest.mark.parametrize(
+    "annotation,type_",
+    [
+        (FromQuery[int], "query"),
+        (Annotated[int, QueryParameter(gt=1)], "query"),
+        (FromHeader[int], "header"),
+        (FromCookie[int], "cookie"),
+    ],
+)
+def test_deprecated_marker_named_like_path_parameter_handler(annotation: Any, type_: str) -> None:
+    @get("/{limit:int}")
+    async def handler(limit: annotation) -> int:
+        return limit  # type: ignore[no-any-return]
+
+    with pytest.warns(
+        LitestarDeprecationWarning,
+        match=rf"{type_} parameter 'limit' conflicts with a path parameter of the same name",
+    ):
+        app = Litestar([handler])
+
+    with TestClient(app) as client:
+        assert client.get("/5", params={"limit": "9"}, headers={"limit": "8"}).json() == 5
+
+
+def test_deprecated_marker_named_like_path_parameter_dependency() -> None:
+    async def dependency(limit: FromQuery[int]) -> int:
+        return limit
+
+    @get("/{limit:int}", dependencies={"value": dependency})
+    async def handler(value: NamedDependency[int]) -> int:
+        return value
+
+    with pytest.warns(
+        LitestarDeprecationWarning,
+        match=r"query parameter 'limit' conflicts with a path parameter of the same ",
+    ):
+        app = Litestar([handler])
+
+    with TestClient(app) as client:
+        assert client.get("/5", params={"limit": "9"}).json() == 5
+
+
 def test_annotated_metadata_does_not_shadow_dependency() -> None:
     # https://github.com/litestar-org/litestar/issues/4804
     async def provide_foo() -> str:

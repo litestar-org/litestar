@@ -37,7 +37,16 @@ from litestar.datastructures.headers import Headers
 from litestar.enums import ParamType, RequestEncodingType
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.exceptions.base_exceptions import LitestarDeprecationWarning
-from litestar.params import BodyKwarg, ParameterKwarg, QueryParams, RawBody, RequestCookies
+from litestar.params import (
+    BodyKwarg,
+    CookieParameter,
+    HeaderParameter,
+    ParameterKwarg,
+    QueryParameter,
+    QueryParams,
+    RawBody,
+    RequestCookies,
+)
 from litestar.types import Scope
 from litestar.typing import FieldDefinition
 from litestar.utils.helpers import get_exception_group
@@ -257,7 +266,7 @@ class KwargsModel:
             (k, v) for k, v in field_definitions.items() if k not in ignored_keys and k in layered_parameters
         ):
             layered_parameter = layered_parameters[field_name]
-            field = field_definition if field_definition.is_non_marker_parameter_field else layered_parameter
+            field = field_definition if field_definition._is_non_marker_parameter_field else layered_parameter
             default = field_definition.default if field_definition.has_default else layered_parameter.default
 
             param_definition = create_parameter_definition(
@@ -349,6 +358,9 @@ class KwargsModel:
         for field_name in sorted((RESERVED_KWARGS - {"state"}).intersection(field_definitions)):
             _warn_untyped_reserved_kwarg(field_name, field_definitions[field_name], ctx)
 
+        for field_name in sorted(path_parameters.intersection(field_definitions)):
+            _warn_marker_named_like_path_parameter(field_name, field_definitions[field_name], ctx)
+
         expected_reserved_kwargs = {field_name for field_name in field_definitions if field_name in RESERVED_KWARGS}
         expected_path_parameters = {p for p in param_definitions if p.param_type == ParamType.PATH}
         expected_header_parameters = {p for p in param_definitions if p.param_type == ParamType.HEADER}
@@ -394,7 +406,7 @@ class KwargsModel:
 
         for dependency in expected_dependencies:
             dependency_kwargs_model = cls.create_for_signature_model(
-                signature_model=dependency.provide.signature_model,
+                signature_model=dependency.provide._signature_model,
                 parsed_signature=parsed_signature,
                 dependencies=dependencies,
                 path_parameters=path_parameters,
@@ -421,7 +433,7 @@ class KwargsModel:
                         expected_form_data=expected_form_data,
                         dependency_kwargs_model=dependency_kwargs_model,
                     )
-                expected_data_field_defs.append(dependency.provide.signature_model._fields["data"])
+                expected_data_field_defs.append(dependency.provide._signature_model._fields["data"])
 
             expected_reserved_kwargs.update(dependency_kwargs_model.expected_reserved_kwargs)
             sequence_query_parameter_names.update(dependency_kwargs_model.sequence_query_parameter_names)
@@ -502,7 +514,7 @@ class KwargsModel:
         list.
         """
         provide = dependencies[key]
-        sub_dependency_keys = [k for k in provide.signature_model._fields if k in dependencies]
+        sub_dependency_keys = [k for k in provide._signature_model._fields if k in dependencies]
         return DependencyContainer(
             key=key,
             provide=provide,
@@ -659,6 +671,26 @@ def _warn_deprecated_param_style(
         msg = ctx.format(msg)
 
     warnings.warn(msg, category=LitestarDeprecationWarning, stacklevel=stacklevel)
+
+
+def _warn_marker_named_like_path_parameter(
+    name: str, field_definition: FieldDefinition, ctx: HandlerContext | None
+) -> None:
+    kwarg_definition = field_definition.kwarg_definition
+    if not isinstance(kwarg_definition, (QueryParameter, HeaderParameter, CookieParameter)):
+        return
+
+    location = kwarg_definition.param_type.value
+    msg = (
+        f"{location} parameter {name!r} conflicts with a path parameter of the same "
+        f"name, and will receive the path parameter instead of {location}. Starting "
+        "with Litestar 3.0, it will receive the declared parameter from the "
+        f"{location}. Use 'FromPath[<type>]' or Annotated[<type>, PathParameter(...)]' "
+        "to keep the current behaviour."
+    )
+    if ctx is not None:
+        msg = ctx.format(msg)
+    warnings.warn(msg, category=LitestarDeprecationWarning, stacklevel=3)
 
 
 _RESERVED_KWARG_TYPES: dict[str, Any] = {

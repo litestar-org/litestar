@@ -5,7 +5,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Any, Callable, Mapping, Sequence, cast
 
 from litestar._signature import SignatureModel
-from litestar.di import Provide
+from litestar.di import Provide, _provide_callable
 from litestar.dto import DTOData
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.plugins import DIPlugin, PluginRegistry
@@ -364,12 +364,12 @@ class BaseRouteHandler:
         self, key: str, provider: Provide | AnyCallable, plugin_registry: PluginRegistry | None
     ) -> Provide:
         if not isinstance(provider, Provide):
-            provider = Provide(provider)
+            provider = _provide_callable(provider)
 
         if self._resolved_dependencies is not Empty:  # pragma: no cover
             self._validate_dependency_is_unique(dependencies=self._resolved_dependencies, key=key, provider=provider)
 
-        if not getattr(provider, "parsed_fn_signature", None):
+        if not getattr(provider, "_parsed_fn_signature", None):
             dependency = unwrap_partial(provider.dependency)
             plugin: DIPlugin | None = None
             if plugin_registry:
@@ -379,15 +379,15 @@ class BaseRouteHandler:
                 )
             if plugin:
                 signature, init_type_hints = plugin.get_typed_init(dependency)
-                provider.parsed_fn_signature = ParsedSignature.from_signature(signature, init_type_hints)
+                provider._parsed_fn_signature = ParsedSignature.from_signature(signature, init_type_hints)
             else:
-                provider.parsed_fn_signature = ParsedSignature.from_fn(dependency, self.resolve_signature_namespace())
+                provider._parsed_fn_signature = ParsedSignature.from_fn(dependency, self.resolve_signature_namespace())
 
-        if not getattr(provider, "signature_model", None):
-            provider.signature_model = SignatureModel.create(
+        if not getattr(provider, "_signature_model", None):
+            provider._signature_model = SignatureModel.create(
                 dependency_name_set=self.dependency_name_set,
                 fn=provider.dependency,
-                parsed_signature=provider.parsed_fn_signature,
+                parsed_signature=provider._parsed_fn_signature,
                 data_dto=self.resolve_data_dto(),
                 type_decoders=self.resolve_type_decoders(),
             )

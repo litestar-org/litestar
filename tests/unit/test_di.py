@@ -3,8 +3,10 @@ from typing import Any, AsyncGenerator, Generator
 
 import pytest
 
-from litestar.di import Provide
-from litestar.exceptions import ImproperlyConfiguredException, LitestarWarning
+from litestar import Litestar, get
+from litestar.di import NamedDependency, Provide
+from litestar.exceptions import ImproperlyConfiguredException, LitestarDeprecationWarning, LitestarWarning
+from litestar.testing import create_test_client
 from litestar.types import Empty
 
 
@@ -117,7 +119,8 @@ def test_provider_equality_check() -> None:
     assert first_provider == second_provider
     third_provider = Provide(dependency=sync_callable, use_cache=True, sync_to_thread=False)
     assert first_provider != third_provider
-    second_provider.value = True
+    with pytest.warns(LitestarDeprecationWarning, match="Use of deprecated property 'value'"):
+        second_provider.value = True
     assert first_provider != second_provider
 
 
@@ -150,21 +153,111 @@ def test_sync_callable_without_sync_to_thread_warns() -> None:
         Provide(func)
 
 
+@pytest.mark.parametrize(
+    "dependency",
+    [
+        pytest.param(sync_callable, id="function"),
+        pytest.param(sync_partial, id="partial"),
+        pytest.param(C().sync_instance, id="method"),
+    ],
+)
+def test_sync_callable_without_sync_to_thread_is_deprecated(dependency: Any) -> None:
+    with pytest.warns(
+        LitestarDeprecationWarning,
+        match="Provide of synchronous callable .* without 'sync_to_thread'.* Litestar 3.0 raises an exception",
+    ) as record:
+        Provide(dependency)
+
+    assert record[0].filename == __file__
+
+
+@pytest.mark.parametrize("dependency", [pytest.param(C, id="class"), pytest.param(partial(C), id="partial")])
+def test_class_without_sync_to_thread_is_not_deprecated(dependency: Any, recwarn: pytest.WarningsRecorder) -> None:
+    Provide(dependency)
+
+    assert not recwarn.list
+
+
 @pytest.mark.parametrize("sync_to_thread", [True, False])
 def test_async_callable_with_sync_to_thread_warns(sync_to_thread: bool) -> None:
     async def func() -> None:
         pass
 
-    with pytest.warns(LitestarWarning, match="asynchronous callable"):
+    with pytest.warns(LitestarWarning, match="asynchronous callable"), pytest.warns(
+        LitestarDeprecationWarning,
+        match=f"Provide of asynchronous callable .* with sync_to_thread={sync_to_thread}.* Litestar 3.0 raises",
+    ) as record:
         Provide(func, sync_to_thread=sync_to_thread)
 
+    assert record[-1].filename == __file__
 
-def test_generator_with_sync_to_thread_warns() -> None:
-    def func() -> Generator[int, None, None]:
-        yield 1
 
-    with pytest.warns(LitestarWarning, match="Use of generator"):
-        Provide(func, sync_to_thread=True)
+@pytest.mark.parametrize("func", [generator_func, async_generator_func])
+@pytest.mark.parametrize("sync_to_thread", [True, False])
+def test_generator_with_sync_to_thread_warns(func: Any, sync_to_thread: bool) -> None:
+    with pytest.warns(LitestarWarning, match="Use of generator"), pytest.warns(
+        LitestarDeprecationWarning,
+        match=f"Provide of generator function .* with sync_to_thread={sync_to_thread}.* Litestar 3.0 raises",
+    ) as record:
+        Provide(func, sync_to_thread=sync_to_thread)
+
+    assert record[-1].filename == __file__
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "has_async_generator_dependency",
+        "has_sync_callable",
+        "has_sync_generator_dependency",
+        "parsed_fn_signature",
+        "signature_model",
+        "value",
+    ],
+)
+def test_attribute_is_deprecated(name: str) -> None:
+    provide = Provide(async_callable)
+    value = object()
+    setattr(provide, f"_{name}", value)
+
+    with pytest.warns(LitestarDeprecationWarning, match=f"Use of deprecated property '{name}'"):
+        assert getattr(provide, name) is value
+
+
+@pytest.mark.usefixtures("enable_warn_implicit_sync_to_thread")
+def test_dependencies_of_handler_without_deprecated_forms_are_not_deprecated() -> None:
+    def provide_cached() -> int:
+        return 1
+
+    async def provide_nested(cached: NamedDependency[int]) -> int:
+        return cached + 1
+
+    def provide_without_sync_to_thread(nested: NamedDependency[int]) -> int:
+        return nested + 1
+
+    @get(
+        "/",
+        dependencies={
+            "cached": Provide(provide_cached, use_cache=True, sync_to_thread=False),
+            "nested": Provide(provide_nested),
+            "without_sync_to_thread": provide_without_sync_to_thread,
+            "from_generator": Provide(generator_func),
+            "from_async_generator": async_generator_func,
+        },
+    )
+    async def handler(
+        without_sync_to_thread: NamedDependency[int],
+        from_generator: NamedDependency[float],
+        from_async_generator: NamedDependency[float],
+    ) -> float:
+        return without_sync_to_thread + from_generator + from_async_generator
+
+    with pytest.warns(LitestarWarning, match="discouraged since synchronous callables") as record:
+        with create_test_client([handler]) as client:
+            assert client.get("/").json() == 3.2
+            assert client.get("/schema/openapi.json").status_code == 200
+
+    assert not [warning for warning in record if issubclass(warning.category, DeprecationWarning)]
 
 
 @pytest.mark.parametrize(
@@ -210,6 +303,15 @@ def test_dependency_has_async_generator(dep: Any, exp: bool) -> None:
 def test_raises_when_dependency_is_not_callable() -> None:
     with pytest.raises(ImproperlyConfiguredException):
         Provide(123)  # type: ignore[arg-type]
+
+
+def test_raises_when_dependency_without_provide_is_not_callable() -> None:
+    @get("/", dependencies={"value": 123})  # type: ignore[dict-item]
+    async def handler(value: NamedDependency[Any]) -> None:
+        return None
+
+    with pytest.raises(ImproperlyConfiguredException, match="Provider dependency must be a callable value"):
+        Litestar([handler])
 
 
 @pytest.mark.parametrize(
