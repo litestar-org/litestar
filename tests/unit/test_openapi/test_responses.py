@@ -106,7 +106,7 @@ def test_create_error_responses() -> None:
     )
 
     assert pet_exc_response[0] == str(PetException.status_code)
-    assert pet_exc_response[1].description == HTTPStatus(PetException.status_code).description
+    assert pet_exc_response[1].description == HTTPStatus(PetException.status_code).phrase
     assert pet_exc_response[1].content
     assert pet_exc_response[1].content[MediaType.JSON]
     pet_exc_response_schema = pet_exc_response[1].content[MediaType.JSON].schema
@@ -119,9 +119,7 @@ def test_create_error_responses() -> None:
     assert not pet_exc_response_schema.one_of
 
     assert permission_denied_exc_response[0] == str(PermissionDeniedException.status_code)
-    assert (
-        permission_denied_exc_response[1].description == HTTPStatus(PermissionDeniedException.status_code).description
-    )
+    assert permission_denied_exc_response[1].description == HTTPStatus(PermissionDeniedException.status_code).phrase
     assert permission_denied_exc_response[1].content
     assert permission_denied_exc_response[1].content[MediaType.JSON]
     schema = permission_denied_exc_response[1].content[MediaType.JSON].schema
@@ -135,7 +133,7 @@ def test_create_error_responses() -> None:
     assert not schema.one_of
 
     assert validation_exc_response[0] == str(ValidationException.status_code)
-    assert validation_exc_response[1].description == HTTPStatus(ValidationException.status_code).description
+    assert validation_exc_response[1].description == HTTPStatus(ValidationException.status_code).phrase
     assert validation_exc_response[1].content
     assert validation_exc_response[1].content[MediaType.JSON]
 
@@ -277,6 +275,17 @@ def test_create_success_response_with_response_class(create_factory: CreateFacto
     assert isinstance(factory.context.schema_registry.from_reference(reference).schema, Schema)
 
 
+def test_create_success_response_with_unknown_status_code(create_factory: CreateFactoryFixture) -> None:
+    @get(path="/test", status_code=599, name="test")
+    def handler() -> None:
+        return None
+
+    handler = get_registered_route_handler(handler, "test")
+    response = create_factory(handler, True).create_success_response()
+
+    assert response.description == ""
+
+
 def test_create_success_response_with_stream(create_factory: CreateFactoryFixture) -> None:
     @get(path="/test", name="test")
     def handler() -> Stream:
@@ -380,7 +389,7 @@ def test_create_success_response_template(create_factory: CreateFactoryFixture) 
 
     handler = get_registered_route_handler(template_handler, "test")
     response = create_factory(handler, True).create_success_response()
-    assert response.description == "Request fulfilled, document follows"
+    assert response.description == "OK"
     assert response.content
     assert response.content[MediaType.HTML.value]
 
