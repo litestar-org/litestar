@@ -341,7 +341,7 @@ class Schema(BaseSchemaObject):
     "maximum".
     """
 
-    exclusive_maximum: float | None = None
+    exclusive_maximum: float | None = field(default=None, metadata={"alias": "exclusiveMaximum"})
     """The value of "exclusiveMaximum" MUST be a number, representing an exclusive upper limit for a numeric instance.
 
     If the instance is a number, then the instance is valid only if it has a value strictly less than (not equal to)
@@ -645,6 +645,21 @@ class Schema(BaseSchemaObject):
 
     Deprecated: The example property has been deprecated in favor of the JSON Schema examples keyword. Use of example is
     discouraged, and later versions of this specification may remove it.
+    """
+
+    dynamic_ref: str | None = field(default=None, metadata={"alias": "$dynamicRef"})
+    """A URI-reference to a schema. It behaves like ``$ref``, unless it resolves to a ``$dynamicAnchor``: it then
+    refers to the schema with that anchor in the outermost schema resource of the evaluation's dynamic scope.
+
+    See `JSON Schema Core, section 8.2.3.2
+    <https://json-schema.org/draft/2020-12/json-schema-core#section-8.2.3.2>`_.
+    """
+
+    dynamic_anchor: str | None = field(default=None, metadata={"alias": "$dynamicAnchor"})
+    """A name for this schema, without the leading ``#``, that a ``$dynamicRef`` or a ``$ref`` can refer to.
+
+    See `JSON Schema Core, section 8.2.2
+    <https://json-schema.org/draft/2020-12/json-schema-core#section-8.2.2>`_.
     """
 
     def __hash__(self) -> int:

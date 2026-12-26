@@ -1,0 +1,8 @@
+.. change:: OpenAPI: Document DTOs that forbid unknown fields with ``additionalProperties: false``
+    :type: bugfix
+    :breaking:
+
+    The schemas of DTOs configured with ``forbid_unknown_fields=True``, including
+    ``PydanticDTO`` over a model with ``extra="forbid"``, did not state that unknown fields
+    are rejected. Their component schemas now set ``additionalProperties`` to ``false``,
+    like those of the models they are generated from.
