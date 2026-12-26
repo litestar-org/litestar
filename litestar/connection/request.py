@@ -112,7 +112,7 @@ class Request(Generic[UserT, AuthT, StateT], ASGIConnection["HTTPRouteHandler", 
                 self._content_type = content_type
             else:
                 self._content_type = self._connection_state.content_type = parse_content_header(
-                    self.headers.get("Content-Type", "")
+                    next(iter(self._header_values(b"content-type")), "")
                 )
         return self._content_type
 
@@ -168,7 +168,7 @@ class Request(Generic[UserT, AuthT, StateT], ASGIConnection["HTTPRouteHandler", 
         if cached_content_length is not Empty:
             return cached_content_length
 
-        content_length_header = self.headers.get("content-length")
+        content_length_header = next(iter(self._header_values(b"content-length")), None)
         try:
             content_length = self._content_length = (
                 int(content_length_header) if content_length_header is not None else None
