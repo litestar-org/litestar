@@ -8,6 +8,7 @@ from msgspec import to_builtins
 from litestar import MediaType, Request, Response
 from litestar.exceptions import HTTPException, LitestarException
 from litestar.exceptions.responses import _debug_response
+from litestar.response.base import MEDIA_TYPE_APPLICATION_JSON_PATTERN
 from litestar.serialization import encode_json, get_serializer
 from litestar.status_codes import HTTP_500_INTERNAL_SERVER_ERROR
 
@@ -42,14 +43,17 @@ class ExceptionResponseContent:
 
         type_encoders = _debug_response._get_type_encoders_for_request(request) if request is not None else None
         serializer = get_serializer(type_encoders)
-        content: Any = {
-            k: v
-            for k, v in to_builtins(self, enc_hook=serializer).items()
-            if k not in ("headers", "media_type") and v is not None
-        }
-
-        if self.media_type != MediaType.JSON:
-            content = encode_json(content, serializer)
+        content: Any
+        if self.media_type == MediaType.TEXT:
+            content = self.detail
+        else:
+            content = {
+                k: v
+                for k, v in to_builtins(self, enc_hook=serializer).items()
+                if k not in ("headers", "media_type") and v is not None
+            }
+            if self.media_type != MediaType.JSON:
+                content = encode_json(content, serializer)
 
         return Response(
             content=content,
@@ -94,9 +98,11 @@ def create_exception_response(request: Request[Any, Any, Any], exc: Exception) -
     )
 
     try:
-        media_type = request.route_handler.media_type
+        media_type = request.route_handler.media_type or MediaType.JSON
     except (KeyError, AttributeError):
         media_type = MediaType.JSON
+    if media_type != MediaType.TEXT and not MEDIA_TYPE_APPLICATION_JSON_PATTERN.match(media_type):
+        media_type = MediaType.TEXT
 
     content = ExceptionResponseContent(
         status_code=status_code,

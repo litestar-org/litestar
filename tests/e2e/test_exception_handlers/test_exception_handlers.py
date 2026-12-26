@@ -93,4 +93,4 @@ def test_exception_handler_implicit_media_type() -> None:
 
     assert response.status_code == 400
     assert response.headers.get("content-type") == "text/plain; charset=utf-8"
-    assert "nope" in response.text
+    assert response.text == "nope"
