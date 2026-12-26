@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from asyncio import CancelledError, Queue, Task, create_task
+from asyncio import CancelledError, Event, Queue, Task, create_task
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
 from functools import partial
 from typing import TYPE_CHECKING
@@ -113,6 +113,7 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         self._declared_channels = frozenset(channels or [])
         self._channels: dict[str, set[Subscriber]] = {channel: set() for channel in self._declared_channels}
         self._backend_channels: set[str] = set()
+        self._unsubscribing: dict[str, Event] = {}
 
     def encode_data(self, data: LitestarEncodableType) -> bytes:
         """Encode data before storing it in the backend"""
@@ -213,6 +214,9 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
 
         if channels_to_subscribe := set(channels) - self._backend_channels:
             try:
+                for channel in channels_to_subscribe:
+                    if unsubscribed := self._unsubscribing.get(channel):
+                        await unsubscribed.wait()
                 await self._backend.subscribe(channels_to_subscribe)
             except BaseException:
                 for channel in channels:
@@ -254,7 +258,14 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         }
         if channels_to_unsubscribe:
             self._backend_channels -= channels_to_unsubscribe
-            await self._backend.unsubscribe(channels_to_unsubscribe)
+            unsubscribed = Event()
+            self._unsubscribing.update(dict.fromkeys(channels_to_unsubscribe, unsubscribed))
+            try:
+                await self._backend.unsubscribe(channels_to_unsubscribe)
+            finally:
+                for channel in channels_to_unsubscribe:
+                    self._unsubscribing.pop(channel, None)
+                unsubscribed.set()
 
     def _remove_subscription(self, subscriber: Subscriber, channel: str) -> bool:
         """Remove the subscription of ``subscriber`` to ``channel`` and return whether there was one."""
