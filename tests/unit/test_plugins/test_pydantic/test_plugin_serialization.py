@@ -13,7 +13,7 @@ from pydantic_extra_types.color import Color as ColorV2
 from pydantic_extra_types.payment import PaymentCardNumber
 
 from litestar.exceptions import SerializationException
-from litestar.plugins.pydantic import PydanticInitPlugin, _model_dump, _model_dump_json
+from litestar.plugins.pydantic import PydanticInitPlugin
 from litestar.serialization import (
     decode_json,
     decode_msgpack,
@@ -170,12 +170,12 @@ def test_default_serializer(model: ModelV2, attribute_name: str, expected: Any) 
 
 def test_serialization_of_model_instance(model: ModelV2) -> None:
     assert serializer(getattr(model, "conbytes")) == b"hello"
-    assert serializer(model) == _model_dump(model)
+    assert serializer(model) == model.model_dump(mode="json")
 
 
 @pytest.mark.parametrize("prefer_alias", [False, True])
 def test_pydantic_json_compatibility(model: ModelV2, prefer_alias: bool, pydantic_version: PydanticVersion) -> None:
-    raw = _model_dump_json(model, by_alias=prefer_alias)
+    raw = model.model_dump_json(by_alias=prefer_alias)
     encoded_json = encode_json(model, serializer=get_serializer(PydanticInitPlugin.encoders(prefer_alias=prefer_alias)))
 
     raw_result = json.loads(raw)
@@ -198,14 +198,14 @@ def test_decode_json_raises_serialization_exception(model: ModelV2, decoder: Any
 
 @pytest.mark.parametrize("prefer_alias", [False, True])
 def test_decode_json_typed(model: ModelV2, prefer_alias: bool, model_type: type[ModelV2]) -> None:
-    dumped_model = _model_dump_json(model, by_alias=prefer_alias)
+    dumped_model = model.model_dump_json(by_alias=prefer_alias)
     decoded_model = decode_json(value=dumped_model, target_type=model_type, type_decoders=PydanticInitPlugin.decoders())
-    assert _model_dump_json(decoded_model, by_alias=prefer_alias) == dumped_model
+    assert decoded_model.model_dump_json(by_alias=prefer_alias) == dumped_model
 
 
 @pytest.mark.parametrize("prefer_alias", [False, True])
 def test_decode_msgpack_typed(model: ModelV2, model_type: type[ModelV2], prefer_alias: bool) -> None:
-    model_json = _model_dump_json(model, by_alias=prefer_alias)
+    model_json = model.model_dump_json(by_alias=prefer_alias)
     assert (
         decode_msgpack(
             encode_msgpack(model, serializer=get_serializer(PydanticInitPlugin.encoders(prefer_alias=prefer_alias))),

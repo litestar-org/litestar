@@ -3,28 +3,35 @@ from __future__ import annotations
 import re
 import warnings
 from collections import defaultdict
-from typing import TYPE_CHECKING, Any, NamedTuple, TypeAlias, _GenericAlias  # type: ignore[attr-defined]
+from enum import Enum
+from itertools import chain
+from typing import TYPE_CHECKING, Any, NamedTuple, TypeAlias, _GenericAlias, cast  # type: ignore[attr-defined]
 
 from litestar.exceptions import ImproperlyConfiguredException, LitestarWarning
 from litestar.openapi.spec import Discriminator, Reference, Schema
 from litestar.params import KwargDefinition
+from litestar.plugins import TypePlugin
 from litestar.typing import FieldDefinition
+from litestar.utils.helpers import get_name
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator, Sequence
+    from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 
-    from litestar._openapi.schema_generation.library import Definition, Library, SchemaMode
     from litestar._openapi.schema_generation.schema import SchemaCreator
     from litestar.openapi import OpenAPIConfig
-    from litestar.plugins import InitPluginProtocol, OpenAPISchemaPlugin
+    from litestar.openapi.spec import Parameter
+    from litestar.plugins import OpenAPISchemaPlugin, PluginConfig, SerializationMode
     from litestar.types import TypeEncodersMap
 
 
-_MODE_SUFFIXES: dict[SchemaMode, str] = {"validation": "-Input", "serialization": "-Output"}
-_Owner: TypeAlias = "tuple[FieldDefinition, Library | None, Any]"
-"""What a key of the registry is for: a type on its own, or the schema that only a library documents for a type, with
-the library and the ``identity`` of the schema's :class:`Definition <.library.Definition>`
+_MODE_SUFFIXES: dict[SerializationMode, str] = {"decode": "-Input", "encode": "-Output"}
+_MSGSPEC = "msgspec"
+_Owner: TypeAlias = "tuple[FieldDefinition, TypePlugin[Any] | str | None, Any]"
+"""What a key of the registry is for: a type on its own, the schema that only msgspec documents for a type, with
+:data:`_MSGSPEC`, or a definition of a type plugin, with the plugin and the name of the definition
 """
+_DEFINITION_PREFIX = "#/$defs/"
+_NO_TYPE = FieldDefinition.from_annotation(None)
 INVALID_KEY_CHARACTER_PATTERN = re.compile(r"[^a-zA-Z0-9._-]+")
 
 
@@ -94,35 +101,33 @@ def _get_normalized_schema_key(field_definition: FieldDefinition) -> tuple[str, 
 class RegisteredSchema:
     """Object to store a schema and any references to it."""
 
-    def __init__(
-        self, key: tuple[str, ...], schema: Schema, references: list[Reference], library: Library | None = None
-    ) -> None:
+    def __init__(self, key: tuple[str, ...], schema: Schema, references: list[Reference]) -> None:
         """Create a new RegisteredSchema object.
 
         Args:
             key: The key used to register the schema.
             schema: The schema object.
             references: A list of references to the schema.
-            library: The library that generates the schema, if Litestar does not.
         """
         self.key = key
         self.schema = schema
         self.references = references
-        self.library = library
 
 
-class _LibraryRequest(NamedTuple):
-    """A schema that a library has to generate."""
+class _MsgspecSchemaRequest(NamedTuple):
+    """A schema that msgspec has to generate"""
 
     registered_schema: RegisteredSchema
     field: FieldDefinition
-    library: Library
     creator: SchemaCreator
-    """Documents the types in the schema that the library cannot"""
-    definition: Definition | None
-    """The definition, if the library generated it with the type it is in"""
-    fallback: Callable[[], Any] | None
-    """Documents the type if the library cannot"""
+    """Documents the types in the schema that msgspec cannot"""
+    fallback: Callable[[], Schema] | None
+    """Returns the schema of the type if msgspec cannot document it"""
+
+    @property
+    def batch(self) -> tuple[SerializationMode, int]:
+        """What the requests have in common whose schemas are generated together"""
+        return self.creator.schema_mode, self.creator.plugin_configs_number
 
 
 class SchemaRegistry:
@@ -136,22 +141,32 @@ class SchemaRegistry:
     This allows us to determine a path to the schema in the components/schemas section of the spec that
     is unique and as short as possible.
 
-    A type has a schema for requests and one for responses. If they are the same, they are one component.
+    A type has a schema for each mode and for each set of plugin configurations that it
+    is used with. Those that are the same are one component.
     """
 
     def __init__(self) -> None:
-        self._schema_key_map: dict[tuple[tuple[str, ...], SchemaMode], RegisteredSchema] = {}
+        self._schema_key_map: dict[tuple[tuple[str, ...], SerializationMode, int], RegisteredSchema] = {}
+        # schemas by key, mode, and the number of the plugin configurations that they are generated with
+        self._type_plugin_configs: list[Mapping[TypePlugin[Any], PluginConfig]] = [{}]
+        # configurations of the type plugins that route handlers have, by their number
+        self._plugin_configs_numbers: dict[frozenset[tuple[TypePlugin[Any], int]], int] = {frozenset(): 0}
+        # their numbers, by the identities of the configuration objects
         self._schema_reference_map: dict[int, RegisteredSchema] = {}
         self._component_type_map: dict[tuple[str, ...], _Owner] = {}
-        self._library_requests: list[_LibraryRequest] = []
-        self._definitions: dict[tuple[Library, SchemaMode, Any], Definition | None] = {}
-        """What a library generated for a type. ``None`` if it cannot document the type."""
+        self._msgspec_requests: dict[int, _MsgspecSchemaRequest] = {}
+        # the schemas that msgspec has yet to generate, by the id of the registered schema
+        self._msgspec_schemas: dict[Any, tuple[dict[str, Any], Mapping[str, Any]] | None] = {}
+        # what msgspec generated for a class: its JSON schema, and the classes of the same call by the value of a
+        # ``$ref`` to their schema. ``None`` if it cannot document the class.
         self._discriminators: list[Discriminator] = []
-        self._dropped_keys: dict[tuple[Library, str | None], set[str]] = {}
+        self._dropped_keys: dict[tuple[Any, str | None], set[str]] = {}
+        self._type_plugin_uses: defaultdict[
+            TypePlugin[Any], list[tuple[FieldDefinition, SerializationMode, int, Reference]]
+        ] = defaultdict(list)
+        # the uses of the types that a type plugin generates the schemas of, each with the reference that stands for it
         self.qualifiers: dict[Any, str] = {}
-        """Dotted paths by ``__schema_group__``: what to name the types after that have it as an attribute"""
         self.schema_names: dict[str, Any] = {}
-        """The DTOs by their ``__schema_name__``"""
 
     def get_qualifier(self, field: FieldDefinition) -> str | None:
         """Return the qualifier of the type of ``field``, or of its first type argument that has one"""
@@ -165,8 +180,8 @@ class SchemaRegistry:
 
         Args:
             owner: What the key is for
-            name: The name of the schema, if only a library documents it. The key has that name, and stays the same if
-                the name differs in another call of the library.
+            name: The name of the schema, if only msgspec documents it. The key has that name, and stays the same if
+                the name differs in another call of msgspec.
 
         Raises:
             ImproperlyConfiguredException: If the key was set by the user and another type has the same one.
@@ -182,26 +197,40 @@ class SchemaRegistry:
             for key, existing in self._component_type_map.items():
                 if existing == owner:
                     return key
-            # a schema that is not for a class, such as that of a type alias, only has the name
-            *path, _ = (name,) if field.annotation is None else _get_normalized_schema_key(field)
+            *path, _ = _get_normalized_schema_key(field)
             key_name, is_override = name, False
-        key, number = (*path, key_name), 1
+        return self._number((*path, key_name), owner, is_override)
+
+    def _number(self, key: tuple[str, ...], owner: _Owner, is_override: bool = False) -> tuple[str, ...]:
+        *path, key_name = key
+        number = 1
         while (existing := self._component_type_map.get(key, owner)) != owner:
-            if is_override and existing[0] != field:
+            if is_override and existing[0] != owner[0]:
                 raise ImproperlyConfiguredException(
                     f"Schema component keys must be unique: {key_name!r} is the 'schema_component_key' or "
-                    f"'__schema_name__' of both {existing[0].raw!r} and {field.raw!r}"
+                    f"'__schema_name__' of both {existing[0].raw!r} and {owner[0].raw!r}"
                 )
             number += 1
             key = (*path, f"{key_name}_{number}")
         return key
 
-    def get_schema_for_field_definition(self, field: FieldDefinition, mode: SchemaMode = "validation") -> Schema:
+    def get_plugin_configs_number(self, type_plugin_configs: Mapping[TypePlugin[Any], PluginConfig]) -> int:
+        """Return the number of ``type_plugin_configs``, which is the same one for the same configuration objects"""
+        identity = frozenset((plugin, id(config)) for plugin, config in type_plugin_configs.items())
+        if identity not in self._plugin_configs_numbers:
+            self._plugin_configs_numbers[identity] = len(self._type_plugin_configs)
+            self._type_plugin_configs.append(type_plugin_configs)
+        return self._plugin_configs_numbers[identity]
+
+    def get_schema_for_field_definition(
+        self, field: FieldDefinition, mode: SerializationMode = "decode", plugin_configs_number: int = 0
+    ) -> Schema:
         """Get a registered schema by its key.
 
         Args:
             field: The field definition to get the schema for
             mode: Whether the schema is for requests or for responses
+            plugin_configs_number: The number of the plugin configurations that the schema is generated with
 
         Returns:
             A RegisteredSchema object.
@@ -209,149 +238,214 @@ class SchemaRegistry:
         owner = (field, None, None)
         key = self._get_key(owner)
         self._component_type_map[key] = owner
-        return self._schema_key_map.setdefault((key, mode), RegisteredSchema(key, Schema(), [])).schema
+        variant = (key, mode, plugin_configs_number)
+        return self._schema_key_map.setdefault(variant, RegisteredSchema(key, Schema(), [])).schema
 
     def get_reference_for_field_definition(
-        self, field: FieldDefinition, mode: SchemaMode = "validation"
+        self, field: FieldDefinition, mode: SerializationMode = "decode", plugin_configs_number: int = 0
     ) -> Reference | None:
         """Get a reference to a registered schema by its key.
 
         Args:
             field: The field definition to get the reference for
             mode: Whether the schema is for requests or for responses
+            plugin_configs_number: The number of the plugin configurations that the schema is generated with
 
         Returns:
             A Reference object.
         """
-        registered_schema = self._schema_key_map.get((self._get_key((field, None, None)), mode))
+        key = self._get_key((field, None, None))
+        registered_schema = self._schema_key_map.get((key, mode, plugin_configs_number))
         return None if registered_schema is None else self._create_reference(registered_schema)
 
-    def get_reference_for_schema(self, field: FieldDefinition, schema: Schema, mode: SchemaMode) -> Reference | None:
+    def get_reference_for_schema(
+        self, field: FieldDefinition, schema: Schema, mode: SerializationMode, plugin_configs_number: int = 0
+    ) -> Reference | None:
         """Get a reference to ``schema``, if it is the registered schema of ``field``.
 
         Args:
             field: The field definition that ``schema`` was created for
             schema: The schema to get the reference for
             mode: Whether the schema is for requests or for responses
+            plugin_configs_number: The number of the plugin configurations that the schema is generated with
 
         Returns:
             A Reference object.
         """
-        registered_schema = self._schema_key_map.get((self._get_key((field, None, None)), mode))
+        key = self._get_key((field, None, None))
+        registered_schema = self._schema_key_map.get((key, mode, plugin_configs_number))
         if registered_schema is None or registered_schema.schema is not schema:
             return None
         return self._create_reference(registered_schema)
 
-    def get_library_reference(
+    def get_msgspec_reference(
         self,
         field: FieldDefinition,
-        library: Library,
         creator: SchemaCreator,
-        definition: Definition | None = None,
-        fallback: Callable[[], Any] | None = None,
+        fallback: Callable[[], Schema] | None = None,
+        name: str | None = None,
     ) -> Reference:
-        """Get a reference to the schema that ``library`` generates for ``field``, in the mode of ``creator``. The
-        library generates it with :meth:`generate_library_schemas`.
+        """Get a reference to the schema that msgspec generates for ``field``, in the mode of ``creator``.
+        :meth:`generate_msgspec_schemas` generates it.
 
         Args:
             field: The field definition to get the reference for
-            library: The library that generates the schema
-            creator: Documents the types in the schema that the library cannot
-            definition: The definition, if the library generated it with the type it is in
-            fallback: Fills the schema :meth:`get_schema_for_field_definition` returns for ``field``, if the library cannot
-                document the type
+            creator: Documents the types in the schema that msgspec cannot
+            fallback: Returns the schema of ``field``, if msgspec cannot document the type
+            name: The name that msgspec gives the schema, if only msgspec documents the type
 
         Returns:
             A Reference object.
         """
-        # a type has one key on its own, whether a library or its schema plugin generates the schema
-        owner = (field, library, definition.identity) if definition else (field, None, None)
-        key = self._get_key(owner, definition.name if definition else None)
-        if (registered_schema := self._schema_key_map.get((key, creator.schema_mode))) is None:
+        # a type has one key on its own, whether msgspec or its schema plugin generates the schema
+        owner = (field, _MSGSPEC if name else None, None)
+        key = self._get_key(owner, name)
+        variant = (key, creator.schema_mode, creator.plugin_configs_number)
+        if (registered_schema := self._schema_key_map.get(variant)) is None:
             self._component_type_map[key] = owner
-            registered_schema = RegisteredSchema(key, Schema(), [], library)
-            self._schema_key_map[key, creator.schema_mode] = registered_schema
-            request = _LibraryRequest(registered_schema, field, library, creator, definition, fallback)
-            self._library_requests.append(request)
+            registered_schema = self._schema_key_map[variant] = RegisteredSchema(key, Schema(), [])
+            self._msgspec_requests[id(registered_schema)] = _MsgspecSchemaRequest(
+                registered_schema, field, creator, fallback
+            )
         return self._create_reference(registered_schema)
 
-    def _create_reference(self, registered_schema: RegisteredSchema) -> Reference:
-        reference = Reference(f"#/components/schemas/{'_'.join(registered_schema.key)}")
-        registered_schema.references.append(reference)
-        self._schema_reference_map[id(reference)] = registered_schema
-        return reference
+    def get_type_plugin_schema(
+        self, field: FieldDefinition, plugin: TypePlugin[Any], mode: SerializationMode, plugin_configs_number: int = 0
+    ) -> Schema | Reference | None:
+        """Get the schema that ``plugin`` generates for ``field``, or a reference that stands for it until
+        :meth:`generate_components_schemas` generates it.
 
-    def generate_library_schemas(self) -> None:
-        """Generate the schemas that :meth:`get_library_reference` has references to, with one call for all types of a
-        library and mode. As the types in a schema get a reference as well, this repeats until all have a schema.
+        Args:
+            field: The field definition to get the schema for
+            plugin: The type plugin that supports the type
+            mode: Whether the schema is for requests or for responses
+            plugin_configs_number: The number of the plugin configurations that the schema is generated with
+
+        Returns:
+            The schema or a reference, or ``None`` if the plugin generates no schemas.
 
         Raises:
-            ImproperlyConfiguredException: If a library exceeds the recursion limit.
+            ImproperlyConfiguredException: If the schema that the plugin returns for the type alone has a reference.
         """
-        while self._library_requests:
-            first = min(self._library_requests, key=lambda request: (request.library.name, request.creator.schema_mode))
-            library, mode = first.library, first.creator.schema_mode
-            batch: list[_LibraryRequest] = []
-            others: list[_LibraryRequest] = []
-            for request in self._library_requests:
-                is_in_batch = request.library is library and request.creator.schema_mode == mode
-                (batch if is_in_batch else others).append(request)
-            self._library_requests = others
-            creator = batch[0].creator.replace(
-                generate_examples=False, prefer_alias=mode == "validation", signature_namespace={}
-            )
-            types = {
-                request.field.annotation: None
-                for request in batch
-                if request.definition is None and (library, mode, request.field.annotation) not in self._definitions
-            }
-            if types:
-                try:
-                    generated = library.generate(list(types), creator)
-                except RecursionError as exc:
-                    raise ImproperlyConfiguredException(
-                        f"{library.name} exceeded the maximum recursion depth while generating schemas"
-                    ) from exc
-                self._definitions.update(
-                    {(library, mode, type_): generated.get(type_) for type_ in {*types, *generated}}
+        type_ = field.annotation
+        config = self._type_plugin_configs[plugin_configs_number].get(plugin)
+        json_schema = plugin.get_json_schema_for_mode(type_, mode, config)
+        if json_schema is not None:
+
+            def lookup(ref: str) -> Reference:
+                raise ImproperlyConfiguredException(
+                    f"{get_name(plugin)} returned a JSON schema with the reference {ref!r} for {type_!r}. Only the "
+                    "schemas of 'get_json_schemas()' and 'get_json_schemas_for_mode()' can refer to definitions"
                 )
-            for request in batch:
-                registered_schema = request.registered_schema
-                if definition := request.definition or self._definitions[library, mode, request.field.annotation]:
-                    registered_schema.schema = self._convert(definition, library, creator)
-                elif request.fallback is not None:
-                    registered_schema.library = None
-                    request.fallback()
-                else:
-                    raise ImproperlyConfiguredException(f"{library.name} cannot document {request.field.raw!r}")
 
-    def _convert(self, definition: Definition, library: Library, creator: SchemaCreator) -> Schema:
-        from litestar._openapi.schema_generation.library import TYPE_KEY
-        from litestar._openapi.schema_generation.library.converter import json_schema_to_spec
+            return self._convert_json_schema(json_schema, lookup, plugin, get_name(type_))
+        if all(
+            getattr(type(plugin), name) is getattr(TypePlugin, name)
+            for name in ("get_json_schemas", "get_json_schemas_for_mode")
+        ):
+            return None
+        reference = Reference("")
+        self._type_plugin_uses[plugin].append((field, mode, plugin_configs_number, reference))
+        return reference
 
-        def lookup(ref: Any) -> Schema | Reference:
-            if isinstance(ref, str):
-                target = definition.definitions[ref]
-                if target.schema.keys() == {TYPE_KEY}:
-                    # an alias of a type that Litestar documents
-                    return lookup(target.schema[TYPE_KEY])
-                if target.name is not None:
-                    field = FieldDefinition.from_annotation(target.type)
-                    return self.get_library_reference(field, library, creator, target)
-                ref = target.type
-            return creator.for_field_definition(FieldDefinition.from_annotation(ref))
+    def _create_reference(self, registered_schema: RegisteredSchema) -> Reference:
+        reference = Reference("")
+        self._add_reference(registered_schema, reference)
+        return reference
+
+    def _add_reference(self, registered_schema: RegisteredSchema, reference: Reference) -> None:
+        reference.ref = f"#/components/schemas/{'_'.join(registered_schema.key)}"
+        registered_schema.references.append(reference)
+        self._schema_reference_map[id(reference)] = registered_schema
+
+    def _generate_type_plugin_schemas(self) -> None:
+        """Generate the schemas that :meth:`get_type_plugin_schema` has references to, with one call for all types of
+        a type plugin, mode and configuration. A definition is a schema with its name as the key. The schema of a type
+        that is no reference to a definition has the key of the type.
+        """
+        uses_by_plugin, self._type_plugin_uses = self._type_plugin_uses, defaultdict(list)
+        for plugin, uses in uses_by_plugin.items():
+            uses_by_config: defaultdict[
+                tuple[SerializationMode, int], list[tuple[FieldDefinition, SerializationMode, int, Reference]]
+            ] = defaultdict(list)
+            for use in uses:
+                uses_by_config[use[1], id(self._type_plugin_configs[use[2]].get(plugin))].append(use)
+            for call, ((call_mode, _), call_uses) in enumerate(uses_by_config.items()):
+                config = self._type_plugin_configs[call_uses[0][2]].get(plugin)
+                types = list(dict.fromkeys(field.annotation for field, _, _, _ in call_uses))
+                json_schemas, definitions = plugin.get_json_schemas_for_mode(types, call_mode, config)
+                json_schema_by_type = dict(zip(types, json_schemas, strict=True))
+                for field, mode, plugin_configs_number, reference in call_uses:
+                    json_schema = json_schema_by_type[field.annotation]
+                    definition_ref = json_schema["$ref"] if json_schema.keys() == {"$ref"} else None
+                    if definition_ref and not getattr(field.kwarg_definition, "schema_component_key", None):
+                        registered_schema = self._get_definition(plugin, definitions, definition_ref, call_mode, call)
+                    else:
+                        owner = (field, None, None)
+                        key = self._get_key(owner)
+                        variant = (key, mode, plugin_configs_number)
+                        if variant in self._schema_key_map:
+                            registered_schema = self._schema_key_map[variant]
+                        else:
+                            self._component_type_map[key] = owner
+                            registered_schema = self._schema_key_map[variant] = RegisteredSchema(key, Schema(), [])
+                            if definition_ref:
+                                # this use names the component, not the plugin
+                                json_schema = definitions[definition_ref.removeprefix(_DEFINITION_PREFIX)]
+                            registered_schema.schema = self._convert_type_plugin_schema(
+                                json_schema, plugin, definitions, get_name(field.annotation), call_mode, call
+                            )
+                    self._add_reference(registered_schema, reference)
+
+    def _get_definition(
+        self,
+        plugin: TypePlugin[Any],
+        definitions: Mapping[str, dict[str, Any]],
+        ref: str,
+        mode: SerializationMode,
+        call: int,
+    ) -> RegisteredSchema:
+        """Return the schema of the one of ``definitions`` that ``ref`` refers to. ``plugin`` returned them in its call
+        with the number ``call``.
+        """
+        name = ref.removeprefix(_DEFINITION_PREFIX)
+        owner = (_NO_TYPE, plugin, name)
+        key = self._number((re.sub(INVALID_KEY_CHARACTER_PATTERN, "_", name),), owner)
+        if (key, mode, call) not in self._schema_key_map:
+            self._component_type_map[key] = owner
+            self._schema_key_map[key, mode, call] = registered_schema = RegisteredSchema(key, Schema(), [])
+            registered_schema.schema = self._convert_type_plugin_schema(
+                definitions[name], plugin, definitions, name, mode, call
+            )
+        return self._schema_key_map[key, mode, call]
+
+    def _convert_type_plugin_schema(
+        self,
+        json_schema: dict[str, Any],
+        plugin: TypePlugin[Any],
+        definitions: Mapping[str, dict[str, Any]],
+        name: str,
+        mode: SerializationMode,
+        call: int,
+    ) -> Schema:
+        schema = self._convert_json_schema(
+            json_schema,
+            lambda ref: self._create_reference(self._get_definition(plugin, definitions, ref, mode, call)),
+            plugin,
+            name,
+        )
+        return schema if isinstance(schema, Schema) else Schema(all_of=[schema])
+
+    def _convert_json_schema(
+        self, json_schema: dict[str, Any], lookup: Callable[[Any], Schema | Reference], source: Any, name: str | None
+    ) -> Schema | Reference:
+        from litestar._openapi.schema_generation.json_schema import json_schema_to_spec
 
         dropped: set[str] = set()
-        schema = json_schema_to_spec(definition.schema, lookup, dropped, self._discriminators)
-        if isinstance(schema, Reference):
-            schema = Schema(all_of=[schema])
-        type_ = definition.type
-        if isinstance(type_, type) and schema.title == type_.__name__:
-            schema.title = vars(type_).get("__schema_name__", schema.title)
-        name = getattr(type_, "__name__", definition.name)
+        schema = json_schema_to_spec(json_schema, lookup, dropped, self._discriminators)
         # once for a type that has a schema for requests and one for responses
-        for key in sorted(dropped - self._dropped_keys.setdefault((library, name), set())):
-            self._dropped_keys[library, name].add(key)
+        for key in sorted(dropped - self._dropped_keys.setdefault((source, name), set())):
+            self._dropped_keys[source, name].add(key)
             warnings.warn(
                 f"The JSON schema key {key!r} of {name!r} cannot be represented in the OpenAPI document and is dropped",
                 category=LitestarWarning,
@@ -359,10 +453,61 @@ class SchemaRegistry:
             )
         return schema
 
-    def is_library_reference(self, reference: Reference) -> bool:
-        """Return whether ``reference`` is to a schema that a library generates"""
-        registered_schema = self._schema_reference_map.get(id(reference))
-        return registered_schema is not None and registered_schema.library is not None
+    def generate_msgspec_schemas(self) -> None:
+        """Generate the schemas that :meth:`get_msgspec_reference` has references to, with one call of msgspec for all
+        types that have no schema of it yet. As the types in a schema get a reference as well, this repeats until all
+        have a schema.
+        A schema refers to the schemas for the plugin configurations of its request.
+        """
+        from litestar._openapi.schema_generation.msgspec_schemas import generate_schemas
+
+        while self._msgspec_requests:
+            requests = self._msgspec_requests.values()
+            first = min(requests, key=lambda request: request.batch)
+            batch = [request for request in requests if request.batch == first.batch]
+            creator = first.creator.replace(generate_examples=False, signature_namespace={})
+            types = {
+                request.field.annotation: None
+                for request in batch
+                if request.field.annotation not in self._msgspec_schemas
+            }
+            if types:
+                generated = generate_schemas(list(types), creator)
+                self._msgspec_schemas.update({type_: generated.get(type_) for type_ in {*types, *generated}})
+            for request in batch:
+                if self._msgspec_requests.pop(id(request.registered_schema), None) is None:
+                    # generated for a schema plugin that read a schema of the batch with :meth:`from_reference`
+                    continue
+                if generated_schema := self._msgspec_schemas[request.field.annotation]:
+                    request.registered_schema.schema = self._convert_msgspec_schema(
+                        request.field.annotation, *generated_schema, creator
+                    )
+                elif request.fallback:
+                    request.registered_schema.schema = request.fallback()
+
+    def _convert_msgspec_schema(
+        self, type_: Any, json_schema: dict[str, Any], classes: Mapping[str, Any], creator: SchemaCreator
+    ) -> Schema:
+        def lookup(ref: Any) -> Schema | Reference:
+            # the name of a class that msgspec documents, or a class that it handed to its schema hook
+            field = FieldDefinition.from_annotation(classes[ref] if isinstance(ref, str) else ref)
+            is_documented_alone = (
+                not isinstance(ref, str)
+                or field.is_subclass_of(Enum)
+                or creator.get_plugin_for(field) is not None
+                # msgspec's schema of the class is not used
+                or self._msgspec_schemas.get(field.annotation) is None
+            )
+            if is_documented_alone:
+                return creator.for_field_definition(field)
+            return self.get_msgspec_reference(field, creator, name=ref)
+
+        schema = cast(
+            "Schema", self._convert_json_schema(json_schema, lookup, _MSGSPEC, getattr(type_, "__name__", None))
+        )
+        if isinstance(type_, type) and schema.title == type_.__name__:
+            schema.title = vars(type_).get("__schema_name__", schema.title)
+        return schema
 
     def from_reference(self, reference: Reference) -> RegisteredSchema:
         """Get a registered schema by its reference.
@@ -372,96 +517,71 @@ class SchemaRegistry:
 
         Returns:
             A RegisteredSchema object.
+
+        Raises:
+            ImproperlyConfiguredException: If the reference is to a type of a type plugin and
+                :meth:`generate_components_schemas` has not generated its schema.
         """
-        if self.is_library_reference(reference):
-            self.generate_library_schemas()
-        return self._schema_reference_map[id(reference)]
+        if id(reference) not in self._schema_reference_map:
+            for plugin, uses in self._type_plugin_uses.items():
+                for field, _, _, plugin_reference in uses:
+                    if plugin_reference is reference:
+                        raise ImproperlyConfiguredException(
+                            f"The schema of {field.annotation!r} cannot be read yet: {get_name(plugin)} generates "
+                            "the schemas of its types when all route handlers are documented"
+                        )
+        registered_schema = self._schema_reference_map[id(reference)]
+        if id(registered_schema) in self._msgspec_requests:
+            self.generate_msgspec_schemas()
+        return registered_schema
 
     def __iter__(self) -> Iterator[RegisteredSchema]:
         """Iterate over the registered schemas."""
         return iter(self._schema_key_map.values())
 
-    @staticmethod
-    def set_reference_paths(name: str, registered_schema: RegisteredSchema) -> None:
-        """Set the reference paths for a registered schema."""
-        for reference in registered_schema.references:
-            reference.ref = f"#/components/schemas/{name}"
-
-    @staticmethod
-    def remove_common_prefix(tuples: list[tuple[str, ...]]) -> list[tuple[str, ...]]:
-        """Remove the common prefix from a list of tuples.
-
-        Args:
-            tuples: A list of tuples to remove the common prefix from.
-
-        Returns:
-            A list of tuples with the common prefix removed.
-        """
-
-        prefix = _longest_common_prefix(tuples)
-        prefix_length = len(prefix)
-        return [t[prefix_length:] for t in tuples]
-
-    def _get_split_keys(self) -> set[tuple[str, ...]]:
-        """Return the keys of the types with one component for requests and another one for responses: those with two
-        different schemas, and those that refer to one of them.
-        """
-        pairs = {
-            key: (self._schema_key_map[key, "validation"], self._schema_key_map[key, "serialization"])
-            for key, mode in self._schema_key_map
-            if mode == "validation" and (key, "serialization") in self._schema_key_map
-        }
-        referred_keys = {
-            key: {
-                self._schema_reference_map[id(reference)].key
-                for reference in _references([request.schema, response.schema])
-                if id(reference) in self._schema_reference_map
-            }
-            for key, (request, response) in pairs.items()
-        }
-        split: set[tuple[str, ...]] = set()
-        added = {key for key, (request, response) in pairs.items() if request.schema != response.schema}
-        while added:
-            split |= added
-            added = {key for key in pairs if key not in split and referred_keys[key] & split}
-        return split
-
     def generate_components_schemas(self) -> dict[str, Schema]:
         """Generate the components/schemas section of the spec.
+
+        A key is one component if all its schemas are equal. If not, each group of equal ones is a component: with the
+        suffix of its mode if it is for one mode and the key has schemas for both, and numbered if that name is taken.
 
         Returns:
             A dictionary of schemas.
         """
-        self.generate_library_schemas()
-        split = self._get_split_keys()
-        name_groups: defaultdict[str, dict[tuple[str, ...], None]] = defaultdict(dict)
-        for key, _ in self._schema_key_map:
-            name_groups[key[-1]][key] = None
+        self.generate_msgspec_schemas()
+        # after the schemas of msgspec, which can have types of type plugins
+        self._generate_type_plugin_schemas()
+        groups = _group_equal_schemas(self._schema_key_map.values(), self._schema_reference_map)
+        modes: dict[int, SerializationMode] = {
+            id(schema): mode for (_, mode, _), schema in self._schema_key_map.items()
+        }
+        keys_by_name: defaultdict[str, list[tuple[str, ...]]] = defaultdict(list)
+        for key in groups:
+            keys_by_name[key[-1]].append(key)
 
         components_schemas: dict[str, Schema] = {}
-        for name, keys in name_groups.items():
-            names = [name] if len(keys) == 1 else ["_".join(k) for k in self.remove_common_prefix(list(keys))]
-            for key_name, key in zip(names, keys, strict=True):
-                # the schemas for requests and for responses, which are one component unless the type is split
-                component_names: list[str] = []
-                for mode, suffix in _MODE_SUFFIXES.items():
-                    if (registered_schema := self._schema_key_map.get((key, mode))) is None:
-                        continue
-                    if key in split or not component_names:
-                        component_name, number = f"{key_name}{suffix}" if key in split else key_name, 1
-                        while component_name in components_schemas:
-                            # a class can have the name of another one with the suffix of a mode
-                            number += 1
-                            component_name = f"{key_name}{suffix if key in split else ''}_{number}"
-                        components_schemas[component_name] = registered_schema.schema
-                        component_names.append(component_name)
-                    self.set_reference_paths(component_names[-1], registered_schema)
+        for keys in keys_by_name.values():
+            prefix_length = len(_longest_common_prefix(keys)) if len(keys) > 1 else len(keys[0]) - 1
+            for key in keys:
+                modes_of_key = {modes[id(schema)] for schema in chain.from_iterable(groups[key])}
+                for group in groups[key]:
+                    base_name = "_".join(key[prefix_length:])
+                    if len({modes[id(schema)] for schema in group}) < len(modes_of_key):
+                        base_name += _MODE_SUFFIXES[modes[id(group[0])]]
+                    component_name, number = base_name, 1
+                    while component_name in components_schemas:
+                        # a class can have the name of another one with the suffix of a mode
+                        number += 1
+                        component_name = f"{base_name}_{number}"
+                    components_schemas[component_name] = group[0].schema
+                    for reference in chain.from_iterable(schema.references for schema in group):
+                        reference.ref = f"#/components/schemas/{component_name}"
         for discriminator in self._discriminators:
             if discriminator.mapping:
                 discriminator.mapping = {value: target.ref for value, target in discriminator.mapping.items()}  # type: ignore[attr-defined]
 
         # Sort them by name to ensure they're always generated in the same order.
-        return {name: components_schemas[name] for name in sorted(components_schemas.keys())}
+        return dict(sorted(components_schemas.items()))
 
 
 def _references(node: Any) -> Iterator[Reference]:
@@ -476,20 +596,74 @@ def _references(node: Any) -> Iterator[Reference]:
             yield from _references(value)
 
 
+def _group_equal_schemas(
+    registered_schemas: Iterable[RegisteredSchema], targets: Mapping[int, RegisteredSchema]
+) -> dict[tuple[str, ...], list[list[RegisteredSchema]]]:
+    """Return ``registered_schemas`` by key, in groups of equal ones: those with the same contents
+    that refer to schemas of the same groups. ``targets`` has the schema that a reference is to, by its id.
+    """
+    groups: defaultdict[tuple[str, ...], list[list[RegisteredSchema]]] = defaultdict(list)
+    for registered_schema in registered_schemas:
+        for group in groups[registered_schema.key]:
+            if group[0].schema == registered_schema.schema:
+                group.append(registered_schema)
+                break
+        else:
+            groups[registered_schema.key].append([registered_schema])
+
+    # a reference to a key has the same path, so schemas with the same contents can refer to schemas of
+    # different groups. A group is identified by its first schema.
+    group_ids = {id(schema): id(group[0]) for key_groups in groups.values() for group in key_groups for schema in group}
+    referred = {
+        id(schema): {id(targets[id(reference)]) for reference in _references(schema.schema) if id(reference) in targets}
+        for key_groups in groups.values()
+        for group in key_groups
+        if len(group) > 1
+        for schema in group
+    }
+    is_split = bool(referred)
+    while is_split:
+        is_split = False
+        # performance: in reverse, as a schema is registered before the ones it refers to. Those are split first then,
+        # which takes fewer passes
+        for key in reversed(groups):
+            split: dict[tuple[int, frozenset[int]], list[RegisteredSchema]] = {}
+            for group in groups[key]:
+                for schema in group:
+                    referred_groups = frozenset(group_ids[target] for target in referred.get(id(schema), ()))
+                    split.setdefault((id(group[0]), referred_groups), []).append(schema)
+            if len(split) != len(groups[key]):
+                is_split = True
+                groups[key] = list(split.values())
+                group_ids.update((id(schema), id(group[0])) for group in groups[key] for schema in group)
+    return groups
+
+
 class OpenAPIContext:
     def __init__(
         self,
         openapi_config: OpenAPIConfig,
         plugins: Sequence[OpenAPISchemaPlugin],
         type_encoders: TypeEncodersMap | None = None,
-        init_plugins: Sequence[InitPluginProtocol] = (),
+        type_plugins: Sequence[TypePlugin[Any]] = (),
     ) -> None:
         self.openapi_config = openapi_config
         self.plugins = plugins
         self.type_encoders = type_encoders
-        self.init_plugins = init_plugins
+        self.type_plugins = type_plugins
         self.operation_ids: set[str] = set()
         self.schema_registry = SchemaRegistry()
+        self.parameters_described_by_component: list[tuple[Parameter, Reference]] = []
+        """Parameters without a description of their own, with the reference to the component of their type"""
+
+    def generate_components_schemas(self) -> dict[str, Schema]:
+        """Generate the components/schemas section of the spec, and describe the parameters that take their
+        description from a component.
+        """
+        components_schemas = self.schema_registry.generate_components_schemas()
+        for parameter, reference in self.parameters_described_by_component:
+            parameter.description = components_schemas[reference.value].description
+        return components_schemas
 
     def add_operation_id(self, operation_id: str) -> None:
         """Add an operation ID to the context.

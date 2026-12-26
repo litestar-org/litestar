@@ -87,9 +87,10 @@ class ResponseFactory:
         self.field_definition = route_handler.parsed_fn_signature.return_type
         self.schema_creator = SchemaCreator.from_openapi_context(
             context,
-            prefer_alias=False,
             signature_namespace=route_handler.signature_namespace,
-            schema_mode="serialization",
+            schema_mode="encode",
+            plugin_configs=route_handler.plugin_configs,
+            handler_type_encoders=route_handler.type_encoders,
         )
 
     def create_responses(self, raises_validation_error: bool) -> Responses | None:
@@ -229,7 +230,9 @@ class ResponseFactory:
                 self.context,
                 generate_examples=False,
                 signature_namespace=self.route_handler.signature_namespace,
-                schema_mode="serialization",
+                schema_mode="encode",
+                plugin_configs=self.route_handler.plugin_configs,
+                handler_type_encoders=self.route_handler.type_encoders,
             )
 
         for response_header in self.route_handler.response_headers:
@@ -261,10 +264,11 @@ class ResponseFactory:
         for status_code, additional_response in self.route_handler.responses.items():
             schema_creator = SchemaCreator.from_openapi_context(
                 self.context,
-                prefer_alias=False,
                 generate_examples=additional_response.generate_examples and not additional_response.examples,
                 signature_namespace=self.route_handler.signature_namespace,
-                schema_mode="serialization",
+                schema_mode="encode",
+                plugin_configs=self.route_handler.plugin_configs,
+                handler_type_encoders=self.route_handler.type_encoders,
             )
             field_def = FieldDefinition.from_annotation(additional_response.data_container)
 

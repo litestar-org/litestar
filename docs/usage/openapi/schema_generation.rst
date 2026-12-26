@@ -212,26 +212,27 @@ access the request instance:
 Model schemas
 -------------
 
-A model is documented by the schema plugin that supports its type. The plugin uses the
-schema of the library that validates the model, so the document describes the data the
-server accepts and returns:
+A model is documented with the schema of the library that validates it, so the document
+describes the data the server accepts and returns:
 
-- The built-in schema plugins for dataclasses, ``msgspec.Struct`` subclasses and
-  ``TypedDict``\ s, and :class:`~litestar.plugins.attrs.AttrsSchemaPlugin` for attrs classes,
-  use the schema that msgspec generates with ``msgspec.json.schema_components()``.
-- The plugin of another library can do the same with its library. The pydantic plugin
-  documents pydantic models with the schema that pydantic generates: see
+- Dataclasses, ``msgspec.Struct`` subclasses, ``TypedDict``\ s and attrs classes are
+  documented with the schema that msgspec generates with
+  ``msgspec.json.schema_components()``.
+- The models of another library are documented by the plugin of that library. The pydantic
+  plugin documents pydantic models with the schema that pydantic generates: see
   :doc:`/usage/plugins/pydantic`.
-- A schema plugin you register generates the schema of the types it supports. This includes
-  a subclass of a built-in schema plugin that overrides ``to_openapi_schema``.
+- A schema plugin you register generates the schema of the types it supports, in place of
+  both, where a route handler declares the type and where a class that msgspec documents
+  has it.
 
 To change the schema of a model, use the options of its library, as described in
 `Customizing msgspec model schemas`_.
 
-Enums, and classes that a library does not describe itself, such as
-:class:`~litestar.datastructures.UploadFile` or a class with a schema plugin, are documented by
-Litestar wherever they appear. An enum therefore has one component, shared by parameters
-and by the models of every library.
+In a class that msgspec documents, enums and classes that msgspec does not describe itself,
+such as :class:`~litestar.datastructures.UploadFile`, a model of another library or a class
+with a schema plugin, are documented as on their own. An enum therefore has one component
+there and as a parameter. What is in a model of another library is documented by that
+library.
 
 Litestar generates the schema itself for:
 
@@ -246,14 +247,12 @@ A :class:`~litestar.params.KwargDefinition` on a field of a model that a library
 is not read. Use the metadata of the library, such as ``msgspec.Meta``, which the library
 also enforces.
 
-``to_openapi_schema`` of a schema plugin that comes with Litestar returns a reference to the
-component of the model. A schema plugin calling one of these plugins can return the
-reference, wrap it, e.g. in a ``oneOf``, or read the schema it refers to with
-``schema_creator.schema_registry.from_reference()``. A subclass of
-:class:`~litestar.plugins.pydantic.PydanticSchemaPlugin` gets the reference from
-``super().to_openapi_schema()`` as well. A subclass of the dataclass, ``Struct`` or
-``TypedDict`` plugin or of :class:`~litestar.plugins.attrs.AttrsSchemaPlugin` gets the schema
-that Litestar generates for the class instead, and not msgspec's.
+``to_openapi_schema`` of the schema plugins for dataclasses, ``Struct``\ s and
+``TypedDict``\ s and of :class:`~litestar.plugins.attrs.AttrsSchemaPlugin` returns a reference
+to the component of the class. A schema plugin that calls one of these plugins, or a
+subclass of one that calls ``super().to_openapi_schema()``, can return the reference, wrap
+it, e.g. in a ``oneOf``, or read the schema it refers to with
+``schema_creator.schema_registry.from_reference()``.
 
 
 Request and response schemas
@@ -356,10 +355,11 @@ The above results in this component:
        }
    }
 
-Inside a model of a library that has a schema of its own for the class, such as a dataclass
-in a pydantic model, the class has a component of that library. The library names it:
-``__schema_name__`` sets its title, and not its name. The names are described with the
-library's plugin, e.g. in :doc:`/usage/plugins/pydantic`.
+
+.. important::
+
+    This only applies to schemas Litestar generates itself. If a type is documented
+    via a plugin, the naming is left to that plugin.
 
 :attr:`~.params.KwargDefinition.schema_component_key` on a request body or parameter gives
 that use site its own copy of the component, under the given key. The key gets the

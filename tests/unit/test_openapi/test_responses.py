@@ -603,7 +603,7 @@ def test_response_generation_with_dto(create_factory: CreateFactoryFixture) -> N
     assert kwargs["field_definition"] == field_definition
     assert kwargs["route_handler"] is resolved_handler
     schema_creator = kwargs["schema_creator"]
-    assert schema_creator.schema_mode == "serialization"
+    assert schema_creator.schema_mode == "encode"
     assert schema_creator.schema_registry is factory.schema_creator.schema_registry
 
 

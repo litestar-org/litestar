@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING, Any, TypeGuard
 
-from litestar._openapi.schema_generation.library.plugin import MsgspecRoutedPlugin
 from litestar.exceptions import MissingDependencyException
+from litestar.plugins import OpenAPISchemaPlugin
 from litestar.types import Empty
 from litestar.typing import FieldDefinition
 
@@ -22,12 +23,17 @@ if TYPE_CHECKING:
 __all__ = ("AttrsSchemaPlugin", "is_attrs_class")
 
 
-class AttrsSchemaPlugin(MsgspecRoutedPlugin):
+class AttrsSchemaPlugin(OpenAPISchemaPlugin):
     @staticmethod
     def is_plugin_supported_type(value: Any) -> bool:
         return is_attrs_class(value) or is_attrs_class(type(value))
 
-    def _own_schema(self, field_definition: FieldDefinition, schema_creator: SchemaCreator) -> Schema | Reference:
+    def to_openapi_schema(self, field_definition: FieldDefinition, schema_creator: SchemaCreator) -> Schema | Reference:
+        return schema_creator.for_msgspec_class(
+            field_definition, partial(self._own_schema, field_definition, schema_creator)
+        )
+
+    def _own_schema(self, field_definition: FieldDefinition, schema_creator: SchemaCreator) -> Schema:
         type_hints = field_definition.get_type_hints(
             include_extras=True, resolve_generics=True, namespace=schema_creator.signature_namespace
         )

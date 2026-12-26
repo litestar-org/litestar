@@ -16,11 +16,10 @@ from _pytest.logging import LogCaptureHandler, _LiveLoggingNullHandler
 from litestar import Litestar, post
 from litestar._openapi.datastructures import OpenAPIContext
 from litestar._openapi.schema_generation import SchemaCreator
-from litestar._openapi.schema_generation.library import SchemaMode
 from litestar._openapi.schema_generation.plugins import openapi_schema_plugins
 from litestar.openapi.config import OpenAPIConfig
 from litestar.openapi.spec import Reference, Schema
-from litestar.plugins import OpenAPISchemaPlugin
+from litestar.plugins import OpenAPISchemaPlugin, SerializationMode
 from litestar.typing import FieldDefinition
 
 T = TypeVar("T")
@@ -72,7 +71,7 @@ def get_components_for_field_definition(
     field_definition: FieldDefinition,
     *,
     plugins: list[OpenAPISchemaPlugin] | None = None,
-    schema_mode: SchemaMode = "validation",
+    schema_mode: SerializationMode = "decode",
 ) -> tuple[Schema | Reference, dict[str, Schema]]:
     context = OpenAPIContext(
         openapi_config=OpenAPIConfig(title="test", version="1.0.0"),
@@ -84,13 +83,13 @@ def get_components_for_field_definition(
 
 
 def get_schema_for_field_definition(
-    field_definition: FieldDefinition, *, plugins: list[OpenAPISchemaPlugin] | None = None, library_models: bool = True
+    field_definition: FieldDefinition, *, plugins: list[OpenAPISchemaPlugin] | None = None, by_msgspec: bool = True
 ) -> Schema:
-    """Return the schema of ``field_definition``. With ``library_models=False``, it is the one that Litestar generates
+    """Return the schema of ``field_definition``. With ``by_msgspec=False``, it is the one that Litestar generates
     for a type that msgspec documents otherwise.
     """
     creator = SchemaCreator(plugins=[*openapi_schema_plugins, *(plugins or [])])
-    if library_models:
+    if by_msgspec:
         result = creator.for_field_definition(field_definition)
     else:
         result = cast("Any", creator.get_plugin_for(field_definition))._own_schema(field_definition, creator)

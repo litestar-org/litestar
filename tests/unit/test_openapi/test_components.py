@@ -18,7 +18,7 @@ import pytest
 
 import litestar
 from litestar import Litestar, get, post
-from litestar._openapi.schema_generation.library.converter import json_schema_to_spec
+from litestar._openapi.schema_generation.json_schema import json_schema_to_spec
 from litestar._openapi.schema_generation.schema import SchemaCreator
 from litestar.datastructures import ResponseHeader, UploadFile
 from litestar.exceptions import ImproperlyConfiguredException, LitestarWarning
@@ -46,14 +46,12 @@ class CapturingPlugin(OpenAPISchemaPlugin):
     def __init__(self, *types: Any) -> None:
         self.types = types
         self.records: dict[Any, tuple[str, bool]] = {}
-        self.prefer_alias: dict[Any, bool] = {}
 
     def is_plugin_supported_field(self, field_definition: FieldDefinition) -> bool:
         return field_definition.annotation in self.types
 
     def to_openapi_schema(self, field_definition: FieldDefinition, schema_creator: SchemaCreator) -> Schema | Reference:
         self.records[field_definition.annotation] = (schema_creator.schema_mode, schema_creator.generate_examples)
-        self.prefer_alias[field_definition.annotation] = schema_creator.prefer_alias
         return Schema(type=OpenAPIType.STRING)
 
 
@@ -114,12 +112,12 @@ class Holder:
     td: Optional[Mapping_] = None
 
 
-LIBRARY_DEFS = msgspec.json.schema_components([MsgspecModel, Holder], ref_template="#/$defs/{name}")[1]
+MSGSPEC_DEFS = msgspec.json.schema_components([MsgspecModel, Holder], ref_template="#/$defs/{name}")[1]
 
 
-@pytest.mark.parametrize("name", sorted(LIBRARY_DEFS))
-def test_converter_round_trips_library_output(name: str) -> None:
-    definition = LIBRARY_DEFS[name]
+@pytest.mark.parametrize("name", sorted(MSGSPEC_DEFS))
+def test_converter_round_trips_msgspec_output(name: str) -> None:
+    definition = MSGSPEC_DEFS[name]
     dropped: set[str] = set()
     discriminators: list[Discriminator] = []
 
@@ -332,7 +330,7 @@ assert not [module for module in sys.modules if module.split(".")[0] in {"pydant
 """
 
 
-def test_library_schemas_and_examples_without_pydantic() -> None:
+def test_schemas_and_examples_without_pydantic() -> None:
     root = pathlib.Path(litestar.__file__).parent.parent
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(root), os.environ.get("PYTHONPATH")]))}
 
@@ -406,11 +404,11 @@ def test_schema_mode_per_call_site(create_examples: bool) -> None:
     ).openapi_schema.to_schema()
 
     assert {annotation: mode for annotation, (mode, _) in plugin.records.items()} == {
-        BodyType: "validation",
-        QueryType: "validation",
-        ResponseType: "serialization",
-        AdditionalType: "serialization",
-        str: "serialization",
+        BodyType: "decode",
+        QueryType: "decode",
+        ResponseType: "encode",
+        AdditionalType: "encode",
+        str: "encode",
     }
 
 
@@ -435,18 +433,17 @@ def test_generated_examples_are_next_to_the_reference() -> None:
 
 
 def test_replace_and_not_generating_examples_keep_mode_and_switch() -> None:
-    creator = SchemaCreator(generate_examples=True, schema_mode="serialization")
+    creator = SchemaCreator(generate_examples=True, schema_mode="encode")
 
     without_examples = creator.not_generating_examples
     assert without_examples.generate_examples is False
-    assert without_examples.prefer_alias is False
-    assert without_examples.schema_mode == "serialization"
+    assert without_examples.schema_mode == "encode"
     assert without_examples.schema_registry is creator.schema_registry
 
     assert without_examples.not_generating_examples is without_examples
 
-    switched = creator.replace(schema_mode="validation")
-    assert switched.schema_mode == "validation"
+    switched = creator.replace(schema_mode="decode")
+    assert switched.schema_mode == "decode"
     assert switched.schema_registry is creator.schema_registry
 
 
@@ -510,16 +507,6 @@ def test_metadata_of_a_use_stays_next_to_the_reference() -> None:
     assert components(doc) == {"Marker": MARKER_DEF}
 
 
-class Unclaimed:
-    pass
-
-
-def test_input_example_uses_the_app_serializer() -> None:
-    creator = SchemaCreator(plugins=[], type_encoders={Unclaimed: lambda _: "encoded"})
-
-    assert creator._to_input_example(Unclaimed()) == "encoded"
-
-
 class Custom:
     pass
 
@@ -529,8 +516,8 @@ class HoldsCustom:
     custom: Custom
 
 
-@pytest.mark.parametrize(("mode", "prefer_alias"), [("validation", True), ("serialization", False)])
-def test_custom_type_in_a_model_is_documented_in_its_mode_without_examples(mode: str, prefer_alias: bool) -> None:
+@pytest.mark.parametrize("mode", ["decode", "encode"])
+def test_custom_type_in_a_model_is_documented_in_its_mode_without_examples(mode: str) -> None:
     plugin = CapturingPlugin(Custom)
 
     @post("/", sync_to_thread=False)
@@ -541,13 +528,10 @@ def test_custom_type_in_a_model_is_documented_in_its_mode_without_examples(mode:
     def returns() -> HoldsCustom:
         return HoldsCustom(Custom())
 
-    schemas = components(
-        document([accepts if mode == "validation" else returns], plugins=[plugin], create_examples=True)
-    )
+    schemas = components(document([accepts if mode == "decode" else returns], plugins=[plugin], create_examples=True))
 
     assert schemas["HoldsCustom"]["properties"] == {"custom": {"type": "string"}}
     assert plugin.records == {Custom: (mode, False)}
-    assert plugin.prefer_alias == {Custom: prefer_alias}
 
 
 def test_schema_plugin_reads_the_schema_of_a_model() -> None:
@@ -642,6 +626,26 @@ def test_class_litestar_documents_used_twice() -> None:
     schemas = components(document([address, person]))
 
     assert schemas["Person"]["properties"] == {"address": {"$ref": f"{PREFIX}Address"}}
+
+
+def test_msgspec_class_fallback_schema_is_the_component() -> None:
+    class FallbackPlugin(OpenAPISchemaPlugin):
+        def is_plugin_supported_field(self, field_definition: FieldDefinition) -> bool:
+            return field_definition.annotation is Custom
+
+        def to_openapi_schema(
+            self, field_definition: FieldDefinition, schema_creator: SchemaCreator
+        ) -> Schema | Reference:
+            return schema_creator.for_msgspec_class(field_definition, lambda: Schema(type=OpenAPIType.INTEGER))
+
+    @get("/", sync_to_thread=False)
+    def handler() -> Custom:
+        return Custom()
+
+    doc = document([handler], plugins=[FallbackPlugin()])
+
+    assert response_schema(doc, method="get") == {"$ref": f"{PREFIX}Custom"}
+    assert components(doc) == {"Custom": {"type": "integer"}}
 
 
 @pytest.mark.timeout(10)

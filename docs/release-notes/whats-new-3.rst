@@ -177,10 +177,24 @@ and splits a model into ``<Name>-Input`` and ``<Name>-Output`` components when i
 and response schemas differ. See :ref:`usage/openapi/schema_generation:Model schemas` and
 :doc:`/usage/plugins/pydantic`.
 
-``PydanticSchemaPlugin.for_pydantic_model`` has been removed. To customize a pydantic
-model's schema, use pydantic's own options, or override ``to_openapi_schema`` in a subclass
-of :class:`~litestar.plugins.pydantic.PydanticSchemaPlugin` and return your own schema. The
-``pydantic`` extra now requires pydantic 2.11 or later.
+``PydanticSchemaPlugin.for_pydantic_model`` has been removed, and ``to_openapi_schema`` of a
+subclass of :class:`~litestar.plugins.pydantic.PydanticSchemaPlugin` is no longer called. To
+customize a pydantic model's schema, use pydantic's own options, or register an
+:class:`~litestar.plugins.OpenAPISchemaPlugin` for the model. pydantic names the components
+of its models: ``__schema_name__`` of a pydantic model is not read. The ``pydantic`` extra
+now requires pydantic 2.11 or later.
+
+A pydantic model with a type that pydantic has no JSON schema for cannot be documented. A
+field for an uploaded file is typed as
+:class:`~litestar.plugins.pydantic.PydanticUploadFile` instead of
+:class:`~litestar.datastructures.UploadFile`.
+
+:class:`~litestar.plugins.pydantic.PydanticInitPlugin`,
+:class:`~litestar.plugins.pydantic.PydanticSchemaPlugin` and
+:class:`~litestar.plugins.pydantic.PydanticDIPlugin` are deprecated. Use
+:class:`~litestar.plugins.pydantic.PydanticPlugin`, which each of them now is: its options
+apply to validation, serialization and the schemas. The pydantic plugins of an application
+must have the same options.
 
 A :class:`~litestar.params.KwargDefinition` on a field of a model that pydantic or msgspec
 documents is not read. Use ``pydantic.Field`` or ``msgspec.Meta``, which the library also

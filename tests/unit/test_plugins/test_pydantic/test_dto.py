@@ -12,7 +12,7 @@ from pydantic import AwareDatetime
 from litestar import Litestar, Request, post
 from litestar.dto import DTOConfig
 from litestar.params import JSONBody
-from litestar.plugins.pydantic import PydanticDTO, _model_dump, _model_dump_json
+from litestar.plugins.pydantic import PydanticDTO
 from litestar.status_codes import HTTP_201_CREATED
 from litestar.testing import create_test_client
 
@@ -47,8 +47,8 @@ def test_aware_datetime_serialization_v2() -> None:
 
     with create_test_client(handler) as client:
         data = PydanticAwareDatetimeModel(tz_aware_datetime=datetime.now(tz=UTC))
-        dict_payload = _model_dump(data)
-        json_payload = _model_dump_json(data)
+        dict_payload = data.model_dump(mode="json")
+        json_payload = data.model_dump_json()
 
         headers = {"Content-Type": "application/json; charset=utf-8"}
         response = client.post(
@@ -78,7 +78,7 @@ def test_schema_required_fields_with_pydantic_dto(base_model: type[BaseModel]) -
         headers = {"Content-Type": "application/json; charset=utf-8"}
         received = client.post(
             "/",
-            content=_model_dump_json(data),
+            content=data.model_dump_json(),
             headers=headers,
         )
         required = next(iter(received.json()["components"]["schemas"].values()))["required"]

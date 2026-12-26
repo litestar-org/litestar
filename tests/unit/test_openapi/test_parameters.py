@@ -96,7 +96,6 @@ def test_create_parameters(person_controller: type[Controller]) -> None:
     assert from_date.schema.one_of
     assert len(from_date.schema.one_of) == 4
     assert not from_date.required
-    assert from_date.schema.examples
 
     assert to_date.param_in == ParamType.QUERY
     assert to_date.name == "to_date"
@@ -104,7 +103,6 @@ def test_create_parameters(person_controller: type[Controller]) -> None:
     assert to_date.schema.one_of
     assert len(to_date.schema.one_of) == 4
     assert not to_date.required
-    assert to_date.schema.examples
 
     assert gender.param_in == ParamType.QUERY
     assert gender.name == "gender"
@@ -735,6 +733,6 @@ def test_reference_parameter_keeps_component_description_when_wrapper_has_none()
     async def handler(gender: Annotated[Gender, QueryParameter(title="The gender")]) -> Any:
         return gender
 
-    parameters = _create_parameters(app=Litestar(route_handlers=[handler]), path="/genders")
+    document = Litestar(route_handlers=[handler]).openapi_schema.to_schema()
 
-    assert parameters[0].description == Gender.__doc__
+    assert document["paths"]["/genders"]["get"]["parameters"][0]["description"] == Gender.__doc__

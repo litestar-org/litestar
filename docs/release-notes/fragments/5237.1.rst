@@ -20,6 +20,19 @@
     - With ``create_examples=True``, examples are generated for request bodies, responses
       and parameters, and no longer for the fields of a component.
     - Generated request examples of pydantic models use the keys validation accepts.
+    - ``model_config["example"]`` of a pydantic model is not read. Use
+      ``json_schema_extra={"examples": [...]}`` instead
+    - pydantic documents all of a pydantic model and names its components. An enum,
+      dataclass or ``TypedDict`` in a model is a component of pydantic, next to the
+      component that the same class has where Litestar documents it
+    - ``__schema_name__`` of a pydantic model, or of a class in one, is not read. To name
+      the component of a model where a route handler declares it, use
+      :attr:`~litestar.params.KwargDefinition.schema_component_key`
+    - A pydantic model with a type that pydantic has no JSON schema for, such as a class
+      allowed with ``arbitrary_types_allowed``, cannot be documented: generating the
+      document raises an :class:`~litestar.exceptions.ImproperlyConfiguredException`.
+      For an uploaded file, use
+      :class:`~litestar.plugins.pydantic.PydanticUploadFile`
     - Declaring field metadata with :class:`~litestar.params.KwargDefinition` on any
       model will no longer be documented, unless the library explicitly support it. The
       library's own field metadata should be used instead
@@ -36,26 +49,30 @@
 
     Removed and changed APIs:
 
-    - The ``pydantic`` extra requires pydantic 2.11 or later.
+    - The ``pydantic`` extra requires pydantic 2.11 or later
     - ``PydanticSchemaPlugin.for_pydantic_model`` and
       ``litestar.plugins.pydantic.plugins.schema.PYDANTIC_TYPE_MAP`` are removed.
       pydantic models are always documented by pydantic, including as field types of DTO
       transfer models. Customize a model schema with pydantic's own options, such as
-      ``json_schema_extra`` or ``WithJsonSchema``, or override ``to_openapi_schema`` in a
-      subclass of :class:`~litestar.plugins.pydantic.PydanticSchemaPlugin` and return
-      your own schema.
+      ``json_schema_extra`` or ``WithJsonSchema``, or register an
+      :class:`~litestar.plugins.OpenAPISchemaPlugin` for the model
+      ``to_openapi_schema`` of a subclass of
+      :class:`~litestar.plugins.pydantic.PydanticSchemaPlugin` is no longer called.
     - In ``litestar.plugins.pydantic.utils``, ``get_model_info()`` and
       ``create_field_definitions_for_computed_fields()`` no longer take ``prefer_alias``,
       ``is_pydantic_root_model()`` is removed, and ``PydanticModelInfo`` no longer has
-      ``pydantic_version``, ``title``, ``example`` and ``is_generic``.
+      ``pydantic_version``, ``title``, ``example`` and ``is_generic``
 
     For schema plugin authors:
 
-    - The schema behind the reference that ``to_openapi_schema`` of the built-in schema
-      plugins (:class:`~litestar.plugins.pydantic.PydanticSchemaPlugin`,
-      :class:`~litestar.plugins.attrs.AttrsSchemaPlugin` and the dataclass, ``Struct`` and
-      ``TypedDict`` plugins) returns is generated when the document is built. A plugin
-      that reads it with ``SchemaRegistry.from_reference()`` gets the generated schema.
+    - ``to_openapi_schema`` of :class:`~litestar.plugins.attrs.AttrsSchemaPlugin` and of
+      the dataclass, ``Struct``, and ``TypedDict`` plugins returns a reference. The
+      schema behind it is generated when the document is built, so o plugin that reads
+      it via ``SchemaRegistry.from_reference()`` gets the generated schema
+    - ``SchemaRegistry.from_reference()`` raises an
+      :exc:`~litestar.exceptions.ImproperlyConfiguredException` for a reference to a
+      pydantic model. Its schema is generated when all route handlers are documented
+    - ``SchemaCreator.prefer_alias`` is removed
 
     .. seealso::
 

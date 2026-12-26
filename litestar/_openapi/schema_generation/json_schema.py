@@ -2,7 +2,6 @@ from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import Any
 
-from litestar._openapi.schema_generation.library import TYPE_KEY
 from litestar._openapi.schema_generation.utils import nullable_scalar
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.openapi.spec.discriminator import Discriminator
@@ -10,7 +9,12 @@ from litestar.openapi.spec.enums import OpenAPIFormat, OpenAPIType
 from litestar.openapi.spec.reference import Reference
 from litestar.openapi.spec.schema import Schema
 
-__all__ = ("json_schema_to_spec",)
+__all__ = ("TYPE_KEY", "json_schema_to_spec")
+
+TYPE_KEY = "x-litestar-type"
+"""In a JSON schema that msgspec generated: the key of a custom type. The schema that Litestar has for the type takes
+its place.
+"""
 
 _RefResolver = Callable[[Any], Schema | Reference]
 _REFERENCE_KEYS = ("$ref", TYPE_KEY)
@@ -79,9 +83,7 @@ def _openapi_type(value: str) -> OpenAPIType:
     try:
         return OpenAPIType(value)
     except ValueError as exc:
-        raise ImproperlyConfiguredException(
-            f"Unsupported JSON schema type {value!r} in a library-generated schema"
-        ) from exc
+        raise ImproperlyConfiguredException(f"Unsupported JSON schema type {value!r}") from exc
 
 
 def _openapi_format(value: str) -> OpenAPIFormat | str:

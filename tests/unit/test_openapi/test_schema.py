@@ -238,7 +238,7 @@ def test_handling_of_literals() -> None:
         composite: Literal[ValueType, ConstType]
 
     schema = get_schema_for_field_definition(
-        FieldDefinition.from_kwarg(name="", annotation=DataclassWithLiteral), library_models=False
+        FieldDefinition.from_kwarg(name="", annotation=DataclassWithLiteral), by_msgspec=False
     )
 
     assert isinstance(schema, Schema)
@@ -423,7 +423,7 @@ def test_annotated_types() -> None:
         constrained_is_digit: annotated_types.IsDigit[str]
 
     schema = get_schema_for_field_definition(
-        FieldDefinition.from_kwarg(name="MyDataclass", annotation=MyDataclass), library_models=False
+        FieldDefinition.from_kwarg(name="MyDataclass", annotation=MyDataclass), by_msgspec=False
     )
 
     assert schema.properties["constrained_int"].exclusive_minimum == 1  # type: ignore[index, union-attr]
@@ -929,9 +929,7 @@ def test_optional_simple_field_uses_type_array() -> None:
     class Model:
         nickname: str | None
 
-    properties = get_schema_for_field_definition(
-        FieldDefinition.from_annotation(Model), library_models=False
-    ).properties
+    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Model), by_msgspec=False).properties
     assert properties is not None
     nickname = properties["nickname"]
 
@@ -947,7 +945,7 @@ def test_optional_upload_file_model_field_keeps_binary_format() -> None:
     class Form:
         file: UploadFile | None
 
-    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Form), library_models=False).properties
+    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Form), by_msgspec=False).properties
     assert properties is not None
     file_schema = properties["file"]
 
@@ -961,9 +959,7 @@ def test_optional_reference_field_keeps_one_of() -> None:
     class Model:
         person: DataclassPerson | None
 
-    properties = get_schema_for_field_definition(
-        FieldDefinition.from_annotation(Model), library_models=False
-    ).properties
+    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Model), by_msgspec=False).properties
     assert properties is not None
     person = properties["person"]
     assert isinstance(person, Schema)
@@ -994,9 +990,7 @@ def test_optional_union_keeps_one_of() -> None:
     class Model:
         value: str | int | None
 
-    properties = get_schema_for_field_definition(
-        FieldDefinition.from_annotation(Model), library_models=False
-    ).properties
+    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Model), by_msgspec=False).properties
     assert properties is not None
     value = properties["value"]
     assert isinstance(value, Schema)

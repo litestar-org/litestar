@@ -10,14 +10,13 @@ import pytest
 from pydantic_core import core_schema
 
 from litestar import Litestar, get, post
-from litestar._openapi.schema_generation.schema import SchemaCreator
+from litestar.exceptions import ImproperlyConfiguredException
 from litestar.openapi import OpenAPIConfig
 from litestar.openapi.spec import Schema
 from litestar.openapi.spec.enums import OpenAPIFormat, OpenAPIType
 from litestar.params import FromQuery, JSONBody
-from litestar.plugins.pydantic import PydanticDTO, PydanticPlugin, PydanticSchemaPlugin
+from litestar.plugins.pydantic import PydanticDTO, PydanticPlugin
 from litestar.testing import TestClient, create_test_client
-from litestar.typing import FieldDefinition
 from litestar.utils import is_class_and_subclass
 from tests.unit.test_plugins.test_pydantic.models import (
     PydanticDataclassPerson,
@@ -378,7 +377,7 @@ def test_schema_generation_v2() -> None:
 
     app = Litestar([example_route])
     schema = app.openapi_schema.to_schema()
-    lookup_schema = schema["components"]["schemas"]["test_schema_generation_v2.Lookup"]["properties"]
+    lookup_schema = schema["components"]["schemas"]["Lookup"]["properties"]
 
     assert lookup_schema["id"] == {
         "description": "A unique identifier",
@@ -417,12 +416,12 @@ def test_create_examples(pydantic_version: PydanticVersion) -> None:
         ),
     )
     schema = app.openapi_schema.to_schema()
-    lookup_schema = schema["components"]["schemas"]["test_create_examples.Model"]["properties"]
+    lookup_schema = schema["components"]["schemas"]["Model"]["properties"]
 
     assert lookup_schema["foo"]["examples"] == ["32"]
     assert "examples" not in lookup_schema["bar"]
     response = schema["paths"]["/example"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
-    assert response["allOf"] == [{"$ref": "#/components/schemas/test_create_examples.Model"}]
+    assert response["allOf"] == [{"$ref": "#/components/schemas/Model"}]
     assert response["examples"]
 
 
@@ -433,9 +432,7 @@ def test_json_schema_extra_callable_is_applied() -> None:
     class Model(pydantic_v2.BaseModel):
         field: str = pydantic_v2.Field(json_schema_extra=describe)
 
-    schema = pydantic_document(Model, request=False)["components"]["schemas"][
-        "test_json_schema_extra_callable_is_applied.Model"
-    ]
+    schema = pydantic_document(Model, request=False)["components"]["schemas"]["Model"]
 
     assert schema["properties"]["field"] == {"description": "described", "title": "Field", "type": "string"}
 
@@ -456,14 +453,14 @@ def test_schema_by_alias(base_model: AnyBaseModelType, pydantic_version: Pydanti
     assert app.openapi_schema
     schemas = app.openapi_schema.to_schema()["components"]["schemas"]
     request_key = "second"
-    assert schemas["test_schema_by_alias.RequestWithAlias"] == {
+    assert schemas["RequestWithAlias"] == {
         "properties": {request_key: {"title": "Second", "type": "string"}},
         "type": "object",
         "required": [request_key],
         "title": "RequestWithAlias",
     }
     response_key = "first"
-    assert schemas["test_schema_by_alias.ResponseWithAlias"] == {
+    assert schemas["ResponseWithAlias"] == {
         "properties": {response_key: {"title": "First", "type": "string"}},
         "type": "object",
         "required": [response_key],
@@ -494,14 +491,14 @@ def test_schema_by_alias_plugin_override(base_model: AnyBaseModelType, pydantic_
     assert app.openapi_schema
     schemas = app.openapi_schema.to_schema()["components"]["schemas"]
     request_key = "second"
-    assert schemas["test_schema_by_alias_plugin_override.RequestWithAlias"] == {
+    assert schemas["RequestWithAlias"] == {
         "properties": {request_key: {"title": "Second", "type": "string"}},
         "type": "object",
         "required": [request_key],
         "title": "RequestWithAlias",
     }
     response_key = "second"
-    assert schemas["test_schema_by_alias_plugin_override.ResponseWithAlias"] == {
+    assert schemas["ResponseWithAlias"] == {
         "properties": {response_key: {"title": "Second", "type": "string"}},
         "type": "object",
         "required": [response_key],
@@ -519,9 +516,7 @@ def test_create_schema_for_field_v2() -> None:
             title="title", description="description", max_length=16, json_schema_extra={"example": "example"}
         )
 
-    value = pydantic_document(Model, response=False)["components"]["schemas"]["test_create_schema_for_field_v2.Model"][
-        "properties"
-    ]["value"]
+    value = pydantic_document(Model, response=False)["components"]["schemas"]["Model"]["properties"]["value"]
 
     assert value["description"] == "description"
     assert value["title"] == "title"
@@ -534,9 +529,7 @@ def test_create_schema_for_field_v2_examples() -> None:
             title="title", description="description", max_length=16, json_schema_extra={"examples": ["example"]}
         )
 
-    value = pydantic_document(Model, response=False)["components"]["schemas"][
-        "test_create_schema_for_field_v2_examples.Model"
-    ]["properties"]["value"]
+    value = pydantic_document(Model, response=False)["components"]["schemas"]["Model"]["properties"]["value"]
 
     assert value["description"] == "description"
     assert value["title"] == "title"
@@ -636,10 +629,8 @@ def test_pydantic_types_outside_models_match_their_schema_inside_models(annotati
     document = app.openapi_schema.to_schema()
     schemas = document["components"]["schemas"]
 
-    name = "test_pydantic_types_outside_models_match_their_schema_inside_models.Model"
-
     def inside(mode: str) -> dict[str, Any]:
-        field = dict(schemas.get(f"{name}-{mode}", schemas.get(name))["properties"]["value"])
+        field = dict(schemas.get(f"Model-{mode}", schemas.get("Model"))["properties"]["value"])
         assert field.pop("title") == "Value"
         return field
 
@@ -652,25 +643,42 @@ def test_pydantic_types_outside_models_match_their_schema_inside_models(annotati
     assert response == inside("Output") == serialization
 
 
+def test_optional_pydantic_type_that_accepts_anything() -> None:
+    @get("/", sync_to_thread=False)
+    def handler(value: FromQuery[Optional[pydantic_v2.Json]]) -> Optional[pydantic_v2.Json]:
+        return None
+
+    operation = Litestar([handler]).openapi_schema.to_schema()["paths"]["/"]["get"]
+
+    assert operation["parameters"][0]["schema"] == {**JSON_STRING, "type": ["string", "null"]}
+    assert operation["responses"]["200"]["content"]["application/json"]["schema"] == {}
+
+
+def test_json_schema_of_pydantic_type_is_not_shared() -> None:
+    # tests an optimisation: the plugin keeps the schema of a type that is no model, and returns a copy of it
+    plugin = PydanticPlugin()
+    schema = plugin.get_json_schema_for_mode(pydantic_v2.SecretStr, "decode", None)
+    assert schema is not None
+    schema["description"] = "changed"
+
+    assert "description" not in (plugin.get_json_schema_for_mode(pydantic_v2.SecretStr, "decode", None) or {})
+
+
 class OpaqueUrl(pydantic_v2.AnyUrl):
     @classmethod
     def __get_pydantic_core_schema__(cls, source: Any, handler: Any) -> core_schema.CoreSchema:
         return core_schema.no_info_plain_validator_function(cls)
 
 
-@pytest.mark.parametrize(
-    "annotation, mode, expected",
-    [
-        (Optional[pydantic_v2.Json], "serialization", {}),
-        (Optional[pydantic_v2.Json], "validation", {**JSON_STRING, "type": ["string", "null"]}),
-        (OpaqueUrl, "validation", {}),
-        (Optional[OpaqueUrl], "serialization", {}),
-    ],
-)
-def test_pydantic_types_that_accept_anything(annotation: Any, mode: Any, expected: dict[str, Any]) -> None:
-    creator = SchemaCreator(plugins=[PydanticSchemaPlugin()], schema_mode=mode)
+def test_pydantic_type_without_json_schema_is_an_error() -> None:
+    @get("/", sync_to_thread=False)
+    def handler(value: FromQuery[OpaqueUrl]) -> None:
+        return None
 
-    assert creator.for_field_definition(FieldDefinition.from_annotation(annotation)).to_schema() == expected
+    with pytest.raises(
+        ImproperlyConfiguredException, match="Cannot document .*OpaqueUrl'>: Cannot generate a JsonSchema"
+    ):
+        Litestar([handler]).openapi_schema.to_schema()
 
 
 @pytest.mark.parametrize("prefer_alias, name", [(True, "prop_two"), (False, "property_two")])
@@ -683,9 +691,7 @@ def test_create_for_computed_field(prefer_alias: bool, name: str) -> None:
             return True
 
     plugins = [PydanticPlugin(prefer_alias=prefer_alias)]
-    schema = pydantic_document(Sample, request=False, plugins=plugins)["components"]["schemas"][
-        "test_create_for_computed_field.Sample"
-    ]
+    schema = pydantic_document(Sample, request=False, plugins=plugins)["components"]["schemas"]["Sample"]
 
     assert schema["required"] == ["property_one", name]
     assert schema["properties"] == {

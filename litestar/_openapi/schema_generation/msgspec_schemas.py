@@ -1,17 +1,16 @@
 from collections.abc import Mapping, Sequence
-from enum import Enum
 from typing import TYPE_CHECKING, Any
 
 import msgspec
 
-from litestar._openapi.schema_generation.library import TYPE_KEY, Definition, Library
+from litestar._openapi.schema_generation.json_schema import TYPE_KEY
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.typing import FieldDefinition
 
 if TYPE_CHECKING:
     from litestar._openapi.schema_generation.schema import SchemaCreator
 
-__all__ = ("MSGSPEC",)
+__all__ = ("generate_schemas",)
 
 _COMPONENT_TYPES = (
     msgspec.inspect.StructType,
@@ -60,42 +59,42 @@ def _is_custom_type_with_arguments(field: FieldDefinition, creator: "SchemaCreat
         return True
     return bool(
         field.inner_types
-        and (field.is_non_string_sequence or field.is_mapping or creator.get_plugin_for(field) is not None)
+        and (
+            field.is_non_string_sequence
+            or field.is_mapping
+            or creator.get_plugin_for(field) is not None
+            or creator.get_type_plugin_for(field) is not None
+        )
         and isinstance(msgspec.inspect.type_info(field.annotation), msgspec.inspect.CustomType)
     )
 
 
-class _Msgspec(Library):
-    name = "msgspec"
+def generate_schemas(
+    types: Sequence[Any], creator: "SchemaCreator"
+) -> dict[Any, tuple[dict[str, Any], Mapping[str, Any]]]:
+    """Generate the JSON schemas of ``types`` and of the classes in them.
 
-    def generate(self, types: Sequence[Any], creator: "SchemaCreator") -> Mapping[Any, Definition]:
-        try:
-            classes = _inspect(types)
-            # nested classes are requested as well, as that returns the reference to their schema
-            refs, schemas = msgspec.json.schema_components(
-                classes, schema_hook=lambda cls: {TYPE_KEY: cls}, ref_template="{name}"
-            )
-        except (TypeError, NameError, KeyError, RecursionError) as exc:
-            # msgspec cannot document one of the classes, or two of them have the same module and name
-            if len(types) > 1:
-                return {
-                    cls: definition for type_ in types for cls, definition in self.generate([type_], creator).items()
-                }
-            if isinstance(exc, RecursionError):
-                raise ImproperlyConfiguredException(f"Cannot document {types[0]!r}: {exc}") from exc
-            return {}
+    Returns:
+        For each class that msgspec documents: its schema, and the classes of the same call of msgspec by the value of
+        a ``$ref`` to their schema.
+    """
+    try:
+        classes = _inspect(types)
+        # nested classes are requested as well, as that returns the reference to their schema
+        refs, schemas = msgspec.json.schema_components(
+            classes, schema_hook=lambda cls: {TYPE_KEY: cls}, ref_template="{name}"
+        )
+    except (TypeError, NameError, KeyError, RecursionError) as exc:
+        # msgspec cannot document one of the classes, or two of them have the same module and name
+        if len(types) > 1:
+            return {cls: schema for type_ in types for cls, schema in generate_schemas([type_], creator).items()}
+        if isinstance(exc, RecursionError):
+            raise ImproperlyConfiguredException(f"Cannot document {types[0]!r}: {exc}") from exc
+        return {}
 
-        definitions: dict[str, Definition] = {}
-        generated: dict[Any, Definition] = {}
-        for (cls, has_custom_type), ref in zip(classes.items(), refs, strict=True):
-            name = ref["$ref"]
-            is_documented_alone = (isinstance(cls, type) and issubclass(cls, Enum)) or (
-                creator.get_plugin_for(FieldDefinition.from_annotation(cls)) is not None
-            )
-            definitions[name] = Definition(cls, schemas[name], definitions, None if is_documented_alone else name)
-            if not (has_custom_type and _has_custom_type_with_arguments(cls, creator)):
-                generated[cls] = definitions[name]
-        return generated
-
-
-MSGSPEC = _Msgspec()
+    classes_by_ref = {ref["$ref"]: cls for cls, ref in zip(classes, refs, strict=True)}
+    return {
+        cls: (schemas[ref], classes_by_ref)
+        for ref, cls in classes_by_ref.items()
+        if not (classes[cls] and _has_custom_type_with_arguments(cls, creator))
+    }

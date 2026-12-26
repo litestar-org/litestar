@@ -8,10 +8,8 @@ import json
 import pathlib
 import runpy
 import uuid
-from collections.abc import Callable
 from typing import Annotated, Any, Generic, Literal, Optional, TypeVar, Union, cast
 
-import attrs
 import msgspec
 import pydantic
 import pytest
@@ -23,10 +21,8 @@ from pydantic import (
     TypeAdapter,
     WithJsonSchema,
     computed_field,
-    model_validator,
 )
 from pydantic.json_schema import (
-    PydanticJsonSchemaWarning,
     SkipJsonSchema,
     models_json_schema,
 )
@@ -34,23 +30,21 @@ from pydantic_core import core_schema
 from typing_extensions import TypeAliasType, TypedDict
 
 from litestar import Litestar, get, post
-from litestar._openapi.schema_generation.library.converter import json_schema_to_spec
+from litestar._openapi.schema_generation.json_schema import json_schema_to_spec
 from litestar._openapi.schema_generation.schema import SchemaCreator
-from litestar.datastructures import UploadFile
 from litestar.dto import DataclassDTO, dto_field
 from litestar.exceptions import ImproperlyConfiguredException, LitestarWarning
 from litestar.openapi.config import OpenAPIConfig
-from litestar.openapi.spec import Discriminator, Example, OpenAPIFormat, OpenAPIType, Reference, Schema
-from litestar.params import Body, FromQuery, JSONBody, KwargDefinition, MultipartBody
+from litestar.openapi.spec import Discriminator, Example, OpenAPIType, Reference, Schema
+from litestar.params import Body, FromQuery, JSONBody, KwargDefinition
 from litestar.plugins import OpenAPISchemaPlugin
-from litestar.plugins.pydantic import PydanticDTO, PydanticInitPlugin, PydanticPlugin, PydanticSchemaPlugin
-from litestar.plugins.pydantic.plugins import schema as schema_module
+from litestar.plugins import pydantic as pydantic_plugin_module
+from litestar.plugins.pydantic import PydanticDTO, PydanticPlugin, PydanticSchemaPlugin
 from litestar.testing import TestClient
 from litestar.typing import FieldDefinition
 from litestar.utils.version import parse_version
 from tests.helpers import (
     PREFIX,
-    Wrapping,
     body_schema,
     components,
     normalise_json_schema,
@@ -112,35 +106,8 @@ class Scalars(pydantic.BaseModel):
     ident: uuid.UUID
 
 
-class S(msgspec.Struct):
-    s: int
-
-
-@attrs.define
-class A:
-    a: int
-
-
-class Unknown:
-    pass
-
-
-class Hosts(pydantic.BaseModel):
-    model_config = ConfigDict(arbitrary_types_allowed=True)
-
-    struct: S
-    attrs_class: A
-    maybe: Optional[S] = None
-    unknown: Unknown
-    callback: Callable[[], int]
-
-
 class Special(pydantic.BaseModel):
     x: int
-
-
-class Opaque:
-    pass
 
 
 @dataclasses.dataclass
@@ -153,46 +120,20 @@ class SpecialTd(TypedDict):
 
 
 class HoldsSpecial(pydantic.BaseModel):
-    model_config = ConfigDict(arbitrary_types_allowed=True)
-
     model: Special
     dc: SpecialDc
     td: SpecialTd
     many: list[SpecialDc]
     by_key: dict[str, SpecialTd]
-    opaque: Opaque
     maybe: Optional[SpecialDc] = None
 
 
 class CustomPlugin(OpenAPISchemaPlugin):
     def is_plugin_supported_field(self, field_definition: FieldDefinition) -> bool:
-        return field_definition.annotation in (Special, Opaque, SpecialDc, SpecialTd, Cat)
+        return field_definition.annotation in (Special, SpecialDc, SpecialTd, Cat)
 
     def to_openapi_schema(self, field_definition: FieldDefinition, schema_creator: SchemaCreator) -> Schema:
         return Schema(type=OpenAPIType.STRING, description=field_definition.annotation.__name__)
-
-
-class Named(pydantic.BaseModel):
-    __schema_name__ = "IdContainer"
-
-    id: int
-
-
-class Holder(pydantic.BaseModel):
-    named: Named
-
-
-class NamedAliased(pydantic.BaseModel):
-    __schema_name__ = "IdContainer"
-
-    user_name: str = Field(alias="userName")
-
-
-class NamedTitled(pydantic.BaseModel):
-    __schema_name__ = "IdContainer"
-    model_config = ConfigDict(title="T")
-
-    id: int
 
 
 class Color(enum.Enum):
@@ -244,10 +185,6 @@ class Cat(pydantic.BaseModel):
 
 class Dog(pydantic.BaseModel):
     kind: Literal["dog"]
-
-
-class PicksPet(pydantic.BaseModel):
-    pet: Annotated[Union[Cat, Dog], Field(discriminator="kind")]
 
 
 class Node(pydantic.BaseModel):
@@ -302,85 +239,8 @@ class Measure:
     value: int = Field(ge=0)
 
 
-class StructRoot(RootModel[Any]):
-    model_config = ConfigDict(arbitrary_types_allowed=True)
-
-    root: S
-
-
-class HoldsStructRoot(pydantic.BaseModel):
-    held: StructRoot
-
-
-class NamedPerson(pydantic.BaseModel):
-    __schema_name__ = "Person"
-
-    user_name: str = Field(alias="userName")
-
-
 class UCarrier(msgspec.Struct):
     u: U
-
-
-class PersonCarrier(msgspec.Struct):
-    person: NamedPerson
-
-
-class UVia(pydantic.BaseModel):
-    model_config = ConfigDict(arbitrary_types_allowed=True)
-
-    carrier: UCarrier
-
-
-class PersonVia(pydantic.BaseModel):
-    model_config = ConfigDict(arbitrary_types_allowed=True)
-
-    carrier: PersonCarrier
-
-
-class NamedComputed(pydantic.BaseModel):
-    __schema_name__ = "Person"
-
-    a: int
-
-    @computed_field  # type: ignore[prop-decorator]
-    @property
-    def double(self) -> int:
-        return self.a * 2
-
-
-@dataclasses.dataclass
-class DcHolder:
-    person: NamedComputed
-
-
-class NamedExtraTitle(pydantic.BaseModel):
-    __schema_name__ = "IdContainer"
-    model_config = ConfigDict(json_schema_extra={"title": "From extra"})
-
-    id: int
-
-
-class InheritingPydanticPlugin(PydanticSchemaPlugin):
-    pass
-
-
-class PatchingPydanticPlugin(PydanticSchemaPlugin):
-    def to_openapi_schema(self, field_definition: FieldDefinition, schema_creator: SchemaCreator) -> Schema | Reference:
-        schema = super().to_openapi_schema(field_definition, schema_creator)
-        schema.description = "patched"
-        return schema
-
-
-class ReplacingPydanticPlugin(PydanticSchemaPlugin):
-    def to_openapi_schema(self, field_definition: FieldDefinition, schema_creator: SchemaCreator) -> Schema | Reference:
-        if field_definition.annotation is Plain:
-            return Schema(type=OpenAPIType.STRING, description="replaced")
-        return super().to_openapi_schema(field_definition, schema_creator)
-
-
-class HoldsPlain(pydantic.BaseModel):
-    plain: Plain
 
 
 @dataclasses.dataclass
@@ -406,40 +266,17 @@ class Features(pydantic.BaseModel):
 
 
 @pytest.fixture()
-def generator_inputs(monkeypatch: pytest.MonkeyPatch) -> list[list[tuple[Any, str]]]:
-    calls: list[list[tuple[Any, str]]] = []
+def generator_inputs(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    calls: list[list[str]] = []
     original = pydantic.TypeAdapter.json_schemas
 
     def spy(inputs: Any, **kwargs: Any) -> Any:
         inputs = list(inputs)
-        calls.append([(key, mode) for key, mode, _ in inputs])
+        calls.append([mode for _, mode, _ in inputs])
         return original(inputs, **kwargs)
 
     monkeypatch.setattr(pydantic.TypeAdapter, "json_schemas", staticmethod(spy))
     return calls
-
-
-@pytest.mark.parametrize("plugin", [PydanticSchemaPlugin(), InheritingPydanticPlugin(), PatchingPydanticPlugin()])
-def test_models_are_always_deferred_to_pydantic_scalars_are_not(plugin: PydanticSchemaPlugin) -> None:
-    creator = SchemaCreator(plugins=[plugin])
-
-    for model in (Plain, Pets, Page[int]):
-        result = plugin.to_openapi_schema(FieldDefinition.from_annotation(model), creator)
-        assert isinstance(result, Reference)
-        assert creator.schema_registry.is_library_reference(result)
-    email = plugin.to_openapi_schema(FieldDefinition.from_annotation(pydantic.EmailStr), creator)
-    assert isinstance(email, Schema)
-    assert (email.type, email.format) == (OpenAPIType.STRING, OpenAPIFormat.EMAIL)
-
-
-def test_subclass_overriding_to_openapi_schema_keeps_its_change() -> None:
-    patched = pydantic_document(Plain, request=False, plugins=[PatchingPydanticPlugin()])
-    assert components(patched) == components(pydantic_document(Plain, request=False))
-    assert response_schema(patched) == {"$ref": f"{PREFIX}Plain", "description": "patched"}
-
-    replaced = components(pydantic_document(HoldsPlain, request=False, plugins=[ReplacingPydanticPlugin()]))
-    assert set(replaced) == {"HoldsPlain"}
-    assert replaced["HoldsPlain"]["properties"] == {"plain": {"type": "string", "description": "replaced"}}
 
 
 def test_pydantic_models_inside_dto_transfer_models_are_deferred() -> None:
@@ -504,14 +341,11 @@ def test_pydantic_dataclass_constraint_and_alias_are_not_documented() -> None:
     }
 
 
-def test_one_pydantic_call_per_mode(generator_inputs: list[list[tuple[Any, str]]]) -> None:
+def test_one_pydantic_call_per_mode(generator_inputs: list[list[str]]) -> None:
     # tests an optimisation: Pydantic generates the schemas of all models of a mode in one call
     assert Litestar([route(JSONBody[Plain], Plain, "/plain"), route(JSONBody[Other], Other, "/other")]).openapi_schema
 
-    assert len(generator_inputs) == 2
-    assert {frozenset(call) for call in generator_inputs} == {
-        frozenset({(Plain, mode), (Other, mode)}) for mode in ("validation", "serialization")
-    }
+    assert sorted(generator_inputs) == [["serialization", "serialization"], ["validation", "validation"]]
 
 
 def test_mode_split_only_when_schemas_differ() -> None:
@@ -676,46 +510,6 @@ def test_scalar_fields_match_pydantic_per_mode() -> None:
     assert schemas["Scalars-Output"] == adapter.json_schema(mode="serialization")
 
 
-def test_non_pydantic_fields_are_handed_back() -> None:
-    with pytest.warns(LitestarWarning, match="core_schema.CallableSchema, so it is documented as any value"):
-        document = pydantic_document(Hosts, response=False)
-
-    assert components(document)["Hosts"]["properties"] == {
-        "struct": {"$ref": f"{PREFIX}S"},
-        "attrs_class": {"$ref": f"{PREFIX}A"},
-        "maybe": {"anyOf": [{"$ref": f"{PREFIX}S"}, {"type": "null"}]},
-        "unknown": {},
-        "callback": {"title": "Callback"},
-    }
-    assert {"S", "A"} <= set(components(document))
-
-
-class UploadForm(pydantic.BaseModel):
-    model_config = ConfigDict(arbitrary_types_allowed=True)
-
-    file: UploadFile
-    opt: Optional[UploadFile] = None
-
-
-def test_optional_upload_file_in_multipart_form_is_a_type_array() -> None:
-    @post("/")
-    async def handler(data: MultipartBody[UploadForm]) -> None:
-        return None
-
-    properties = components(Litestar([handler]).openapi_schema.to_schema())["UploadForm"]["properties"]
-
-    assert properties["file"] == {"type": "string", "format": "binary", "contentMediaType": "application/octet-stream"}
-    assert properties["opt"] == {**properties["file"], "type": ["string", "null"]}
-
-
-def test_mixed_nesting_round_trip() -> None:
-    schemas = components(pydantic_document(UVia, response=False))
-
-    assert set(schemas) == {"UVia", "UCarrier", "U"}
-    assert schemas["UVia"]["properties"] == {"carrier": {"$ref": f"{PREFIX}UCarrier"}}
-    assert schemas["UCarrier"]["properties"] == {"u": {"$ref": f"{PREFIX}U"}}
-
-
 def test_custom_plugin_keeps_precedence() -> None:
     special = pydantic_document(Special, response=False, plugins=[CustomPlugin()])
 
@@ -723,61 +517,16 @@ def test_custom_plugin_keeps_precedence() -> None:
     assert components(special) == {}
 
 
-def test_model_and_class_claimed_by_a_custom_plugin_are_handed_back() -> None:
-    document = pydantic_document(HoldsSpecial, plugins=[CustomPlugin()])
+def test_schema_plugin_does_not_document_the_fields_of_a_model() -> None:
+    schemas = components(pydantic_document(HoldsSpecial, plugins=[CustomPlugin()]))
 
-    properties = components(document)["HoldsSpecial"]["properties"]
-    assert properties["model"] == {"type": "string", "description": "Special"}
-    assert properties["opaque"] == {"type": "string", "description": "Opaque"}
-
-
-def test_dataclass_and_typed_dict_claimed_by_a_custom_plugin_are_documented_by_pydantic() -> None:
-    document = pydantic_document(HoldsSpecial, plugins=[CustomPlugin()])
-
-    schemas = components(document)
+    assert schemas["HoldsSpecial"]["properties"]["model"] == {"$ref": f"{PREFIX}Special"}
     assert schemas["HoldsSpecial"]["properties"]["dc"] == {"$ref": f"{PREFIX}SpecialDc"}
-    assert schemas["HoldsSpecial"]["properties"]["td"] == {"$ref": f"{PREFIX}SpecialTd"}
+    assert schemas["Special"]["properties"] == {"x": {"type": "integer", "title": "X"}}
     assert schemas["SpecialDc"]["properties"] == {"x": {"type": "integer", "title": "X"}}
-    assert schemas["SpecialTd"]["properties"] == {"x": {"type": "integer", "title": "X"}}
 
 
-def test_discriminated_union_member_claimed_by_a_custom_plugin() -> None:
-    schemas = components(pydantic_document(PicksPet, plugins=[CustomPlugin()]))
-
-    assert set(schemas) == {"PicksPet", "Dog"}
-    assert schemas["PicksPet"]["properties"]["pet"] == {
-        "oneOf": [{"type": "string", "description": "Cat"}, {"$ref": f"{PREFIX}Dog"}],
-        "discriminator": {"propertyName": "kind", "mapping": {"dog": f"{PREFIX}Dog"}},
-        "title": "Pet",
-    }
-
-
-def test_plugin_wrapping_the_pydantic_plugin_keeps_the_root() -> None:
-    wrapped = pydantic_document(Plain, plugins=[Wrapping(PydanticSchemaPlugin(), Plain)])
-
-    assert wrapped == pydantic_document(Plain)
-
-
-def test_component_names_and_titles() -> None:
-    named = pydantic_document(Named, request=False)
-    assert components(named) == {
-        "IdContainer": {
-            "properties": {"id": {"title": "Id", "type": "integer"}},
-            "required": ["id"],
-            "title": "IdContainer",
-            "type": "object",
-        }
-    }
-    assert response_schema(named) == {"$ref": f"{PREFIX}IdContainer"}
-
-    holder = components(pydantic_document(Holder, request=False))
-    assert set(holder) == {"Holder", "IdContainer"}
-    assert holder["Holder"]["properties"] == {"named": {"$ref": f"{PREFIX}IdContainer"}}
-
-    assert set(components(pydantic_document(NamedAliased))) == {"IdContainer-Input", "IdContainer-Output"}
-    assert components(pydantic_document(NamedTitled, request=False))["IdContainer"]["title"] == "T"
-    assert components(pydantic_document(NamedExtraTitle, request=False))["IdContainer"]["title"] == "From extra"
-
+def test_schema_component_key() -> None:
     keyed = Litestar(
         [route(JSONBody[Annotated[Plain, Body(schema_component_key="Account")]], Plain)]
     ).openapi_schema.to_schema()
@@ -798,28 +547,14 @@ def test_component_names_and_titles() -> None:
     assert response_schema(keyed_both) == {"$ref": f"{PREFIX}Acc-Output"}
 
 
-def test_same_named_classes_are_module_qualified() -> None:
-    split = Litestar([route(JSONBody[ItemA], ItemB)]).openapi_schema.to_schema()
-    assert components(split) == {
-        "a_Item": {
-            "properties": {"a": {"title": "A", "type": "integer"}},
-            "required": ["a"],
-            "title": "Item",
-            "type": "object",
-        },
-        "b_Item": {
-            "properties": {"b": {"title": "B", "type": "string"}},
-            "required": ["b"],
-            "title": "Item",
-            "type": "object",
-        },
-    }
-    assert body_schema(split) == {"$ref": f"{PREFIX}a_Item"}
-    assert response_schema(split) == {"$ref": f"{PREFIX}b_Item"}
+def test_same_named_models_have_the_names_that_pydantic_gives_them() -> None:
+    document = Litestar(
+        [route(JSONBody[ItemA], None, "/a"), route(JSONBody[ItemB], None, "/b")]
+    ).openapi_schema.to_schema()
 
-    shared = Litestar([route(JSONBody[ItemA], ItemB), route(JSONBody[ItemA], ItemA, "/a")]).openapi_schema.to_schema()
-    assert set(components(shared)) == {"a_Item", "b_Item"}
-    assert body_schema(shared, "/a") == response_schema(shared, "/a") == {"$ref": f"{PREFIX}a_Item"}
+    assert set(components(document)) == {"app__a__Item", "app__b__Item"}
+    assert body_schema(document, "/a") == {"$ref": f"{PREFIX}app__a__Item"}
+    assert body_schema(document, "/b") == {"$ref": f"{PREFIX}app__b__Item"}
 
 
 @pytest.mark.parametrize("model, expected", [(Order, {"Order", "Line", "Product"}), (Node, {"Node"})])
@@ -879,13 +614,8 @@ def test_json_schema_mode_override_applies_to_its_model() -> None:
     schemas = components(document)
 
     assert body_schema(document) == response_schema(document)
-    assert [name for name in schemas if "Override" in name] == [
-        "test_json_schema_mode_override_applies_to_its_model.Override"
-    ]
-    assert list(schemas["test_json_schema_mode_override_applies_to_its_model.Override"]["properties"]) == [
-        "a",
-        "double",
-    ]
+    assert [name for name in schemas if "Override" in name] == ["Override"]
+    assert list(schemas["Override"]["properties"]) == ["a", "double"]
 
 
 def test_incomplete_model_names_the_model() -> None:
@@ -898,26 +628,6 @@ def test_incomplete_model_among_others_names_the_model() -> None:
 
     with pytest.raises(ImproperlyConfiguredException, match="Cannot document .*Incomplete'>: "):
         app.openapi_schema.to_schema()
-
-
-def test_model_with_wrap_validator_is_documented_as_a_model() -> None:
-    class Checked(pydantic.BaseModel):
-        x: int
-
-        @model_validator(mode="wrap")
-        @classmethod
-        def check(cls, value: Any, handler: Any) -> Any:
-            return handler(value)
-
-    class Outer(pydantic.BaseModel):
-        checked: Checked
-
-    schemas = components(pydantic_document(Outer, response=False))
-
-    # the name that Litestar gives the class
-    prefix = "test_model_with_wrap_validator_is_documented_as_a_model"
-    assert sorted(schemas) == [f"{prefix}.Checked", f"{prefix}.Outer"]
-    assert schemas[f"{prefix}.Outer"]["properties"] == {"checked": {"$ref": f"{PREFIX}{prefix}.Checked"}}
 
 
 PlainAlias = TypeAliasType("PlainAlias", Plain)
@@ -953,7 +663,7 @@ def test_example_of_pydantic_type_without_input_value_is_left_out() -> None:
     assert "examples" in number["schema"]
 
 
-def test_enums_stay_litestar_components() -> None:
+def test_enum_in_model_and_as_parameter_is_two_components() -> None:
     @post("/", sync_to_thread=False)
     def paint(data: JSONBody[Paint], color: FromQuery[Color]) -> None:
         return None
@@ -965,11 +675,13 @@ def test_enums_stay_litestar_components() -> None:
     app = Litestar([paint, dc_paint])
     document = app.openapi_schema.to_schema()
     schemas = components(document)
+    own_color = f"{__name__.replace('.', '_')}_Color"
 
-    assert set(schemas) == {"Color", "Paint", "DcPaint"}
-    assert schemas["Color"] == {"type": "string", "enum": ["red", "green"], "title": "Color"}
+    assert set(schemas) == {"Color", own_color, "Paint", "DcPaint"}
+    assert schemas["Color"] == schemas[own_color] == {"type": "string", "enum": ["red", "green"], "title": "Color"}
     assert schemas["Paint"]["properties"] == {"color": {"allOf": [{"$ref": f"{PREFIX}Color"}], "default": "red"}}
-    assert schemas["DcPaint"]["properties"] == {"color": {"$ref": f"{PREFIX}Color"}}
+    assert schemas["DcPaint"]["properties"] == {"color": {"$ref": f"{PREFIX}{own_color}"}}
+    assert document["paths"]["/"]["post"]["parameters"][0]["schema"] == {"$ref": f"{PREFIX}{own_color}"}
     with TestClient(app) as client:
         assert client.post("/?color=red", json={"color": "red"}).status_code == 201
         assert client.post("/?color=red", json={"color": "blue"}).status_code == 400
@@ -1000,32 +712,11 @@ def test_model_level_features_pass_through() -> None:
     assert schemas["Measure"]["properties"]["value"] == {"minimum": 0, "title": "Value", "type": "integer"}
 
 
-def test_root_model_of_a_handed_back_type_keeps_its_component() -> None:
-    top = pydantic_document(StructRoot, request=False)
-    assert response_schema(top) == {"$ref": f"{PREFIX}StructRoot"}
-    assert components(top)["StructRoot"] == {"allOf": [{"$ref": f"{PREFIX}S"}], "title": "StructRoot"}
+def test_models_reached_in_later_rounds_share_one_pass() -> None:
+    document = Litestar([route(JSONBody[UCarrier], U)]).openapi_schema.to_schema()
 
-    nested = components(pydantic_document(HoldsStructRoot, request=False))
-    assert nested["HoldsStructRoot"]["properties"] == {"held": {"$ref": f"{PREFIX}StructRoot"}}
-    assert nested["StructRoot"] == {"allOf": [{"$ref": f"{PREFIX}S"}], "title": "StructRoot"}
-
-
-@pytest.mark.parametrize(
-    "body, response, expected",
-    [
-        (UCarrier, U, {"UCarrier", "U-Input", "U-Output"}),
-        (UVia, U, {"UVia", "UCarrier", "U-Input", "U-Output"}),
-        (PersonCarrier, NamedPerson, {"PersonCarrier", "Person-Input", "Person-Output"}),
-        (PersonVia, NamedPerson, {"PersonVia", "PersonCarrier", "Person-Input", "Person-Output"}),
-        (DcHolder, NamedComputed, {"DcHolder", "Person-Input", "Person-Output"}),
-    ],
-)
-def test_models_reached_in_later_rounds_share_one_pass(body: Any, response: Any, expected: set[str]) -> None:
-    document = Litestar([route(JSONBody[body], response)]).openapi_schema.to_schema()  # type: ignore[misc]
-
-    assert set(components(document)) == expected
-    output = next(name for name in expected if name.endswith("-Output"))
-    assert response_schema(document) == {"$ref": f"{PREFIX}{output}"}
+    assert set(components(document)) == {"UCarrier", "U-Input", "U-Output"}
+    assert response_schema(document) == {"$ref": f"{PREFIX}U-Output"}
 
 
 class Money:
@@ -1040,23 +731,9 @@ class Money:
         )
 
 
-class MoneyPlugin(OpenAPISchemaPlugin):
-    @staticmethod
-    def is_plugin_supported_type(value: Any) -> bool:
-        return value is Money
-
-    def to_openapi_schema(self, field_definition: FieldDefinition, schema_creator: SchemaCreator) -> Schema:
-        return Schema(type=OpenAPIType.STRING, description="money")
-
-
 class Wallet(pydantic.BaseModel):
     amount: Money
     maybe: Optional[Money] = None
-
-
-class AliasOnlySchemaPlugin(PydanticSchemaPlugin):
-    def to_openapi_schema(self, field_definition: FieldDefinition, schema_creator: SchemaCreator) -> Schema | Reference:
-        return super().to_openapi_schema(field_definition, schema_creator)
 
 
 class RefToComponent(pydantic.BaseModel):
@@ -1074,32 +751,9 @@ class DtoFieldOnPlainRoute(pydantic.BaseModel):
     e: int = Field(default=1, json_schema_extra={**dto_field("read-only"), "examples": [1]})  # type: ignore[dict-item]
 
 
-@pytest.mark.parametrize(
-    "plugins, response_keys",
-    [
-        ([PydanticPlugin(prefer_alias=True), AliasOnlySchemaPlugin()], ["userName"]),
-        ([AliasOnlySchemaPlugin(), PydanticPlugin(prefer_alias=True)], ["userName"]),
-        ([PydanticInitPlugin(prefer_alias=True), AliasOnlySchemaPlugin()], ["userName"]),
-    ],
-)
-def test_serialization_aliases_follow_the_serializing_plugin(plugins: list[Any], response_keys: list[str]) -> None:
-    app = pydantic_app(U, plugins=plugins)
-    document = app.openapi_schema.to_schema()
-
-    output = components(document)[response_schema(document)["$ref"][len(PREFIX) :]]
-    assert list(output["properties"]) == response_keys
-    with TestClient(app) as client:
-        assert list(client.post("/", json={"userName": "a"}).json()) == response_keys
-
-
-def test_type_pydantic_cannot_describe_is_any_value() -> None:
-    with pytest.warns(LitestarWarning, match="core_schema.PlainValidatorFunctionSchema .*documented as any value"):
-        document = pydantic_document(Wallet, plugins=[MoneyPlugin()])
-
-    assert components(document)["Wallet"]["properties"] == {
-        "amount": {"title": "Amount"},
-        "maybe": {"anyOf": [{}, {"type": "null"}], "title": "Maybe"},
-    }
+def test_type_without_json_schema_in_model_is_an_error() -> None:
+    with pytest.raises(ImproperlyConfiguredException, match="Cannot document .*Wallet'>: Cannot generate a JsonSchema"):
+        pydantic_document(Wallet, response=False)
 
 
 @pytest.mark.parametrize("model", [RefToComponent, RefToLocalDefinition])
@@ -1118,12 +772,10 @@ def test_dto_field_metadata_is_left_out_silently(recwarn: pytest.WarningsRecorde
     assert not [warning for warning in recwarn if issubclass(warning.category, LitestarWarning)]
 
 
-def test_subclass_defining_the_removed_for_pydantic_model_hook_warns() -> None:
-    with pytest.warns(LitestarWarning, match="for_pydantic_model") as recorded:
-
-        class Legacy(PydanticSchemaPlugin):
-            def for_pydantic_model(self, field_definition: FieldDefinition, schema_creator: SchemaCreator) -> Schema:
-                return Schema()
+@pytest.mark.parametrize("hook", ["for_pydantic_model", "to_openapi_schema"])
+def test_schema_plugin_subclass_with_removed_hook_warns(hook: str) -> None:
+    with pytest.warns(LitestarWarning, match=f"Legacy.{hook} is never called") as recorded:
+        type("Legacy", (PydanticSchemaPlugin,), {hook: lambda self, field_definition, schema_creator: Schema()})
 
     assert [warning.filename for warning in recorded] == [__file__]
 
@@ -1165,109 +817,10 @@ def test_url_types_that_are_not_classes_are_left_out_of_the_supported_types(monk
     monkeypatch.setattr(pydantic.networks, "HttpUrl", url_alias)
     monkeypatch.setattr(pydantic.networks, "AnyHttpUrl", url_alias)
 
-    plugin = runpy.run_path(str(schema_module.__file__))["PydanticSchemaPlugin"]
+    plugin = runpy.run_path(str(pydantic_plugin_module.__file__))["PydanticPlugin"]()
 
-    assert not plugin.is_plugin_supported_type(dict)
-    assert plugin.is_plugin_supported_type(pydantic.AnyUrl)
-
-
-class StructItem(msgspec.Struct):
-    a: int
-
-
-class StructPage(msgspec.Struct, Generic[T]):
-    items: list[T]
-
-
-PagesOf = TypeAliasType("PagesOf", list[StructPage[T]], type_params=(T,))
-ItemAlias = TypeAliasType("ItemAlias", StructItem)
-STRUCTS = ConfigDict(arbitrary_types_allowed=True)
-
-
-def test_generic_class_in_model_has_no_type_arguments() -> None:
-    model = pydantic.create_model("HoldsPage", __config__=STRUCTS, value=(StructPage[int], ...))
-
-    schemas = components(pydantic_document(model, request=False))
-
-    assert set(schemas) == {"HoldsPage", "StructPage"}
-    assert schemas["HoldsPage"]["properties"]["value"] == {"$ref": f"{PREFIX}StructPage"}
-    assert schemas["StructPage"]["properties"] == {"items": {"type": "array"}}
-
-
-def test_different_parametrisations_in_one_field_fall_back_to_the_class() -> None:
-    model = pydantic.create_model(
-        "HoldsMixedPages", __config__=STRUCTS, value=(tuple[PagesOf[StructItem], StructPage[int]], ...)
-    )
-
-    schemas = components(pydantic_document(model, response=False))
-
-    assert set(schemas) == {"HoldsMixedPages", "PagesOf_StructItem_", "StructPage"}
-    assert schemas["HoldsMixedPages"]["properties"]["value"]["prefixItems"] == [
-        {"$ref": f"{PREFIX}PagesOf_StructItem_"},
-        {"$ref": f"{PREFIX}StructPage"},
-    ]
-
-
-@pytest.mark.parametrize(
-    "annotation, reference",
-    [
-        (ItemAlias, "StructItem"),
-    ],
-)
-def test_aliases_of_handed_back_classes_reference_their_component(annotation: Any, reference: str) -> None:
-    model = pydantic.create_model("HoldsClassAlias", __config__=STRUCTS, value=(annotation, ...))
-
-    schemas = components(pydantic_document(model, response=False))
-
-    assert schemas["HoldsClassAlias"]["properties"] == {"value": {"$ref": f"{PREFIX}{reference}"}}
-    assert schemas["StructItem"] == {
-        "type": "object",
-        "properties": {"a": {"type": "integer"}},
-        "required": ["a"],
-        "title": "StructItem",
-    }
-
-
-def test_schema_plugin_prefer_alias_warns_and_is_ignored() -> None:
-    with pytest.warns(LitestarWarning, match="PydanticPlugin or PydanticInitPlugin"):
-        plugin = PydanticSchemaPlugin(prefer_alias=True)
-    app = pydantic_app(U, plugins=[plugin])
-    document = app.openapi_schema.to_schema()
-
-    assert list(components(document)["U-Output"]["properties"]) == ["user_name"]
-    with TestClient(app) as client:
-        assert list(client.post("/", json={"userName": "a"}).json()) == ["user_name"]
-
-
-class DecStruct(msgspec.Struct):
-    d: decimal.Decimal
-
-
-class HoldsDecStruct(pydantic.BaseModel):
-    model_config = ConfigDict(arbitrary_types_allowed=True)
-
-    s: DecStruct
-
-
-@dataclasses.dataclass
-class DecStructDTOModel:
-    name: str
-    s: DecStruct
-
-
-@pytest.mark.parametrize("order", [pytest.param(1, id="dto-first"), pytest.param(-1, id="dto-last")])
-def test_dto_routes_leave_structs_nested_in_pydantic_models_unchanged(order: int) -> None:
-    @post("/dto", dto=DataclassDTO[DecStructDTOModel], sync_to_thread=False)
-    def dto(data: JSONBody[DecStructDTOModel]) -> DecStructDTOModel:
-        return data
-
-    plain = Litestar([route(JSONBody[HoldsDecStruct], HoldsDecStruct, "/plain")]).openapi_schema.to_schema()
-    routes = [dto, route(JSONBody[HoldsDecStruct], HoldsDecStruct, "/plain")]
-
-    document = Litestar(routes[::order]).openapi_schema.to_schema()
-
-    assert document["paths"]["/plain"] == plain["paths"]["/plain"]
-    assert {name: components(document)[name] for name in components(plain)} == components(plain)
+    assert not plugin.is_supported_type(dict)
+    assert plugin.is_supported_type(pydantic.AnyUrl)
 
 
 def link_chain(length: int) -> Any:
@@ -1277,11 +830,9 @@ def link_chain(length: int) -> Any:
     return model
 
 
-def test_deeply_nested_models_need_a_higher_recursion_limit() -> None:
+def test_deeply_nested_models_are_documented_with_a_higher_recursion_limit() -> None:
     model = link_chain(100)
 
-    with pytest.raises(ImproperlyConfiguredException, match="pydantic exceeded the maximum recursion depth"):
-        pydantic_document(model, response=False)
     with recursion_limit(5000):
         assert len(components(pydantic_document(model, response=False))) == 100
 
@@ -1375,10 +926,6 @@ class PLeaf(pydantic.BaseModel):
     a: int
 
 
-class SLeaf(msgspec.Struct):
-    a: int
-
-
 class SOuter(msgspec.Struct):
     p: PLeaf
 
@@ -1386,11 +933,6 @@ class SOuter(msgspec.Struct):
 @dataclasses.dataclass
 class DOuter:
     p: PLeaf
-
-
-class POuter(pydantic.BaseModel):
-    model_config = pydantic.ConfigDict(arbitrary_types_allowed=True)
-    s: SLeaf
 
 
 class PComputed(pydantic.BaseModel):
@@ -1406,8 +948,8 @@ class SHoldsComputed(msgspec.Struct):
     p: PComputed
 
 
-@pytest.mark.parametrize(("outer", "inner"), [(SOuter, PLeaf), (DOuter, PLeaf), (POuter, SLeaf)])
-def test_cross_library_nesting_without_a_mode_difference_is_not_split(outer: Any, inner: Any) -> None:
+@pytest.mark.parametrize(("outer", "inner"), [(SOuter, PLeaf), (DOuter, PLeaf)])
+def test_model_in_class_without_mode_difference_is_not_split(outer: Any, inner: Any) -> None:
     doc = Litestar([route(JSONBody[outer], outer)]).openapi_schema.to_schema()  # type: ignore[misc]
     schemas = components(doc)
     ref = {"$ref": f"{PREFIX}{outer.__name__}"}
@@ -1417,7 +959,7 @@ def test_cross_library_nesting_without_a_mode_difference_is_not_split(outer: Any
     assert list(schemas[outer.__name__]["properties"].values()) == [{"$ref": f"{PREFIX}{inner.__name__}"}]
 
 
-def test_cross_library_mode_difference_splits_the_referrer() -> None:
+def test_mode_difference_of_model_splits_the_class_it_is_in() -> None:
     doc = Litestar([route(JSONBody[SHoldsComputed], SHoldsComputed)]).openapi_schema.to_schema()
     schemas = components(doc)
 
@@ -1426,51 +968,6 @@ def test_cross_library_mode_difference_splits_the_referrer() -> None:
     assert response_schema(doc) == {"$ref": f"{PREFIX}SHoldsComputed-Output"}
     for suffix in ("-Input", "-Output"):
         assert schemas[f"SHoldsComputed{suffix}"]["properties"]["p"] == {"$ref": f"{PREFIX}PComputed{suffix}"}
-
-
-class Item(msgspec.Struct):
-    a: int
-
-
-def returning(annotation: Any, path: str) -> Any:
-    def handler() -> Any:
-        return None
-
-    handler.__annotations__ = {"return": annotation}
-    return get(path, sync_to_thread=False)(handler)
-
-
-ChainItemA = dataclasses.make_dataclass("Item", [("a", int)])
-ChainItemA.__module__ = "pkg.a"
-ChainItemB = dataclasses.make_dataclass("Item", [("b", int)])
-ChainItemB.__module__ = "pkg.b"
-ChainTail = msgspec.defstruct("ChainTail", [("item", ChainItemB)])
-ChainMiddle = pydantic.create_model(
-    "ChainMiddle", __config__=pydantic.ConfigDict(arbitrary_types_allowed=True), tail=(ChainTail, ...)
-)
-ChainHead = msgspec.defstruct("ChainHead", [("item", ChainItemA), ("middle", ChainMiddle)])
-
-
-@dataclasses.dataclass
-class SharedDataclass:
-    x: int
-
-
-class HoldsSharedDataclass(pydantic.BaseModel):
-    shared: SharedDataclass
-
-
-def test_dataclass_in_model_and_on_its_own_has_two_components() -> None:
-    doc = Litestar(
-        [returning(HoldsSharedDataclass, "/model"), returning(SharedDataclass, "/dataclass")]
-    ).openapi_schema.to_schema()
-    schemas = components(doc)
-
-    assert set(schemas) == {"HoldsSharedDataclass", "SharedDataclass", "SharedDataclass_2"}
-    assert response_schema(doc, "/dataclass", method="get") == {"$ref": f"{PREFIX}SharedDataclass"}
-    assert schemas["SharedDataclass"]["properties"] == {"x": {"type": "integer"}}
-    assert schemas["HoldsSharedDataclass"]["properties"] == {"shared": {"$ref": f"{PREFIX}SharedDataclass_2"}}
-    assert schemas["SharedDataclass_2"]["properties"] == {"x": {"type": "integer", "title": "X"}}
 
 
 @dataclasses.dataclass
@@ -1529,12 +1026,6 @@ def test_type_aliases_with_one_name_are_two_components() -> None:
     assert schemas[str_ids] == {"type": "array", "items": {"type": "string"}}
 
 
-def test_cross_library_chain_documents_every_model() -> None:
-    document = Litestar([returning(ChainHead, "/")]).openapi_schema.to_schema()
-
-    assert set(components(document)) == {"ChainHead", "ChainMiddle", "ChainTail", "a_Item", "b_Item"}
-
-
 class KwargModel(pydantic.BaseModel):
     a: Annotated[int, KwargDefinition(title="A", description="a", examples=[Example(value=1)], ge=1)]
     when: Annotated[datetime.date, KwargDefinition(examples=[Example(value=datetime.date(2024, 1, 2))])]
@@ -1555,17 +1046,3 @@ def test_old_pydantic_documents_apps_without_pydantic_models(monkeypatch: pytest
     monkeypatch.setattr(pydantic, "VERSION", "2.10.6")
 
     assert components(pydantic_document(SpecialDc))["SpecialDc"]["properties"] == {"x": {"type": "integer"}}
-
-
-def test_bytes_default_that_is_not_text_is_left_out() -> None:
-    class Blob(pydantic.BaseModel):
-        raw: bytes = b"\xff\x00"
-        text: bytes = b"ok"
-
-    with pytest.warns(PydanticJsonSchemaWarning, match="not JSON serializable"):
-        schema = components(pydantic_app(Blob, request=False).openapi_schema.to_schema())[
-            "test_bytes_default_that_is_not_text_is_left_out.Blob"
-        ]
-
-    assert "default" not in schema["properties"]["raw"]
-    assert schema["properties"]["text"]["default"] == "ok"

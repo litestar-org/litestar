@@ -15,13 +15,13 @@ from litestar.testing import create_test_client
 from tests.models import DataclassPerson, MsgSpecStructPerson, TypedDictPerson
 
 NULLABLE_STRING = {"anyOf": [{"type": "string"}, {"type": "null"}]}
-LIBRARY_REQUIRED = ["first_name", "last_name", "id", "optional", "complex"]
+MSGSPEC_REQUIRED = ["first_name", "last_name", "id", "optional", "complex"]
 
 
 @pytest.mark.parametrize(
     ("cls", "union", "optional", "required"),
     [
-        pytest.param(DataclassPerson, "anyOf", NULLABLE_STRING, LIBRARY_REQUIRED, id="dataclass"),
+        pytest.param(DataclassPerson, "anyOf", NULLABLE_STRING, MSGSPEC_REQUIRED, id="dataclass"),
         pytest.param(
             TypedDictPerson,
             "oneOf",
@@ -29,7 +29,7 @@ LIBRARY_REQUIRED = ["first_name", "last_name", "id", "optional", "complex"]
             ["complex", "first_name", "id", "last_name"],
             id="typed-dict",
         ),
-        pytest.param(MsgSpecStructPerson, "anyOf", NULLABLE_STRING, [*LIBRARY_REQUIRED, "pets"], id="struct"),
+        pytest.param(MsgSpecStructPerson, "anyOf", NULLABLE_STRING, [*MSGSPEC_REQUIRED, "pets"], id="struct"),
     ],
 )
 def test_spec_generation(cls: Any, union: str, optional: dict[str, Any], required: list[str]) -> None:

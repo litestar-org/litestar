@@ -134,6 +134,10 @@ nitpick_ignore = [
     (PY_CLASS, "C"),
     (PY_CLASS, "CollectionT"),
     (PY_CLASS, "ConfigT"),
+    # TypePlugin is left out of the reference, and PydanticPlugin is one
+    (PY_CLASS, "litestar.plugins.base.TypePlugin"),
+    (PY_METH, "get_json_schema"),
+    (PY_METH, "get_json_schemas"),
     (PY_CLASS, "ControllerRouterHandler"),
     (PY_CLASS, "EmptyType"),
     (PY_CLASS, "ModelT"),
@@ -159,7 +163,6 @@ nitpick_ignore = [
     (PY_CLASS, "ExceptionT"),
     (PY_CLASS, "NoneType"),
     (PY_CLASS, "litestar._openapi.schema_generation.schema.SchemaCreator"),
-    (PY_CLASS, "litestar._openapi.schema_generation.library.plugin.MsgspecRoutedPlugin"),
     (PY_CLASS, "litestar.utils.signature.ParsedSignature"),
     (PY_CLASS, "litestar.utils.sync.AsyncCallable"),
     # types in changelog that no longer exist

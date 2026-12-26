@@ -41,7 +41,12 @@ def create_request_body(
     """
     media_type: RequestEncodingType | str = RequestEncodingType.JSON
     schema_creator = SchemaCreator.from_openapi_context(
-        context, prefer_alias=True, signature_namespace=signature_namespace, schema_mode="validation"
+        context,
+        signature_namespace=signature_namespace,
+        schema_mode="decode",
+        plugin_configs=route_handler.plugin_configs,
+        handler_type_encoders=route_handler.type_encoders,
+        handler_type_decoders=route_handler.type_decoders,
     )
     if isinstance(data_field.kwarg_definition, BodyKwarg) and data_field.kwarg_definition.media_type:
         media_type = data_field.kwarg_definition.media_type

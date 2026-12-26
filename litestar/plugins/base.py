@@ -4,7 +4,19 @@ from __future__ import annotations
 
 import abc
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Any, ClassVar, Generic, Protocol, Self, Union, cast, runtime_checkable
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    ClassVar,
+    Generic,
+    Literal,
+    Protocol,
+    Self,
+    TypeAlias,
+    Union,
+    cast,
+    runtime_checkable,
+)
 
 import msgspec
 from typing_extensions import TypeVar
@@ -13,7 +25,7 @@ from litestar.exceptions import ImproperlyConfiguredException
 from litestar.utils.predicates import is_class_and_subclass
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Mapping, Sequence
     from inspect import Signature
 
     from click import Group
@@ -37,9 +49,12 @@ __all__ = (
     "PluginProtocol",
     "PluginRegistry",
     "ReceiveRoutePlugin",
+    "SerializationMode",
     "SerializationPlugin",
     "TypePlugin",
 )
+
+SerializationMode: TypeAlias = Literal["encode", "decode"]
 
 
 @runtime_checkable
@@ -304,6 +319,15 @@ class PluginConfig:
         """
         return self
 
+    def alters_schema(self, mode: SerializationMode) -> bool:
+        """Return whether the JSON schemas that the ``plugin_class`` generates for ``mode``
+        may depend on this configuration
+
+        Args:
+            mode: ``"decode"`` for the schemas of requests, ``"encode"`` for the schemas of responses
+        """
+        return True
+
 
 ConfigT = TypeVar("ConfigT", bound="PluginConfig | None", default=None)
 
@@ -351,6 +375,74 @@ class TypePlugin(InitPlugin, ConfigurablePlugin[ConfigT]):
             config: The configuration that the layers of the handler declare for the plugin
         """
         raise NotImplementedError
+
+    def encode_schema_value_for_mode(self, value: Any, mode: SerializationMode, config: ConfigT | None) -> Any:
+        """Encode a ``value`` inside an OpenAPI schema, according to ``mode``, if it differs.
+        By default, return from :meth:`encode`.
+
+        Args:
+            value: An instance of :attr:`supported_type`
+            mode: ``"decode"`` for the value of a request, ``"encode"`` for the value of a response
+            config: The configuration that the layers of the handler declare for the plugin
+        """
+        return self.encode(value, config)
+
+    def get_json_schema(self, type_: Any, config: ConfigT | None) -> dict[str, Any] | None:
+        """Return the JSON schema of ``type_``.
+
+        Args:
+            type_: The type as declared; :attr:`supported_type` or a subclass thereof
+            config: The configuration that the layers of the handler declare for the plugin
+
+        Returns:
+            The JSON schema, without a ``$ref``. ``None`` if :meth:`get_json_schemas` generates the schema of ``type_``
+        """
+        return None
+
+    def get_json_schemas(
+        self, types: Sequence[Any], config: ConfigT | None
+    ) -> tuple[Sequence[dict[str, Any]], Mapping[str, dict[str, Any]]]:
+        """Return the JSON schemas of all ``types``.
+
+        Args:
+            types: The types as declared that :meth:`get_json_schema` returned ``None`` for
+            config: The configuration that the layers of the handlers declare for the plugin
+
+        Returns:
+            The JSON schema of each type, in the order of ``types``, and the definitions by name that they refer to as
+            ``#/$defs/<name>``. A definition is a component with its name
+        """
+        raise NotImplementedError
+
+    def get_json_schema_for_mode(
+        self, type_: Any, mode: SerializationMode, config: ConfigT | None
+    ) -> dict[str, Any] | None:
+        """Return the JSON schema of ``type_`` for ``mode``, if the schemas of requests
+        and responses differ. By default, return the schema of :meth:`get_json_schema`.
+
+        Args:
+            type_: The type as declared; :attr:`supported_type` or a subclass thereof
+            mode: ``"decode"`` for the value of a request, ``"encode"`` for the value of a response
+            config: The configuration that the layers of the handler declare for the plugin
+        """
+        return self.get_json_schema(type_, config)
+
+    def get_json_schemas_for_mode(
+        self, types: Sequence[Any], mode: SerializationMode, config: ConfigT | None
+    ) -> tuple[Sequence[dict[str, Any]], Mapping[str, dict[str, Any]]]:
+        """Return the JSON schemas of ``types`` for ``mode``, if the schemas of requests
+        and responses differ. By default, return the schemas of :meth:`get_json_schemas`
+
+        Args:
+            types: The types as declared that :meth:`get_json_schema_for_mode` returned ``None`` for
+            mode: ``"decode"`` for the values of requests, ``"encode"`` for the values of responses
+            config: The configuration that the layers of the handlers declare for the plugin
+
+        Returns:
+            The JSON schema of each type, in the order of ``types``, and the definitions by name that they refer to as
+            ``#/$defs/<name>``. A definition is a component with its name
+        """
+        return self.get_json_schemas(types, config)
 
     def on_app_init(self, app_config: AppConfig) -> AppConfig:
         try:
