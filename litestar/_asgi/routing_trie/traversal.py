@@ -167,7 +167,7 @@ def parse_path_to_route(
                 remaining_path = path if mount_path == "/" else path[len(mount_path) :]
                 remaining_path = remaining_path or "/"
                 remaining_path = remaining_path if remaining_path.endswith("/") else f"{remaining_path}/"
-                return asgi_app, handler, remaining_path, {}, root_node.path_template, mount_node.is_asgi
+                return asgi_app, handler, remaining_path, {}, mount_node.path_template, mount_node.is_asgi
 
         asgi_app, handler = parse_node_handlers(node=trie_node, method=method)
         key: Method | Literal["websocket", "asgi"] = "asgi" if trie_node.is_asgi else (method or "websocket")
