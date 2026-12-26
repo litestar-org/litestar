@@ -182,11 +182,6 @@ class ServerSideSessionConfig(BaseBackendConfig[ServerSideSessionBackend]):
     key: str = field(default="session")
     """Key to use for the cookie inside the header, e.g. ``session=<data>`` where ``session`` is the cookie key and
     ``<data>`` is the session data.
-
-    Notes:
-        - If a session cookie exceeds 4KB in size it is split. In this case the key will be of the format
-          ``session-{segment number}``.
-
     """
     max_age: int = field(default=ONE_DAY_IN_SECONDS * 14)
     """Maximal age of the cookie before its invalidated."""

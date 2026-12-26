@@ -10,11 +10,11 @@ from cryptography.exceptions import InvalidTag
 
 from litestar import Request, get, post
 from litestar.datastructures.headers import MutableScopeHeaders
-from litestar.exceptions import ImproperlyConfiguredException
+from litestar.exceptions import ImproperlyConfiguredException, LitestarException
 from litestar.middleware.session import SessionMiddleware
 from litestar.middleware.session.client_side import (
     AAD,
-    CHUNK_SIZE,
+    MAX_COOKIE_SIZE,
     ClientSideSessionBackend,
     CookieBackendConfig,
 )
@@ -82,13 +82,10 @@ def create_session(size: int = 16) -> dict[str, str]:
     return {"key": secrets.token_hex(size)}
 
 
-@pytest.mark.parametrize("session", [create_session(), create_session(size=4096)])
+@pytest.mark.parametrize("session", [create_session(), create_session(size=1000)])
 def test_dump_and_load_data(session: dict, cookie_session_backend: ClientSideSessionBackend) -> None:
     ciphertext = cookie_session_backend.dump_data(session)
-    assert isinstance(ciphertext, list)
-
-    for text in ciphertext:
-        assert len(text) <= CHUNK_SIZE
+    assert isinstance(ciphertext, bytes)
 
     plain_text = cookie_session_backend.load_data(ciphertext)
     assert plain_text == session
@@ -105,19 +102,9 @@ def test_load_data_should_return_empty_if_session_expired(
     assert plaintext == {}
 
 
-def test_set_session_cookies(cookie_session_backend_config: "CookieBackendConfig") -> None:
-    """Should set session cookies from session in response."""
-    chunks_multiplier = 2
-
+def test_set_session_cookie(cookie_session_backend_config: "CookieBackendConfig") -> None:
     @get(path="/test")
     def handler(request: Request) -> None:
-        # Create large session by keeping it multiple of CHUNK_SIZE. This will split the session into multiple cookies.
-        # Then you only need to check if number of cookies set are more than the multiplying number.
-        request.session.update(create_session(size=CHUNK_SIZE * chunks_multiplier))
-
-    @get(path="/test_short_cookie")
-    def handler_short_cookie(request: Request) -> None:
-        # Check the naming of a cookie that's short enough to not get broken into chunks
         request.session.update(create_session())
 
     with create_test_client(
@@ -126,17 +113,50 @@ def test_set_session_cookies(cookie_session_backend_config: "CookieBackendConfig
     ) as client:
         response = client.get("/test")
 
-        assert len(response.cookies) > chunks_multiplier
-        assert "session-0" in response.cookies
+    assert list(response.cookies) == ["session"]
+
+
+def test_session_cookie_over_limit_returns_500(cookie_session_backend_config: "CookieBackendConfig") -> None:
+    @get(path="/test")
+    def handler(request: Request) -> None:
+        request.session.update(create_session(size=4096))
 
     with create_test_client(
-        route_handlers=[handler_short_cookie],
+        route_handlers=[handler],
         middleware=[cookie_session_backend_config.middleware],
     ) as client:
-        response = client.get("/test_short_cookie")
+        response = client.get("/test")
 
-        assert len(response.cookies) == 1
-        assert "session" in response.cookies
+    assert response.status_code == 500
+    assert "set-cookie" not in response.headers
+
+
+async def test_store_in_message_counts_cookie_attributes_towards_limit() -> None:
+    session = {"payload": "x" * 2700}
+    secret = os.urandom(16)
+    message: HTTPResponseStartEvent = {"type": "http.response.start", "status": 200, "headers": []}
+
+    backend = ClientSideSessionBackend(CookieBackendConfig(secret=secret))
+    await backend.store_in_message(session, message, RequestFactory().get("/"))
+    ((_, value),) = MutableScopeHeaders.from_message(message).headers
+    assert len(value) <= MAX_COOKIE_SIZE
+
+    backend = ClientSideSessionBackend(CookieBackendConfig(secret=secret, path="/" + "p" * 400))
+    with pytest.raises(LitestarException, match="use server-side sessions"):
+        await backend.store_in_message(session, message, RequestFactory().get("/"))
+
+
+@pytest.mark.parametrize("session", [create_session(), {}])
+async def test_store_in_message_clears_split_session_cookies(
+    session: dict[str, Any], cookie_session_backend: ClientSideSessionBackend
+) -> None:
+    connection = RequestFactory().get("/", headers={"Cookie": "session-0=foo; session-1=bar; session-x=baz"})
+    message: HTTPResponseStartEvent = {"type": "http.response.start", "status": 200, "headers": []}
+
+    await cookie_session_backend.store_in_message(session, message, connection)
+
+    cookies = [value.split(b";")[0] for _, value in MutableScopeHeaders.from_message(message).headers]
+    assert sorted(cookie for cookie in cookies if cookie.endswith(b"=null")) == [b"session-0=null", b"session-1=null"]
 
 
 def test_session_cookie_name_matching(cookie_session_backend_config: "CookieBackendConfig") -> None:
@@ -156,51 +176,47 @@ def test_session_cookie_name_matching(cookie_session_backend_config: "CookieBack
     ) as client:
         client.post("/")
         client.cookies[f"thisisnnota{cookie_session_backend_config.key}cookie"] = "foo"
+        client.cookies[f"{cookie_session_backend_config.key}-0"] = "foo"
         response = client.get("/")
         assert response.json() == session_data
 
 
 @pytest.mark.parametrize("mutate", [False, True])
-def test_load_session_cookies_and_expire_previous(
+def test_load_session_cookie_and_overwrite_it(
     mutate: bool, cookie_session_middleware: SessionMiddleware[ClientSideSessionBackend]
 ) -> None:
-    """Should load session cookies into session from request and overwrite the previously set cookies with the upcoming
-    response.
-
-    Session cookies from the previous session should not persist because session is mutable. Once the session is loaded
-    from the cookies, those cookies are redundant. The response sets new session cookies overwriting or expiring the
-    previous ones.
-    """
-    # Test for large session data. If it works for multiple cookies, it works for single also.
-    _session = create_session(size=4096)
+    """Should load the session from the request's cookie and overwrite that cookie with the response."""
+    _session = create_session(size=1000)
 
     @get(path="/test")
     def handler(request: Request) -> dict:
         nonlocal _session
         if mutate:
-            # Modify the session, this will overwrite the previously set session cookies.
             request.session.update(create_session())
             _session = request.session
         return request.session
 
-    ciphertext = cookie_session_middleware.backend.dump_data(_session)
+    backend = cookie_session_middleware.backend
 
-    with create_test_client(
-        route_handlers=[handler],
-        middleware=[cookie_session_middleware.backend.config.middleware],
-    ) as client:
-        # Set cookies on the client to avoid warnings about per-request cookies.
-        client.cookies = {
-            f"{cookie_session_middleware.backend.config.key}-{i}": text.decode("utf-8")
-            for i, text in enumerate(ciphertext)
-        }
+    with create_test_client(route_handlers=[handler], middleware=[backend.config.middleware]) as client:
+        client.cookies = {backend.config.key: backend.dump_data(_session).decode("utf-8")}
         response = client.get("/test")
 
     assert response.json() == _session
-    # The session cookie names that were in the request will also be present in its response to overwrite or to expire
-    # them. So, the number of cookies in the response will be at least equal to or greater than the number of cookies
-    # that were in the request.
-    assert response.headers["set-cookie"].count("session") >= response.request.headers["Cookie"].count("session")
+    assert response.headers["set-cookie"].startswith(f"{backend.config.key}=")
+
+
+async def test_store_in_message_clears_cookie_when_session_is_empty(
+    cookie_session_backend: ClientSideSessionBackend,
+) -> None:
+    connection = RequestFactory().get("/", headers={"Cookie": "session=foo"})
+    message: HTTPResponseStartEvent = {"type": "http.response.start", "status": 200, "headers": []}
+
+    await cookie_session_backend.store_in_message({}, message, connection)
+
+    ((name, value),) = MutableScopeHeaders.from_message(message).headers
+    assert name == b"set-cookie"
+    assert value.startswith(b"session=null;")
 
 
 def test_load_data_should_raise_invalid_tag_if_tampered_aad(cookie_session_backend: ClientSideSessionBackend) -> None:
@@ -213,53 +229,10 @@ def test_load_data_should_raise_invalid_tag_if_tampered_aad(cookie_session_backe
     fraudulent_associated_data = encode_json(
         {"expires_at": round(time.time()) + cookie_session_backend.config.max_age + attacker_chosen_time}
     )
-    decoded = b64decode(b"".join(encrypted_session))
+    decoded = b64decode(encrypted_session)
     aad_starts_from = decoded.find(AAD)
     # The attacker removes the original AAD and attaches its own.
     ciphertext = b64encode(decoded[:aad_starts_from] + AAD + fraudulent_associated_data)
-    # The attacker puts the data back to its original form.
-    encoded = [ciphertext[i : i + CHUNK_SIZE] for i in range(0, len(ciphertext), CHUNK_SIZE)]
 
     with pytest.raises(InvalidTag):
-        cookie_session_backend.load_data(encoded)
-
-
-async def test_store_in_message_clears_cookies_when_session_grows_gt_chunk_size(
-    cookie_session_backend: ClientSideSessionBackend,
-) -> None:
-    """Should clear the cookies when the session grows larger than the chunk size."""
-    # we have a connection that already contains a cookie header with the "session" key in it
-    connection = RequestFactory().get("/", headers={"Cookie": "session=foo"})
-    # we want to persist a new session that is larger than the chunk size
-    # by the time the encrypted data, nonce and associated data are b64 encoded, the size of
-    # this session will be > 2x larger than the chunk size
-    session = create_session(size=CHUNK_SIZE)
-    message: HTTPResponseStartEvent = {"type": "http.response.start", "status": 200, "headers": []}
-    await cookie_session_backend.store_in_message(session, message, connection)
-    # due to the large session stored in multiple chunks, we now enumerate the name of the cookies
-    # e.g., session-0, session-1, session-2, etc. This means we need to have a cookie with the name
-    # "session" in the response headers that is set to null to clear the original cookie.
-    headers = MutableScopeHeaders.from_message(message)
-    assert len(headers.headers) > 1
-    header_name, header_content = headers.headers[-1]
-    assert header_name == b"set-cookie"
-    assert header_content.startswith(b"session=null;")
-
-
-@pytest.mark.parametrize(
-    ("key", "non_matching_cookie"),
-    [
-        ("app.session", "appXsession"),
-        ("session+id", "sessionnnid"),
-        ("session[0]", "session0"),
-    ],
-)
-def test_cookie_key_regex_escapes_special_characters(key: str, non_matching_cookie: str) -> None:
-    backend = ClientSideSessionBackend(CookieBackendConfig(secret=os.urandom(16), key=key))
-    connection = RequestFactory().get(
-        "/",
-        headers={"Cookie": f"{key}=val0; {key}-0=val1; {non_matching_cookie}=other; {non_matching_cookie}-0=other2"},
-    )
-
-    assert backend.get_cookie_keys(connection) == [key, f"{key}-0"]
-    assert backend.get_cookie_key_set(connection) == {key, f"{key}-0"}
+        cookie_session_backend.load_data(ciphertext)
