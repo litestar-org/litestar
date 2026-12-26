@@ -256,10 +256,13 @@ very simple:
    class MyController(Controller):
        path = "/controller"
        # on the controller
-       dependencies = {"some_dependency": Provide(dict_fn)}
+       dependencies = {"some_dependency": Provide(dict_fn, sync_to_thread=False)}
 
        # on the route handler
-       @get(path="/handler", dependencies={"some_dependency": Provide(bool_fn)})
+       @get(
+           path="/handler",
+           dependencies={"some_dependency": Provide(bool_fn, sync_to_thread=False)},
+       )
        def my_route_handler(
            self,
            some_dependency: NamedDependency[bool],
@@ -291,6 +294,7 @@ it in ``Provide``:
        dependencies={
            "my_dep": Provide(
                my_dependency,
+               sync_to_thread=False,
            )
        },
    )
@@ -303,6 +307,20 @@ it in ``Provide``:
     time it is called and then will be used. There is no sophisticated comparison of kwargs, LRU implementation, etc., so
     you should be careful when you choose to use this option. Note that dependencies will only be called once per
     request, even with ``Provide.use_cache`` set to ``False``.
+
+.. deprecated:: 2.26.0
+
+    Litestar 3.0 raises an exception for:
+
+    - ``Provide`` of a synchronous callable that is not a class, without ``sync_to_thread``.
+      Set ``sync_to_thread=True`` if the callable blocks and ``sync_to_thread=False`` if
+      it does not
+    - ``Provide`` with ``sync_to_thread`` for an asynchronous callable or a generator
+      function. It has no effect on them
+
+    Litestar 3.0 removes the attributes ``value``, ``signature_model``,
+    ``parsed_fn_signature``, ``has_sync_callable``, ``has_sync_generator_dependency`` and
+    ``has_async_generator_dependency`` of a ``Provide`` object.
 
 
 

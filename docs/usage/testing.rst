@@ -466,7 +466,8 @@ We could test the ``/item`` route like so:
                 return item
 
         with create_test_client(
-            route_handlers=get_item, dependencies={"service": Provide(lambda: MyService())}
+            route_handlers=get_item,
+            dependencies={"service": Provide(lambda: MyService(), sync_to_thread=False)},
         ) as client:
             response = client.get("/item")
             assert response.status_code == HTTP_200_OK
@@ -520,7 +521,8 @@ pydantic models and dataclasses based on type annotations. With it, we could rew
                 return item
 
         with create_test_client(
-            route_handlers=get_item, dependencies={"service": Provide(lambda: MyService())}
+            route_handlers=get_item,
+            dependencies={"service": Provide(lambda: MyService(), sync_to_thread=False)},
         ) as client:
             response = client.get("/item")
             assert response.status_code == HTTP_200_OK

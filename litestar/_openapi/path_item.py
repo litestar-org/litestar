@@ -66,7 +66,7 @@ class PathItemFactory:
         request_body = None
         if (data_field := handler_signature_fields.get("data")) is None:
             for dependency in route_handler.resolve_dependencies().values():
-                data_field = dependency.parsed_fn_signature.parameters.get("data")
+                data_field = dependency._parsed_fn_signature.parameters.get("data")
                 if data_field is not None:
                     break
 

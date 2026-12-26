@@ -134,7 +134,7 @@ def test_layered_parameters_validation(parameter: str, param_type: str) -> None:
         assert response.json()["detail"].startswith(f"Missing required {param_type} parameter '{parameter}' for path")
 
 
-def test_layered_parameters_defaults_and_overrides() -> None:
+def test_layered_parameters_defaults_and_overrides(recwarn: pytest.WarningsRecorder) -> None:
     class MyController(Controller):
         path = "/controller"
         parameters = {
@@ -171,6 +171,9 @@ def test_layered_parameters_defaults_and_overrides() -> None:
         response = client.get("/router/controller/1", params=query)
         assert response.json() == {"message": "ok"}
         assert response.status_code == HTTP_200_OK
+        assert client.get("/schema/openapi.json").status_code == HTTP_200_OK
+
+    assert not [warning for warning in recwarn if issubclass(warning.category, DeprecationWarning)]
 
 
 def test_layered_include_in_schema_parameter() -> None:

@@ -54,6 +54,7 @@ except ImportError:
 from litestar.exceptions import ImproperlyConfiguredException, LitestarDeprecationWarning, LitestarWarning
 from litestar.params import BodyKwarg, DependencyKwarg, KwargDefinition, ParameterKwarg
 from litestar.types.builtin_types import NoneType, UnionTypes
+from litestar.utils.deprecation import deprecated
 from litestar.utils.predicates import (
     is_any,
     is_class_and_subclass,
@@ -256,12 +257,20 @@ class FieldDefinition:
         return isinstance(self.kwarg_definition, ParameterKwarg)
 
     @property
+    @deprecated("2.26.0", removal_in="3.0", kind="property")
     def is_non_marker_parameter_field(self) -> bool:
         """Check if the field type is a ParameterKwarg that's not a marker only.
 
         A marker is considered an instance of 'ParameterKwarg' without any constraints
         applied, usually produced by 'FromQuery[]', 'FromPath[]', etc.
+
+        .. deprecated:: 2.26.0
+            Will be removed in 3.0
         """
+        return self._is_non_marker_parameter_field
+
+    @property
+    def _is_non_marker_parameter_field(self) -> bool:
         return isinstance(self.kwarg_definition, ParameterKwarg) and not self.kwarg_definition.is_marker
 
     @property

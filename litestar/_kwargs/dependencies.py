@@ -56,7 +56,7 @@ async def resolve_dependency(
         kwargs: Any kwargs to pass to the dependency, the result will be stored here as well.
         cleanup_group: DependencyCleanupGroup to which generators returned by ``dependency`` will be added
     """
-    signature_model = dependency.provide.signature_model
+    signature_model = dependency.provide._signature_model
     dependency_kwargs = (
         signature_model.parse_values_from_connection_kwargs(connection=connection, kwargs=kwargs)
         if signature_model._fields
@@ -64,10 +64,10 @@ async def resolve_dependency(
     )
     value = await dependency.provide(**dependency_kwargs)
 
-    if dependency.provide.has_sync_generator_dependency:
+    if dependency.provide._has_sync_generator_dependency:
         cleanup_group.add(value)
         value = next(value)
-    elif dependency.provide.has_async_generator_dependency:
+    elif dependency.provide._has_async_generator_dependency:
         cleanup_group.add(value)
         value = await async_next(value)
 
