@@ -12,6 +12,7 @@ from litestar.handlers.websocket_handlers import WebsocketRouteHandler
 from litestar.types.empty import Empty
 from litestar.utils import normalize_path
 from litestar.utils.signature import add_types_to_signature_namespace
+from litestar.utils.sync import AsyncCallable
 
 __all__ = ("Controller",)
 
@@ -267,7 +268,13 @@ class Controller:
         for self_handler in self_handlers:
             # at the point we get a reference to the handler function, it's unbound, so
             # we replace it with a regular bound method here
-            route_handlers.append(self_handler._with_changes(fn=types.MethodType(self_handler.fn, self)))
+            fn = self_handler.fn
+            bound_fn = (
+                AsyncCallable(types.MethodType(fn.func, self))
+                if isinstance(fn, AsyncCallable)
+                else types.MethodType(fn, self)
+            )
+            route_handlers.append(self_handler._with_changes(fn=bound_fn))
 
         self.validate_route_handlers(route_handlers=route_handlers)
 

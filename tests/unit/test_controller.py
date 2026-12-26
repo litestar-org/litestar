@@ -1,3 +1,4 @@
+import threading
 from typing import Any
 
 import msgspec
@@ -182,3 +183,33 @@ def test_controller_route_handler_set_on_instance_is_registered() -> None:
         async def defined(self) -> None: ...
 
     assert [handler.handler_name for handler in MyController().get_route_handlers()] == ["defined", "instance"]
+
+
+def test_controller_sync_to_thread() -> None:
+    class BaseController(Controller):
+        prefix = "base"
+
+        @get("/{name:str}", sync_to_thread=True)
+        def handler(self, name: FromPath[str]) -> dict[str, Any]:
+            return {"value": f"{self.prefix}-{name}", "thread_id": threading.get_ident()}
+
+    class FirstController(BaseController):
+        path = "/first"
+        prefix = "first"
+
+    class SecondController(BaseController):
+        path = "/second"
+        prefix = "second"
+
+        @get("/loop-thread")
+        async def loop_thread(self) -> int:
+            return threading.get_ident()
+
+    with create_test_client([FirstController, SecondController]) as client:
+        loop_thread_id = client.get("/second/loop-thread").json()
+        first = client.get("/first/foo").json()
+        second = client.get("/second/foo").json()
+
+    assert first["value"] == "first-foo"
+    assert second["value"] == "second-foo"
+    assert loop_thread_id not in (first["thread_id"], second["thread_id"])
