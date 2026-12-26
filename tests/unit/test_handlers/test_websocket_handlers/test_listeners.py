@@ -1,8 +1,9 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any, Optional, Union, cast
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, call
 
 import pytest
 from pytest_lazy_fixtures import lf
@@ -17,7 +18,7 @@ from litestar.exceptions import ImproperlyConfiguredException, LitestarDeprecati
 from litestar.handlers import WebsocketListenerRouteHandler
 from litestar.handlers.base import BaseRouteHandler
 from litestar.handlers.websocket_handlers import WebsocketListener, websocket_listener
-from litestar.params import FromPath, QueryParams
+from litestar.params import FromPath, JSONBody, QueryParams
 from litestar.routes import WebSocketRoute
 from litestar.testing import create_test_client
 from litestar.types.asgi_types import WebSocketMode
@@ -420,6 +421,125 @@ def test_websocket_listener_class_hook_dependencies() -> None:
     assert on_disconnect_kwargs["some"] == "hello"
     assert isinstance(on_disconnect_kwargs["state"], State)
     assert isinstance(on_disconnect_kwargs["query"], MultiDict)
+
+
+@pytest.mark.parametrize("argument", ["on_accept", "on_disconnect"])
+def test_hook_partial(argument: str) -> None:
+    mock = MagicMock()
+
+    async def hook(prefix: str, name: FromPath[str]) -> None:
+        mock(prefix, name)
+
+    hooks: dict[str, Any] = {argument: partial(hook, "bound")}
+
+    @websocket_listener("/{name:str}", **hooks)
+    def handler(data: bytes) -> None:
+        pass
+
+    with create_test_client([handler]) as client, client.websocket_connect("/foo"):
+        pass
+
+    mock.assert_called_once_with("bound", "foo")
+
+
+def test_connection_lifespan_partial() -> None:
+    mock = MagicMock()
+
+    @asynccontextmanager
+    async def lifespan(prefix: str, socket: WebSocket, name: FromPath[str]) -> AsyncGenerator[None, None]:
+        mock(prefix, name)
+        await socket.accept()
+        yield
+
+    @websocket_listener("/{name:str}", connection_lifespan=partial(lifespan, "bound"))
+    def handler(data: bytes) -> None:
+        pass
+
+    with create_test_client([handler]) as client, client.websocket_connect("/foo", timeout=1):
+        pass
+
+    mock.assert_called_once_with("bound", "foo")
+
+
+def test_hook_dependencies_resolved_before_accept() -> None:
+    events: list[str] = []
+
+    async def provide_value() -> str:
+        events.append("dependency")
+        return "value"
+
+    async def accept(socket: WebSocket) -> None:
+        events.append("accept")
+        await socket.accept()
+
+    async def on_disconnect(value: NamedDependency[str]) -> None:
+        events.append("on_disconnect")
+
+    @websocket_listener(
+        "/", connection_accept_handler=accept, on_disconnect=on_disconnect, dependencies={"value": provide_value}
+    )
+    def handler(data: bytes) -> None:
+        pass
+
+    with create_test_client([handler]) as client, client.websocket_connect("/"):
+        pass
+
+    assert events == ["dependency", "accept", "on_disconnect"]
+
+
+def test_overridden_default_connection_lifespan_dependencies() -> None:
+    mock = MagicMock()
+
+    class Handler(WebsocketListenerRouteHandler):
+        @asynccontextmanager
+        async def default_connection_lifespan(  # type: ignore[override]
+            self,
+            socket: WebSocket,
+            name: FromPath[str],
+            on_accept_dependencies: NamedDependency[Optional[dict[str, Any]]] = None,
+            on_disconnect_dependencies: NamedDependency[Optional[dict[str, Any]]] = None,
+        ) -> AsyncGenerator[None, None]:
+            mock(lifespan=name)
+            async with super().default_connection_lifespan(socket, on_accept_dependencies, on_disconnect_dependencies):
+                yield
+
+    async def on_accept(name: FromPath[str]) -> None:
+        mock(on_accept=name)
+
+    def handler(data: bytes) -> None:
+        pass
+
+    with (
+        create_test_client([Handler("/{name:str}", fn=handler, on_accept=on_accept)]) as client,
+        client.websocket_connect("/foo"),
+    ):
+        pass
+
+    assert mock.call_args_list == [call(lifespan="foo"), call(on_accept="foo")]
+
+
+@pytest.mark.parametrize(
+    "argument, kind",
+    [
+        pytest.param("on_accept", "on_accept hook", id="on_accept"),
+        pytest.param("on_disconnect", "on_disconnect hook", id="on_disconnect"),
+        pytest.param("connection_lifespan", "connection lifespan", id="connection_lifespan"),
+    ],
+)
+def test_listener_callable_declaring_body_raises(argument: str, kind: str) -> None:
+    async def callback(payload: JSONBody[dict[str, str]]) -> None: ...
+
+    callables: dict[str, Any] = {argument: callback}
+
+    @websocket_listener("/", **callables)
+    def handler(data: bytes) -> None:
+        pass
+
+    with pytest.raises(
+        ImproperlyConfiguredException,
+        match=f"Parameter 'payload' of {kind} 'callback' declares the request body, which a websocket handler does",
+    ):
+        Litestar([handler])
 
 
 @pytest.mark.parametrize("hook_name", ["on_accept", "on_disconnect", "connection_accept_handler"])

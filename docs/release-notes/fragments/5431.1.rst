@@ -1,0 +1,5 @@
+.. change:: Fix WebSocket listener hooks with ``functools.partial``
+    :type: bugfix
+
+    Fix a WebSocket listener failing the application's startup if its ``on_accept``,
+    ``on_disconnect``, or ``connection_lifespan`` was a :func:`functools.partial`
