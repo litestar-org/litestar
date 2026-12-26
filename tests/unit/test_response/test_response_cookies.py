@@ -1,5 +1,7 @@
 from uuid import uuid4
 
+import pytest
+
 from litestar import Controller, Litestar, Response, Router, get
 from litestar.datastructures import Cookie
 from litestar.status_codes import HTTP_200_OK
@@ -69,6 +71,54 @@ def test_response_cookie_rendering() -> None:
     with create_test_client(test_method) as client:
         response = client.get("/")
         assert response.headers["Set-Cookie"] == "test=123; Path=/; SameSite=lax"
+
+
+def test_response_set_cookie_replaces_existing_cookie() -> None:
+    def after_request(response: Response) -> Response:
+        response.set_cookie(key="foo", value="baz")
+        return response
+
+    @get("/")
+    def handler() -> Response[None]:
+        return Response(None, cookies={"foo": "bar"})
+
+    with create_test_client(handler, after_request=after_request) as client:
+        response = client.get("/")
+        assert response.headers.get_list("Set-Cookie") == ["foo=baz; Path=/; SameSite=lax"]
+
+
+def test_response_set_cookie_upserts() -> None:
+    response = Response(None, cookies={"foo": "bar"})
+    response.set_cookie(key="foo", value="baz")
+    assert [(c.key, c.value) for c in response.cookies] == [("foo", "baz")]
+
+
+def test_response_cookie_overrides_layered_response_cookie() -> None:
+    @get("/", response_cookies={"foo": "handler"})
+    def handler() -> Response[None]:
+        return Response(None, cookies={"foo": "local"})
+
+    with create_test_client(handler, response_cookies={"foo": "app"}) as client:
+        response = client.get("/")
+        assert response.headers.get_list("Set-Cookie") == ["foo=local; Path=/; SameSite=lax"]
+
+
+@pytest.mark.parametrize(
+    "cookie",
+    [
+        Cookie(key="Foo", value="2"),
+        Cookie(key="foo", value="2", path="/other"),
+        Cookie(key="foo", value="2", domain="example.com"),
+    ],
+)
+def test_response_cookies_with_same_key_are_kept(cookie: Cookie) -> None:
+    @get("/")
+    def handler() -> Response[None]:
+        return Response(None, cookies=[Cookie(key="foo", value="1"), cookie])
+
+    with create_test_client(handler) as client:
+        response = client.get("/")
+        assert len(response.headers.get_list("Set-Cookie")) == 2
 
 
 def test_response_cookie_documentation_only_not_rendering() -> None:
