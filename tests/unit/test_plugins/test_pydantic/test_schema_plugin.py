@@ -1,14 +1,10 @@
-import datetime
-from decimal import Decimal
 from typing import Annotated, Any, Generic, Literal, Optional, TypeVar, Union
 
 import pydantic as pydantic_v2
 import pytest
 
-from litestar.openapi.spec import OpenAPIType
-from litestar.plugins.pydantic import PydanticSchemaPlugin
-from litestar.typing import FieldDefinition
-from tests.helpers import get_schema_for_field_definition
+from litestar import Litestar, get
+from litestar.params import FromQuery
 from tests.unit.test_plugins.test_pydantic import pydantic_document
 
 T = TypeVar("T")
@@ -27,22 +23,6 @@ def test_schema_generation_with_generic_classes() -> None:
     assert properties["foo"] == {"title": "Foo", "type": "integer"}
     assert properties["annotated_foo"] == {"title": "Annotated Foo", "type": "integer"}
     assert properties["optional_foo"] == {"anyOf": [{"type": "integer"}, {"type": "null"}], "title": "Optional Foo"}
-
-
-@pytest.mark.parametrize(
-    "constrained",
-    [
-        pydantic_v2.constr(pattern="^[a-zA-Z]$"),
-        pydantic_v2.conlist(int, min_length=1),
-        pydantic_v2.conset(int, min_length=1),
-        pydantic_v2.conint(gt=10, lt=100),
-        pydantic_v2.confloat(ge=10, le=100),
-        pydantic_v2.condecimal(gt=Decimal("10")),
-        pydantic_v2.condate(gt=datetime.date.today()),
-    ],
-)
-def test_is_pydantic_constrained_field(constrained: Any) -> None:
-    PydanticSchemaPlugin.is_constrained_field(FieldDefinition.from_annotation(constrained))
 
 
 def test_v2_constrained_secrets() -> None:
@@ -153,12 +133,11 @@ def test_root_model_of_a_discriminated_union() -> None:
 
 
 def test_optional_pydantic_type_does_not_change_the_required_schema() -> None:
-    optional = get_schema_for_field_definition(
-        FieldDefinition.from_annotation(Optional[pydantic_v2.EmailStr]), plugins=[PydanticSchemaPlugin()]
-    )
-    required = get_schema_for_field_definition(
-        FieldDefinition.from_annotation(pydantic_v2.EmailStr), plugins=[PydanticSchemaPlugin()]
-    )
+    @get("/", sync_to_thread=False)
+    def handler(optional: FromQuery[Optional[pydantic_v2.EmailStr]], required: FromQuery[pydantic_v2.EmailStr]) -> None:
+        return None
 
-    assert optional.type == [OpenAPIType.STRING, OpenAPIType.NULL]
-    assert required.type == OpenAPIType.STRING
+    optional, required = Litestar([handler]).openapi_schema.to_schema()["paths"]["/"]["get"]["parameters"]
+
+    assert optional["schema"] == {"type": ["string", "null"], "format": "email"}
+    assert required["schema"] == {"type": "string", "format": "email"}

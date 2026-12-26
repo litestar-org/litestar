@@ -5,6 +5,7 @@ from dataclasses import replace
 from datetime import date, datetime, time
 from decimal import Decimal
 from enum import Enum
+from functools import partial
 from typing import TYPE_CHECKING, Any, get_args
 from uuid import UUID
 
@@ -16,11 +17,14 @@ from polyfactory.utils.helpers import unwrap_annotation
 from polyfactory.utils.predicates import is_union
 
 from litestar.openapi.spec import Example
+from litestar.serialization import default_deserializer, get_serializer
 from litestar.types import Empty
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Sequence
 
+    from litestar.plugins import SerializationMode, TypePlugin
+    from litestar.types import TypeDecodersSequence, TypeEncodersMap
     from litestar.typing import FieldDefinition
 
 
@@ -82,28 +86,53 @@ def create_examples_for_field(field: FieldDefinition) -> list[Example]:
         return []
 
 
-def create_input_examples(examples: list[Example], input_value: Callable[[Any], Any]) -> list[Example]:
-    """Convert generated examples to values the server accepts as input, or drop them if it would not.
+def encode_examples(
+    examples: list[Example],
+    field: FieldDefinition,
+    mode: SerializationMode,
+    type_plugins: Sequence[TypePlugin[Any]],
+    type_encoders: TypeEncodersMap | None,
+    type_decoders: TypeDecodersSequence | None,
+) -> list[Example]:
+    """Return generated examples as the values that a request or a response of a route handler has.
 
     Args:
         examples: Examples created by :func:`create_examples_for_field`.
-        input_value: Converts any value msgspec cannot convert to a value validation accepts, or raises
-            ``TypeError``.
+        field: The field that the examples are for.
+        mode: ``"decode"`` for a request, ``"encode"`` for a response.
+        type_plugins: The type plugins of the application. A value that one of them encodes for the route handler is
+            encoded with its ``encode_schema_value_for_mode()``.
+        type_encoders: The type encoders of the route handler, which encode the values msgspec cannot.
+        type_decoders: The type decoders of the route handler.
 
     Returns:
-        The converted examples, or an empty list.
+        The encoded examples, without those that cannot be encoded, and for a request without those that the decoders
+        do not decode to the type of ``field``.
     """
-    try:
-        return [
-            replace(
-                example,
-                value=msgspec.to_builtins(
-                    example.value,
-                    builtin_types=(datetime, date, time, Decimal, UUID, bytes),
-                    enc_hook=input_value,
-                ),
+    encode_methods = {plugin.encode: plugin for plugin in type_plugins}
+    serializer = get_serializer(
+        {
+            type_: partial(
+                encode_methods[encoder.func].encode_schema_value_for_mode, mode=mode, config=encoder.keywords["config"]
             )
-            for example in examples
-        ]
-    except (TypeError, ValueError):
-        return []
+            if isinstance(encoder, partial) and encoder.func in encode_methods
+            else encoder
+            for type_, encoder in (type_encoders or {}).items()
+        }
+    )
+    builtin_types = (datetime, date, time, Decimal, UUID, bytes)
+    encoded_examples: list[Example] = []
+    for example in examples:
+        try:
+            value = msgspec.to_builtins(example.value, builtin_types=builtin_types, enc_hook=serializer)
+            if mode == "decode":
+                msgspec.convert(
+                    value,
+                    field.annotation,
+                    builtin_types=builtin_types,
+                    dec_hook=partial(default_deserializer, type_decoders=type_decoders),
+                )
+        except (TypeError, ValueError, msgspec.MsgspecError):
+            continue
+        encoded_examples.append(replace(example, value=value))
+    return encoded_examples

@@ -82,7 +82,7 @@ def test_request_body_schema_extra() -> None:
     schema = app.openapi_schema.to_schema()
     body = schema["paths"]["/"]["post"]["requestBody"]["content"]["application/json"]["schema"]
     assert body["title"] == "Overridden title"
-    assert schema["components"]["schemas"]["RequestBody"]["title"] == "RequestBody"
+    assert schema["components"]["schemas"]["test_request_body_schema_extra.RequestBody"]["title"] == "RequestBody"
 
 
 def test_upload_single_file_schema_generation() -> None:

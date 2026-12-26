@@ -9,6 +9,7 @@ from litestar.plugins.base import (
     PluginProtocol,
     PluginRegistry,
     ReceiveRoutePlugin,
+    SerializationMode,
     SerializationPlugin,
     TypePlugin,
 )
@@ -24,6 +25,7 @@ __all__ = (
     "PluginProtocol",
     "PluginRegistry",
     "ReceiveRoutePlugin",
+    "SerializationMode",
     "SerializationPlugin",
     "TypePlugin",
 )

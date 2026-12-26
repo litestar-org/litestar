@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
+import math
 from collections import OrderedDict, defaultdict, deque
 from collections.abc import Hashable, Iterable, Mapping, MutableMapping, MutableSequence, Sequence
 from copy import copy
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from enum import Enum
-from functools import partial
 from ipaddress import IPv4Address, IPv4Interface, IPv4Network, IPv6Address, IPv6Interface, IPv6Network
 from pathlib import Path
 from re import Pattern
@@ -22,13 +22,14 @@ from typing import (
 )
 from uuid import UUID
 
+import msgspec
+
 from litestar._openapi.datastructures import SchemaRegistry
 from litestar._openapi.schema_generation.constrained_fields import (
     create_date_constrained_field_schema,
     create_numerical_constrained_field_schema,
     create_string_constrained_field_schema,
 )
-from litestar._openapi.schema_generation.library import msgspec_placeholder, routed_to_msgspec
 from litestar._openapi.schema_generation.utils import (
     _should_create_literal_schema,
     get_json_schema_formatted_examples,
@@ -41,6 +42,7 @@ from litestar.openapi.spec.reference import Reference
 from litestar.openapi.spec.schema import Schema, SchemaDataContainer
 from litestar.params import BodyKwarg, KwargDefinition
 from litestar.plugins import OpenAPISchemaPlugin
+from litestar.serialization.msgspec_hooks import get_serializer
 from litestar.types import Empty
 from litestar.types.builtin_types import NoneType
 from litestar.typing import FieldDefinition
@@ -57,10 +59,13 @@ from litestar.utils.typing import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from litestar._openapi.datastructures import OpenAPIContext
-    from litestar._openapi.schema_generation.library import LibraryResolver, SchemaMode
     from litestar.openapi.spec import Example
-    from litestar.types import TypeEncodersMap
+    from litestar.plugins import PluginConfig, TypePlugin
+    from litestar.plugins.base import SerializationMode
+    from litestar.types import TypeDecodersSequence, TypeEncodersMap
 
 KWARG_DEFINITION_ATTRIBUTE_TO_OPENAPI_PROPERTY_MAP: dict[str, str] = {
     "content_encoding": "content_encoding",
@@ -226,75 +231,99 @@ def create_schema_for_annotation(annotation: Any) -> Schema:
 class SchemaCreator:
     __slots__ = (
         "generate_examples",
-        "library_models",
+        "handler_type_decoders",
+        "handler_type_encoders",
+        "plugin_configs_number",
         "plugins",
-        "prefer_alias",
         "schema_mode",
         "schema_registry",
         "signature_namespace",
         "type_encoders",
+        "type_plugins",
     )
 
     def __init__(
         self,
         generate_examples: bool = False,
         plugins: Iterable[OpenAPISchemaPlugin] | None = None,
-        prefer_alias: bool = True,
         schema_registry: SchemaRegistry | None = None,
         signature_namespace: dict[str, Any] | None = None,
-        schema_mode: SchemaMode = "validation",
-        library_models: bool = True,
+        schema_mode: SerializationMode = "decode",
         type_encoders: TypeEncodersMap | None = None,
+        type_plugins: Sequence[TypePlugin[Any]] = (),
+        plugin_configs_number: int = 0,
+        handler_type_encoders: TypeEncodersMap | None = None,
+        handler_type_decoders: TypeDecodersSequence | None = None,
     ) -> None:
         """Instantiate a SchemaCreator.
 
         Args:
             generate_examples: Whether to generate examples if none are given.
             plugins: A list of plugins.
-            prefer_alias: Whether to prefer the alias name for the schema.
             schema_registry: A SchemaRegistry instance.
             signature_namespace: Additional names for forward reference resolution.
-            schema_mode: Whether schemas describe values the server validates or values it serializes.
-            library_models: Whether the built-in dataclass, ``Struct``, ``TypedDict`` and attrs plugins may defer
-                schemas to msgspec. DTO transfer models are documented with it off. Other plugins that call
-                :meth:`for_library` are not affected.
-            type_encoders: The application's type encoders, used to encode generated request examples.
+            schema_mode: Whether schemas describe values the server decodes or values it encodes.
+            type_encoders: The application's type encoders, which encode the OpenAPI document.
+            type_plugins: The application's type plugins.
+            plugin_configs_number: The number that ``schema_registry`` has for the plugin configurations of the route
+                handler.
+            handler_type_encoders: The type encoders of the route handler, used to encode generated examples.
+            handler_type_decoders: The type decoders of the route handler. A generated request example that they do
+                not decode is left out.
         """
         self.generate_examples = generate_examples
         self.plugins = plugins if plugins is not None else []
-        self.prefer_alias = prefer_alias
         self.schema_registry = schema_registry or SchemaRegistry()
         self.signature_namespace = signature_namespace or {}
-        self.schema_mode: SchemaMode = schema_mode
-        self.library_models = library_models
+        self.schema_mode: SerializationMode = schema_mode
         self.type_encoders = type_encoders
+        self.type_plugins = type_plugins
+        self.plugin_configs_number = plugin_configs_number
+        self.handler_type_encoders = handler_type_encoders
+        self.handler_type_decoders = handler_type_decoders
 
     @classmethod
-    def from_openapi_context(cls, context: OpenAPIContext, prefer_alias: bool = True, **kwargs: Any) -> Self:
+    def from_openapi_context(
+        cls,
+        context: OpenAPIContext,
+        plugin_configs: Sequence[PluginConfig] = (),
+        **kwargs: Any,
+    ) -> Self:
         kwargs.setdefault("generate_examples", context.openapi_config.create_examples)
         kwargs.setdefault("plugins", context.plugins)
-        kwargs.setdefault("schema_registry", context.schema_registry)
+        schema_registry = kwargs.setdefault("schema_registry", context.schema_registry)
         kwargs.setdefault("type_encoders", context.type_encoders)
-        return cls(**kwargs, prefer_alias=prefer_alias)
+        kwargs.setdefault("type_plugins", context.type_plugins)
+        mode = kwargs.setdefault("schema_mode", "decode")
+        kwargs["plugin_configs_number"] = schema_registry.get_plugin_configs_number(
+            {
+                plugin: config
+                for config in plugin_configs
+                for plugin in context.type_plugins
+                if isinstance(plugin, config.plugin_class) and config.alters_schema(mode)
+            }
+        )
+        return cls(**kwargs)
 
     @property
     def not_generating_examples(self) -> SchemaCreator:
         """Return a SchemaCreator with generate_examples set to False."""
         if not self.generate_examples:
             return self
-        return self.replace(generate_examples=False, prefer_alias=False)
+        return self.replace(generate_examples=False)
 
     def replace(self, **changes: Any) -> Self:
         """Return a SchemaCreator sharing this one's registry, with ``changes`` applied."""
         return type(self)(**{**{slot: getattr(self, slot) for slot in SchemaCreator.__slots__}, **changes})
 
-    def for_library(self, field_definition: FieldDefinition, resolver: LibraryResolver) -> Reference:
-        """Defer the schema of ``field_definition`` to ``resolver``.
+    def for_msgspec_class(self, field_definition: FieldDefinition, fallback: Callable[[], Schema]) -> Reference:
+        """Return a reference to the schema that msgspec generates for ``field_definition``.
 
-        Returns:
-            A placeholder that points at the final component once the document is built.
+        Args:
+            field_definition: The field definition of a class that msgspec validates.
+            fallback: Returns the schema of the class, if msgspec cannot document it.
         """
-        return self.schema_registry.library.placeholder(field_definition, resolver, self.schema_mode)
+        return self.schema_registry.get_msgspec_reference(field_definition, self, fallback=fallback)
 
     @staticmethod
     def plugin_supports_field(plugin: OpenAPISchemaPlugin, field: FieldDefinition) -> bool:
@@ -306,6 +335,11 @@ class SchemaCreator:
         return next(
             (plugin for plugin in self.plugins if self.plugin_supports_field(plugin, field_definition)),
             None,
+        )
+
+    def get_type_plugin_for(self, field_definition: FieldDefinition) -> TypePlugin[Any] | None:
+        return next(
+            (plugin for plugin in self.type_plugins if plugin.is_supported_type(field_definition.annotation)), None
         )
 
     def is_constrained_field(self, field_definition: FieldDefinition) -> bool:
@@ -343,6 +377,12 @@ class SchemaCreator:
             result = self.for_type_alias_type(field_definition)
         elif plugin_for_annotation := self.get_plugin_for(field_definition):
             result = self.for_plugin(field_definition, plugin_for_annotation)
+        elif (type_plugin := self.get_type_plugin_for(field_definition)) and (
+            type_plugin_schema := self.schema_registry.get_type_plugin_schema(
+                field_definition, type_plugin, self.schema_mode, self.plugin_configs_number
+            )
+        ):
+            result = type_plugin_schema
         elif _should_create_literal_schema(field_definition):
             annotation = (
                 make_non_optional_union(field_definition.annotation)
@@ -390,19 +430,13 @@ class SchemaCreator:
         else:
             result = create_schema_for_annotation(field_definition.annotation)
 
-        if isinstance(result, Schema):
-            result = self.process_schema_result(field_definition, result)
-
-        if isinstance(result, Reference):
-            wrapper = Schema()
-            if self.schema_registry.library.is_placeholder(result):
-                self._apply_use_site_metadata(field_definition, wrapper)
-                self._apply_generated_examples(field_definition, wrapper)
-            else:
-                self._apply_kwarg_definition_metadata(field_definition, wrapper)
-            if wrapper != Schema():
-                wrapper.all_of = [result]
-                return wrapper
+        # all uses of a component share it, so what a use declares is next to the reference
+        schema = Schema() if isinstance(result, Reference) else result
+        self._apply_use_site_metadata(field_definition, schema)
+        self._apply_generated_examples(field_definition, schema)
+        if isinstance(result, Reference) and schema != Schema():
+            schema.all_of = [result]
+            return schema
         return result
 
     def for_new_type(self, field_definition: FieldDefinition) -> Schema | Reference:
@@ -477,19 +511,20 @@ class SchemaCreator:
         Returns:
             A schema instance.
         """
-        schema_or_reference = self.for_field_definition(
-            FieldDefinition.from_kwarg(
-                annotation=make_non_optional_union(field_definition.annotation),
-                name=field_definition.name,
-                default=field_definition.default,
-            )
+        non_optional = FieldDefinition.from_kwarg(
+            annotation=make_non_optional_union(field_definition.annotation),
+            name=field_definition.name,
+            default=field_definition.default,
         )
+        schema_or_reference = self.for_field_definition(non_optional)
         if (
-            isinstance(schema_or_reference, Schema)
+            # without metadata of its own, a component only has the default and the generated examples of the
+            # optional, which gets them as well
+            non_optional.kwarg_definition is None
+            and isinstance(schema_or_reference, Schema)
             and schema_or_reference.all_of
             and len(schema_or_reference.all_of) == 1
             and isinstance(inner := schema_or_reference.all_of[0], Reference)
-            and self.schema_registry.library.is_placeholder(inner)
         ):
             schema_or_reference = inner
         if schema_or_reference == Schema():
@@ -579,13 +614,14 @@ class SchemaCreator:
         Returns:
             A schema instance.
         """
-        if (placeholder := msgspec_placeholder(plugin, field_definition, self)) is not None:
-            return placeholder
-        if (ref := self.schema_registry.get_reference_for_field_definition(field_definition)) is not None:
+        if (
+            ref := self.schema_registry.get_reference_for_field_definition(
+                field_definition, self.schema_mode, self.plugin_configs_number
+            )
+        ) is not None:
             return ref
 
-        generate = plugin._own_schema if routed_to_msgspec(plugin) else plugin.to_openapi_schema
-        schema = generate(field_definition=field_definition, schema_creator=self)
+        schema = plugin.to_openapi_schema(field_definition=field_definition, schema_creator=self)
         if isinstance(schema, SchemaDataContainer):  # pragma: no cover
             return self.for_field_definition(
                 FieldDefinition.from_kwarg(
@@ -595,6 +631,13 @@ class SchemaCreator:
                     extra=field_definition.extra,
                     kwarg_definition=field_definition.kwarg_definition,
                 )
+            )
+        if isinstance(schema, Schema):
+            return (
+                self.schema_registry.get_reference_for_schema(
+                    field_definition, schema, self.schema_mode, self.plugin_configs_number
+                )
+                or schema
             )
         return schema
 
@@ -671,16 +714,20 @@ class SchemaCreator:
         if enum_type is None:
             enum_type = _types_in_list(enum_values)
 
-        schema = self.schema_registry.get_schema_for_field_definition(field_definition)
+        schema = self.schema_registry.get_schema_for_field_definition(
+            field_definition, self.schema_mode, self.plugin_configs_number
+        )
         schema.type = enum_type
         schema.enum = enum_values
-        self.process_schema_result(field_definition, schema)
-        if schema.title is None:
-            schema.title = get_name(field_definition.annotation)
-        if schema.description is None:
-            schema.description = field_definition.annotation.__doc__
+        schema.title = get_name(field_definition.annotation)
+        schema.description = field_definition.annotation.__doc__
 
-        return self.schema_registry.get_reference_for_field_definition(field_definition) or schema
+        return (
+            self.schema_registry.get_reference_for_field_definition(
+                field_definition, self.schema_mode, self.plugin_configs_number
+            )
+            or schema
+        )
 
     def _apply_kwarg_definition_metadata(self, field: FieldDefinition, schema: Schema) -> None:
         if field.kwarg_definition:
@@ -700,14 +747,6 @@ class SchemaCreator:
                     if getattr(schema, schema_key, None) is None:
                         setattr(schema, schema_key, value)
 
-    def process_schema_result(self, field: FieldDefinition, schema: Schema) -> Schema | Reference:
-        self._apply_use_site_metadata(field, schema)
-        self._apply_generated_examples(field, schema)
-
-        if schema.title and schema.type == OpenAPIType.OBJECT:
-            return self.schema_registry.get_reference_for_field_definition(field) or schema
-        return schema
-
     def _apply_use_site_metadata(self, field: FieldDefinition, schema: Schema) -> None:
         if field.kwarg_definition and field.is_const and field.has_default and schema.const is None:
             schema.const = field.default
@@ -724,16 +763,33 @@ class SchemaCreator:
                     )
                 setattr(schema, schema_key, value)
 
-        if schema.default is None and field.default is not Empty:
+        if schema.default is None and field.default is not Empty and self._is_encodable(field.default):
             schema.default = field.default
+
+    def _is_encodable(self, value: Any) -> bool:
+        """Return whether the application can encode ``value``, a default, in its OpenAPI document"""
+        if value is None or type(value) in (str, int, bool):
+            return True
+        if type(value) is float:
+            return math.isfinite(value)
+        try:
+            msgspec.json.encode(value, enc_hook=get_serializer(self.type_encoders))
+        except (TypeError, ValueError, msgspec.MsgspecError):
+            return False
+        return True
 
     def _apply_generated_examples(self, field: FieldDefinition, schema: Schema) -> None:
         if not schema.examples and self.generate_examples:
-            from litestar._openapi.schema_generation.examples import create_examples_for_field, create_input_examples
+            from litestar._openapi.schema_generation.examples import create_examples_for_field, encode_examples
 
-            examples = create_examples_for_field(field)
-            if self.schema_mode == "validation":
-                examples = create_input_examples(examples, partial(self.schema_registry.library.to_input_example, self))
+            examples = encode_examples(
+                create_examples_for_field(field),
+                field,
+                self.schema_mode,
+                self.type_plugins,
+                self.handler_type_encoders,
+                self.handler_type_decoders,
+            )
             schema.examples = get_json_schema_formatted_examples(examples) or None
 
     def create_component_schema(
@@ -764,12 +820,17 @@ class SchemaCreator:
         Returns:
             A schema instance.
         """
-        schema = self.schema_registry.get_schema_for_field_definition(type_)
+        schema = self.schema_registry.get_schema_for_field_definition(
+            type_, self.schema_mode, self.plugin_configs_number
+        )
         schema.title = title or _get_type_schema_name(type_)
         if qualifier := self.schema_registry.get_qualifier(type_):
             schema.title = f"{qualifier.rpartition('.')[2]}_{schema.title}"
         schema.required = required
         schema.type = openapi_type
-        schema.properties = {k: self.for_field_definition(v) for k, v in property_fields.items()}
+        # generated examples would differ between the schema for requests and the one for responses. A use of the
+        # component has an example of the whole value
+        creator = self.replace(generate_examples=False)
+        schema.properties = {k: creator.for_field_definition(v) for k, v in property_fields.items()}
         schema.examples = examples
         return schema

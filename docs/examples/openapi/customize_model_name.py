@@ -1,11 +1,11 @@
+from dataclasses import dataclass
 from uuid import UUID, uuid4
-
-from pydantic import BaseModel
 
 from litestar import Litestar, get
 
 
-class IdModel(BaseModel):
+@dataclass
+class IdModel:
     __schema_name__ = "IdContainer"
 
     id: UUID
@@ -13,11 +13,6 @@ class IdModel(BaseModel):
 
 @get("/id", sync_to_thread=False)
 def retrieve_id_handler() -> IdModel:
-    """
-
-    Returns: An IdModel
-
-    """
     return IdModel(id=uuid4())
 
 

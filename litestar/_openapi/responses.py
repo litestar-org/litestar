@@ -87,9 +87,10 @@ class ResponseFactory:
         self.field_definition = route_handler.parsed_fn_signature.return_type
         self.schema_creator = SchemaCreator.from_openapi_context(
             context,
-            prefer_alias=False,
             signature_namespace=route_handler.signature_namespace,
-            schema_mode="serialization",
+            schema_mode="encode",
+            plugin_configs=route_handler.plugin_configs,
+            handler_type_encoders=route_handler.type_encoders,
         )
 
     def create_responses(self, raises_validation_error: bool) -> Responses | None:
@@ -145,7 +146,7 @@ class ResponseFactory:
                 result = dto.create_openapi_schema(
                     field_definition=self.field_definition,
                     route_handler=self.route_handler,
-                    schema_creator=self.schema_creator.replace(library_models=False),
+                    schema_creator=self.schema_creator,
                 )
             else:
                 if self.field_definition.is_subclass_of(Template):
@@ -163,10 +164,9 @@ class ResponseFactory:
 
                 result = self.schema_creator.for_field_definition(field_def)
 
-            schema = result if isinstance(result, Schema) else self.context.schema_registry.component_for(result)
-            if schema is not None:
-                schema.content_encoding = self.route_handler.content_encoding
-                schema.content_media_type = self.route_handler.content_media_type
+            if isinstance(result, Schema):
+                result.content_encoding = self.route_handler.content_encoding
+                result.content_media_type = self.route_handler.content_media_type
             elif self.route_handler.content_encoding or self.route_handler.content_media_type:
                 result = Schema(
                     all_of=[result],
@@ -230,7 +230,9 @@ class ResponseFactory:
                 self.context,
                 generate_examples=False,
                 signature_namespace=self.route_handler.signature_namespace,
-                schema_mode="serialization",
+                schema_mode="encode",
+                plugin_configs=self.route_handler.plugin_configs,
+                handler_type_encoders=self.route_handler.type_encoders,
             )
 
         for response_header in self.route_handler.response_headers:
@@ -262,10 +264,11 @@ class ResponseFactory:
         for status_code, additional_response in self.route_handler.responses.items():
             schema_creator = SchemaCreator.from_openapi_context(
                 self.context,
-                prefer_alias=False,
                 generate_examples=additional_response.generate_examples and not additional_response.examples,
                 signature_namespace=self.route_handler.signature_namespace,
-                schema_mode="serialization",
+                schema_mode="encode",
+                plugin_configs=self.route_handler.plugin_configs,
+                handler_type_encoders=self.route_handler.type_encoders,
             )
             field_def = FieldDefinition.from_annotation(additional_response.data_container)
 

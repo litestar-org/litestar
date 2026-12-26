@@ -1,6 +1,7 @@
 # pyright: reportUnnecessaryTypeIgnoreComment=false
 
 import json
+import math
 import re
 import sys
 from dataclasses import dataclass
@@ -57,6 +58,7 @@ from litestar.params import (
     PathParameter,
     QueryParameter,
 )
+from litestar.plugins import OpenAPISchemaPlugin
 from litestar.testing import create_test_client
 from litestar.typing import FieldDefinition
 from litestar.utils.helpers import get_name
@@ -123,7 +125,7 @@ def test_override_schema_component_key() -> None:
     schema = app.openapi_schema.to_schema()
     # we expect the annotated / non-annotated to generate independent components
     assert schema["paths"]["/"]["post"]["requestBody"]["content"]["application/json"] == {
-        "schema": {"$ref": "#/components/schemas/Data"}
+        "schema": {"$ref": "#/components/schemas/test_override_schema_component_key.Data"}
     }
     assert schema["paths"]["/"]["post"]["responses"]["201"]["content"] == {
         "application/json": {"schema": {"$ref": "#/components/schemas/not_data"}}
@@ -135,7 +137,7 @@ def test_override_schema_component_key() -> None:
     assert app.openapi_schema.to_schema()["components"] == {
         "schemas": {
             "not_data": {"properties": {}, "type": "object", "required": [], "title": "Data"},
-            "Data": {
+            "test_override_schema_component_key.Data": {
                 "properties": {},
                 "type": "object",
                 "required": [],
@@ -235,7 +237,9 @@ def test_handling_of_literals() -> None:
         const: ConstType
         composite: Literal[ValueType, ConstType]
 
-    schema = get_schema_for_field_definition(FieldDefinition.from_kwarg(name="", annotation=DataclassWithLiteral))
+    schema = get_schema_for_field_definition(
+        FieldDefinition.from_kwarg(name="", annotation=DataclassWithLiteral), by_msgspec=False
+    )
 
     assert isinstance(schema, Schema)
     assert schema.properties
@@ -246,7 +250,7 @@ def test_handling_of_literals() -> None:
 
     const = schema.properties["const"]
     assert isinstance(const, Schema)
-    assert const.enum == [1]
+    assert const.const == 1
 
     composite = schema.properties["composite"]
     assert isinstance(composite, Schema)
@@ -267,7 +271,7 @@ def test_schema_hashing() -> None:
 
 def test_title_validation() -> None:
     # TODO: what is this actually testing?
-    creator = SchemaCreator(plugins=openapi_schema_plugins, library_models=False)
+    creator = SchemaCreator(plugins=openapi_schema_plugins)
     person_ref = creator.for_field_definition(FieldDefinition.from_kwarg(name="Person", annotation=DataclassPerson))
     pet_ref = creator.for_field_definition(FieldDefinition.from_kwarg(name="Pet", annotation=DataclassPet))
     assert isinstance(person_ref, Reference)
@@ -419,7 +423,7 @@ def test_annotated_types() -> None:
         constrained_is_digit: annotated_types.IsDigit[str]
 
     schema = get_schema_for_field_definition(
-        FieldDefinition.from_kwarg(name="MyDataclass", annotation=MyDataclass), library_models=False
+        FieldDefinition.from_kwarg(name="MyDataclass", annotation=MyDataclass), by_msgspec=False
     )
 
     assert schema.properties["constrained_int"].exclusive_minimum == 1  # type: ignore[index, union-attr]
@@ -671,14 +675,18 @@ def test_not_generating_examples_property() -> None:
     assert without_examples.generate_examples is False
 
 
-def test_process_schema_result_with_unregistered_object_schema() -> None:
-    """This test ensures that if a schema is created for an object and not registered in the schema registry, the
-
-    schema is returned as-is, and not referenced.
-    """
+def test_unregistered_object_schema_is_not_referenced() -> None:
     schema = Schema(title="has title", type=OpenAPIType.OBJECT)
-    field_definition = FieldDefinition.from_annotation(dict)
-    assert SchemaCreator().process_schema_result(field_definition, schema) is schema
+
+    class Plugin(OpenAPISchemaPlugin):
+        @staticmethod
+        def is_plugin_supported_type(value: Any) -> bool:
+            return value is dict
+
+        def to_openapi_schema(self, field_definition: FieldDefinition, schema_creator: SchemaCreator) -> Schema:
+            return schema
+
+    assert SchemaCreator(plugins=[Plugin()]).for_field_definition(FieldDefinition.from_annotation(dict)) is schema
 
 
 @pytest.mark.parametrize("base_type", [msgspec.Struct, TypedDict, dataclass])
@@ -706,8 +714,8 @@ def test_type_union(base_type: type) -> None:
     )
     assert isinstance(schema, Schema)
     assert schema.one_of == [
-        Reference(ref="#/components/schemas/ModelA"),
-        Reference(ref="#/components/schemas/ModelB"),
+        Reference(ref="#/components/schemas/test_type_union.ModelA"),
+        Reference(ref="#/components/schemas/test_type_union.ModelB"),
     ]
 
 
@@ -737,8 +745,8 @@ def test_type_union_with_none(base_type: type) -> None:
     )
     assert isinstance(schema, Schema)
     assert schema.one_of == [
-        Reference(ref="#/components/schemas/ModelA"),
-        Reference("#/components/schemas/ModelB"),
+        Reference(ref="#/components/schemas/test_type_union_with_none.ModelA"),
+        Reference("#/components/schemas/test_type_union_with_none.ModelB"),
         Schema(type=OpenAPIType.NULL),
     ]
 
@@ -756,6 +764,12 @@ def test_default_not_provided_for_kwarg_but_for_field() -> None:
     schema = get_schema_for_field_definition(field_definition)
 
     assert schema.default == 10
+
+
+@pytest.mark.parametrize("default", [math.inf, -math.inf, math.nan])
+def test_non_finite_float_default_is_left_out(default: float) -> None:
+    assert get_schema_for_field_definition(FieldDefinition.from_annotation(float, default=default)).default is None
+    assert get_schema_for_field_definition(FieldDefinition.from_annotation(float, default=1.5)).default == 1.5
 
 
 def test_routes_with_different_path_param_types_get_merged() -> None:
@@ -915,9 +929,7 @@ def test_optional_simple_field_uses_type_array() -> None:
     class Model:
         nickname: str | None
 
-    properties = get_schema_for_field_definition(
-        FieldDefinition.from_annotation(Model), library_models=False
-    ).properties
+    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Model), by_msgspec=False).properties
     assert properties is not None
     nickname = properties["nickname"]
 
@@ -933,7 +945,7 @@ def test_optional_upload_file_model_field_keeps_binary_format() -> None:
     class Form:
         file: UploadFile | None
 
-    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Form), library_models=False).properties
+    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Form), by_msgspec=False).properties
     assert properties is not None
     file_schema = properties["file"]
 
@@ -947,9 +959,7 @@ def test_optional_reference_field_keeps_one_of() -> None:
     class Model:
         person: DataclassPerson | None
 
-    properties = get_schema_for_field_definition(
-        FieldDefinition.from_annotation(Model), library_models=False
-    ).properties
+    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Model), by_msgspec=False).properties
     assert properties is not None
     person = properties["person"]
     assert isinstance(person, Schema)
@@ -960,14 +970,27 @@ def test_optional_reference_field_keeps_one_of() -> None:
     assert Schema(type=OpenAPIType.NULL) in one_of
 
 
+def test_optional_model_keeps_metadata_of_its_annotation() -> None:
+    @get("/")
+    async def handler() -> Annotated[DataclassPet, KwargDefinition(title="t", description="d")] | None:
+        return None
+
+    document = Litestar([handler]).openapi_schema.to_schema()
+
+    assert document["paths"]["/"]["get"]["responses"]["200"]["content"]["application/json"]["schema"] == {
+        "oneOf": [
+            {"allOf": [{"$ref": "#/components/schemas/DataclassPet"}], "title": "t", "description": "d"},
+            {"type": "null"},
+        ]
+    }
+
+
 def test_optional_union_keeps_one_of() -> None:
     @dataclass
     class Model:
         value: str | int | None
 
-    properties = get_schema_for_field_definition(
-        FieldDefinition.from_annotation(Model), library_models=False
-    ).properties
+    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Model), by_msgspec=False).properties
     assert properties is not None
     value = properties["value"]
     assert isinstance(value, Schema)
@@ -1222,7 +1245,7 @@ def test_ipaddress_formats_match_served_values() -> None:
         "interface_v6": "2001:db8::1/64",
         "network_v6": "2001:db8::/64",
     }
-    assert document["components"]["schemas"]["Addresses"]["properties"] == {
+    assert document["components"]["schemas"]["test_ipaddress_formats_match_served_values.Addresses"]["properties"] == {
         "address_v4": {"type": "string", "format": "ipv4"},
         "interface_v4": {"type": "string", "format": "ipv4-cidr"},
         "network_v4": {"type": "string", "format": "ipv4-cidr"},

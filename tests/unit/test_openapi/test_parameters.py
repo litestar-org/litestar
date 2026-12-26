@@ -96,7 +96,6 @@ def test_create_parameters(person_controller: type[Controller]) -> None:
     assert from_date.schema.one_of
     assert len(from_date.schema.one_of) == 4
     assert not from_date.required
-    assert from_date.schema.examples
 
     assert to_date.param_in == ParamType.QUERY
     assert to_date.name == "to_date"
@@ -104,18 +103,23 @@ def test_create_parameters(person_controller: type[Controller]) -> None:
     assert to_date.schema.one_of
     assert len(to_date.schema.one_of) == 4
     assert not to_date.required
-    assert to_date.schema.examples
 
     assert gender.param_in == ParamType.QUERY
     assert gender.name == "gender"
     assert is_schema_value(gender.schema)
     assert gender.schema == Schema(
         one_of=[
-            Reference(ref="#/components/schemas/tests_unit_test_openapi_utils_Gender"),
+            Schema(
+                all_of=[Reference(ref="#/components/schemas/tests_unit_test_openapi_utils_Gender")],
+                examples=[Gender.ANY],
+            ),
             Schema(
                 type=OpenAPIType.ARRAY,
-                items=Reference(ref="#/components/schemas/tests_unit_test_openapi_utils_Gender"),
-                examples=[[Gender.MALE]],
+                items=Schema(
+                    all_of=[Reference(ref="#/components/schemas/tests_unit_test_openapi_utils_Gender")],
+                    examples=[Gender.MALE],
+                ),
+                examples=[[Gender.FEMALE]],
             ),
             Schema(type=OpenAPIType.NULL),
         ],
@@ -455,12 +459,17 @@ def test_parameter_schema_extra() -> None:
             {"type": "string", "enum": ["denied", "values"]},
         ]
     }
-    assert schema["paths"]["/"]["get"]["parameters"][1]["schema"]["allOf"] == [{"$ref": "#/components/schemas/q2"}]
+    assert schema["paths"]["/"]["get"]["parameters"][1]["schema"] == {
+        "allOf": [{"$ref": "#/components/schemas/q2"}],
+        "description": "gender description",
+        "format": "foo",
+    }
     assert schema["paths"]["/"]["get"]["parameters"][1]["description"] == "gender description"
-    assert schema["components"]["schemas"]["q2"]["format"] == "foo"
-    assert schema["paths"]["/"]["get"]["parameters"][2]["schema"]["$ref"] == "#/components/schemas/q3"
+    assert schema["paths"]["/"]["get"]["parameters"][2]["schema"] == {
+        "allOf": [{"$ref": "#/components/schemas/q3"}],
+        "format": "bar",
+    }
     assert schema["paths"]["/"]["get"]["parameters"][2]["description"] == Gender.__doc__
-    assert schema["components"]["schemas"]["q3"]["format"] == "bar"
 
     # Attempt to pass invalid key
     app = Litestar([error_handler])
@@ -724,6 +733,6 @@ def test_reference_parameter_keeps_component_description_when_wrapper_has_none()
     async def handler(gender: Annotated[Gender, QueryParameter(title="The gender")]) -> Any:
         return gender
 
-    parameters = _create_parameters(app=Litestar(route_handlers=[handler]), path="/genders")
+    document = Litestar(route_handlers=[handler]).openapi_schema.to_schema()
 
-    assert parameters[0].description == Gender.__doc__
+    assert document["paths"]["/genders"]["get"]["parameters"][0]["description"] == Gender.__doc__

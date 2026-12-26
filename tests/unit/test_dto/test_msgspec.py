@@ -188,7 +188,7 @@ def test_tag_field_included_in_schema() -> None:
         signature_types=[Model, Model2, Model3],
     ).openapi_schema.components.to_schema()["schemas"]
 
-    assert components["Model"] == {
+    assert components["test_tag_field_included_in_schema.Model"] == {
         "properties": {
             "type": {"enum": ["Model"]},
             "regular_field": {"type": "string"},
@@ -198,7 +198,7 @@ def test_tag_field_included_in_schema() -> None:
         "title": "Model",
     }
 
-    assert components["Model2"] == {
+    assert components["test_tag_field_included_in_schema.Model2"] == {
         "properties": {
             "type": {"enum": [2]},
             "regular_field": {"type": "string"},
@@ -208,7 +208,7 @@ def test_tag_field_included_in_schema() -> None:
         "title": "Model2",
     }
 
-    assert components["Model3"] == {
+    assert components["test_tag_field_included_in_schema.Model3"] == {
         "properties": {
             "foo": {"enum": ["bar"]},
             "regular_field": {"type": "string"},

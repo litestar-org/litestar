@@ -1,0 +1,7 @@
+.. change:: pydantic: Add ``PydanticUploadFile`` for uploaded files in pydantic models
+    :type: feature
+
+    Add :class:`~litestar.plugins.pydantic.PydanticUploadFile`, a subclass of
+    :class:`~litestar.datastructures.UploadFile` that works in pydantic models.
+    :class:`~litestar.plugins.pydantic.PydanticPlugin` sets it as
+    ``upload_file_class`` of the application, unless one is already set.

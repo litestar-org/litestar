@@ -1,0 +1,15 @@
+.. change:: pydantic: Add ``PydanticConfig`` to set the options of the plugin on every layer
+    :type: feature
+
+    Add :class:`~litestar.plugins.pydantic.PydanticConfig`, with the same options as
+    :class:`~litestar.plugins.pydantic.PydanticPlugin`, to support per-layer Pydantic
+    schema, validation, and serialization configuration:
+
+    .. code-block:: python
+
+        @get("/user", plugin_configs=[PydanticConfig(by_alias=True, exclude_none=True)])
+        async def get_user() -> User: ...
+
+    .. seealso::
+
+        :doc:`/usage/plugins/pydantic`

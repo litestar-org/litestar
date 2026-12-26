@@ -1,7 +1,6 @@
 from collections.abc import Callable
 from datetime import date, timedelta
 from decimal import Decimal
-from ipaddress import IPv4Address, IPv4Interface, IPv4Network, IPv6Interface, IPv6Network
 from types import ModuleType
 from typing import Annotated, Any, Optional, Union
 
@@ -9,18 +8,15 @@ import annotated_types
 import pydantic as pydantic_v2
 import pytest
 from pydantic_core import core_schema
-from typing_extensions import TypeAliasType
 
 from litestar import Litestar, get, post
-from litestar._openapi.schema_generation.schema import SchemaCreator
+from litestar.exceptions import ImproperlyConfiguredException
 from litestar.openapi import OpenAPIConfig
 from litestar.openapi.spec import Schema
 from litestar.openapi.spec.enums import OpenAPIFormat, OpenAPIType
 from litestar.params import FromQuery, JSONBody
-from litestar.plugins.pydantic import PydanticDTO, PydanticPlugin, PydanticSchemaPlugin
-from litestar.plugins.pydantic.plugins.schema import _RegisteredFormatsJsonSchema
+from litestar.plugins.pydantic import PydanticDTO, PydanticPlugin
 from litestar.testing import TestClient, create_test_client
-from litestar.typing import FieldDefinition
 from litestar.utils import is_class_and_subclass
 from tests.unit.test_plugins.test_pydantic.models import (
     PydanticDataclassPerson,
@@ -641,10 +637,31 @@ def test_pydantic_types_outside_models_match_their_schema_inside_models(annotati
     adapter = pydantic_v2.TypeAdapter(annotation)
     parameter = document["paths"]["/"]["post"]["parameters"][0]["schema"]
     response = document["paths"]["/"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
-    validation = adapter.json_schema(mode="validation", schema_generator=_RegisteredFormatsJsonSchema)
-    serialization = adapter.json_schema(mode="serialization", schema_generator=_RegisteredFormatsJsonSchema)
+    validation = adapter.json_schema(mode="validation")
+    serialization = adapter.json_schema(mode="serialization")
     assert parameter == inside("Input") == validation
     assert response == inside("Output") == serialization
+
+
+def test_optional_pydantic_type_that_accepts_anything() -> None:
+    @get("/", sync_to_thread=False)
+    def handler(value: FromQuery[Optional[pydantic_v2.Json]]) -> Optional[pydantic_v2.Json]:
+        return None
+
+    operation = Litestar([handler]).openapi_schema.to_schema()["paths"]["/"]["get"]
+
+    assert operation["parameters"][0]["schema"] == {**JSON_STRING, "type": ["string", "null"]}
+    assert operation["responses"]["200"]["content"]["application/json"]["schema"] == {}
+
+
+def test_json_schema_of_pydantic_type_is_not_shared() -> None:
+    # tests an optimisation: the plugin keeps the schema of a type that is no model, and returns a copy of it
+    plugin = PydanticPlugin()
+    schema = plugin.get_json_schema_for_mode(pydantic_v2.SecretStr, "decode", None)
+    assert schema is not None
+    schema["description"] = "changed"
+
+    assert "description" not in (plugin.get_json_schema_for_mode(pydantic_v2.SecretStr, "decode", None) or {})
 
 
 class OpaqueUrl(pydantic_v2.AnyUrl):
@@ -653,19 +670,15 @@ class OpaqueUrl(pydantic_v2.AnyUrl):
         return core_schema.no_info_plain_validator_function(cls)
 
 
-@pytest.mark.parametrize(
-    "annotation, mode, expected",
-    [
-        (Optional[pydantic_v2.Json], "serialization", {}),
-        (Optional[pydantic_v2.Json], "validation", {**JSON_STRING, "type": ["string", "null"]}),
-        (OpaqueUrl, "validation", {}),
-        (Optional[OpaqueUrl], "serialization", {}),
-    ],
-)
-def test_pydantic_types_that_accept_anything(annotation: Any, mode: Any, expected: dict[str, Any]) -> None:
-    creator = SchemaCreator(plugins=[PydanticSchemaPlugin()], schema_mode=mode)
+def test_pydantic_type_without_json_schema_is_an_error() -> None:
+    @get("/", sync_to_thread=False)
+    def handler(value: FromQuery[OpaqueUrl]) -> None:
+        return None
 
-    assert creator.for_field_definition(FieldDefinition.from_annotation(annotation)).to_schema() == expected
+    with pytest.raises(
+        ImproperlyConfiguredException, match="Cannot document .*OpaqueUrl'>: Cannot generate a JsonSchema"
+    ):
+        Litestar([handler]).openapi_schema.to_schema()
 
 
 @pytest.mark.parametrize("prefer_alias, name", [(True, "prop_two"), (False, "property_two")])
@@ -684,58 +697,6 @@ def test_create_for_computed_field(prefer_alias: bool, name: str) -> None:
     assert schema["properties"] == {
         "property_one": {"type": "string", "title": "Property One"},
         name: {"type": "boolean", "title": "a title", "description": "a description", "readOnly": True},
-    }
-
-
-def test_ip_types_use_registered_formats() -> None:
-    class Model(pydantic_v2.BaseModel):
-        address_v4: IPv4Address
-        interface_v4: IPv4Interface
-        network_v4: IPv4Network
-        interface_v6: IPv6Interface
-        network_v6: IPv6Network
-        any_address: pydantic_v2.IPvAnyAddress
-        any_interface: pydantic_v2.IPvAnyInterface
-        any_network: pydantic_v2.IPvAnyNetwork
-
-    @get("/")
-    async def handler(network: FromQuery[pydantic_v2.IPvAnyNetwork]) -> Model:
-        raise NotImplementedError
-
-    document = Litestar([handler]).openapi_schema.to_schema()
-    properties = document["components"]["schemas"]["Model"]["properties"]
-    cidr = {"anyOf": [{"type": "string", "format": "ipv4-cidr"}, {"type": "string", "format": "ipv6-cidr"}]}
-
-    assert {name: {k: v for k, v in schema.items() if k != "title"} for name, schema in properties.items()} == {
-        "address_v4": {"type": "string", "format": "ipv4"},
-        "interface_v4": {"type": "string", "format": "ipv4-cidr"},
-        "network_v4": {"type": "string", "format": "ipv4-cidr"},
-        "interface_v6": {"type": "string", "format": "ipv6-cidr"},
-        "network_v6": {"type": "string", "format": "ipv6-cidr"},
-        "any_address": {"anyOf": [{"type": "string", "format": "ipv4"}, {"type": "string", "format": "ipv6"}]},
-        "any_interface": cidr,
-        "any_network": cidr,
-    }
-    assert document["paths"]["/"]["get"]["parameters"][0]["schema"] == cidr
-
-
-def test_aliased_ip_types_use_registered_formats() -> None:
-    Network = TypeAliasType("Network", IPv4Network)
-    AnyNetwork = TypeAliasType("AnyNetwork", pydantic_v2.IPvAnyNetwork)
-
-    class Model(pydantic_v2.BaseModel):
-        network: Network
-        any_network: AnyNetwork
-
-    @get("/")
-    async def handler() -> Model:
-        raise NotImplementedError
-
-    schemas = Litestar([handler]).openapi_schema.to_schema()["components"]["schemas"]
-
-    assert schemas["Network"] == {"type": "string", "format": "ipv4-cidr"}
-    assert schemas["AnyNetwork"] == {
-        "anyOf": [{"type": "string", "format": "ipv4-cidr"}, {"type": "string", "format": "ipv6-cidr"}]
     }
 
 
