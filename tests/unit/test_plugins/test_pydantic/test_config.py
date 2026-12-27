@@ -138,6 +138,41 @@ def test_deprecated_plugin_with_prefer_alias(plugin_class: type[PydanticPlugin])
         assert client.get("/").json() == {"fullName": "Ann", "age": 0}
 
 
+def test_init_plugin_subclass_overrides_encoders_and_decoders() -> None:
+    options: list[Any] = []
+
+    class Plugin(PydanticInitPlugin):
+        @classmethod
+        def encoders(cls, *args: Any, **kwargs: Any) -> dict[Any, Any]:
+            options.append(kwargs)
+            return {pydantic.BaseModel: lambda model: "encoded"}
+
+        @classmethod
+        def decoders(cls, validate_strict: bool = False) -> list[Any]:
+            options.append(validate_strict)
+            return [(lambda type_: type_ is User, lambda type_, value: User(age=100))]
+
+    with pytest.warns(DeprecationWarning):
+        plugin = Plugin(prefer_alias=True, exclude_none=True, validate_strict=True)
+
+    with create_test_client([get_user, create_user], plugins=[plugin]) as client:
+        assert client.get("/").json() == "encoded"
+        assert client.post("/", json={"age": 2}).json() == 100
+
+    assert options == [
+        {
+            "exclude": None,
+            "exclude_defaults": False,
+            "exclude_none": True,
+            "exclude_unset": False,
+            "include": None,
+            "prefer_alias": True,
+            "round_trip": False,
+        },
+        True,
+    ]
+
+
 def test_plugins_with_the_same_options() -> None:
     with pytest.warns(DeprecationWarning):
         plugins = [PydanticInitPlugin(prefer_alias=True), PydanticSchemaPlugin(prefer_alias=True)]

@@ -890,9 +890,7 @@ def test_generated_example_is_encoded(mode: SerializationMode) -> None:
 @pytest.mark.parametrize("mode, expected", [("decode", "2 ct"), ("encode", "3 ct")])
 def test_generated_example_is_encoded_for_mode(mode: SerializationMode, expected: str) -> None:
     class ModePlugin(MoneyPlugin):
-        def encode_schema_value(
-            self, value: Money, mode: SerializationMode, config: MoneyConfig | None
-        ) -> str:
+        def encode_schema_value(self, value: Money, mode: SerializationMode, config: MoneyConfig | None) -> str:
             return "2 ct" if mode == "decode" else "3 ct"
 
     plugin = ModePlugin()
@@ -917,9 +915,7 @@ class Tip:
 
 def test_default_is_encoded_for_mode() -> None:
     class ModePlugin(MoneyPlugin):
-        def encode_schema_value(
-            self, value: Money, mode: SerializationMode, config: MoneyConfig | None
-        ) -> str:
+        def encode_schema_value(self, value: Money, mode: SerializationMode, config: MoneyConfig | None) -> str:
             return "2 ct" if mode == "decode" else "3 ct"
 
     @post("/")

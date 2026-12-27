@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from functools import partial
+from inspect import getattr_static
 from typing import TYPE_CHECKING, Any
 
 import pydantic
@@ -12,6 +13,7 @@ from litestar.utils.deprecation import warn_deprecation
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from litestar.config.app import AppConfig
     from litestar.plugins.pydantic.types import PydanticV2FieldsListType
 
 
@@ -50,6 +52,28 @@ class PydanticInitPlugin(PydanticPlugin):
             validate_strict=validate_strict,
             round_trip=round_trip,
         )
+
+    def on_app_init(self, app_config: AppConfig) -> AppConfig:
+        config = self._config
+        if getattr_static(type(self), "encoders") is not getattr_static(PydanticInitPlugin, "encoders"):
+            app_config.type_encoders = {
+                **self.encoders(
+                    exclude=config.exclude,
+                    exclude_defaults=config.exclude_defaults,
+                    exclude_none=config.exclude_none,
+                    exclude_unset=config.exclude_unset,
+                    include=config.include,
+                    prefer_alias=config.by_alias,
+                    round_trip=config.round_trip,
+                ),
+                **(app_config.type_encoders or {}),
+            }
+        if getattr_static(type(self), "decoders") is not getattr_static(PydanticInitPlugin, "decoders"):
+            app_config.type_decoders = [
+                *self.decoders(validate_strict=config.validate_strict),
+                *(app_config.type_decoders or ()),
+            ]
+        return super().on_app_init(app_config)
 
     @classmethod
     def encoders(
