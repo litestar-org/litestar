@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from collections import OrderedDict, defaultdict, deque
 from collections.abc import Hashable, Iterable, Mapping, MutableMapping, MutableSequence, Sequence
 from copy import copy
@@ -33,6 +32,7 @@ from litestar._openapi.schema_generation.constrained_fields import (
 from litestar._openapi.schema_generation.utils import (
     _should_create_literal_schema,
     get_json_schema_formatted_examples,
+    get_schema_value_serializer,
     nullable_scalar,
 )
 from litestar.datastructures import SecretBytes, SecretString, UploadFile
@@ -42,7 +42,6 @@ from litestar.openapi.spec.reference import Reference
 from litestar.openapi.spec.schema import Schema, SchemaDataContainer
 from litestar.params import BodyKwarg, KwargDefinition
 from litestar.plugins import OpenAPISchemaPlugin
-from litestar.serialization.msgspec_hooks import get_serializer
 from litestar.types import Empty
 from litestar.types.builtin_types import NoneType
 from litestar.typing import FieldDefinition
@@ -238,7 +237,6 @@ class SchemaCreator:
         "schema_mode",
         "schema_registry",
         "signature_namespace",
-        "type_encoders",
         "type_plugins",
     )
 
@@ -249,7 +247,6 @@ class SchemaCreator:
         schema_registry: SchemaRegistry | None = None,
         signature_namespace: dict[str, Any] | None = None,
         schema_mode: SerializationMode = "decode",
-        type_encoders: TypeEncodersMap | None = None,
         type_plugins: Sequence[TypePlugin[Any]] = (),
         plugin_configs_number: int = 0,
         handler_type_encoders: TypeEncodersMap | None = None,
@@ -263,11 +260,11 @@ class SchemaCreator:
             schema_registry: A SchemaRegistry instance.
             signature_namespace: Additional names for forward reference resolution.
             schema_mode: Whether schemas describe values the server decodes or values it encodes.
-            type_encoders: The application's type encoders, which encode the OpenAPI document.
             type_plugins: The application's type plugins.
             plugin_configs_number: The number that ``schema_registry`` has for the plugin configurations of the route
                 handler.
-            handler_type_encoders: The type encoders of the route handler, used to encode generated examples.
+            handler_type_encoders: The type encoders of the route handler, used to encode defaults and generated
+                examples.
             handler_type_decoders: The type decoders of the route handler. A generated request example that they do
                 not decode is left out.
         """
@@ -276,7 +273,6 @@ class SchemaCreator:
         self.schema_registry = schema_registry or SchemaRegistry()
         self.signature_namespace = signature_namespace or {}
         self.schema_mode: SerializationMode = schema_mode
-        self.type_encoders = type_encoders
         self.type_plugins = type_plugins
         self.plugin_configs_number = plugin_configs_number
         self.handler_type_encoders = handler_type_encoders
@@ -292,7 +288,6 @@ class SchemaCreator:
         kwargs.setdefault("generate_examples", context.openapi_config.create_examples)
         kwargs.setdefault("plugins", context.plugins)
         schema_registry = kwargs.setdefault("schema_registry", context.schema_registry)
-        kwargs.setdefault("type_encoders", context.type_encoders)
         kwargs.setdefault("type_plugins", context.type_plugins)
         mode = kwargs.setdefault("schema_mode", "decode")
         kwargs["plugin_configs_number"] = schema_registry.get_plugin_configs_number(
@@ -763,20 +758,16 @@ class SchemaCreator:
                     )
                 setattr(schema, schema_key, value)
 
-        if schema.default is None and field.default is not Empty and self._is_encodable(field.default):
-            schema.default = field.default
+        if schema.default is None and field.default is not Empty:
+            schema.default = self._encode_default(field.default)
 
-    def _is_encodable(self, value: Any) -> bool:
-        """Return whether the application can encode ``value``, a default, in its OpenAPI document"""
-        if value is None or type(value) in (str, int, bool):
-            return True
-        if type(value) is float:
-            return math.isfinite(value)
+    def _encode_default(self, value: Any) -> Any:
+        """Return ``value``, a default, as the route handler encodes it to JSON, or ``None`` if it cannot be encoded"""
+        serializer = get_schema_value_serializer(self.schema_mode, self.type_plugins, self.handler_type_encoders)
         try:
-            msgspec.json.encode(value, enc_hook=get_serializer(self.type_encoders))
+            return msgspec.json.decode(msgspec.json.encode(value, enc_hook=serializer))
         except (TypeError, ValueError, msgspec.MsgspecError):
-            return False
-        return True
+            return None
 
     def _apply_generated_examples(self, field: FieldDefinition, schema: Schema) -> None:
         if not schema.examples and self.generate_examples:

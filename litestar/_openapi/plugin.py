@@ -80,7 +80,6 @@ class OpenAPIPlugin(InitPlugin, ReceiveRoutePlugin):
         context = OpenAPIContext(
             openapi_config=openapi_config,
             plugins=self.app.plugins.openapi,
-            type_encoders=self.app.type_encoders,
             type_plugins=self.app.plugins.get_configurable(TypePlugin),
         )
         path_items: dict[str, PathItem] = {}

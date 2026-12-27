@@ -315,8 +315,9 @@ msgspec's schema differs from the schema Litestar generates for other types in t
 - ``bytes`` is a string with ``contentEncoding: base64``.
 
 In a class that Litestar documents because of a default that msgspec cannot encode, the
-defaults are encoded with the application's ``type_encoders``. A default that needs an
-encoder of a router or a handler is left out.
+defaults are encoded with the ``type_encoders`` of the route handler. A default that
+they cannot encode is left out. A class that route handlers with different
+``type_encoders`` share has the defaults of the handler that generated the component.
 
 A schema plugin you register is used for the classes that msgspec does not describe itself,
 not for the types it does describe, such as a ``datetime`` or ``UUID`` field.

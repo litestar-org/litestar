@@ -1,19 +1,23 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from litestar.openapi.spec.enums import OpenAPIType
 from litestar.openapi.spec.schema import Schema
+from litestar.serialization import get_serializer
 from litestar.utils.helpers import get_name
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from litestar.openapi.spec import Example, Reference
+    from litestar.plugins import SerializationMode, TypePlugin
+    from litestar.types import Serializer, TypeEncodersMap
     from litestar.typing import FieldDefinition
 
-__all__ = ("_should_create_literal_schema", "nullable_scalar")
+__all__ = ("_should_create_literal_schema", "get_schema_value_serializer", "nullable_scalar")
 
 _NULLABLE_SCALARS = frozenset({OpenAPIType.STRING, OpenAPIType.INTEGER, OpenAPIType.NUMBER, OpenAPIType.BOOLEAN})
 _TYPE_DEPENDENT_KEYWORDS = (
@@ -27,6 +31,31 @@ _TYPE_DEPENDENT_KEYWORDS = (
     "then",
     "schema_else",
 )
+
+
+def get_schema_value_serializer(
+    mode: SerializationMode, type_plugins: Sequence[TypePlugin[Any]], type_encoders: TypeEncodersMap | None
+) -> Serializer:
+    """Return the serializer for a default or an example, which encodes it as a request or a response of a route
+    handler has it.
+
+    Args:
+        mode: ``"decode"`` for a request, ``"encode"`` for a response.
+        type_plugins: The type plugins of the application. A value that one of them encodes for the route handler is
+            encoded with its ``encode_schema_value_for_mode()``.
+        type_encoders: The type encoders of the route handler.
+    """
+    encode_methods = {plugin.encode: plugin for plugin in type_plugins}
+    return get_serializer(
+        {
+            type_: partial(
+                encode_methods[encoder.func].encode_schema_value_for_mode, mode=mode, config=encoder.keywords["config"]
+            )
+            if isinstance(encoder, partial) and encoder.func in encode_methods
+            else encoder
+            for type_, encoder in (type_encoders or {}).items()
+        }
+    )
 
 
 def nullable_scalar(schema: Schema | Reference, **changes: Any) -> Schema | None:

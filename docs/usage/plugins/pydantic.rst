@@ -76,6 +76,12 @@ handler, or with the ``prefer_alias`` option of the plugin, the schema of a resp
 aliases of the fields. A model that is returned with and without it has two components,
 e.g. ``User`` and ``User_2``.
 
+Other options that change a response, such as ``exclude`` or ``exclude_none``, do not
+change its schema, as pydantic does not support passing those options when generating
+schemas through its public API. As a result, schemas for such routes may be inaccurate.
+To work around this, DTOs can be used, which fully support dynamic filtering with
+correct schema generation.
+
 With ``create_examples=True``, the generated example of a model in a request has the names
 that the model validates by and no computed fields, and the one in a response is the model
 as the route handler serializes it. A request has no example if the model does not accept

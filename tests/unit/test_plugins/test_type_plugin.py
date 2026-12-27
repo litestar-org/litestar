@@ -908,3 +908,38 @@ def test_generated_example_is_encoded_for_mode(mode: SerializationMode, expected
     )
 
     assert [example.value for example in examples] == [expected]
+
+
+@dataclass
+class Tip:
+    amount: Money = Money(1)  # noqa: RUF009
+
+
+def test_default_is_encoded_for_mode() -> None:
+    class ModePlugin(MoneyPlugin):
+        def encode_schema_value_for_mode(
+            self, value: Money, mode: SerializationMode, config: MoneyConfig | None
+        ) -> str:
+            return "2 ct" if mode == "decode" else "3 ct"
+
+    @post("/")
+    async def handler(data: JSONBody[Tip], tip: FromQuery[Money] = Money(1)) -> Tip:
+        return data
+
+    document = Litestar([handler], plugins=[ModePlugin()]).openapi_schema.to_schema()
+
+    (parameter,) = document["paths"]["/"]["post"]["parameters"]
+    assert parameter["schema"]["default"] == "2 ct"
+    assert components(document)["Tip-Input"]["properties"]["amount"]["default"] == "2 ct"
+    assert components(document)["Tip-Output"]["properties"]["amount"]["default"] == "3 ct"
+
+
+def test_default_is_encoded_with_plugin_config_of_handler() -> None:
+    @get("/", plugin_configs=[MoneyConfig(unit="EUR")])
+    async def handler(tip: FromQuery[Money] = Money(1)) -> None:
+        return None
+
+    document = Litestar([handler], plugins=[MoneyPlugin()]).openapi_schema.to_schema()
+
+    (parameter,) = document["paths"]["/"]["get"]["parameters"]
+    assert parameter["schema"]["default"] == "1 EUR"

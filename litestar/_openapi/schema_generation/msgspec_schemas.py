@@ -60,8 +60,7 @@ def _is_custom_type_with_arguments(field: FieldDefinition, creator: "SchemaCreat
     return bool(
         field.inner_types
         and (
-            field.is_non_string_sequence
-            or field.is_mapping
+            field.is_non_string_iterable
             or creator.get_plugin_for(field) is not None
             or creator.get_type_plugin_for(field) is not None
         )

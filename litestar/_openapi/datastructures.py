@@ -21,7 +21,6 @@ if TYPE_CHECKING:
     from litestar.openapi import OpenAPIConfig
     from litestar.openapi.spec import Parameter
     from litestar.plugins import OpenAPISchemaPlugin, PluginConfig, SerializationMode
-    from litestar.types import TypeEncodersMap
 
 
 _MODE_SUFFIXES: dict[SerializationMode, str] = {"decode": "-Input", "encode": "-Output"}
@@ -644,12 +643,10 @@ class OpenAPIContext:
         self,
         openapi_config: OpenAPIConfig,
         plugins: Sequence[OpenAPISchemaPlugin],
-        type_encoders: TypeEncodersMap | None = None,
         type_plugins: Sequence[TypePlugin[Any]] = (),
     ) -> None:
         self.openapi_config = openapi_config
         self.plugins = plugins
-        self.type_encoders = type_encoders
         self.type_plugins = type_plugins
         self.operation_ids: set[str] = set()
         self.schema_registry = SchemaRegistry()

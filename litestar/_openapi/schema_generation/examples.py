@@ -16,8 +16,9 @@ from polyfactory.field_meta import FieldMeta, Null
 from polyfactory.utils.helpers import unwrap_annotation
 from polyfactory.utils.predicates import is_union
 
+from litestar._openapi.schema_generation.utils import get_schema_value_serializer
 from litestar.openapi.spec import Example
-from litestar.serialization import default_deserializer, get_serializer
+from litestar.serialization import default_deserializer
 from litestar.types import Empty
 
 if TYPE_CHECKING:
@@ -109,17 +110,7 @@ def encode_examples(
         The encoded examples, without those that cannot be encoded, and for a request without those that the decoders
         do not decode to the type of ``field``.
     """
-    encode_methods = {plugin.encode: plugin for plugin in type_plugins}
-    serializer = get_serializer(
-        {
-            type_: partial(
-                encode_methods[encoder.func].encode_schema_value_for_mode, mode=mode, config=encoder.keywords["config"]
-            )
-            if isinstance(encoder, partial) and encoder.func in encode_methods
-            else encoder
-            for type_, encoder in (type_encoders or {}).items()
-        }
-    )
+    serializer = get_schema_value_serializer(mode, type_plugins, type_encoders)
     builtin_types = (datetime, date, time, Decimal, UUID, bytes)
     encoded_examples: list[Example] = []
     for example in examples:

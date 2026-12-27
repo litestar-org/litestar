@@ -5,6 +5,7 @@ import decimal
 import enum
 import sys
 from collections import deque
+from collections.abc import Iterable
 from ipaddress import IPv4Address
 from pathlib import Path
 from re import Pattern
@@ -518,6 +519,11 @@ class AtDeque:
     value: deque[Data]
 
 
+@dataclasses.dataclass
+class DcIterable:
+    value: Iterable[Data]
+
+
 def test_custom_collection_in_a_list_documents_its_items() -> None:
     @dataclasses.dataclass
     class Nested:
@@ -530,7 +536,7 @@ def test_custom_collection_in_a_list_documents_its_items() -> None:
     }
 
 
-@pytest.mark.parametrize("model", [DcDeque, StDeque, TdDeque, AtDeque])
+@pytest.mark.parametrize("model", [DcDeque, StDeque, TdDeque, AtDeque, DcIterable])
 def test_custom_collection_documents_its_items(model: Any) -> None:
     schemas = components(document([body_only(model)], plugins=(AttrsSchemaPlugin(),)))
 
