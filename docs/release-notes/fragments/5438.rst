@@ -1,0 +1,6 @@
+.. change:: Fix ``Content-Encoding`` of a static file being sent for other files
+    :type: bugfix
+
+    After a request for a file such as ``app.js.gz``, a static files router created with
+    ``cache_control`` sent ``Content-Encoding: gzip`` for later files without an encoding
+    of their own as well.
