@@ -5,8 +5,9 @@ from typing import Any, Literal, Optional, Union, cast
 
 import pytest
 
-from litestar import get
+from litestar import Litestar, get
 from litestar.config.cors import CORSConfig
+from litestar.exceptions import ImproperlyConfiguredException
 from litestar.middleware._internal.cors import CORSMiddleware
 from litestar.status_codes import HTTP_200_OK, HTTP_404_NOT_FOUND
 from litestar.testing import create_test_client
@@ -123,9 +124,29 @@ def test_cors_string_origin_with_wildcard_does_not_allow_all_origins() -> None:
         assert "Access-Control-Allow-Origin" not in denied.headers
 
 
+@pytest.mark.parametrize(
+    "cors_config",
+    [
+        CORSConfig(allow_credentials=True),
+        CORSConfig(allow_origins=["https://example.com", "*"], allow_credentials=True),
+    ],
+)
+def test_cors_allow_credentials_with_all_origins_allowed_raises(cors_config: CORSConfig) -> None:
+    with pytest.raises(ImproperlyConfiguredException, match="allow_credentials"):
+        Litestar(cors_config=cors_config)
+
+
 @pytest.mark.parametrize("origin", [None, "http://www.example.com", "https://moishe.zuchmir.com"])
-@pytest.mark.parametrize("allow_origins", [["*"], ["http://www.example.com"], ["https://moishe.zuchmir.com"]])
-@pytest.mark.parametrize("allow_credentials", [True, False])
+@pytest.mark.parametrize(
+    "allow_origins, allow_credentials",
+    [
+        (["*"], False),
+        (["http://www.example.com"], True),
+        (["http://www.example.com"], False),
+        (["https://moishe.zuchmir.com"], True),
+        (["https://moishe.zuchmir.com"], False),
+    ],
+)
 @pytest.mark.parametrize(
     "expose_headers", [["x-first-header", "x-second-header", "x-third-header"], ["*"], ["x-first-header"]]
 )
