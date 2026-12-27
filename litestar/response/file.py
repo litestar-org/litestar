@@ -109,7 +109,7 @@ class ASGIFileResponse(ASGIStreamingResponse):
             media_type: The media type of the file.
             status_code: The response status code.
         """
-        headers = headers or {}
+        headers = dict(headers or {})
         if not media_type:
             mimetype, content_encoding = guess_type(filename) if filename else (None, None)
             media_type = mimetype or "application/octet-stream"
