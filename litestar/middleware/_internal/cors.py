@@ -49,7 +49,8 @@ class CORSMiddleware(ASGIMiddleware):
             allow_headers: Allowed headers. A single string is treated as one header.
             allow_credentials: Boolean dictating whether to set the
                 ``Access-Control-Allow-Credentials`` header.
-            allow_origin_regex: Regex to match origins against.
+            allow_origin_regex: Regex to match origins against, in addition to ``allow_origins``. Requires
+                ``allow_origins`` to be set to an empty list, or to a list without ``"*"``.
             expose_headers: Headers that are exposed via the
                 ``Access-Control-Expose-Headers`` header. A single string is treated as one header.
             max_age: Response caching TTL in seconds, sets the ``Access-Control-Max-Age`` header.
