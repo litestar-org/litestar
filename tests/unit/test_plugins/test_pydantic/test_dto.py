@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Annotated, Literal, Optional, cast
+from typing import TYPE_CHECKING, Annotated, Literal, Optional, Union, cast
 
 import pydantic as pydantic_v2
 import pytest
@@ -11,6 +11,7 @@ from pydantic import AwareDatetime
 
 from litestar import Litestar, Request, post
 from litestar.dto import DTOConfig
+from litestar.exceptions import InvalidAnnotationException
 from litestar.params import JSONBody
 from litestar.plugins.pydantic import PydanticDTO, _model_dump, _model_dump_json
 from litestar.status_codes import HTTP_201_CREATED
@@ -182,3 +183,21 @@ def test_dtos_over_a_model_forbidding_extra_share_one_transfer_model() -> None:
         return None
 
     assert list(Litestar([create, replace]).openapi_schema.components.schemas) == ["ModelRequestBody"]
+
+
+def test_pydantic_dto_fails_at_startup_for_data_msgspec_cannot_decode() -> None:
+    class First(pydantic_v2.BaseModel):
+        x: int
+
+    class Second(pydantic_v2.BaseModel):
+        y: int
+
+    class Holder(pydantic_v2.BaseModel):
+        item: Union[First, Second]
+
+    @post("/", dto=PydanticDTO[Holder], return_dto=None, signature_types=[Holder])
+    async def handler(data: JSONBody[Holder]) -> None:
+        return None
+
+    with pytest.raises(InvalidAnnotationException, match="msgspec cannot decode the transfer model of"):
+        Litestar([handler])

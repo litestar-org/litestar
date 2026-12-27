@@ -55,6 +55,8 @@ class AbstractDTO(Generic[T]):
     """:func:`getattr` like callable to access attributes on the data source"""
 
     __schema_name__: ClassVar[None | str] = None
+    _decodes_with_backend: ClassVar[bool] = False
+    """Whether a DTO overriding :meth:`decode_bytes` or :meth:`decode_builtins` still decodes with its backend."""
     _subscript_config: ClassVar[DTOConfig | None]
     """Set on the class a subscript creates, ``DataclassDTO[Model]``, to the config given in it or in the generic
     subscript it was created from, if any. Test for it in the class's own ``__dict__``, as declared subclasses inherit it.

@@ -65,6 +65,8 @@ def downtype_for_data_transfer(field_definition: FieldDefinition) -> FieldDefini
 class PydanticDTO(AbstractDTO[T], Generic[T]):
     """Support for domain modelling with Pydantic."""
 
+    _decodes_with_backend = True
+
     @override
     def decode_builtins(self, value: dict[str, Any]) -> Any:
         try:
