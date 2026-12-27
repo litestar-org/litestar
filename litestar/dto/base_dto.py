@@ -8,12 +8,14 @@ from abc import abstractmethod
 from collections.abc import Collection
 from inspect import getmodule
 from typing import TYPE_CHECKING, Generic, TypeVar, get_type_hints
+from weakref import WeakValueDictionary
 
 from litestar.dto._backend import DTOBackend
 from litestar.dto.config import DTOConfig
 from litestar.dto.data_structures import DTOData
 from litestar.dto.types import RenameStrategy
 from litestar.enums import RequestEncodingType
+from litestar.exceptions import ImproperlyConfiguredException
 from litestar.exceptions.dto_exceptions import InvalidAnnotationException
 from litestar.params import BodyKwarg
 from litestar.response.base import Response
@@ -28,6 +30,7 @@ if TYPE_CHECKING:
 
     from litestar._openapi.schema_generation import SchemaCreator
     from litestar.connection import ASGIConnection
+    from litestar.dto._backend import TransferModelInfo
     from litestar.dto.data_structures import DTOFieldDefinition
     from litestar.handlers.base import BaseRouteHandler
     from litestar.openapi.spec import Reference, Schema
@@ -51,6 +54,16 @@ class AbstractDTO(Generic[T]):
     """:func:`getattr` like callable to access attributes on the data source"""
 
     __schema_name__: ClassVar[None | str] = None
+    _subscript_config: ClassVar[DTOConfig | None]
+    """Set on the class a subscript creates, ``DataclassDTO[Model]``, to the config given in it or in the generic
+    subscript it was created from, if any. Test for it in the class's own ``__dict__``, as declared subclasses inherit it.
+    """
+    _subscripts: ClassVar[WeakValueDictionary[tuple[Any, Any], Any]] = WeakValueDictionary()
+    """The classes created by subscripts without a config, by the subscripted class and the model. ``DataclassDTO[Model]``
+    is the same class as long as it is in use.
+    """
+    _transfer_model_infos: ClassVar[WeakValueDictionary[Any, TransferModelInfo]] = WeakValueDictionary()
+    """Those in use by a backend, so that handlers using the same DTO have the same transfer model"""
 
     def __init__(self, asgi_connection: ASGIConnection) -> None:
         """Create an AbstractDTOFactory type.
@@ -72,20 +85,25 @@ class AbstractDTO(Generic[T]):
             raise InvalidAnnotationException("Forward references are not supported as type argument to DTO")
 
         # if a configuration is not provided, and the type narrowing is a type var, we don't want to create a subclass
-        config = cls.get_dto_config_from_annotated_type(field_definition)
+        config = subscript_config = cls.get_dto_config_from_annotated_type(field_definition)
 
         if not config:
             if field_definition.is_type_var:
                 return cls
             config = cls.config if hasattr(cls, "config") else DTOConfig()
 
-        cls_dict: dict[str, Any] = {"config": config, "_type_backend_map": {}, "_handler_backend_map": {}}
+        cls_dict: dict[str, Any] = {
+            "config": config,
+            "_subscript_config": subscript_config or vars(cls).get("_subscript_config"),
+        }
         if not field_definition.is_type_var:
             cls_dict.update(model_type=field_definition.annotation)
 
-        return type(f"{cls.__name__}[{annotation}]", (cls,), cls_dict)  # pyright: ignore[reportReturnType]
+        dto: Any = type(f"{cls.__name__}[{annotation}]", (cls,), cls_dict)
+        return dto if subscript_config else cls._subscripts.setdefault((cls, field_definition.annotation), dto)  # type: ignore[no-any-return]
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
+        cls._transfer_model_infos = WeakValueDictionary()
         if (config := getattr(cls, "config", None)) and (model_type := getattr(cls, "model_type", None)):
             # it's a concrete class
             cls.config = cls.get_config_for_model_type(config, model_type)
@@ -102,6 +120,28 @@ class AbstractDTO(Generic[T]):
 
         """
         return config
+
+    @classmethod
+    def _get_transfer_model_name(cls, model_type: Any) -> tuple[str, str]:
+        """Return the module and name of the transfer models for ``model_type``, the name without their direction.
+
+        The module includes the class or function the DTO is defined in. A subscript is named after the model.
+        """
+        is_subscript = "_subscript_config" in vars(cls)
+        owner = model_type if is_subscript else cls
+        path = f"{owner.__module__}.{owner.__qualname__}".replace(".<locals>", "")
+        owner_path, bracket, type_arguments = path.partition("[")
+        module, _, name = owner_path.rpartition(".")
+        name = f"{name}{bracket}{type_arguments}"
+        if cls.__schema_name__:
+            module, name = path, cls.__schema_name__
+        elif is_subscript:
+            # WriteDTO[Model] and PatchDTO[Model] are told apart by the name of the generic DTO class
+            declared = next(dto for dto in cls.__mro__ if "_subscript_config" not in vars(dto))
+            return module, name if AbstractDTO in declared.__bases__ else f"{declared.__name__}{name}"
+        if model_type != getattr(cls, "model_type", model_type):
+            name = f"{name}{model_type.__name__}"
+        return module, name
 
     def decode_builtins(self, value: dict[str, Any]) -> Any:
         """Decode a dictionary of Python values into an the DTO's datatype."""
@@ -236,6 +276,17 @@ class AbstractDTO(Generic[T]):
             annotation = field_definition.safe_generic_origin[generic_args]
         else:
             annotation = backend.annotation
+
+        if cls.__schema_name__:
+            other = schema_creator.schema_registry.schema_names.setdefault(cls.__schema_name__, cls)
+            if other is not cls:
+                raise ImproperlyConfiguredException(
+                    f"The '__schema_name__' of a DTO must be unique: {cls.__schema_name__!r} is used by {other} and {cls}"
+                )
+        elif vars(cls).get("_subscript_config"):
+            # only its config tells this DTO apart from others for the same model, so it is named after a handler: the
+            # first one in the schema that uses it
+            schema_creator.schema_registry.qualifiers.setdefault(backend._transfer_model_key, str(route_handler))
 
         return schema_creator.for_field_definition(
             FieldDefinition.from_annotation(annotation, kwarg_definition=field_definition.kwarg_definition)

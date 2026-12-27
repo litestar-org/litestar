@@ -77,6 +77,7 @@ class ASGIRouteHandler(BaseRouteHandler):
                 etc., but not ``/some-path-other/``.
             signature_namespace: A mapping of names to types for use in forward reference resolution during signature modelling.
             type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+            plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
             copy_scope: Copy the ASGI 'scope' before calling the wrapped ASGI application. The copy is shallow, so
                 nested values such as 'scope["state"]' remain shared, unless 'copy_state' is set. Set to 'False' if
                 the wrapped application is meant to communicate with the outer application through the scope
