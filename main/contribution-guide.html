@@ -624,6 +624,7 @@ within this document.</p>
 <div class="admonition important">
 <p class="admonition-title">Important</p>
 <ul class="simple">
+<li><p>Pull request creation is limited to repository collaborators. Before contributing code as an outside contributor, discuss your change with maintainers on <a class="reference external" href="https://discord.gg/litestar">Discord</a>, in an issue, or in <a class="reference external" href="https://github.com/litestar-org/litestar/discussions">GitHub Discussions</a> so a maintainer can add a temporary vouch for your GitHub account.</p></li>
 <li><p>Documentation PRs are always welcome; it’s often a very good entry point to get familiar with the project.</p></li>
 <li><p>Bug fixes and small improvements are also a good way to get started. There is no shortage of small things that can be improved.</p></li>
 <li><p>We’re all humans (hopefully) and may forget about your particular PR. If you feel your PR has stalled, feel free to gently nudge us.</p></li>
@@ -645,9 +646,7 @@ automatically by git before you make a commit, but you may want to run it manual
 <li><p>Commit your changes to git. We follow <a class="reference external" href="https://www.conventionalcommits.org/">conventional commits</a>
 which are enforced using a <code class="docutils literal notranslate"><span class="pre">pre-commit</span></code> hook.</p></li>
 <li><p>Push the changes to your fork</p></li>
-<li><p>Open a <a class="reference external" href="https://docs.github.com/en/pull-requests">pull request</a>. Give the pull request a descriptive title
-indicating what it changes. The style of the PR title should also follow
-<a class="reference external" href="https://www.conventionalcommits.org/">conventional commits</a>, and this is enforced using a GitHub action.</p></li>
+<li><p>Open a <a class="reference external" href="https://docs.github.com/en/pull-requests">pull request</a>. Collaborators can open a pull request directly on GitHub. Vouched outside contributors can open a draft pull request from their fork by commenting <code class="docutils literal notranslate"><span class="pre">!open-pr</span> <span class="pre">&lt;branch&gt;</span> <span class="pre">&lt;conventional</span> <span class="pre">title&gt;</span></code> on the relevant issue (any lines below the command become the pull request description). Give the pull request a descriptive title indicating what it changes. The style of the PR title should also follow <a class="reference external" href="https://www.conventionalcommits.org/">conventional commits</a>, and this is enforced using a GitHub action.</p></li>
 <li><p>Add yourself as a contributor using the <a class="reference external" href="https://allcontributors.org/docs/en/bot/usage">all-contributors bot</a></p></li>
 </ol>
 </section>
