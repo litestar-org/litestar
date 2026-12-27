@@ -168,7 +168,10 @@ class PydanticPlugin(TypePlugin["PydanticConfig"], DIPlugin):
         )
 
     def encode_schema_value(
-        self, value: pydantic.BaseModel, mode: SerializationMode, config: PydanticConfig | None
+        self,
+        value: pydantic.BaseModel,
+        mode: SerializationMode,
+        config: PydanticConfig | None,
     ) -> Any:
         if mode == "decode":
             by_alias = type(value).model_config.get("validate_by_alias", True)

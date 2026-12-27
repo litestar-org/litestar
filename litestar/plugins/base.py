@@ -401,7 +401,10 @@ class TypePlugin(InitPlugin, ConfigurablePlugin[ConfigT]):
         return None
 
     def get_json_schemas(
-        self, types: Sequence[Any], mode: SerializationMode, config: ConfigT | None
+        self,
+        types: Sequence[Any],
+        mode: SerializationMode,
+        config: ConfigT | None,
     ) -> tuple[Sequence[dict[str, Any]], Mapping[str, dict[str, Any]]]:
         """Return the JSON schemas of all ``types`` for ``mode``.
 
