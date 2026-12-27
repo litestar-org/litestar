@@ -657,11 +657,11 @@ def test_optional_pydantic_type_that_accepts_anything() -> None:
 def test_json_schema_of_pydantic_type_is_not_shared() -> None:
     # tests an optimisation: the plugin keeps the schema of a type that is no model, and returns a copy of it
     plugin = PydanticPlugin()
-    schema = plugin.get_json_schema_for_mode(pydantic_v2.SecretStr, "decode", None)
+    schema = plugin.get_json_schema(pydantic_v2.SecretStr, "decode", None)
     assert schema is not None
     schema["description"] = "changed"
 
-    assert "description" not in (plugin.get_json_schema_for_mode(pydantic_v2.SecretStr, "decode", None) or {})
+    assert "description" not in (plugin.get_json_schema(pydantic_v2.SecretStr, "decode", None) or {})
 
 
 class OpaqueUrl(pydantic_v2.AnyUrl):

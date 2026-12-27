@@ -42,14 +42,14 @@ def get_schema_value_serializer(
     Args:
         mode: ``"decode"`` for a request, ``"encode"`` for a response.
         type_plugins: The type plugins of the application. A value that one of them encodes for the route handler is
-            encoded with its ``encode_schema_value_for_mode()``.
+            encoded with its ``encode_schema_value()``.
         type_encoders: The type encoders of the route handler.
     """
     encode_methods = {plugin.encode: plugin for plugin in type_plugins}
     return get_serializer(
         {
             type_: partial(
-                encode_methods[encoder.func].encode_schema_value_for_mode, mode=mode, config=encoder.keywords["config"]
+                encode_methods[encoder.func].encode_schema_value, mode=mode, config=encoder.keywords["config"]
             )
             if isinstance(encoder, partial) and encoder.func in encode_methods
             else encoder

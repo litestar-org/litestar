@@ -102,7 +102,7 @@ def encode_examples(
         field: The field that the examples are for.
         mode: ``"decode"`` for a request, ``"encode"`` for a response.
         type_plugins: The type plugins of the application. A value that one of them encodes for the route handler is
-            encoded with its ``encode_schema_value_for_mode()``.
+            encoded with its ``encode_schema_value()``.
         type_encoders: The type encoders of the route handler, which encode the values msgspec cannot.
         type_decoders: The type decoders of the route handler.
 

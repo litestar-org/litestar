@@ -328,20 +328,17 @@ class SchemaRegistry:
         """
         type_ = field.annotation
         config = self._type_plugin_configs[plugin_configs_number].get(plugin)
-        json_schema = plugin.get_json_schema_for_mode(type_, mode, config)
+        json_schema = plugin.get_json_schema(type_, mode, config)
         if json_schema is not None:
 
             def lookup(ref: str) -> Reference:
                 raise ImproperlyConfiguredException(
                     f"{get_name(plugin)} returned a JSON schema with the reference {ref!r} for {type_!r}. Only the "
-                    "schemas of 'get_json_schemas()' and 'get_json_schemas_for_mode()' can refer to definitions"
+                    "schemas of 'get_json_schemas()' can refer to definitions"
                 )
 
             return self._convert_json_schema(json_schema, lookup, plugin, get_name(type_))
-        if all(
-            getattr(type(plugin), name) is getattr(TypePlugin, name)
-            for name in ("get_json_schemas", "get_json_schemas_for_mode")
-        ):
+        if type(plugin).get_json_schemas is TypePlugin.get_json_schemas:
             return None
         reference = Reference("")
         self._type_plugin_uses[plugin].append((field, mode, plugin_configs_number, reference))
@@ -372,7 +369,7 @@ class SchemaRegistry:
             for call, ((call_mode, _), call_uses) in enumerate(uses_by_config.items()):
                 config = self._type_plugin_configs[call_uses[0][2]].get(plugin)
                 types = list(dict.fromkeys(field.annotation for field, _, _, _ in call_uses))
-                json_schemas, definitions = plugin.get_json_schemas_for_mode(types, call_mode, config)
+                json_schemas, definitions = plugin.get_json_schemas(types, call_mode, config)
                 json_schema_by_type = dict(zip(types, json_schemas, strict=True))
                 for field, mode, plugin_configs_number, reference in call_uses:
                     json_schema = json_schema_by_type[field.annotation]

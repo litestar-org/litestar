@@ -430,7 +430,7 @@ def test_type_without_need_for_plugin_raises() -> None:
 
 def test_json_schema_for_mode() -> None:
     class SchemaPlugin(UserIdPlugin):
-        def get_json_schema_for_mode(self, type_: Any, mode: SerializationMode, config: None) -> dict[str, Any]:
+        def get_json_schema(self, type_: Any, mode: SerializationMode, config: None) -> dict[str, Any]:
             return {"type": "integer", "description": mode}
 
     @post("/")
@@ -450,7 +450,7 @@ def test_json_schema_for_mode() -> None:
 
 def test_json_schema_with_reference_raises() -> None:
     class SchemaPlugin(UserIdPlugin):
-        def get_json_schema(self, type_: Any, config: None) -> dict[str, Any]:
+        def get_json_schema(self, type_: Any, mode: SerializationMode, config: None) -> dict[str, Any]:
             return {"type": "array", "items": {"$ref": "#/$defs/Digit"}}
 
     @post("/")
@@ -469,7 +469,7 @@ def test_json_schemas() -> None:
     calls: list[Any] = []
 
     class SchemaPlugin(UserIdPlugin):
-        def get_json_schemas(self, types: Any, config: None) -> Any:
+        def get_json_schemas(self, types: Any, mode: Any, config: None) -> Any:
             calls.append(types)
             definitions = {"Id": {"properties": {"digit": {"$ref": "#/$defs/Digit"}}}, "Digit": {"type": "integer"}}
             return [{"$ref": "#/$defs/Id"} for _ in types], definitions
@@ -493,7 +493,7 @@ def test_json_schemas() -> None:
 
 def test_json_schemas_component_key() -> None:
     class SchemaPlugin(UserIdPlugin):
-        def get_json_schemas(self, types: Any, config: None) -> Any:
+        def get_json_schemas(self, types: Any, mode: Any, config: None) -> Any:
             return [{"$ref": "#/$defs/Id"} for _ in types], {"Id": {"type": "integer"}}
 
     @post("/")
@@ -508,7 +508,7 @@ def test_json_schemas_component_key() -> None:
 
 def test_json_schemas_without_definition() -> None:
     class SchemaPlugin(UserIdPlugin):
-        def get_json_schemas(self, types: Any, config: None) -> Any:
+        def get_json_schemas(self, types: Any, mode: Any, config: None) -> Any:
             return [{"type": "integer"} for _ in types], {}
 
     @post("/")
@@ -523,7 +523,7 @@ def test_json_schemas_without_definition() -> None:
 
 def test_json_schemas_definition_that_is_a_reference() -> None:
     class SchemaPlugin(UserIdPlugin):
-        def get_json_schemas(self, types: Any, config: None) -> Any:
+        def get_json_schemas(self, types: Any, mode: Any, config: None) -> Any:
             return [{"$ref": "#/$defs/Alias"} for _ in types], {
                 "Alias": {"$ref": "#/$defs/Id"},
                 "Id": {"type": "integer"},
@@ -539,7 +539,7 @@ def test_json_schemas_definition_that_is_a_reference() -> None:
 
 def test_json_schemas_definition_name_with_invalid_characters() -> None:
     class SchemaPlugin(UserIdPlugin):
-        def get_json_schemas(self, types: Any, config: None) -> Any:
+        def get_json_schemas(self, types: Any, mode: Any, config: None) -> Any:
             return [{"$ref": "#/$defs/Id[int]"} for _ in types], {"Id[int]": {"type": "integer"}}
 
     @post("/")
@@ -553,7 +553,7 @@ def test_json_schemas_definition_name_with_invalid_characters() -> None:
 
 def test_json_schemas_definition_with_name_of_class() -> None:
     class SchemaPlugin(UserIdPlugin):
-        def get_json_schemas(self, types: Any, config: None) -> Any:
+        def get_json_schemas(self, types: Any, mode: Any, config: None) -> Any:
             return [{"$ref": "#/$defs/Post"} for _ in types], {"Post": {"type": "integer"}}
 
     @post("/")
@@ -573,7 +573,7 @@ def test_json_schemas_definition_with_schema_name_of_class() -> None:
         number: int
 
     class SchemaPlugin(UserIdPlugin):
-        def get_json_schemas(self, types: Any, config: None) -> Any:
+        def get_json_schemas(self, types: Any, mode: Any, config: None) -> Any:
             return [{"$ref": "#/$defs/Id"} for _ in types], {"Id": {"type": "integer"}}
 
     @post("/")
@@ -591,7 +591,7 @@ def test_json_schemas_parameter() -> None:
     calls: list[Any] = []
 
     class SchemaPlugin(UserIdPlugin):
-        def get_json_schemas(self, types: Any, config: None) -> Any:
+        def get_json_schemas(self, types: Any, mode: Any, config: None) -> Any:
             calls.append(types)
             return [{"$ref": "#/$defs/Id"} for _ in types], {"Id": {"type": "integer", "description": "An ID"}}
 
@@ -608,7 +608,7 @@ def test_json_schemas_parameter() -> None:
 
 def test_json_schema_plugin_config() -> None:
     class SchemaPlugin(MoneyPlugin):
-        def get_json_schema(self, type_: Any, config: MoneyConfig | None) -> dict[str, Any]:
+        def get_json_schema(self, type_: Any, mode: SerializationMode, config: MoneyConfig | None) -> dict[str, Any]:
             return {"type": "string", "description": config and config.unit}
 
     @post("/", plugin_configs=[MoneyConfig("EUR")], responses={400: ResponseSpec(Money, generate_examples=False)})
@@ -631,7 +631,7 @@ def test_json_schema_plugin_config_of_response_header() -> None:
     class TokenPlugin(TypePlugin["TokenConfig"]):
         supported_type = Token
 
-        def get_json_schema(self, type_: Any, config: TokenConfig | None) -> dict[str, Any]:
+        def get_json_schema(self, type_: Any, mode: SerializationMode, config: TokenConfig | None) -> dict[str, Any]:
             return {"type": "string", "description": config and config.kind}
 
     @dataclass(frozen=True)
@@ -656,7 +656,7 @@ def test_json_schema_plugin_config_of_response_header() -> None:
 
 def test_json_schemas_plugin_config() -> None:
     class SchemaPlugin(MoneyPlugin):
-        def get_json_schemas(self, types: Any, config: MoneyConfig | None) -> Any:
+        def get_json_schemas(self, types: Any, mode: Any, config: MoneyConfig | None) -> Any:
             definition = {"type": "string", "description": config.unit if config else "ct"}
             return [{"$ref": "#/$defs/Money"} for _ in types], {"Money": definition}
 
@@ -680,7 +680,7 @@ def test_json_schemas_plugin_config() -> None:
 
 def test_components_of_plugin_configs_with_equal_schemas() -> None:
     class SchemaPlugin(MoneyPlugin):
-        def get_json_schema(self, type_: Any, config: MoneyConfig | None) -> dict[str, Any]:
+        def get_json_schema(self, type_: Any, mode: SerializationMode, config: MoneyConfig | None) -> dict[str, Any]:
             return {"type": "string", "description": config.unit if config else "ct"}
 
     @get("/default")
@@ -708,7 +708,7 @@ def test_components_of_plugin_configs_with_equal_schemas() -> None:
 
 def test_json_schemas_plugin_configs_that_compare_equal() -> None:
     class SchemaPlugin(MoneyPlugin):
-        def get_json_schemas(self, types: Any, config: Any) -> Any:
+        def get_json_schemas(self, types: Any, mode: Any, config: Any) -> Any:
             return [{"$ref": "#/$defs/Money"} for _ in types], {"Money": {"type": "string", "description": config.unit}}
 
     class UnitConfig(PluginConfig):
@@ -740,7 +740,7 @@ def test_plugin_config_that_does_not_alter_schema() -> None:
     calls: list[Any] = []
 
     class SchemaPlugin(MoneyPlugin):
-        def get_json_schemas(self, types: Any, config: MoneyConfig | None) -> Any:
+        def get_json_schemas(self, types: Any, mode: Any, config: MoneyConfig | None) -> Any:
             calls.append(config)
             return [{"$ref": "#/$defs/Money"} for _ in types], {"Money": {"type": "string"}}
 
@@ -770,7 +770,7 @@ def test_plugin_config_that_alters_schema_of_one_mode() -> None:
     calls: list[Any] = []
 
     class SchemaPlugin(MoneyPlugin):
-        def get_json_schemas_for_mode(self, types: Any, mode: Any, config: MoneyConfig | None) -> Any:
+        def get_json_schemas(self, types: Any, mode: Any, config: MoneyConfig | None) -> Any:
             calls.append((mode, config))
             return [{"$ref": "#/$defs/Money"} for _ in types], {"Money": {"type": "string"}}
 
@@ -792,7 +792,7 @@ def test_json_schema_of_generic_type_in_dataclass() -> None:
     class BoxPlugin(TypePlugin):
         supported_type = Box
 
-        def get_json_schema(self, type_: Any, config: None) -> dict[str, Any]:
+        def get_json_schema(self, type_: Any, mode: SerializationMode, config: None) -> dict[str, Any]:
             return {"title": str(type_.__args__[0].__name__)}
 
     @get("/")
@@ -806,7 +806,7 @@ def test_json_schema_of_generic_type_in_dataclass() -> None:
 
 def test_schema_plugin_takes_precedence_over_type_plugin() -> None:
     class JSONSchemaPlugin(UserIdPlugin):
-        def get_json_schema(self, type_: Any, config: None) -> dict[str, Any]:
+        def get_json_schema(self, type_: Any, mode: SerializationMode, config: None) -> dict[str, Any]:
             return {"type": "integer"}
 
     class SchemaPlugin(OpenAPISchemaPlugin):
@@ -827,7 +827,7 @@ def test_schema_plugin_takes_precedence_over_type_plugin() -> None:
 
 def test_from_reference_before_json_schemas_raises() -> None:
     class JSONSchemaPlugin(UserIdPlugin):
-        def get_json_schemas(self, types: Any, config: None) -> Any:
+        def get_json_schemas(self, types: Any, mode: Any, config: None) -> Any:
             return [{"$ref": "#/$defs/Id"} for _ in types], {"Id": {"type": "integer"}}
 
     class SchemaPlugin(OpenAPISchemaPlugin):
@@ -853,7 +853,7 @@ def test_from_reference_before_json_schemas_raises() -> None:
 
 def test_json_schemas_for_mode() -> None:
     class SchemaPlugin(UserIdPlugin):
-        def get_json_schemas_for_mode(self, types: Any, mode: SerializationMode, config: None) -> Any:
+        def get_json_schemas(self, types: Any, mode: SerializationMode, config: None) -> Any:
             definition = {"type": "integer" if mode == "decode" else "string"}
             return [{"$ref": "#/$defs/Id"} for _ in types], {"Id": definition}
 
@@ -890,7 +890,7 @@ def test_generated_example_is_encoded(mode: SerializationMode) -> None:
 @pytest.mark.parametrize("mode, expected", [("decode", "2 ct"), ("encode", "3 ct")])
 def test_generated_example_is_encoded_for_mode(mode: SerializationMode, expected: str) -> None:
     class ModePlugin(MoneyPlugin):
-        def encode_schema_value_for_mode(
+        def encode_schema_value(
             self, value: Money, mode: SerializationMode, config: MoneyConfig | None
         ) -> str:
             return "2 ct" if mode == "decode" else "3 ct"
@@ -917,7 +917,7 @@ class Tip:
 
 def test_default_is_encoded_for_mode() -> None:
     class ModePlugin(MoneyPlugin):
-        def encode_schema_value_for_mode(
+        def encode_schema_value(
             self, value: Money, mode: SerializationMode, config: MoneyConfig | None
         ) -> str:
             return "2 ct" if mode == "decode" else "3 ct"

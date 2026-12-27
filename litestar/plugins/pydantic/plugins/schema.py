@@ -22,7 +22,7 @@ class PydanticSchemaPlugin(PydanticPlugin):
             if name in cls.__dict__:
                 warnings.warn(
                     f"{cls.__qualname__}.{name} is never called: PydanticSchemaPlugin no longer has this hook. "
-                    "Override get_json_schemas_for_mode and return your own schemas instead",
+                    "Override get_json_schemas and return your own schemas instead",
                     category=LitestarWarning,
                     # the class statement: above the metaclasses, of which a protocol has one more since Python 3.12
                     stacklevel=4 if sys.version_info >= (3, 12) else 3,

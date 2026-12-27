@@ -84,9 +84,9 @@ def test_config_without_alias_has_schema_of_no_config() -> None:
     calls: list[Any] = []
 
     class Plugin(PydanticPlugin):
-        def get_json_schemas_for_mode(self, types: Any, mode: Any, config: Any) -> Any:
+        def get_json_schemas(self, types: Any, mode: Any, config: Any) -> Any:
             calls.append(config)
-            return super().get_json_schemas_for_mode(types, mode, config)
+            return super().get_json_schemas(types, mode, config)
 
     router = Router("/other", route_handlers=[get_user], plugin_configs=[PydanticConfig(exclude_none=True)])
 
@@ -100,9 +100,9 @@ def test_config_with_alias_has_request_schema_of_no_config() -> None:
     calls: list[Any] = []
 
     class Plugin(PydanticPlugin):
-        def get_json_schemas_for_mode(self, types: Any, mode: Any, config: Any) -> Any:
+        def get_json_schemas(self, types: Any, mode: Any, config: Any) -> Any:
             calls.append((mode, config))
-            return super().get_json_schemas_for_mode(types, mode, config)
+            return super().get_json_schemas(types, mode, config)
 
     router = Router("/alias", route_handlers=[create_user], plugin_configs=[PydanticConfig(by_alias=True)])
 

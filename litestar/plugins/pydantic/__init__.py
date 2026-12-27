@@ -167,7 +167,7 @@ class PydanticPlugin(TypePlugin["PydanticConfig"], DIPlugin):
             round_trip=config.round_trip,
         )
 
-    def encode_schema_value_for_mode(
+    def encode_schema_value(
         self, value: pydantic.BaseModel, mode: SerializationMode, config: PydanticConfig | None
     ) -> Any:
         if mode == "decode":
@@ -175,13 +175,13 @@ class PydanticPlugin(TypePlugin["PydanticConfig"], DIPlugin):
             return value.model_dump(by_alias=by_alias, mode="json", round_trip=True)
         return self.encode(value, config)
 
-    def get_json_schema_for_mode(
+    def get_json_schema(
         self, type_: Any, mode: SerializationMode, config: PydanticConfig | None
     ) -> dict[str, Any] | None:
         # _json_schema is cached, and its return value might be modified, so we copy it
         return None if is_pydantic_model_class(type_) else deepcopy(_json_schema(type_, _JSON_SCHEMA_MODES[mode]))
 
-    def get_json_schemas_for_mode(
+    def get_json_schemas(
         self, types: Sequence[Any], mode: SerializationMode, config: PydanticConfig | None
     ) -> tuple[Sequence[dict[str, Any]], Mapping[str, dict[str, Any]]]:
         from litestar.plugins.pydantic.plugins._json_schema import generate
