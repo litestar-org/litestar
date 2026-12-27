@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Annotated, Generic, Optional, TypeVar
+from typing import Annotated, Generic, Literal, Optional, TypeVar
 
 import pytest
 from attr import define
@@ -178,6 +178,19 @@ def test_validation_error_key_not_taken_from_invalid_value() -> None:
         response = client.post("/", json=["a", "`$evil`"])
 
     assert response.json()["extra"][0]["key"] == "[1]"
+
+
+@pytest.mark.timeout(5)
+def test_validation_error_of_long_value_resembling_error_location() -> None:
+    @post("/")
+    def handler(data: JSONBody[Literal["a"]]) -> None:
+        pass
+
+    with create_test_client(handler) as client:
+        response = client.post("/", json=" - at `$" * 30_000)
+
+    assert response.status_code == HTTP_400_BAD_REQUEST
+    assert response.json()["extra"][0]["key"] == "data"
 
 
 def test_invalid_input_attrs() -> None:
