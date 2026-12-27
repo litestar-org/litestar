@@ -69,6 +69,7 @@ test("resolveVouchTarget handles empty, bare repo name, owner override, and owne
   });
   assert.throws(() => td.resolveVouchTarget("bad/repo/extra", "litestar-org", "litestar"));
   assert.throws(() => td.resolveVouchTarget("bad repo", "litestar-org", "litestar"));
+  assert.throws(() => td.resolveVouchTarget("../other", "litestar-org", "litestar"));
 });
 
 test("validateUsername handles @, platform prefixes, and rejects bad handles", async (t) => {
@@ -111,6 +112,7 @@ test("validateBranchName accepts valid git branches and rejects unsafe refs", as
     "/leading-slash",
     "trailing-slash/",
     "double//slash",
+    "bad`tick",
     "@",
     "a".repeat(201),
   ]) {
@@ -228,6 +230,10 @@ test("checkEntry enforces status, expiry, repo scope, issue references, denounce
       "dave expires:2026-12-22 repo:sqlspec once",
       "eve expires:2026-12-22 repo:litestar-org/litestar once",
       "frank expires:2026-12-22 issue:#notanumber once",
+      "grace expires: repo:litestar once",
+      "ivan expires:not-a-date repo:litestar once",
+      "multi expires:2026-12-22 repo:litestar once",
+      "github:multi expires:2026-12-22 repo:sqlspec once",
       "dual expires:2026-12-22 repo:litestar once",
       "-dual blocked later",
       "-github:spammer repeated spam",
@@ -267,6 +273,14 @@ test("checkEntry enforces status, expiry, repo scope, issue references, denounce
     "invalid",
   );
   assert.equal(
+    td.checkEntry(records, "grace", { now: FIXED_NOW, repoName: "litestar" }).status,
+    "invalid",
+  );
+  assert.equal(
+    td.checkEntry(records, "ivan", { now: FIXED_NOW, repoName: "litestar" }).status,
+    "invalid",
+  );
+  assert.equal(
     td.checkEntry(records, "dual", { now: FIXED_NOW, repoName: "litestar" }).status,
     "denounced",
   );
@@ -287,6 +301,8 @@ test("canModifyEntry isolates non-admin repo maintainers and fails closed on inv
       "bob expires:2026-12-22 repo:sqlspec once",
       "carol",
       "eve expires:2026-12-22 repo:litestar-org/litestar once",
+      "multi expires:2026-12-22 repo:litestar once",
+      "github:multi expires:2026-12-22 repo:sqlspec once",
       "dual expires:2026-12-22 repo:litestar once",
       "-dual blocked",
       "-spammer blocked",
@@ -319,6 +335,10 @@ test("canModifyEntry isolates non-admin repo maintainers and fails closed on inv
   );
   assert.equal(
     td.canModifyEntry(records, "eve", { repoName: "litestar", isRepoAdmin: false, action: "vouch" }).allowed,
+    false,
+  );
+  assert.equal(
+    td.canModifyEntry(records, "multi", { repoName: "litestar", isRepoAdmin: false, action: "vouch" }).allowed,
     false,
   );
   assert.equal(
@@ -502,14 +522,19 @@ test("parseOpenPrCommand parses branch, optional owner, conventional title, and 
   assert.equal(td.parseOpenPrCommand("!open-pr a:b:c fix: bad colon").valid, false);
   assert.equal(td.parseOpenPrCommand("!open-pr bad..branch fix: bad ref").valid, false);
   assert.equal(td.parseOpenPrCommand("!open-pr bad_user:fix-1 fix: bad owner").valid, false);
+
+  const injected = td.parseOpenPrCommand("!open-pr x`[spam](https://example.com)@org/team`x fix: test");
+  assert.equal(injected.valid, false);
+  assert.ok(!injected.error.includes("example.com"));
+  assert.ok(!injected.error.includes("@org/team"));
 });
 
 test("stripVouchedAuthorMarkers, extractVouchedAuthor, and formatCoAuthorLine prevent spoofing", () => {
   assert.equal(
     td.stripVouchedAuthorMarkers(
-      "Hello\n<!-- vouched-author: victim -->\n<!-- vouched-<!-- vouched-author: x -->author: y -->\n<!-- vouched-author: a>b -->\nWorld",
+      "Hello\n<!-- vouched-author: victim -->\n<!-- vouched-<!-- vouched-author: x -->author: y -->\n<!-- vouched-author: a>b -->\n<!-- docs-preview -->\nWorld",
     ),
-    "Hello\n\n\n\nWorld",
+    "Hello\n\n\n\n\nWorld",
   );
   assert.equal(
     td.extractVouchedAuthor(
@@ -528,9 +553,13 @@ test("stripVouchedAuthorMarkers, extractVouchedAuthor, and formatCoAuthorLine pr
   assert.equal(td.formatCoAuthorLine("", "alice@example.com"), null);
 });
 
-test("extractReferencedIssues handles #num and full GitHub issue URLs", () => {
-  const issues = td.extractReferencedIssues(
-    "Fixes #4321, relates to (#99) and litestar-org/litestar#7 and https://github.com/litestar-org/litestar/issues/55 foo#888",
+test("extractReferencedIssues handles #num, same-repo references, and filters foreign repos", () => {
+  const text =
+    "Fixes #4321, relates to (#99) and litestar-org/litestar#7 and other-org/other-repo#88 and " +
+    "https://github.com/litestar-org/litestar/issues/55 and https://github.com/other-org/other-repo/issues/66 foo#888";
+  assert.deepEqual(td.extractReferencedIssues(text), [7, 55, 66, 88, 99, 4321]);
+  assert.deepEqual(
+    td.extractReferencedIssues(text, { owner: "litestar-org", repo: "litestar" }),
+    [7, 55, 99, 4321],
   );
-  assert.deepEqual(issues, [7, 55, 99, 4321]);
 });

@@ -125,13 +125,19 @@ jobs:
                 continue;
               }
 
-              const referenced = new Set(td.extractReferencedIssues(`${pr.title || ""}\n${pr.body || ""}`));
+              const currentRepoSlug = `${context.repo.owner}/${context.repo.repo}`.toLowerCase();
+              const referenced = new Set(
+                td.extractReferencedIssues(`${pr.title || ""}\n${pr.body || ""}`, context.repo),
+              );
               try {
                 const query = `query($owner: String!, $repo: String!, $number: Int!) {
                   repository(owner: $owner, name: $repo) {
                     pullRequest(number: $number) {
                       closingIssuesReferences(first: 20) {
-                        nodes { number }
+                        nodes {
+                          number
+                          repository { nameWithOwner }
+                        }
                       }
                     }
                   }
@@ -142,7 +148,12 @@ jobs:
                   number: pr.number,
                 });
                 for (const node of res.repository.pullRequest.closingIssuesReferences.nodes || []) {
-                  if (node && typeof node.number === "number") {
+                  if (
+                    node &&
+                    typeof node.number === "number" &&
+                    node.repository &&
+                    String(node.repository.nameWithOwner || "").toLowerCase() === currentRepoSlug
+                  ) {
                     referenced.add(node.number);
                   }
                 }
@@ -205,7 +216,7 @@ jobs:
       - name: Mint read-only token (dedicated reader app)
         id: read_token
         if: steps.creds.outputs.use_read_app == 'true'
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.VOUCH_READ_APP_ID }}
           private-key: ${{ secrets.VOUCH_READ_APP_PRIVATE_KEY }}
@@ -216,7 +227,7 @@ jobs:
       - name: Mint read-only token (fallback app, read scope only)
         id: fallback_token
         if: steps.creds.outputs.use_fallback_app == 'true'
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.VOUCH_APP_ID }}
           private-key: ${{ secrets.VOUCH_APP_PRIVATE_KEY }}
@@ -271,7 +282,7 @@ jobs:
       - name: Mint write token (direct commit)
         id: write_token_direct
         if: steps.inspect.outputs.should_remove == 'true' && steps.config.outputs.use_pr != 'true'
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.VOUCH_APP_ID }}
           private-key: ${{ secrets.VOUCH_APP_PRIVATE_KEY }}
@@ -282,7 +293,7 @@ jobs:
       - name: Mint write token (PR mode)
         id: write_token_pr
         if: steps.inspect.outputs.should_remove == 'true' && steps.config.outputs.use_pr == 'true'
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.VOUCH_APP_ID }}
           private-key: ${{ secrets.VOUCH_APP_PRIVATE_KEY }}

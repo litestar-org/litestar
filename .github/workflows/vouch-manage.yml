@@ -51,12 +51,7 @@ on:
         required: false
         default: ""
         type: string
-      actor:
-        description: "Optional caller attribution (defaults to github:<actor>)"
-        required: false
-        default: ""
-        type: string
-  issue_comment:
+  issue_comment: # zizmor: ignore[dangerous-triggers] - checks out only .github/workflows/vouch from default branch
     types:
       - created
   discussion_comment:
@@ -76,10 +71,12 @@ jobs:
   manage:
     name: Manage vouch entry
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      startsWith(github.event.comment.body, '!vouch') ||
-      startsWith(github.event.comment.body, '!unvouch') ||
-      startsWith(github.event.comment.body, '!denounce')
+      vars.VOUCH_ENABLED != 'false' && (
+        github.event_name == 'workflow_dispatch' ||
+        startsWith(github.event.comment.body, '!vouch') ||
+        startsWith(github.event.comment.body, '!unvouch') ||
+        startsWith(github.event.comment.body, '!denounce')
+      )
     runs-on: ubuntu-latest
     steps:
       - name: Check out vouch helper from default branch
@@ -153,8 +150,7 @@ jobs:
                 orgWide: inputs.org_wide === true || inputs.org_wide === "true",
                 reason: td.sanitizeReason(inputs.reason || ""),
               };
-              const customActor = td.sanitizeReason(inputs.actor || "", 64).replace(/\s+/g, "_");
-              actorLabel = customActor || `github:${context.actor}`;
+              actorLabel = `github:${context.actor}`;
             } else {
               const comment = context.payload.comment;
               const commenter = comment.user.login;
@@ -267,7 +263,7 @@ jobs:
       - name: Mint scoped App token (direct commit)
         id: app_token_direct
         if: steps.prepare.outputs.should_run == 'true' && steps.prepare.outputs.use_pr != 'true'
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.VOUCH_APP_ID }}
           private-key: ${{ secrets.VOUCH_APP_PRIVATE_KEY }}
@@ -278,7 +274,7 @@ jobs:
       - name: Mint scoped App token (PR mode)
         id: app_token_pr
         if: steps.prepare.outputs.should_run == 'true' && steps.prepare.outputs.use_pr == 'true'
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.VOUCH_APP_ID }}
           private-key: ${{ secrets.VOUCH_APP_PRIVATE_KEY }}

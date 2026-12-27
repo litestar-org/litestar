@@ -35,7 +35,7 @@ const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIMESTAMP_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})Z$/;
 const RESERVED_TOKEN_RE = /^(?:expires:|repo:|issue:|by:|once$)/i;
 const VOUCHED_AUTHOR_RE = /<!--\s*vouched-author:\s*([a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?)\s*-->/gi;
-const VOUCHED_AUTHOR_TAG_RE = /<!--\s*vouched-author\b[\s\S]*?-->/gi;
+const VOUCHED_AUTHOR_TAG_RE = /<!--\s*(?:vouched-author|docs-preview)\b[\s\S]*?-->/gi;
 const CONVENTIONAL_TYPES = [
   "build",
   "chore",
@@ -57,6 +57,10 @@ const MAX_BRANCH_LENGTH = 200;
 const MAX_TITLE_LENGTH = 200;
 const MAX_PR_BODY_LENGTH = 16000;
 
+function isValidRepoName(name) {
+  return REPO_NAME_RE.test(name) && name !== "." && name !== "..";
+}
+
 function resolveVouchTarget(rawRepo, defaultOwner, defaultRepo, rawOwner = "") {
   const repoInput = String(rawRepo || "").trim();
   const ownerOverride = String(rawOwner || "").trim();
@@ -76,7 +80,7 @@ function resolveVouchTarget(rawRepo, defaultOwner, defaultRepo, rawOwner = "") {
     repo = repoInput;
   }
 
-  if (!REPO_NAME_RE.test(owner) || !REPO_NAME_RE.test(repo)) {
+  if (!isValidRepoName(owner) || !isValidRepoName(repo)) {
     throw new Error("Invalid vouch list repository configuration.");
   }
 
@@ -120,7 +124,7 @@ function validateBranchName(raw) {
     throw new Error("Branch name is required and must be 200 characters or fewer.");
   }
   if (
-    /[\x00-\x20\x7f~^:?*[\\]/.test(branch) ||
+    /[\x00-\x20\x7f~^:?*[\\`]/.test(branch) ||
     branch.includes("..") ||
     branch.includes("@{") ||
     branch.includes("//") ||
@@ -263,10 +267,16 @@ function parseDetails(details) {
     }
     const lower = token.toLowerCase();
     if (lower.startsWith("expires:")) {
-      result.expires = token.slice("expires:".length);
+      const expVal = token.slice("expires:".length);
+      if (isValidExpiryValue(expVal)) {
+        result.expires = expVal;
+      } else {
+        result.invalid = true;
+        result.expires = null;
+      }
     } else if (lower.startsWith("repo:")) {
       const repoVal = token.slice("repo:".length);
-      if (REPO_NAME_RE.test(repoVal)) {
+      if (isValidRepoName(repoVal)) {
         result.repo = repoVal;
       } else {
         result.invalid = true;
@@ -281,7 +291,12 @@ function parseDetails(details) {
     } else if (lower === "once") {
       result.once = true;
     } else if (lower.startsWith("by:")) {
-      result.by = token.slice("by:".length);
+      const byVal = token.slice("by:".length);
+      if (byVal) {
+        result.by = byVal;
+      } else {
+        result.invalid = true;
+      }
     } else {
       inReason = true;
       freeTokens.push(token);
@@ -298,7 +313,7 @@ function buildDetails({ expires, repo, issue, once, by, reason } = {}) {
   }
   if (repo) {
     const cleanRepo = String(repo).trim();
-    if (!REPO_NAME_RE.test(cleanRepo)) {
+    if (!isValidRepoName(cleanRepo)) {
       throw new Error(`Invalid repo name: ${JSON.stringify(repo)}`);
     }
     tokens.push(`repo:${cleanRepo}`);
@@ -334,6 +349,27 @@ function isValidCalendarDate(year, month, day) {
     dt.getUTCMonth() === month - 1 &&
     dt.getUTCDate() === day
   );
+}
+
+function isValidExpiryValue(value) {
+  if (!value) {
+    return false;
+  }
+  const dateMatch = value.match(DATE_RE);
+  if (dateMatch) {
+    return isValidCalendarDate(Number(dateMatch[1]), Number(dateMatch[2]), Number(dateMatch[3]));
+  }
+  const tsMatch = value.match(TIMESTAMP_RE);
+  if (tsMatch) {
+    const hour = Number(tsMatch[4]);
+    const minute = Number(tsMatch[5]);
+    return (
+      isValidCalendarDate(Number(tsMatch[1]), Number(tsMatch[2]), Number(tsMatch[3])) &&
+      hour <= 23 &&
+      minute <= 59
+    );
+  }
+  return false;
 }
 
 function parsePositiveInt(raw, fallback) {
@@ -469,12 +505,17 @@ function findEntry(records, username, { defaultPlatform = "github" } = {}) {
   return vouchMatch;
 }
 
-function extractReferencedIssues(text) {
+function extractReferencedIssues(text, { owner = "", repo = "" } = {}) {
   const found = new Set();
   const source = String(text || "");
-  const issueRe = /(?:^|[\s([,])(?:[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+)?#(\d+)\b|https:\/\/github\.com\/[^\s/]+\/[^\s/]+\/issues\/(\d+)\b/g;
+  const targetSlug = owner && repo ? `${String(owner).trim()}/${String(repo).trim()}`.toLowerCase() : "";
+  const issueRe = /(?:^|[\s([,])(?:([a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+))?#(\d+)\b|https:\/\/github\.com\/([a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+)\/issues\/(\d+)\b/g;
   for (const match of source.matchAll(issueRe)) {
-    const num = Number(match[1] || match[2]);
+    const slug = (match[1] || match[3] || "").toLowerCase();
+    if (slug && targetSlug && slug !== targetSlug) {
+      continue;
+    }
+    const num = Number(match[2] || match[4]);
     if (num > 0) {
       found.add(num);
     }
@@ -501,7 +542,7 @@ function checkEntry(
   if (details.expires && isExpired(details.expires, now)) {
     return { status: "expired", entry, details };
   }
-  if (details.repo && repoName && details.repo.toLowerCase() !== repoName.toLowerCase()) {
+  if (details.repo && (!repoName || details.repo.toLowerCase() !== repoName.toLowerCase())) {
     return { status: "wrong_repo", entry, details };
   }
   if (details.issue != null && !referencedIssues.includes(details.issue)) {
@@ -524,25 +565,25 @@ function canModifyEntry(
   if (orgWide) {
     return { allowed: false, reason: "Only repository admins can grant org-wide vouches." };
   }
-  const existing = findEntry(records, username, { defaultPlatform });
-  if (!existing) {
-    return { allowed: true, reason: "" };
-  }
-  if (existing.type === "denounce") {
-    return { allowed: false, reason: "Only repository admins can modify a blocked account entry." };
-  }
-  const details = parseDetails(existing.details);
-  if (details.invalid) {
-    return { allowed: false, reason: "Entry contains invalid metadata; only repository admins can modify it." };
-  }
-  if (!details.repo) {
-    return { allowed: false, reason: "Only repository admins can modify an org-wide vouch entry." };
-  }
-  if (repoName && details.repo.toLowerCase() !== repoName.toLowerCase()) {
-    return {
-      allowed: false,
-      reason: "Entry is scoped to another repository; only repository admins can modify it.",
-    };
+  const handle = validateUsername(username);
+  const matches = records.filter((record) => handleMatches(record, handle, defaultPlatform));
+  for (const existing of matches) {
+    if (existing.type === "denounce") {
+      return { allowed: false, reason: "Only repository admins can modify a blocked account entry." };
+    }
+    const details = parseDetails(existing.details);
+    if (details.invalid) {
+      return { allowed: false, reason: "Entry contains invalid metadata; only repository admins can modify it." };
+    }
+    if (!details.repo) {
+      return { allowed: false, reason: "Only repository admins can modify an org-wide vouch entry." };
+    }
+    if (!repoName || details.repo.toLowerCase() !== repoName.toLowerCase()) {
+      return {
+        allowed: false,
+        reason: "Entry is scoped to another repository; only repository admins can modify it.",
+      };
+    }
   }
   return { allowed: true, reason: "" };
 }
@@ -586,7 +627,7 @@ function pruneExpired(records, now = new Date()) {
       return true;
     }
     const details = parseDetails(record.details);
-    if (details.expires && isExpired(details.expires, now)) {
+    if (!details.invalid && details.expires && isExpired(details.expires, now)) {
       pruned.push(record.username);
       return false;
     }
@@ -608,7 +649,7 @@ function shouldRemoveOnMerge(
   if (details.invalid || !details.once) {
     return false;
   }
-  if (details.repo && repoName && details.repo.toLowerCase() !== repoName.toLowerCase()) {
+  if (details.repo && (!repoName || details.repo.toLowerCase() !== repoName.toLowerCase())) {
     return false;
   }
   if (details.issue != null && !referencedIssues.includes(details.issue)) {
@@ -761,21 +802,21 @@ function parseOpenPrCommand(body) {
   let branchRaw = headSpec;
   const colonParts = headSpec.split(":");
   if (colonParts.length > 2) {
-    return { valid: false, error: `Invalid branch specification: \`${headSpec}\`. ${usage}` };
+    return { valid: false, error: `Invalid branch specification. ${usage}` };
   }
   if (colonParts.length === 2) {
     const rawOwner = colonParts[0].trim();
     if (!rawOwner) {
-      return { valid: false, error: `Invalid fork owner in \`${headSpec}\`. ${usage}` };
+      return { valid: false, error: `Invalid fork owner. ${usage}` };
     }
     try {
       const parsedOwner = validateUsername(rawOwner);
       if (parsedOwner.platform) {
-        return { valid: false, error: `Invalid fork owner in \`${headSpec}\`. ${usage}` };
+        return { valid: false, error: `Invalid fork owner. ${usage}` };
       }
       owner = parsedOwner.username;
     } catch {
-      return { valid: false, error: `Invalid GitHub username in \`${headSpec}\`. ${usage}` };
+      return { valid: false, error: `Invalid fork owner username. ${usage}` };
     }
     branchRaw = colonParts[1].trim();
   }
@@ -784,7 +825,7 @@ function parseOpenPrCommand(body) {
   try {
     branch = validateBranchName(branchRaw);
   } catch {
-    return { valid: false, error: `Invalid branch name \`${branchRaw}\`. ${usage}` };
+    return { valid: false, error: `Invalid branch name. ${usage}` };
   }
 
   if (!isValidConventionalTitle(title)) {

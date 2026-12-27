@@ -6,7 +6,7 @@
 name: "Vouch - Open PR"
 
 on:
-  issue_comment:
+  issue_comment: # zizmor: ignore[dangerous-triggers] - checks out only .github/workflows/vouch from default branch
     types:
       - created
 
@@ -48,7 +48,6 @@ jobs:
             const td = require("./.github/workflows/vouch/trustdown.js");
             const comment = context.payload.comment;
             const commenter = comment.user.login;
-            const issueNumber = context.payload.issue.number;
 
             if (comment.user.type === "Bot" || commenter.endsWith("[bot]")) {
               core.setOutput("proceed", "false");
@@ -61,17 +60,7 @@ jobs:
               return;
             }
 
-            if (!parsed.valid) {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: issueNumber,
-                body: parsed.error,
-              });
-              core.setOutput("proceed", "false");
-              return;
-            }
-
+            let isCollaborator = false;
             let isMaintainer = false;
             try {
               const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
@@ -86,40 +75,23 @@ jobs:
                 role === "write" ||
                 data.permission === "admin" ||
                 data.permission === "write";
+              isCollaborator = isMaintainer || role === "triage";
             } catch (err) {
               if (err.status !== 404) {
                 throw err;
               }
             }
 
-            let isOrgMember = false;
-            if (!isMaintainer) {
-              try {
-                const res = await github.rest.orgs.checkPublicMembershipForUser({
-                  org: context.repo.owner,
-                  username: commenter,
-                });
-                isOrgMember = res.status === 204;
-              } catch (err) {
-                if (err.status !== 404) {
-                  core.info(`Public org membership check skipped: HTTP ${err.status}`);
-                }
-              }
-            }
-
+            let commandError = "";
             let forkOwner = commenter;
-            if (parsed.owner) {
+            if (!parsed.valid) {
+              commandError = parsed.error;
+            } else if (parsed.owner) {
               if (!isMaintainer && parsed.owner.toLowerCase() !== commenter.toLowerCase()) {
-                await github.rest.issues.createComment({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  issue_number: issueNumber,
-                  body: "Only repository maintainers can open a pull request from another account's fork.",
-                });
-                core.setOutput("proceed", "false");
-                return;
+                commandError = "Only repository maintainers can open a pull request from another account's fork.";
+              } else {
+                forkOwner = parsed.owner;
               }
-              forkOwner = parsed.owner;
             }
 
             const rawRepo = (process.env.VOUCH_REPO_SECRET || process.env.VOUCH_REPO_VAR || "").trim();
@@ -137,12 +109,13 @@ jobs:
             const defaultFile = sameRepo ? ".github/VOUCHED.td" : "VOUCHED.td";
             const filePath = (process.env.VOUCH_FILE || "").trim() || defaultFile;
 
-            const needsList = !isMaintainer && !isOrgMember;
+            const needsList = !isCollaborator;
             core.setOutput("proceed", "true");
             core.setOutput("needs_list", needsList ? "true" : "false");
+            core.setOutput("command_error", commandError);
             core.setOutput("fork_owner", forkOwner);
-            core.setOutput("branch", parsed.branch);
-            core.setOutput("pr_title", parsed.title);
+            core.setOutput("branch", parsed.valid ? parsed.branch : "");
+            core.setOutput("pr_title", parsed.valid ? parsed.title : "");
             core.setOutput("same_repo", sameRepo ? "true" : "false");
             core.setOutput("vouch_owner", owner);
             core.setOutput("vouch_repo", repo);
@@ -166,7 +139,7 @@ jobs:
       - name: Mint read-only token (dedicated reader app)
         id: read_token
         if: steps.creds.outputs.use_read_app == 'true'
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.VOUCH_READ_APP_ID }}
           private-key: ${{ secrets.VOUCH_READ_APP_PRIVATE_KEY }}
@@ -177,7 +150,7 @@ jobs:
       - name: Mint read-only token (fallback app, read scope only)
         id: fallback_token
         if: steps.creds.outputs.use_fallback_app == 'true'
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.VOUCH_APP_ID }}
           private-key: ${{ secrets.VOUCH_APP_PRIVATE_KEY }}
@@ -236,6 +209,7 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
           NEEDS_LIST: ${{ steps.prepare.outputs.needs_list }}
+          COMMAND_ERROR: ${{ steps.prepare.outputs.command_error }}
           VOUCH_STATUS: ${{ steps.check_vouch.outputs.status }}
           REQUIRED_ISSUE: ${{ steps.check_vouch.outputs.required_issue }}
           FORK_OWNER: ${{ steps.prepare.outputs.fork_owner }}
@@ -269,6 +243,16 @@ jobs:
               return;
             }
 
+            if (process.env.COMMAND_ERROR) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issueNumber,
+                body: process.env.COMMAND_ERROR,
+              });
+              return;
+            }
+
             const forkOwner = process.env.FORK_OWNER;
             const branch = process.env.BRANCH;
             const title = process.env.PR_TITLE;
@@ -297,7 +281,7 @@ jobs:
             if (userBody) {
               bodyParts.push(userBody);
             }
-            if (!td.extractReferencedIssues(userBody).includes(issueNumber)) {
+            if (!td.extractReferencedIssues(userBody, context.repo).includes(issueNumber)) {
               bodyParts.push(`Closes #${issueNumber}`);
             }
             bodyParts.push(`<!-- vouched-author: ${forkOwner.toLowerCase()} -->`);
