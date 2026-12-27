@@ -165,6 +165,26 @@ def test_asgi_middleware_exclude_by_pattern_tuple() -> None:
         mock.assert_called_once_with("/789")
 
 
+@pytest.mark.parametrize("excludes", ["", ()])
+def test_asgi_middleware_empty_exclude_path_pattern_excludes_nothing(excludes: Union[str, tuple[str, ...]]) -> None:
+    mock = MagicMock()
+
+    class SubclassMiddleware(ASGIMiddleware):
+        exclude_path_pattern = excludes
+
+        async def handle(self, scope: "Scope", receive: "Receive", send: "Send", next_app: "ASGIApp") -> None:
+            mock()
+            await next_app(scope, receive, send)
+
+    @get("/")
+    def handler() -> None:
+        return None
+
+    with create_test_client(handler, middleware=[SubclassMiddleware()]) as client:
+        assert client.get("/").status_code == 200
+        mock.assert_called_once()
+
+
 def test_asgi_middleware_exclude_dynamic_handler_by_pattern() -> None:
     mock = MagicMock()
 
