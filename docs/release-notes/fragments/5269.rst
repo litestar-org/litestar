@@ -1,0 +1,7 @@
+.. change:: DTO: Fix the backend crashing for nested models
+    :type: bugfix
+
+    Fix a :exc:`SyntaxError` or :exc:`ValueError` at startup for models nested behind a
+    single-field intermediate model or a custom ``attribute_accessor``, and for field
+    names that are keywords or hold non-word characters. Fields whose names Python
+    normalises, such as ``µ``, no longer read another field's value.
