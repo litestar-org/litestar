@@ -66,6 +66,46 @@ def test_marks_are_applied_to_downtyped_fields() -> None:
     assert response.json() == {"name": "a", "created_at": "2020-01-01T00:00:00Z"}
 
 
+def test_excluded_fields_are_write_only() -> None:
+    class Token(pydantic_v2.BaseModel):
+        id: int
+        secret: str = pydantic_v2.Field(exclude=True)
+
+    class User(pydantic_v2.BaseModel):
+        name: str
+        password_hash: str = pydantic_v2.Field(exclude=True)
+        token: Token
+        old_tokens: list[Token]
+
+    received = []
+
+    @post(dto=PydanticDTO[User], signature_types=[User])
+    def handler(data: JSONBody[User]) -> User:
+        received.append(data)
+        return data
+
+    token = {"id": 1, "secret": "s"}
+    payload = {"name": "a", "password_hash": "h", "token": token, "old_tokens": [token]}
+    with create_test_client(handler) as client:
+        response = client.post("/", json=payload)
+
+    assert response.status_code == HTTP_201_CREATED
+    assert response.json() == {"name": "a", "token": {"id": 1}, "old_tokens": [{"id": 1}]}
+    assert received == [User.model_validate(payload)]
+
+
+def test_explicit_mark_takes_precedence_over_excluded_field() -> None:
+    class Model(pydantic_v2.BaseModel):
+        a: Annotated[int, DTOField(mark=Mark.READ_ONLY)] = pydantic_v2.Field(default=1, exclude=True)
+
+    @post(return_dto=PydanticDTO[Model], signature_types=[Model])
+    def handler() -> Model:
+        return Model()
+
+    with create_test_client(handler) as client:
+        assert client.post("/").json() == {"a": 1}
+
+
 def test_schema_required_fields_with_pydantic_dto(base_model: type[BaseModel]) -> None:
     class PydanticUser(base_model):  # type: ignore[misc, valid-type]
         age: int
