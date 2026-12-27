@@ -80,8 +80,11 @@ def test_request_body_schema_extra() -> None:
 
     app = Litestar([handler])
     schema = app.openapi_schema.to_schema()
-    resp = next(iter(schema["components"]["schemas"].values()))
-    assert resp["title"] == "Overridden title"
+    component_key, resp = next(iter(schema["components"]["schemas"].items()))
+    assert resp["title"] == "RequestBody"
+    request_body_schema = schema["paths"]["/"]["post"]["requestBody"]["content"]["application/json"]["schema"]
+    assert request_body_schema["title"] == "Overridden title"
+    assert request_body_schema["allOf"] == [{"$ref": f"#/components/schemas/{component_key}"}]
 
 
 def test_request_body_descriptions_do_not_mutate_shared_component_schema() -> None:

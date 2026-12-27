@@ -362,7 +362,7 @@ class SchemaCreator:
             result = self.process_schema_result(field_definition, result)
 
         if isinstance(result, Reference):
-            wrapper = self.process_schema_result(field_definition, Schema())
+            wrapper = self.process_schema_result(field_definition, Schema(), include_generated_examples=False)
             if wrapper != Schema():
                 wrapper.all_of = [result]
                 return wrapper
@@ -660,7 +660,9 @@ class SchemaCreator:
                     if getattr(schema, schema_key, None) is None:
                         setattr(schema, schema_key, value)
 
-    def process_schema_result(self, field: FieldDefinition, schema: Schema) -> Schema | Reference:
+    def process_schema_result(
+        self, field: FieldDefinition, schema: Schema, *, include_generated_examples: bool = True
+    ) -> Schema | Reference:
         ref = (
             self.schema_registry.get_reference_for_field_definition(field)
             if (schema.title and schema.type == OpenAPIType.OBJECT and not field.is_union)
@@ -689,7 +691,7 @@ class SchemaCreator:
         if ref is None and schema.default is None and field.default is not Empty:
             schema.default = field.default
 
-        if ref is None and not schema.examples and self.generate_examples:
+        if ref is None and include_generated_examples and not schema.examples and self.generate_examples:
             from litestar._openapi.schema_generation.examples import create_examples_for_field
 
             schema.examples = get_json_schema_formatted_examples(create_examples_for_field(field))
