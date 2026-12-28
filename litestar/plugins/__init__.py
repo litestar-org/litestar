@@ -1,4 +1,6 @@
 from litestar.plugins.base import (
+    CheckFinding,
+    CheckPlugin,
     CLIPlugin,
     ConfigurablePlugin,
     DIPlugin,
@@ -15,6 +17,8 @@ from litestar.plugins.base import (
 
 __all__ = (
     "CLIPlugin",
+    "CheckFinding",
+    "CheckPlugin",
     "ConfigurablePlugin",
     "DIPlugin",
     "InitPlugin",

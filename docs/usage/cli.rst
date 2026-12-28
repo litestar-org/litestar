@@ -115,6 +115,63 @@ controlled by the options of ``litestar run`` and their ``LITESTAR_*`` variables
     UVICORN_LOOP=asyncio litestar run
 
 
+Checking an application
+-----------------------
+
+.. versionadded:: 3.0.0
+
+``litestar check`` reports problems in an application. ``litestar check all`` runs every check,
+``litestar check <name>`` runs a single one, and ``litestar check --help`` lists the checks that are available.
+
+The built-in ``openapi`` check reports an OpenAPI schema that cannot be generated, with the code
+``openapi.schema-error``.
+
+.. code-block:: bash
+    :caption: Running all checks, failing on warnings, with JSON output
+
+    litestar check all --fail-on-warning --format json
+
+``--format``
+    ``terminal`` (default) or ``json``. The JSON output has one entry per finding, while the terminal output shows
+    the same problem of several route handlers once and names two of them.
+``--fail-on-warning``
+    Exit with status ``1`` on warnings too.
+``--ignore``
+    Code of the findings to ignore, see `Ignoring findings`_.
+
+The command exits with status ``1`` if there are errors, and ``0`` otherwise.
+
+See `Adding a check`_ to add your own.
+
+Ignoring findings
+^^^^^^^^^^^^^^^^^
+
+Findings of all checks are ignored by their code, which is shown in the output. It consists of the name of the check and
+the problem, for example ``openapi.schema-error``.
+
+To ignore a code for the whole application, use ``--ignore``, which can be given multiple times, or set the
+``LITESTAR_CHECK_IGNORE`` environment variable to a comma-separated list. ``--ignore`` replaces the variable:
+
+.. code-block:: bash
+    :caption: Ignoring two codes
+
+    litestar check all --ignore openapi.schema-error --ignore summary.missing
+
+    LITESTAR_CHECK_IGNORE=openapi.schema-error,summary.missing litestar check all
+
+To ignore a code for some route handlers only, set ``check_ignore`` in their ``opt``, or in the ``opt`` of one of their
+:ref:`layers <usage/applications:layered architecture>`. The closest layer wins, the lists are not merged:
+
+.. code-block:: python
+    :caption: Ignoring a code for a route handler
+
+    @get("/", opt={"check_ignore": ["summary.missing"]})
+    async def handler() -> None: ...
+
+``check_ignore`` only applies to findings about a route handler. A finding about the application as a whole, like
+``openapi.schema-error``, can only be ignored with ``--ignore`` or the environment variable.
+
+
 Extending the CLI
 -----------------
 
@@ -197,6 +254,55 @@ and receive the root :class:`click.Group` as its first argument, which can then 
 
 
     app = Litestar(plugins=[MyPlugin()])
+
+Adding a check
+^^^^^^^^^^^^^^
+
+Plugins can add their own checks by inheriting from :class:`~.plugins.CheckPlugin`. The docstring of
+:meth:`~.plugins.CheckPlugin.check` is the help text of the command:
+
+.. code-block:: python
+    :caption: Adding a check, available as ``litestar check summary``
+
+    from collections.abc import Iterable
+
+    from litestar import Litestar
+    from litestar.plugins import CheckFinding, CheckPlugin
+    from litestar.routes import HTTPRoute
+
+
+    class SummaryCheckPlugin(CheckPlugin):
+        check_name = "summary"
+
+        def check(self, app: Litestar) -> Iterable[CheckFinding]:
+            """Check that route handlers have a summary."""
+            for route in app.routes:
+                if not isinstance(route, HTTPRoute):
+                    continue
+                for handler in route.route_handlers:
+                    if handler.include_in_schema and not handler.summary:
+                        yield CheckFinding(
+                            code="summary.missing", message="has no summary", level="warning", route_handler=handler
+                        )
+
+
+    app = Litestar(plugins=[SummaryCheckPlugin()])
+
+Start the code of a finding with the name of the check, so that it is unique, and set ``route_handler`` if the finding is
+about a route handler, so that it can be ignored with ``check_ignore``.
+
+A command that needs options of its own can be added to the ``check`` group by a :class:`~.plugins.CLIPlugin`. It is not
+part of ``litestar check all``:
+
+.. code-block:: python
+    :caption: Adding a command to the ``check`` group
+
+    class ConnectionPlugin(CLIPlugin):
+        def on_cli_init(self, cli: Group) -> None:
+            @cli.commands["check"].command("connection")
+            @click.option("--timeout", default=5)
+            def check_connection(app: Litestar, timeout: int) -> None:
+                """Check the database connection."""
 
 Accessing the app instance
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
