@@ -45,6 +45,7 @@ if TYPE_CHECKING:
     from litestar.di._route_handler import HandlerInjectionSetup, HandlerInjectionTargets
     from litestar.dto import AbstractDTO
     from litestar.dto._backend import DTOBackend
+    from litestar.plugins import PluginConfig
     from litestar.router import Router
     from litestar.routes import BaseRoute
     from litestar.security.guards import ComposableGuard
@@ -83,6 +84,7 @@ class BaseRouteHandler:
         "opt",
         "parameters",
         "paths",
+        "plugin_configs",
         "signature_namespace",
         "type_decoders",
         "type_encoders",
@@ -132,6 +134,7 @@ class BaseRouteHandler:
         parameters: Parameters | None = None,
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
+        plugin_configs: Sequence[PluginConfig] | None = None,
         **kwargs: Any,
     ) -> None:
         """Initialize ``HTTPRouteHandler``.
@@ -160,6 +163,7 @@ class BaseRouteHandler:
                 These types will be added to the signature namespace using their ``__name__`` attribute.
             type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec hook for deserialization.
             type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+            plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
             parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
                 A mapping of them is deprecated.
             **kwargs: Any additional kwarg - will be set in the opt dictionary.
@@ -186,6 +190,7 @@ class BaseRouteHandler:
         )
         self.type_decoders = type_decoders or ()
         self.type_encoders = type_encoders or {}
+        self.plugin_configs = tuple(plugin_configs or ())
         self.paths = (
             {normalize_path(p) for p in path} if path and isinstance(path, list) else {normalize_path(path or "/")}  # type: ignore[arg-type]
         )
@@ -238,6 +243,7 @@ class BaseRouteHandler:
             merge_opts["opt"] = {**other.opt, **merge_opts.get("opt", {})}
             merge_opts["type_decoders"] = (*merge_opts.get("type_decoders", ()), *other.type_decoders)
             merge_opts["type_encoders"] = {**other.type_encoders, **merge_opts.get("type_encoders", {})}
+            merge_opts["plugin_configs"] = (*other.plugin_configs, *merge_opts.get("plugin_configs", ()))
             merge_opts["signature_namespace"] = merge_signature_namespaces(
                 dict(other.signature_namespace), merge_opts.get("signature_namespace", {})
             )
@@ -258,6 +264,13 @@ class BaseRouteHandler:
 
         # from the outermost layer inwards: a parameter stays replaced when a closer layer replaces its replacement
         merge_opts["parameters"] = functools.reduce(lambda outer, layer: layer.over(outer), reversed(parameters))
+        # from the outermost layer inwards as well: a configuration is merged with the one for the same plugin class
+        # that applies around its layer
+        plugin_configs: dict[Any, PluginConfig] = {}
+        for config in merge_opts["plugin_configs"]:
+            outer = plugin_configs.pop(config.plugin_class, None)
+            plugin_configs[config.plugin_class] = config if outer is None else config.merge(outer)
+        merge_opts["plugin_configs"] = tuple(plugin_configs.values())
         merge_opts["dto"] = value_or_default(self._dto, merge_opts.get("dto", Empty))
         merge_opts["return_dto"] = value_or_default(self._return_dto, merge_opts.get("return_dto", Empty))
 
@@ -594,12 +607,41 @@ class BaseRouteHandler:
             None
         """
 
+        self._apply_plugin_configs(app)
         self._dto = self._resolve_data_dto(app=app)
         self._return_dto = self._resolve_return_dto(app=app, data_dto=self._dto)
 
         self._validate_handler_function()
 
         check_middleware_constraints(self.middleware)
+
+    def _apply_plugin_configs(self, app: Litestar) -> None:
+        from litestar.plugins import TypePlugin
+
+        for config in self.plugin_configs:
+            plugins = app.plugins.get_configurable(config.plugin_class)
+            if not plugins:
+                raise ImproperlyConfiguredException(
+                    f"{self} declares the plugin configuration {config!r}, but the application has no plugin of the "
+                    f"class {config.plugin_class.__name__}"
+                )
+            # 'Litestar._apply_type_plugins' adds the type decoder and the type encoder of a type plugin as partials
+            # of its 'decode' and 'encode'
+            for plugin in plugins:
+                if not isinstance(plugin, TypePlugin):
+                    continue
+                self.type_decoders = tuple(
+                    (predicate, partial(plugin.decode, config=config))
+                    if isinstance(decoder, partial) and decoder.func == plugin.decode
+                    else (predicate, decoder)
+                    for predicate, decoder in self.type_decoders
+                )
+                encoder = self.type_encoders.get(plugin.supported_type)
+                if isinstance(encoder, partial) and encoder.func == plugin.encode:
+                    self.type_encoders = {
+                        **self.type_encoders,
+                        plugin.supported_type: partial(plugin.encode, config=config),
+                    }
 
     def _validate_handler_function(self) -> None:
         """Validate the route handler function once set by inspecting its return annotations."""
