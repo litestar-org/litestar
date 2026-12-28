@@ -909,8 +909,8 @@ header on every request, and servers and proxies commonly reject headers over 8 
 split session soon failed with a ``400`` or ``431`` response, before the application ran.
 
 A session cookie larger than 4096 bytes, including its name and attributes, which is the
-size browsers are required to support, now raises an
-:exc:`~litestar.exceptions.ImproperlyConfiguredException`, and the response is a ``500``.
+size browsers are required to support, now raises a
+:exc:`~litestar.exceptions.LitestarException`, and the response is a ``500``.
 To store more data, use
 :class:`~litestar.middleware.session.server_side.ServerSideSessionConfig`.
 

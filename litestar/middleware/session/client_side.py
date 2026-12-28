@@ -141,7 +141,7 @@ class ClientSideSessionBackend(BaseSessionBackend["CookieBackendConfig"]):
 
         prefix = f"{key}-"
         cookies_to_clear.extend(
-            name for name in connection.cookies if name.startswith(prefix) and name[len(prefix) :].isdigit()
+            name for name in connection.cookies if name.startswith(prefix) and name[len(prefix) :].isdecimal()
         )
         for name in cookies_to_clear:
             headers.add(
