@@ -320,11 +320,7 @@ html_context = {
     "current_version": _version_label,
     "versions": [
         ("latest", "/latest"),
-        *(
-            (_versions["labels"][slug], f"/{slug}")
-            for slug in reversed(_versions["versions"])
-            if slug in {"main", release} or int(slug) <= int(_versions["latest"])
-        ),
+        *((_versions["labels"][slug], f"/{slug}") for slug in reversed(_versions["versions"])),
     ],
     "version": release,
 }
