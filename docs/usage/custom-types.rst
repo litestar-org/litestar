@@ -34,3 +34,9 @@ If you use a custom Pydantic type you can use it directly:
 .. literalinclude:: /examples/encoding_decoding/custom_type_pydantic.py
    :language: python
    :caption: Tell Litestar how to encode and decode a custom Pydantic type
+
+A class that defines ``__get_pydantic_core_schema__``, which includes Pydantic's own types such as ``SecretStr`` or
+``HttpUrl``, can also be used as the type of a request parameter or of a field of a request body. It is validated by
+Pydantic, unless a matching entry in ``type_decoders`` exists. This requires that Pydantic validates the value into an
+instance of that class, which is not the case for e.g. ``EmailStr``. Returning such a class from a route handler still
+requires an entry in ``type_encoders``, except for the Pydantic types Litestar already knows how to encode.
