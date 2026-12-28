@@ -7,6 +7,8 @@ on:
       - opened
       - edited
       - synchronize
+      - reopened
+      - ready_for_review
 
 permissions: {}
 
@@ -21,7 +23,7 @@ jobs:
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
-            const title = context.payload.pull_request.title;
+            const title = context.payload.pull_request.title.trim();
 
             const types = [
                 "build",
