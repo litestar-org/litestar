@@ -20,6 +20,7 @@ from litestar.datastructures.headers import Accept
 from litestar.datastructures.multi_dicts import FormMultiDict
 from litestar.enums import ASGIExtension, RequestEncodingType
 from litestar.exceptions import (
+    ClientDisconnect,
     ClientException,
     InternalServerException,
     LitestarException,
@@ -223,7 +224,7 @@ class Request(Generic[UserT, AuthT, StateT], ASGIConnection["HTTPRouteHandler", 
                         break
 
                 if event["type"] == "http.disconnect":
-                    raise InternalServerException("client disconnected prematurely")
+                    raise ClientDisconnect("client disconnected prematurely")
 
             self.is_connected = False
             yield b""

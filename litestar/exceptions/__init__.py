@@ -7,6 +7,7 @@ from .base_exceptions import (
 )
 from .dto_exceptions import DTOFactoryException, InvalidAnnotationException
 from .http_exceptions import (
+    ClientDisconnect,
     ClientException,
     HTTPException,
     ImproperlyConfiguredException,
@@ -24,6 +25,7 @@ from .http_exceptions import (
 from .websocket_exceptions import WebSocketDisconnect, WebSocketException
 
 __all__ = (
+    "ClientDisconnect",
     "ClientException",
     "DTOFactoryException",
     "HTTPException",

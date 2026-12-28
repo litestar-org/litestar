@@ -64,6 +64,7 @@ def create_test_client(
     before_request: BeforeRequestHookHandler | None = None,
     before_send: Sequence[BeforeMessageSendHookHandler] | None = None,
     cache_control: CacheControlHeader | None = None,
+    cancel_on_disconnect: bool | EmptyType = Empty,
     compression_config: CompressionConfig | None = None,
     cors_config: CORSConfig | None = None,
     csrf_config: CSRFConfig | None = None,
@@ -166,6 +167,8 @@ def create_test_client(
         cache_control: A ``cache-control`` header of type
             :class:`CacheControlHeader <litestar.datastructures.CacheControlHeader>` to add to route handlers of
             this app. Can be overridden by route handlers.
+        cancel_on_disconnect: Cancel async route handlers if the client disconnects while they are running. Sync
+            route handlers are not affected.
         compression_config: Configures compression behaviour of the application, this enabled a builtin or user
             defined Compression middleware.
         cors_config: If set, configures CORS handling for the application.
@@ -258,6 +261,7 @@ def create_test_client(
         before_request=before_request,
         before_send=before_send,
         cache_control=cache_control,
+        cancel_on_disconnect=cancel_on_disconnect,
         compression_config=compression_config,
         cors_config=cors_config,
         csrf_config=csrf_config,
@@ -326,6 +330,7 @@ def create_async_test_client(
     before_request: BeforeRequestHookHandler | None = None,
     before_send: Sequence[BeforeMessageSendHookHandler] | None = None,
     cache_control: CacheControlHeader | None = None,
+    cancel_on_disconnect: bool | EmptyType = Empty,
     compression_config: CompressionConfig | None = None,
     cors_config: CORSConfig | None = None,
     csrf_config: CSRFConfig | None = None,
@@ -427,6 +432,8 @@ def create_async_test_client(
         cache_control: A ``cache-control`` header of type
             :class:`CacheControlHeader <litestar.datastructures.CacheControlHeader>` to add to route handlers of
             this app. Can be overridden by route handlers.
+        cancel_on_disconnect: Cancel async route handlers if the client disconnects while they are running. Sync
+            route handlers are not affected.
         compression_config: Configures compression behaviour of the application, this enabled a builtin or user
             defined Compression middleware.
         cors_config: If set, configures CORS handling for the application.
@@ -518,6 +525,7 @@ def create_async_test_client(
         before_request=before_request,
         before_send=before_send,
         cache_control=cache_control,
+        cancel_on_disconnect=cancel_on_disconnect,
         compression_config=compression_config,
         cors_config=cors_config,
         csrf_config=csrf_config,

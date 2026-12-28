@@ -98,6 +98,10 @@ class AppConfig:
 
     Can be overridden by route handlers.
     """
+    cancel_on_disconnect: bool | EmptyType = field(default=Empty)
+    """Cancel async route handlers if the client disconnects while they are running. Sync route handlers are not
+    affected.
+    """
     compression_config: CompressionConfig | None = field(default=None)
     """Configures compression behaviour of the application, this enabled a builtin or user defined Compression
     middleware.
