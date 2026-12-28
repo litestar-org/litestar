@@ -460,6 +460,9 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#id3">Example</a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#cliplugin">CLIPlugin</a></li>
+<li><a class="reference internal" href="#openapischemaplugin">OpenAPISchemaPlugin</a></li>
+<li><a class="reference internal" href="#built-in-plugins">Built-in plugins</a></li>
 </ul>
 </div><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/litestar-org/litestar"
   data-type="github" data-user="litestar-org" data-repo="litestar">
@@ -555,8 +558,8 @@ data-aria-dark="Switch to auto color mode">
           <section id="plugins">
 <span id="id1"></span><h1>Plugins<a class="headerlink" href="#plugins" title="Link to this heading">¶</a></h1>
 <p>Litestar supports a plugin system that allows you to extend the functionality of the framework.</p>
-<p>Plugins are defined by protocols, and any type that satisfies a protocol can be included in the <code class="docutils literal notranslate"><span class="pre">plugins</span></code> argument of
-the <a class="reference internal" href="../../reference/app.html#litestar.app.Litestar" title="litestar.app.Litestar"><code class="xref py py-class docutils literal notranslate"><span class="pre">app</span></code></a>.</p>
+<p>A plugin is a class that inherits from one or more of the base classes below. Instances of it are passed to the
+<code class="docutils literal notranslate"><span class="pre">plugins</span></code> argument of the <a class="reference internal" href="../../reference/app.html#litestar.app.Litestar" title="litestar.app.Litestar"><code class="xref py py-class docutils literal notranslate"><span class="pre">app</span></code></a>.</p>
 <section id="initplugin">
 <h2>InitPlugin<a class="headerlink" href="#initplugin" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">InitPlugin</span></code> defines an interface that allows for customization of the application’s initialization process.
@@ -753,12 +756,6 @@ signature (their <a class="reference internal" href="../../reference/app.html#li
 </span></pre></div>
 </div>
 </div>
-<div class="toctree-wrapper compound">
-<ul>
-<li class="toctree-l1"><a class="reference internal" href="flash_messages.html">Flash Messages</a></li>
-<li class="toctree-l1"><a class="reference internal" href="problem_details.html">Problem Details</a></li>
-</ul>
-</div>
 </section>
 <section id="receiverouteplugin">
 <h2>ReceiveRoutePlugin<a class="headerlink" href="#receiverouteplugin" title="Link to this heading">¶</a></h2>
@@ -777,10 +774,35 @@ This happens during the application initialization process, after routes are cre
 </span><span data-line="3">
 </span><span data-line="4"><span class="k">class</span><span class="w"> </span><span class="nc">RouteLoggerPlugin</span><span class="p">(</span><span class="n">ReceiveRoutePlugin</span><span class="p">):</span>
 </span><span data-line="5">    <span class="k">def</span><span class="w"> </span><span class="nf">receive_route</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">route</span><span class="p">:</span> <span class="n">BaseRoute</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="6">        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Route registered: </span><span class="si">{</span><span class="n">route</span><span class="o">.</span><span class="n">path</span><span class="si">}</span><span class="s2"> [</span><span class="si">{</span><span class="s1">&#39;, &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">route</span><span class="o">.</span><span class="n">methods</span><span class="p">)</span><span class="si">}</span><span class="s2">]&quot;</span><span class="p">)</span>
+</span><span data-line="6">        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Route registered: </span><span class="si">{</span><span class="n">route</span><span class="o">.</span><span class="n">path</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
 </span></pre></div>
 </div>
 </section>
+</section>
+<section id="cliplugin">
+<h2>CLIPlugin<a class="headerlink" href="#cliplugin" title="Link to this heading">¶</a></h2>
+<p><a class="reference internal" href="../../reference/plugins/index.html#litestar.plugins.CLIPlugin" title="litestar.plugins.CLIPlugin"><code class="xref py py-class docutils literal notranslate"><span class="pre">CLIPlugin</span></code></a> allows you to add commands to the Litestar CLI, and to run code before and after the
+server runs. See <a class="reference internal" href="../cli.html#extending-the-cli"><span class="std std-ref">Extending the CLI</span></a>.</p>
+</section>
+<section id="openapischemaplugin">
+<h2>OpenAPISchemaPlugin<a class="headerlink" href="#openapischemaplugin" title="Link to this heading">¶</a></h2>
+<p><a class="reference internal" href="../../reference/plugins/index.html#litestar.plugins.OpenAPISchemaPlugin" title="litestar.plugins.OpenAPISchemaPlugin"><code class="xref py py-class docutils literal notranslate"><span class="pre">OpenAPISchemaPlugin</span></code></a> allows you to define the OpenAPI schema of types that are otherwise
+unsupported by the framework.</p>
+<p>Implementations of this plugin must define the following methods:</p>
+<ol class="arabic simple">
+<li><p><a class="reference internal" href="../../reference/plugins/index.html#litestar.plugins.OpenAPISchemaPlugin.is_plugin_supported_field" title="litestar.plugins.OpenAPISchemaPlugin.is_plugin_supported_field"><code class="xref py py-meth docutils literal notranslate"><span class="pre">is_plugin_supported_field(self,</span> <span class="pre">field_definition:</span> <span class="pre">FieldDefinition)</span> <span class="pre">-&gt;</span> <span class="pre">bool:</span></code></a></p></li>
+<li><p><a class="reference internal" href="../../reference/plugins/index.html#litestar.plugins.OpenAPISchemaPlugin.to_openapi_schema" title="litestar.plugins.OpenAPISchemaPlugin.to_openapi_schema"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_openapi_schema(self,</span> <span class="pre">field_definition:</span> <span class="pre">FieldDefinition,</span> <span class="pre">schema_creator:</span> <span class="pre">SchemaCreator)</span> <span class="pre">-&gt;</span> <span class="pre">Schema</span> <span class="pre">|</span> <span class="pre">Reference:</span></code></a></p></li>
+</ol>
+</section>
+<section id="built-in-plugins">
+<h2>Built-in plugins<a class="headerlink" href="#built-in-plugins" title="Link to this heading">¶</a></h2>
+<div class="toctree-wrapper compound">
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="flash_messages.html">Flash Messages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="problem_details.html">Problem Details</a></li>
+</ul>
+</div>
+<p>See also <a class="reference internal" href="../htmx.html"><span class="doc">HTMX</span></a>, <a class="reference internal" href="../metrics/opentelemetry.html"><span class="doc">OpenTelemetry</span></a> and <a class="reference internal" href="../metrics/prometheus.html"><span class="doc">Prometheus</span></a>.</p>
 </section>
 </section>
 

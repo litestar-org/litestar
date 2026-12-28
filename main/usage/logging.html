@@ -447,6 +447,7 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#configuring-loggers">Configuring loggers</a></li>
 <li><a class="reference internal" href="#default-request-log-properties">Default request log properties</a></li>
 <li><a class="reference internal" href="#default-response-log-properties">Default response log properties</a></li>
 <li><a class="reference internal" href="#obfuscating-logging-output">Obfuscating Logging Output</a></li>
@@ -557,23 +558,35 @@ logger.</p>
 </span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span><span class="p">,</span> <span class="n">get</span>
 </span><span data-line="4"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.middleware.logging</span><span class="w"> </span><span class="kn">import</span> <span class="n">LoggingMiddleware</span>
 </span><span data-line="5">
-</span><span data-line="6">
-</span><span data-line="7"><span class="nd">@get</span><span class="p">(</span><span class="s2">&quot;/&quot;</span><span class="p">)</span>
-</span><span data-line="8"><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">my_handler</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="9">    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;hello&quot;</span><span class="p">:</span> <span class="s2">&quot;world&quot;</span><span class="p">}</span>
-</span><span data-line="10">
-</span><span data-line="11">
-</span><span data-line="12"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span>
-</span><span data-line="13">    <span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="n">my_handler</span><span class="p">],</span>
-</span><span data-line="14">    <span class="n">middleware</span><span class="o">=</span><span class="p">[</span>
-</span><span data-line="15">        <span class="n">LoggingMiddleware</span><span class="p">(</span>
-</span><span data-line="16">            <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">&quot;my.app&quot;</span><span class="p">),</span>
-</span><span data-line="17">            <span class="n">request_log_fields</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;query&quot;</span><span class="p">,</span> <span class="s2">&quot;body&quot;</span><span class="p">),</span>  <span class="c1"># only log query and body fields</span>
-</span><span data-line="18">        <span class="p">)</span>
-</span><span data-line="19">    <span class="p">],</span>
-</span><span data-line="20"><span class="p">)</span>
+</span><span data-line="6"><span class="n">logging</span><span class="o">.</span><span class="n">basicConfig</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="n">logging</span><span class="o">.</span><span class="n">INFO</span><span class="p">)</span>
+</span><span data-line="7">
+</span><span data-line="8">
+</span><span data-line="9"><span class="nd">@get</span><span class="p">(</span><span class="s2">&quot;/&quot;</span><span class="p">)</span>
+</span><span data-line="10"><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">my_handler</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="11">    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;hello&quot;</span><span class="p">:</span> <span class="s2">&quot;world&quot;</span><span class="p">}</span>
+</span><span data-line="12">
+</span><span data-line="13">
+</span><span data-line="14"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span>
+</span><span data-line="15">    <span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="n">my_handler</span><span class="p">],</span>
+</span><span data-line="16">    <span class="n">middleware</span><span class="o">=</span><span class="p">[</span>
+</span><span data-line="17">        <span class="n">LoggingMiddleware</span><span class="p">(</span>
+</span><span data-line="18">            <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">&quot;my.app&quot;</span><span class="p">),</span>
+</span><span data-line="19">            <span class="n">request_log_fields</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;query&quot;</span><span class="p">,</span> <span class="s2">&quot;body&quot;</span><span class="p">),</span>  <span class="c1"># only log query and body fields</span>
+</span><span data-line="20">        <span class="p">)</span>
+</span><span data-line="21">    <span class="p">],</span>
+</span><span data-line="22"><span class="p">)</span>
 </span></pre></div>
 </div>
+<section id="configuring-loggers">
+<h2>Configuring loggers<a class="headerlink" href="#configuring-loggers" title="Link to this heading">¶</a></h2>
+<p>Litestar does not configure any loggers. Use the configuration of your logging library, such as
+<a class="reference external" href="https://docs.python.org/3/library/logging.html#logging.basicConfig" title="(in Python v3.15)"><code class="xref py py-func docutils literal notranslate"><span class="pre">logging.basicConfig()</span></code></a> in the example above, or <a class="reference external" href="https://docs.python.org/3/library/logging.config.html#logging.config.dictConfig" title="(in Python v3.15)"><code class="xref py py-func docutils literal notranslate"><span class="pre">logging.config.dictConfig()</span></code></a>.</p>
+<p>The middleware logs requests and responses, not exceptions. To log those with your own logger, use the
+<a class="reference internal" href="applications.html#after-exception"><span class="std std-ref">after_exception</span></a> hook. Unless debug mode is enabled, unhandled exceptions are
+also raised to the ASGI server, which logs them.</p>
+<p>Litestar itself uses the loggers <code class="docutils literal notranslate"><span class="pre">litestar.events.listener</span></code>, <code class="docutils literal notranslate"><span class="pre">litestar.channels.plugin</span></code> and
+<code class="docutils literal notranslate"><span class="pre">litestar.channels.subscriber</span></code> to report errors that occur outside of a request.</p>
+</section>
 <section id="default-request-log-properties">
 <h2>Default request log properties<a class="headerlink" href="#default-request-log-properties" title="Link to this heading">¶</a></h2>
 <ul class="simple">
@@ -644,10 +657,11 @@ arbitrary data as keyword arguments.</p>
 </span><span data-line="14">    <span class="n">middleware</span><span class="o">=</span><span class="p">[</span>
 </span><span data-line="15">        <span class="n">LoggingMiddleware</span><span class="p">(</span>
 </span><span data-line="16">            <span class="n">structlog</span><span class="o">.</span><span class="n">get_logger</span><span class="p">(</span><span class="s2">&quot;my.app&quot;</span><span class="p">),</span>
-</span><span data-line="17">            <span class="n">request_log_fields</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;query&quot;</span><span class="p">,</span> <span class="s2">&quot;body&quot;</span><span class="p">),</span>  <span class="c1"># only log query and body fields</span>
-</span><span data-line="18">        <span class="p">)</span>
-</span><span data-line="19">    <span class="p">],</span>
-</span><span data-line="20"><span class="p">)</span>
+</span><span data-line="17">            <span class="n">log_structured</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="18">            <span class="n">request_log_fields</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;query&quot;</span><span class="p">,</span> <span class="s2">&quot;body&quot;</span><span class="p">),</span>  <span class="c1"># only log query and body fields</span>
+</span><span data-line="19">        <span class="p">)</span>
+</span><span data-line="20">    <span class="p">],</span>
+</span><span data-line="21"><span class="p">)</span>
 </span></pre></div>
 </div>
 </section>

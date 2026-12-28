@@ -576,6 +576,20 @@ this package, you should first install the required dependencies:</p>
 </span></pre></div>
 </div>
 </div>
+<p>The metrics are served at <code class="docutils literal notranslate"><span class="pre">/metrics</span></code>:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">litestar_requests_total</span></code>: Number of requests</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">litestar_requests_error_total</span></code>: Number of requests with a status code of 500 or above</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">litestar_request_duration_seconds</span></code>: Histogram of the request durations</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">litestar_requests_in_progress</span></code>: Number of requests being processed</p></li>
+</ul>
+<p>They are labeled with the path of the route handler, e.g. <code class="docutils literal notranslate"><span class="pre">/users/{user_id}</span></code>, instead of the path of the request. This
+keeps the number of time series low, and can be turned off with <code class="docutils literal notranslate"><span class="pre">group_path=False</span></code>.</p>
+<div class="admonition important">
+<p class="admonition-title">Important</p>
+<p>Anyone who can reach the application can read the metrics. To restrict access, set <code class="docutils literal notranslate"><span class="pre">guards</span></code> on a subclass of
+<a class="reference internal" href="../../reference/plugins/prometheus.html#litestar.plugins.prometheus.PrometheusController" title="litestar.plugins.prometheus.PrometheusController"><code class="xref py py-class docutils literal notranslate"><span class="pre">PrometheusController</span></code></a>.</p>
+</div>
 <p>You can also customize the configuration:</p>
 <div class="literal-block-wrapper docutils container" id="id4">
 <div class="code-block-caption"><span class="caption-text">Configuring the Prometheus Exporter</span><a class="headerlink" href="#id4" title="Link to this code">¶</a></div>
@@ -630,6 +644,13 @@ this package, you should first install the required dependencies:</p>
 </span><span data-line="49"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span><span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="n">CustomPrometheusController</span><span class="p">],</span> <span class="n">middleware</span><span class="o">=</span><span class="p">[</span><span class="n">prometheus_middleware</span><span class="p">])</span>
 </span></pre></div>
 </div>
+</div>
+<div class="note admonition">
+<p class="admonition-title">Running with multiple workers</p>
+<p>Every worker process collects its own metrics, so <code class="docutils literal notranslate"><span class="pre">/metrics</span></code> only returns those of the worker that handled the
+request. To combine the metrics of all workers, set the <code class="docutils literal notranslate"><span class="pre">PROMETHEUS_MULTIPROC_DIR</span></code> environment variable to an
+existing directory, which has to be emptied before every start of the server, see
+<a class="reference external" href="https://prometheus.github.io/client_python/multiprocess/">Multiprocess mode</a>.</p>
 </div>
 </section>
 

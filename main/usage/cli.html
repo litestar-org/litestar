@@ -448,10 +448,12 @@ data-aria-dark="Switch to auto color mode">
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#enabling-all-cli-features">Enabling all CLI features</a></li>
+<li><a class="reference internal" href="#running-an-application">Running an application</a></li>
 <li><a class="reference internal" href="#autodiscovery">Autodiscovery</a></li>
 <li><a class="reference internal" href="#specifying-an-application-explicitly">Specifying an application explicitly</a></li>
 <li><a class="reference internal" href="#loading-environment-variables-from-a-file">Loading environment variables from a file</a></li>
 <li><a class="reference internal" href="#configuring-uvicorn-with-environment-variables">Configuring uvicorn with environment variables</a></li>
+<li><a class="reference internal" href="#environment-variables">Environment variables</a></li>
 <li><a class="reference internal" href="#extending-the-cli">Extending the CLI</a><ul>
 <li><a class="reference internal" href="#using-entry-points">Using entry points</a></li>
 <li><a class="reference internal" href="#using-a-plugin">Using a plugin</a></li>
@@ -572,6 +574,28 @@ provides <a class="reference external" href="https://uvicorn.dev/">uvicorn</a> (
 </div>
 <p>Once you have installed <code class="docutils literal notranslate"><span class="pre">standard</span></code>, you will have access to the <code class="docutils literal notranslate"><span class="pre">litestar</span> <span class="pre">run</span></code> command.</p>
 </section>
+<section id="running-an-application">
+<h2>Running an application<a class="headerlink" href="#running-an-application" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">litestar</span> <span class="pre">run</span></code> serves the application found by <a class="reference internal" href="#autodiscovery">autodiscovery</a> with <a class="reference external" href="https://uvicorn.dev/">uvicorn</a>, by default on
+<code class="docutils literal notranslate"><span class="pre">http://127.0.0.1:8000</span></code>:</p>
+<div class="literal-block-wrapper docutils container" id="id3">
+<div class="code-block-caption"><span class="caption-text">Run the application in debug mode, and restart it when a file changes</span><a class="headerlink" href="#id3" title="Link to this code">¶</a></div>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span data-line="1">litestar<span class="w"> </span>run<span class="w"> </span>--reload<span class="w"> </span>--debug
+</span></pre></div>
+</div>
+</div>
+<p>The most common options are:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">--host</span></code> and <code class="docutils literal notranslate"><span class="pre">--port</span></code>: The address to serve the application on</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--reload</span></code>: Restart the server when a file changes. For development only</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--debug</span></code>: Enable <a class="reference internal" href="debugging.html#debug-mode"><span class="std std-ref">debug mode</span></a>. For development only</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--wc</span></code>: The number of worker processes</p></li>
+</ul>
+<p>Other commands are <code class="docutils literal notranslate"><span class="pre">litestar</span> <span class="pre">info</span></code> and <code class="docutils literal notranslate"><span class="pre">litestar</span> <span class="pre">routes</span></code>, which show information about the application and its
+routes, <code class="docutils literal notranslate"><span class="pre">litestar</span> <span class="pre">schema</span></code>, which exports the OpenAPI schema or TypeScript definitions generated from it, and
+<code class="docutils literal notranslate"><span class="pre">litestar</span> <span class="pre">sessions</span></code>, which deletes server-side sessions. See the <a class="reference internal" href="../reference/cli.html"><span class="doc">CLI reference</span></a> for all of their
+options.</p>
+</section>
 <section id="autodiscovery">
 <h2>Autodiscovery<a class="headerlink" href="#autodiscovery" title="Link to this heading">¶</a></h2>
 <p>Litestar offers autodiscovery of applications and application factories placed within the canonical modules named
@@ -603,14 +627,14 @@ or the <code class="docutils literal notranslate"><span class="pre">LITESTAR_APP
 <code class="docutils literal notranslate"><span class="pre">&lt;module</span> <span class="pre">name&gt;.&lt;submodule&gt;:&lt;app</span> <span class="pre">instance</span> <span class="pre">or</span> <span class="pre">factory&gt;</span></code>.</p>
 <p>When both <code class="docutils literal notranslate"><span class="pre">--app</span></code> and <code class="docutils literal notranslate"><span class="pre">LITESTAR_APP</span></code> are set, the CLI option takes precedence over
 the environment variable.</p>
-<div class="literal-block-wrapper docutils container" id="id3">
-<div class="code-block-caption"><span class="caption-text">Using ‘litestar run’ and specifying an application factory via –app</span><a class="headerlink" href="#id3" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id4">
+<div class="code-block-caption"><span class="caption-text">Using ‘litestar run’ and specifying an application factory via –app</span><a class="headerlink" href="#id4" title="Link to this code">¶</a></div>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">litestar<span class="w"> </span>--app<span class="o">=</span>my_application.app:create_my_app<span class="w"> </span>run
 </span></pre></div>
 </div>
 </div>
-<div class="literal-block-wrapper docutils container" id="id4">
-<div class="code-block-caption"><span class="caption-text">Using ‘litestar run’ and specifying an application factory via LITESTAR_APP</span><a class="headerlink" href="#id4" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id5">
+<div class="code-block-caption"><span class="caption-text">Using ‘litestar run’ and specifying an application factory via LITESTAR_APP</span><a class="headerlink" href="#id5" title="Link to this code">¶</a></div>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nv">LITESTAR_APP</span><span class="o">=</span>my_application.app:create_my_app<span class="w"> </span>litestar<span class="w"> </span>run
 </span></pre></div>
 </div>
@@ -624,14 +648,14 @@ that are already set in the environment are not overridden.</p>
 <p>Use <code class="docutils literal notranslate"><span class="pre">--env-file</span></code> to load one or more specific files instead of the default <code class="docutils literal notranslate"><span class="pre">.env</span></code>
 file. If several files define the same variable, the file given last wins.
 <code class="docutils literal notranslate"><span class="pre">--no-env-file</span></code> disables loading of the default <code class="docutils literal notranslate"><span class="pre">.env</span></code> file.</p>
-<div class="literal-block-wrapper docutils container" id="id5">
-<div class="code-block-caption"><span class="caption-text">Using ‘litestar run’ with specific env files</span><a class="headerlink" href="#id5" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id6">
+<div class="code-block-caption"><span class="caption-text">Using ‘litestar run’ with specific env files</span><a class="headerlink" href="#id6" title="Link to this code">¶</a></div>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">litestar<span class="w"> </span>--env-file<span class="o">=</span>.env<span class="w"> </span>--env-file<span class="o">=</span>.env.local<span class="w"> </span>run
 </span></pre></div>
 </div>
 </div>
-<div class="literal-block-wrapper docutils container" id="id6">
-<div class="code-block-caption"><span class="caption-text">Using ‘litestar run’ without loading the default ‘.env’ file</span><a class="headerlink" href="#id6" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id7">
+<div class="code-block-caption"><span class="caption-text">Using ‘litestar run’ without loading the default ‘.env’ file</span><a class="headerlink" href="#id7" title="Link to this code">¶</a></div>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">litestar<span class="w"> </span>--no-env-file<span class="w"> </span>run
 </span></pre></div>
 </div>
@@ -647,11 +671,40 @@ controlled by the options of <code class="docutils literal notranslate"><span cl
 <code class="docutils literal notranslate"><span class="pre">UVICORN_APP_DIR</span></code>, <code class="docutils literal notranslate"><span class="pre">UVICORN_HOST</span></code>, <code class="docutils literal notranslate"><span class="pre">UVICORN_PORT</span></code>, <code class="docutils literal notranslate"><span class="pre">UVICORN_RELOAD*</span></code> and
 <code class="docutils literal notranslate"><span class="pre">UVICORN_WORKERS</span></code> are ignored. Other options given to <code class="docutils literal notranslate"><span class="pre">litestar</span> <span class="pre">run</span></code>, such as
 <code class="docutils literal notranslate"><span class="pre">--uds</span></code> or <code class="docutils literal notranslate"><span class="pre">--ssl-certfile</span></code>, take precedence over the corresponding variable.</p>
-<div class="literal-block-wrapper docutils container" id="id7">
-<div class="code-block-caption"><span class="caption-text">Using ‘litestar run’ with the asyncio event loop</span><a class="headerlink" href="#id7" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id8">
+<div class="code-block-caption"><span class="caption-text">Using ‘litestar run’ with the asyncio event loop</span><a class="headerlink" href="#id8" title="Link to this code">¶</a></div>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nv">UVICORN_LOOP</span><span class="o">=</span>asyncio<span class="w"> </span>litestar<span class="w"> </span>run
 </span></pre></div>
 </div>
+</div>
+</section>
+<section id="environment-variables">
+<h2>Environment variables<a class="headerlink" href="#environment-variables" title="Link to this heading">¶</a></h2>
+<p>The environment variable of each option is listed in the <a class="reference internal" href="../reference/cli.html"><span class="doc">CLI reference</span></a>. An option given on the
+command line takes precedence over it. Debug mode is taken from
+<code class="docutils literal notranslate"><span class="pre">litestar</span> <span class="pre">run</span> <span class="pre">--debug</span></code>, then <code class="docutils literal notranslate"><span class="pre">Litestar(debug=...)</span></code>, then <code class="docutils literal notranslate"><span class="pre">LITESTAR_DEBUG</span></code>; the same applies to <code class="docutils literal notranslate"><span class="pre">--pdb</span></code>,
+<code class="docutils literal notranslate"><span class="pre">pdb_on_exception</span></code> and <code class="docutils literal notranslate"><span class="pre">LITESTAR_PDB</span></code>.</p>
+<p>These variables have no matching option:</p>
+<div class="table-wrapper docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Variable</p></th>
+<th class="head"><p>Meaning</p></th>
+<th class="head"><p>Default</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">LITESTAR_APP_NAME</span></code></p></td>
+<td><p>Application name shown by the CLI</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Litestar</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">LITESTAR_WARN_IMPLICIT_SYNC_TO_THREAD</span></code>, <code class="docutils literal notranslate"><span class="pre">LITESTAR_WARN_SYNC_TO_THREAD_WITH_ASYNC</span></code>,
+<code class="docutils literal notranslate"><span class="pre">LITESTAR_WARN_SIGNATURE_NAMESPACE_OVERRIDE</span></code></p></td>
+<td><p>Set to <code class="docutils literal notranslate"><span class="pre">0</span></code> to disable the warning</p></td>
+<td><p>On</p></td>
+</tr>
+</tbody>
+</table>
 </div>
 </section>
 <section id="extending-the-cli">
@@ -667,8 +720,8 @@ entries should point to a <a class="reference external" href="https://click.pall
 <input checked="checked" id="sd-tab-item-0" name="sd-tab-set-0" type="radio">
 <label class="sd-tab-label" for="sd-tab-item-0">
 setup.py</label><div class="sd-tab-content docutils">
-<div class="literal-block-wrapper docutils container" id="id8">
-<div class="code-block-caption"><span class="caption-text">Using <a class="reference external" href="https://setuptools.pypa.io/en/latest/">setuptools</a></span><a class="headerlink" href="#id8" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id9">
+<div class="code-block-caption"><span class="caption-text">Using <a class="reference external" href="https://setuptools.pypa.io/en/latest/">setuptools</a></span><a class="headerlink" href="#id9" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">setuptools</span><span class="w"> </span><span class="kn">import</span> <span class="n">setup</span>
 </span><span data-line="2">
 </span><span data-line="3"><span class="n">setup</span><span class="p">(</span>
@@ -685,8 +738,8 @@ setup.py</label><div class="sd-tab-content docutils">
 <input id="sd-tab-item-1" name="sd-tab-set-0" type="radio">
 <label class="sd-tab-label" for="sd-tab-item-1">
 pdm</label><div class="sd-tab-content docutils">
-<div class="literal-block-wrapper docutils container" id="id9">
-<div class="code-block-caption"><span class="caption-text">Using <a class="reference external" href="https://pdm.fming.dev/">PDM</a></span><a class="headerlink" href="#id9" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id10">
+<div class="code-block-caption"><span class="caption-text">Using <a class="reference external" href="https://pdm.fming.dev/">PDM</a></span><a class="headerlink" href="#id10" title="Link to this code">¶</a></div>
 <div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">[project.scripts]</span>
 </span><span data-line="2"><span class="n">my_command</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;my_litestar_plugin.cli:main&quot;</span>
 </span><span data-line="3">
@@ -701,8 +754,8 @@ pdm</label><div class="sd-tab-content docutils">
 <input id="sd-tab-item-2" name="sd-tab-set-0" type="radio">
 <label class="sd-tab-label" for="sd-tab-item-2">
 poetry</label><div class="sd-tab-content docutils">
-<div class="literal-block-wrapper docutils container" id="id10">
-<div class="code-block-caption"><span class="caption-text">Using <a class="reference external" href="https://python-poetry.org/">poetry</a></span><a class="headerlink" href="#id10" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id11">
+<div class="code-block-caption"><span class="caption-text">Using <a class="reference external" href="https://python-poetry.org/">poetry</a></span><a class="headerlink" href="#id11" title="Link to this code">¶</a></div>
 <div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">[project.entry-points.</span><span class="s2">&quot;litestar.commands&quot;</span><span class="k">]</span>
 </span><span data-line="2"><span class="n">my_command</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;my_litestar_plugin.cli:main&quot;</span>
 </span></pre></div>
@@ -712,8 +765,8 @@ poetry</label><div class="sd-tab-content docutils">
 <input id="sd-tab-item-3" name="sd-tab-set-0" type="radio">
 <label class="sd-tab-label" for="sd-tab-item-3">
 uv</label><div class="sd-tab-content docutils">
-<div class="literal-block-wrapper docutils container" id="id11">
-<div class="code-block-caption"><span class="caption-text">Using <a class="reference external" href="https://docs.astral.sh/uv/">uv</a></span><a class="headerlink" href="#id11" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id12">
+<div class="code-block-caption"><span class="caption-text">Using <a class="reference external" href="https://docs.astral.sh/uv/">uv</a></span><a class="headerlink" href="#id12" title="Link to this code">¶</a></div>
 <div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">[project.entry-points.</span><span class="s2">&quot;litestar.commands&quot;</span><span class="k">]</span>
 </span><span data-line="2"><span class="n">my_command</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;my_litestar_plugin.cli:main&quot;</span>
 </span></pre></div>
@@ -727,8 +780,8 @@ uv</label><div class="sd-tab-content docutils">
 <p>A plugin extending the CLI can be created using the <a class="reference internal" href="../reference/plugins/index.html#litestar.plugins.CLIPlugin" title="litestar.plugins.CLIPlugin"><code class="xref py py-class docutils literal notranslate"><span class="pre">CLIPlugin</span></code></a>.
 Its <a class="reference internal" href="../reference/plugins/index.html#litestar.plugins.CLIPlugin.on_cli_init" title="litestar.plugins.CLIPlugin.on_cli_init"><code class="xref py py-meth docutils literal notranslate"><span class="pre">on_cli_init()</span></code></a> will be called during the initialization of the CLI,
 and receive the root <a class="reference external" href="https://click.palletsprojects.com/en/latest/api/#click.Group" title="(in Click v9.0.x)"><code class="xref py py-class docutils literal notranslate"><span class="pre">click.Group</span></code></a> as its first argument, which can then be used to add or override commands:</p>
-<div class="literal-block-wrapper docutils container" id="id12">
-<div class="code-block-caption"><span class="caption-text">Creating a CLI plugin</span><a class="headerlink" href="#id12" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id13">
+<div class="code-block-caption"><span class="caption-text">Creating a CLI plugin</span><a class="headerlink" href="#id13" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span>
 </span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.plugins</span><span class="w"> </span><span class="kn">import</span> <span class="n">CLIPlugin</span>
 </span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">click</span><span class="w"> </span><span class="kn">import</span> <span class="n">Group</span>
@@ -751,8 +804,8 @@ and receive the root <a class="reference external" href="https://click.palletspr
 <p>When extending the Litestar CLI, you will most likely need access to the loaded <code class="docutils literal notranslate"><span class="pre">Litestar</span></code> instance.
 You can achieve this by adding the special <code class="docutils literal notranslate"><span class="pre">app</span></code> parameter to your CLI functions. This will cause the
 <code class="docutils literal notranslate"><span class="pre">Litestar</span></code> instance to be injected into the function whenever it is called from a click-context.</p>
-<div class="literal-block-wrapper docutils container" id="id13">
-<div class="code-block-caption"><span class="caption-text">Accessing the app instance programmatically</span><a class="headerlink" href="#id13" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id14">
+<div class="code-block-caption"><span class="caption-text">Accessing the app instance programmatically</span><a class="headerlink" href="#id14" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">import</span><span class="w"> </span><span class="nn">click</span>
 </span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span>
 </span><span data-line="3">
@@ -771,8 +824,8 @@ You can achieve this by adding the special <code class="docutils literal notrans
 <input id="sd-tab-item-4" name="sd-tab-set-1" type="radio">
 <label class="sd-tab-label" data-sync-group="tab" data-sync-id="3.11" for="sd-tab-item-4">
 Python 3.11+</label><div class="sd-tab-content docutils">
-<div class="literal-block-wrapper docutils container" id="id14">
-<div class="code-block-caption"><span class="caption-text">Using the <cite>server_lifespan</cite> hook</span><a class="headerlink" href="#id14" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id15">
+<div class="code-block-caption"><span class="caption-text">Using the <cite>server_lifespan</cite> hook</span><a class="headerlink" href="#id15" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">contextmanager</span>
 </span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Generator</span>
 </span><span data-line="3">
@@ -799,8 +852,8 @@ Python 3.11+</label><div class="sd-tab-content docutils">
 <input checked="checked" id="sd-tab-item-5" name="sd-tab-set-1" type="radio">
 <label class="sd-tab-label" data-sync-group="tab" data-sync-id="3.13" for="sd-tab-item-5">
 Python 3.13+</label><div class="sd-tab-content docutils">
-<div class="literal-block-wrapper docutils container" id="id15">
-<div class="code-block-caption"><span class="caption-text">Using the <cite>server_lifespan</cite> hook</span><a class="headerlink" href="#id15" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id16">
+<div class="code-block-caption"><span class="caption-text">Using the <cite>server_lifespan</cite> hook</span><a class="headerlink" href="#id16" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">contextmanager</span>
 </span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Generator</span>
 </span><span data-line="3">
@@ -830,8 +883,8 @@ Python 3.13+</label><div class="sd-tab-content docutils">
 <section id="cli-reference">
 <h2>CLI Reference<a class="headerlink" href="#cli-reference" title="Link to this heading">¶</a></h2>
 <p>The most up-to-date reference for the Litestar CLI can be found by running:</p>
-<div class="literal-block-wrapper docutils container" id="id16">
-<div class="code-block-caption"><span class="caption-text">Display the CLI help</span><a class="headerlink" href="#id16" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id17">
+<div class="code-block-caption"><span class="caption-text">Display the CLI help</span><a class="headerlink" href="#id17" title="Link to this code">¶</a></div>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span data-line="1">litestar<span class="w"> </span>--help
 </span></pre></div>
 </div>

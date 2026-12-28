@@ -447,6 +447,7 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#debug-mode">Debug mode</a></li>
 <li><a class="reference internal" href="#using-the-python-debugger">Using the Python debugger</a></li>
 <li><a class="reference internal" href="#debugging-with-an-ide">Debugging with an IDE</a><ul>
 <li><a class="reference internal" href="#intellij-pycharm">Intellij / PyCharm</a><ul>
@@ -556,10 +557,31 @@ data-aria-dark="Switch to auto color mode">
 </div><article class="yue" role="main">
           <section id="debugging">
 <h1>Debugging<a class="headerlink" href="#debugging" title="Link to this heading">¶</a></h1>
+<section id="debug-mode">
+<h2>Debug mode<a class="headerlink" href="#debug-mode" title="Link to this heading">¶</a></h2>
+<p>In debug mode, the response to an unhandled exception contains the stack trace. It can be enabled in different ways:</p>
+<dl>
+<dt>Configuring <code class="docutils literal notranslate"><span class="pre">Litestar</span></code> with the <code class="docutils literal notranslate"><span class="pre">debug</span></code> option</dt><dd><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span><span class="n">debug</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span></pre></div>
+</div>
+</dd>
+<dt>Running your app with the CLI and using the <code class="docutils literal notranslate"><span class="pre">--debug</span></code> flag</dt><dd><div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span data-line="1">litestar<span class="w"> </span>run<span class="w"> </span>--debug
+</span></pre></div>
+</div>
+</dd>
+<dt>Using the <code class="docutils literal notranslate"><span class="pre">LITESTAR_DEBUG</span></code> environment variable</dt><dd><p><code class="docutils literal notranslate"><span class="pre">LITESTAR_DEBUG=1</span></code></p>
+</dd>
+</dl>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Do not enable debug mode in production: The stack trace exposes parts of the source code of your
+application to clients.</p>
+</div>
+</section>
 <section id="using-the-python-debugger">
 <h2>Using the Python debugger<a class="headerlink" href="#using-the-python-debugger" title="Link to this heading">¶</a></h2>
 <p>You can configure Litestar to drop into the <a class="reference external" href="https://docs.python.org/3/library/pdb.html" title="(in Python v3.15)"><span class="xref std std-doc">Python Debugger</span></a>
-when an exception occurs. This can be configured in different ways:</p>
+when an exception occurs. This is meant for development only, and can be configured in different ways:</p>
 <dl>
 <dt>Configuring <code class="docutils literal notranslate"><span class="pre">Litestar</span></code> with the <code class="docutils literal notranslate"><span class="pre">pdb_on_exception</span></code> option</dt><dd><div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span><span class="n">pdb_on_exception</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span></pre></div>
@@ -698,7 +720,7 @@ running uvicorn process via <code class="docutils literal notranslate"><span cla
 </section>
 <section id="customizing-the-debugger">
 <h2>Customizing the debugger<a class="headerlink" href="#customizing-the-debugger" title="Link to this heading">¶</a></h2>
-<p>You can configure Litestar with the debug_module option to enable interactive debugging. Currently, it supports the following debugging tools:
+<p>You can configure Litestar with the <code class="docutils literal notranslate"><span class="pre">debugger_module</span></code> option to enable interactive debugging. Currently, it supports the following debugging tools:
 <a class="reference external" href="https://github.com/gotcha/ipdb">ipdb</a>, <a class="reference external" href="https://documen.tician.de/pudb/">PuDB</a> and <a class="reference external" href="https://github.com/cansarigol/pdbr">pdbr</a>. Also supports <a class="reference external" href="https://github.com/pdbpp/pdbpp">pdb++</a>.
 The default value is <a class="reference external" href="https://docs.python.org/3/library/pdb.html">pdb</a>.</p>
 <blockquote>
