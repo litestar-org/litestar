@@ -166,7 +166,7 @@ def test_create_exception_response_media_type(
     request = RequestFactory(handler_kwargs={"media_type": handler_media_type}).get()
     response = create_exception_response(request=request, exc=ValidationException("<script>"))
     assert response.media_type == expected_media_type
-    assert response.render(response.content, response.media_type) == expected_body
+    assert response.render(response.content, expected_media_type) == expected_body
 
 
 def test_validation_error_on_html_handler_is_not_served_as_html() -> None:
