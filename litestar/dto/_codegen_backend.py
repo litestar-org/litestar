@@ -6,10 +6,12 @@ back again, to bytes.
 
 from __future__ import annotations
 
+import keyword
 import linecache
 import re
 import secrets
 import textwrap
+import unicodedata
 from collections.abc import Callable, Generator, Mapping
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from typing import (
@@ -35,6 +37,8 @@ if TYPE_CHECKING:
     from litestar.typing import FieldDefinition
 
 __all__ = ("TransferFunctionFactory",)
+
+IDENTIFIER_PARTS_PATTERN = re.compile(r"\w+")
 
 
 class FieldAccessManager(Protocol):
@@ -62,7 +66,6 @@ class TransferFunctionFactory:
         self._body = ""
         self.names: set[str] = set()
         self.nested_as_dict = nested_as_dict
-        self._re_index_access = re.compile(r"\[['\"](\w+?)['\"]]")
 
     def _add_to_fn_globals(self, name: str, value: Any) -> str:
         unique_name = unique_name_for_scope(name, self._fn_locals)
@@ -70,7 +73,7 @@ class TransferFunctionFactory:
         return unique_name
 
     def _create_local_name(self, name: str) -> str:
-        unique_name = unique_name_for_scope(name, self.names)
+        unique_name = unique_name_for_scope("_".join(IDENTIFIER_PARTS_PATTERN.findall(name)), self.names)
         self.names.add(unique_name)
         return unique_name
 
@@ -132,11 +135,11 @@ class TransferFunctionFactory:
         Yields an expression that accesses the mapping item. Content written while
         within this context can use this expression to access the desired value.
         """
-        value_expr = f"{source_name}['{field_name}']"
+        value_expr = f"{source_name}[{field_name!r}]"
 
         # if we expect an optional item, it's faster to check if it exists beforehand
         if expect_optional:
-            with self._start_block(f"if '{field_name}' in {source_name}:"):
+            with self._start_block(f"if {field_name!r} in {source_name}:"):
                 yield value_expr
         # the happy path of a try/except will be faster than that, so we use that if
         # we expect a value
@@ -153,13 +156,19 @@ class TransferFunctionFactory:
         """
 
         if self.attribute_accessor_name:
-            value_expr = f"{self.attribute_accessor_name}({source_name}, '{field_name}')"
-        else:
+            value_expr = f"{self.attribute_accessor_name}({source_name}, {field_name!r})"
+        elif (
+            field_name.isidentifier()
+            and not keyword.iskeyword(field_name)
+            and field_name == unicodedata.normalize("NFKC", field_name)
+        ):
             value_expr = f"{source_name}.{field_name}"
+        else:
+            value_expr = f"getattr({source_name}, {field_name!r})"
 
         # if we expect an optional attribute it's faster to check with hasattr
         if expect_optional:
-            with self._start_block(f"if hasattr({source_name}, '{field_name}'):"):
+            with self._start_block(f"if hasattr({source_name}, {field_name!r}):"):
                 yield value_expr
         # the happy path of a try/except will be faster than that, so we use that if
         # we expect a value
@@ -286,19 +295,14 @@ class TransferFunctionFactory:
         self._add_stmt(f"{local_dict_name} = {{}}")
 
         if field_definitions := tuple(f for f in field_definitions if self.is_data_field or not f.is_excluded):
-            if len(field_definitions) > 1 and ("." in source_instance_name or "[" in source_instance_name):
+            if len(field_definitions) > 1 and not source_instance_name.isidentifier():
                 # If there's more than one field we have to access, we check if it is
                 # nested. If it is nested, we assign it to a local variable to avoid
                 # repeated lookups. This is only a small performance improvement for
                 # regular attributes, but can be quite significant for properties or
                 # other types of descriptors, where I/O may be involved, such as the
                 # case for lazy loaded relationships in SQLAlchemy
-                if "." in source_instance_name:
-                    level_1, level_2 = source_instance_name.split(".", 1)
-                else:
-                    level_1, level_2, *_ = self._re_index_access.split(source_instance_name, maxsplit=1)
-
-                new_source_instance_name = self._create_local_name(f"{level_1}_{level_2}")
+                new_source_instance_name = self._create_local_name(source_instance_name)
                 self._add_stmt(f"{new_source_instance_name} = {source_instance_name}")
                 source_instance_name = new_source_instance_name
 
@@ -355,7 +359,7 @@ class TransferFunctionFactory:
                         transfer_type=field_definition.transfer_type,
                         nested_as_dict=self.nested_as_dict,
                         source_value_name=source_value_name,
-                        assignment_target=f"{local_dict_name}['{field_definition.name}']",
+                        assignment_target=f"{local_dict_name}[{field_definition.name!r}]",
                     )
 
     def _create_transfer_type_data_body(
