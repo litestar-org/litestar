@@ -165,8 +165,8 @@ by specifying ``state`` as a kwarg to the handler or dependency function. For ex
 
 When using this pattern you can specify the class to use for the state object. This type is not merely for type
 checkers: :class:`~.datastructures.state.State` injects the application state itself, while for a subclass of it, Litestar
-creates one instance per application, which shares its data with the application state. In both cases, changes are
-visible to all requests.
+creates one instance per application, which shares its data with the application state. In both cases, it is a single
+instance, shared across the whole application.
 
 .. literalinclude:: /examples/application_state/using_custom_state.py
     :language: python
