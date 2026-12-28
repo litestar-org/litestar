@@ -333,7 +333,14 @@ def _custom_accessor(obj: object, attr: str) -> Any:
     return getattr(obj, attr)
 
 
-@pytest.mark.parametrize("accessor", [getattr, _custom_accessor])
+class _UnhashableAccessor:
+    __hash__ = None  # type: ignore[assignment]
+
+    def __call__(self, obj: object, attr: str) -> Any:
+        return getattr(obj, attr)
+
+
+@pytest.mark.parametrize("accessor", [getattr, _custom_accessor, _UnhashableAccessor()])
 def test_backend_transfer_nested_model_through_access_chain(
     asgi_connection: Request[Any, Any, Any], accessor: Callable[[object, str], Any]
 ) -> None:
