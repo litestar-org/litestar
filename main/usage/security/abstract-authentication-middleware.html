@@ -575,7 +575,8 @@ an <a class="reference internal" href="../../reference/middleware/authentication
 <ol class="arabic simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">user</span></code>: a non-optional value representing a user. It is typed as <code class="docutils literal notranslate"><span class="pre">Any</span></code> so it receives any value,
 including <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">auth</span></code>: an optional value representing the authentication scheme. Defaults to <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">auth</span></code>: a required value holding the data used to authenticate, such as a token or session. It is typed as <code class="docutils literal notranslate"><span class="pre">Any</span></code>
+and can be <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></li>
 </ol>
 <p>These values are then set as part of the <code class="docutils literal notranslate"><span class="pre">scope</span></code> dictionary, and they are made available as
 <a class="reference internal" href="../../reference/connection.html#litestar.connection.ASGIConnection.user" title="litestar.connection.ASGIConnection.user"><code class="xref py py-attr docutils literal notranslate"><span class="pre">Request.user</span></code></a>

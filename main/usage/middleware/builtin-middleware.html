@@ -565,6 +565,18 @@ data-aria-dark="Switch to auto color mode">
 </div><article class="yue" role="main">
           <section id="built-in-middleware">
 <h1>Built-in middleware<a class="headerlink" href="#built-in-middleware" title="Link to this heading">¶</a></h1>
+<p>Middleware enabled through the options of <a class="reference internal" href="../../reference/app.html#litestar.app.Litestar" title="litestar.app.Litestar"><code class="xref py py-class docutils literal notranslate"><span class="pre">Litestar</span></code></a> runs in a fixed position. An incoming request passes
+through, in this order:</p>
+<ol class="arabic simple">
+<li><p>CORS</p></li>
+<li><p>The middleware passed to <code class="docutils literal notranslate"><span class="pre">middleware</span></code>, from the application to the route handler</p></li>
+<li><p>Allowed hosts</p></li>
+<li><p><a class="reference internal" href="../caching.html"><span class="doc">Response cache</span></a></p></li>
+<li><p>Compression</p></li>
+<li><p>CSRF</p></li>
+</ol>
+<p>Only CORS runs for requests that result in a <code class="docutils literal notranslate"><span class="pre">404</span> <span class="pre">Not</span> <span class="pre">Found</span></code> or <code class="docutils literal notranslate"><span class="pre">405</span> <span class="pre">Method</span> <span class="pre">Not</span> <span class="pre">Allowed</span></code> response because no route
+matches them.</p>
 <section id="cors">
 <h2>CORS<a class="headerlink" href="#cors" title="Link to this heading">¶</a></h2>
 <p><a class="reference external" href="https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS">CORS (Cross-Origin Resource Sharing)</a> is a common security
@@ -573,11 +585,16 @@ of <a class="reference internal" href="../../reference/config.html#litestar.conf
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span>
 </span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.config.cors</span><span class="w"> </span><span class="kn">import</span> <span class="n">CORSConfig</span>
 </span><span data-line="3">
-</span><span data-line="4"><span class="n">cors_config</span> <span class="o">=</span> <span class="n">CORSConfig</span><span class="p">(</span><span class="n">allow_origins</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;https://www.example.com&quot;</span><span class="p">])</span>
-</span><span data-line="5">
-</span><span data-line="6"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span><span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="o">...</span><span class="p">],</span> <span class="n">cors_config</span><span class="o">=</span><span class="n">cors_config</span><span class="p">)</span>
+</span><span data-line="4"><span class="n">cors_config</span> <span class="o">=</span> <span class="n">CORSConfig</span><span class="p">(</span>
+</span><span data-line="5">    <span class="n">allow_origins</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;https://www.example.com&quot;</span><span class="p">],</span> <span class="n">allow_credentials</span><span class="o">=</span><span class="kc">True</span>
+</span><span data-line="6"><span class="p">)</span>
+</span><span data-line="7">
+</span><span data-line="8"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span><span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="o">...</span><span class="p">],</span> <span class="n">cors_config</span><span class="o">=</span><span class="n">cors_config</span><span class="p">)</span>
 </span></pre></div>
 </div>
+<p>CORS is configured for the whole application. By default, all origins are allowed. <code class="docutils literal notranslate"><span class="pre">allow_credentials</span></code> is only needed if
+the browser should send cookies or other credentials with the request.
+The allowed methods and headers, among others, can be configured as well, see <a class="reference internal" href="../../reference/config.html#litestar.config.cors.CORSConfig" title="litestar.config.cors.CORSConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">CORSConfig</span></code></a>.</p>
 </section>
 <section id="csrf">
 <h2>CSRF<a class="headerlink" href="#csrf" title="Link to this heading">¶</a></h2>
@@ -680,7 +697,7 @@ patterns to skip in the middleware.</p>
 </section>
 <section id="allowed-hosts">
 <h2>Allowed Hosts<a class="headerlink" href="#allowed-hosts" title="Link to this heading">¶</a></h2>
-<p>Another common security mechanism is to require that each incoming request has a <code class="docutils literal notranslate"><span class="pre">&quot;Host&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;X-Forwarded-Host&quot;</span></code> header,
+<p>Another common security mechanism is to require that each incoming request has a <code class="docutils literal notranslate"><span class="pre">&quot;Host&quot;</span></code> header,
 and then to restrict hosts to a specific set of domains - what’s called “allowed hosts”.</p>
 <p>Litestar includes an <a class="reference internal" href="../../reference/middleware/allowed_hosts.html#litestar.middleware.allowed_hosts.AllowedHostsMiddleware" title="litestar.middleware.allowed_hosts.AllowedHostsMiddleware"><code class="xref py py-class docutils literal notranslate"><span class="pre">AllowedHostsMiddleware</span></code></a> class that can be
 easily enabled by either passing an instance of <a class="reference internal" href="../../reference/config.html#litestar.config.allowed_hosts.AllowedHostsConfig" title="litestar.config.allowed_hosts.AllowedHostsConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">AllowedHostsConfig</span></code></a> or a
@@ -703,6 +720,12 @@ list of domains to <a class="reference internal" href="../../reference/app.html#
 in trusted hosts, which means allow all. This is akin to turning the middleware off, so in this case it may be
 better to not enable it in the first place. You should note that a wildcard can only be used in the prefix of a
 domain name, not in the middle or end. Doing so will result in a validation exception being raised.</p>
+<p><code class="docutils literal notranslate"><span class="pre">*.example.com</span></code> does not match <code class="docutils literal notranslate"><span class="pre">example.com</span></code> itself, which has to be added separately.</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">&quot;X-Forwarded-Host&quot;</span></code> header is not taken into account. When running behind a proxy, configure it to forward the
+original <code class="docutils literal notranslate"><span class="pre">&quot;Host&quot;</span></code> header.</p>
 </div>
 </section>
 <section id="compression">
@@ -782,7 +805,7 @@ extra (<code class="docutils literal notranslate"><span class="pre">pip</span> <
 </section>
 <section id="zstd">
 <h3>Zstd<a class="headerlink" href="#zstd" title="Link to this heading">¶</a></h3>
-<p>The <a class="reference external" href="https://pypi.org/project/backports.zstd/">backports.zstd</a> package is required to run this middleware. It is available as an extra for Litestar via the <code class="docutils literal notranslate"><span class="pre">zstd</span></code> extra: (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">'litestar[zstd]'</span></code>).</p>
+<p>The <a class="reference external" href="https://pypi.org/project/backports.zstd/">backports.zstd</a> package is required to run this middleware on Python versions before 3.14. It is available as an extra for Litestar via the <code class="docutils literal notranslate"><span class="pre">zstd</span></code> extra: (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">'litestar[zstd]'</span></code>). From Python 3.14 on, the standard library is used.</p>
 <p>You can enable zstd compression of responses by passing an instance of
 <a class="reference internal" href="../../reference/config.html#litestar.config.compression.CompressionConfig" title="litestar.config.compression.CompressionConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">CompressionConfig</span></code></a> with the <code class="docutils literal notranslate"><span class="pre">backend</span></code> parameter set to <code class="docutils literal notranslate"><span class="pre">&quot;zstd&quot;</span></code>.</p>
 <p>You can configure the following additional zstd-specific values:</p>
@@ -825,6 +848,9 @@ the <a class="reference external" href="https://datatracker.ietf.org/doc/draft-i
 </div>
 <p>The only required kwarg is <code class="docutils literal notranslate"><span class="pre">rate_limit</span></code>, which expects a tuple containing a time-unit (<code class="docutils literal notranslate"><span class="pre">&quot;second&quot;</span></code>,
 <code class="docutils literal notranslate"><span class="pre">&quot;minute&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;hour&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;day&quot;</span></code>) and a value for the request quota (integer).</p>
+<p>By default, clients are identified by their address, and requests are counted in memory, separately for each worker process.
+Use <code class="docutils literal notranslate"><span class="pre">identifier_for_request</span></code> to identify clients in another way, and register a <a class="reference internal" href="../stores.html"><span class="doc">store</span></a> that is shared
+between the processes under the name <code class="docutils literal notranslate"><span class="pre">rate_limit</span></code>.</p>
 <section id="using-behind-a-proxy">
 <h3>Using behind a proxy<a class="headerlink" href="#using-behind-a-proxy" title="Link to this heading">¶</a></h3>
 <p>The default mode for uniquely identifying client uses the client’s address. When an
@@ -837,8 +863,8 @@ circumvented by spoofing these, and simply attaching a new, random address to ea
 request.</p>
 <p>The best way to handle applications running behind a proxy is to use a middleware that
 updates the client’s address in a secure way, such as uvicorn’s
-<a class="reference external" href="https://github.com/encode/uvicorn/blob/master/uvicorn/middleware/proxy_headers.py">ProxyHeaderMiddleware</a>
-or hypercon’s <a class="reference external" href="https://hypercorn.readthedocs.io/en/latest/how_to_guides/proxy_fix.html">ProxyFixMiddleware</a> .</p>
+<a class="reference external" href="https://github.com/Kludex/uvicorn/blob/main/uvicorn/middleware/proxy_headers.py">ProxyHeadersMiddleware</a>
+or hypercorn’s <a class="reference external" href="https://hypercorn.readthedocs.io/en/latest/how_to_guides/proxy_fix.html">ProxyFixMiddleware</a> .</p>
 </section>
 </section>
 <section id="logging-middleware">
@@ -911,7 +937,7 @@ A complete reference of the cookie configuration can be found at <a class="refer
 <section id="client-side-sessions">
 <h3>Client-side sessions<a class="headerlink" href="#client-side-sessions" title="Link to this heading">¶</a></h3>
 <p>Client side sessions are available through the <a class="reference internal" href="../../reference/middleware/session/client_side.html#litestar.middleware.session.client_side.ClientSideSessionBackend" title="litestar.middleware.session.client_side.ClientSideSessionBackend"><code class="xref py py-class docutils literal notranslate"><span class="pre">ClientSideSessionBackend</span></code></a>,
-which offers strong AES-CGM encryption security best practices while support cookie splitting.</p>
+which offers strong AES-GCM encryption security best practices while supporting cookie splitting.</p>
 <div class="admonition important">
 <p class="admonition-title">Important</p>
 <p><code class="docutils literal notranslate"><span class="pre">ClientSideSessionBackend</span></code> requires the <a class="reference external" href="https://cryptography.io/en/latest/">cryptography</a> library,

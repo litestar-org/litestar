@@ -566,7 +566,7 @@ an <code class="docutils literal notranslate"><span class="pre">ASGIApp</span></
 </span></pre></div>
 </div>
 <p>We can then pass this middleware to the <a class="reference internal" href="../../reference/app.html#litestar.app.Litestar" title="litestar.app.Litestar"><code class="xref py py-class docutils literal notranslate"><span class="pre">Litestar</span></code></a> instance, where it will be called on
-every request:</p>
+every request that matches a route:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">ASGIApp</span><span class="p">,</span> <span class="n">Scope</span><span class="p">,</span> <span class="n">Receive</span><span class="p">,</span> <span class="n">Send</span>
 </span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span>
 </span><span data-line="3">
@@ -589,20 +589,16 @@ will then insert the returned <code class="docutils literal notranslate"><span c
 because we declared it on the application level.</p>
 <div class="seealso admonition">
 <p class="admonition-title">Layered architecture</p>
-<p>Middlewares are part of Litestar’s layered architecture* which means you can
+<p>Middlewares are part of Litestar’s layered architecture which means you can
 set them on every layer of the application.</p>
 <p>You can read more about this here: <a class="reference internal" href="../applications.html#layered-architecture"><span class="std std-ref">Layered architecture</span></a></p>
 </div>
 <section id="middleware-call-order">
 <h2>Middleware Call Order<a class="headerlink" href="#middleware-call-order" title="Link to this heading">¶</a></h2>
-<p>due to the way we’re traversing over the app layers, the middleware stack is
-constructed in ‘application &gt; handler’ order, which is the order we want the
-middleware to be called in.</p>
-<p>using this order however, since each middleware wraps the next callable, the
-<em>first</em> middleware in the stack would up being the <em>innermost</em> wrapper, i.e.
-the last one to receive the request and the first one to see the response.</p>
-<p>to achieve the intended call order, we perform the wrapping in reverse
-(‘handler -&gt; application’).</p>
+<p>Middlewares are called in application &gt; router &gt; controller &gt; handler order, and in the
+order of the list within a layer. The <em>first</em> middleware of the application is the
+<em>outermost</em> one, i.e. the first one to receive the request and the last one to see the
+response.</p>
 <pre  class="mermaid">
         graph TD
     request --&gt; M1
@@ -676,8 +672,8 @@ the last one to receive the request and the first one to see the response.</p>
 <section id="middlewares-and-exceptions">
 <h2>Middlewares and Exceptions<a class="headerlink" href="#middlewares-and-exceptions" title="Link to this heading">¶</a></h2>
 <p>When an exception is raised by a route handler or a <a class="reference internal" href="../dependency-injection.html"><span class="doc">dependency</span></a>
-it will be transformed into a response by an <a class="reference internal" href="../exceptions.html#exception-handling"><span class="std std-ref">exception handler</span></a>.
-This response will follow the normal “flow” of the application and therefore, middlewares are
+it will be transformed into a response by an <a class="reference internal" href="../exceptions.html#exception-handling"><span class="std std-ref">exception handler</span></a>,
+if there is one for it. This response will follow the normal “flow” of the application and therefore, middlewares are
 still applied to it.</p>
 <p>As with any good rule, there are exceptions to it. In this case they are two exceptions
 raised by Litestar’s ASGI router:</p>

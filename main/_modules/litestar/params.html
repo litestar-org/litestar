@@ -861,7 +861,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="325"><span class="sd">&quot;&quot;&quot;Declare a &#39;application/json request body&quot;&quot;&quot;</span>
 </span><span data-line="326">
 </span><span data-line="327"><span class="n">MsgPackBody</span><span class="p">:</span> <span class="n">TypeAlias</span> <span class="o">=</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">T</span><span class="p">,</span> <span class="n">BodyKwarg</span><span class="p">(</span><span class="n">media_type</span><span class="o">=</span><span class="n">RequestEncodingType</span><span class="o">.</span><span class="n">MESSAGEPACK</span><span class="p">)]</span>
-</span><span data-line="328"><span class="sd">&quot;&quot;&quot;Declare a &#39;application/x-msgpack&#39; request body&quot;&quot;&quot;</span>
+</span><span data-line="328"><span class="sd">&quot;&quot;&quot;Declare a &#39;application/vnd.msgpack&#39; request body&quot;&quot;&quot;</span>
 </span><span data-line="329">
 </span><span data-line="330"><span class="n">MultipartBody</span><span class="p">:</span> <span class="n">TypeAlias</span> <span class="o">=</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">T</span><span class="p">,</span> <span class="n">BodyKwarg</span><span class="p">(</span><span class="n">media_type</span><span class="o">=</span><span class="n">RequestEncodingType</span><span class="o">.</span><span class="n">MULTI_PART</span><span class="p">)]</span>
 </span><span data-line="331"><span class="sd">&quot;&quot;&quot;Declare a &#39;multipart/form-data&#39; request body&quot;&quot;&quot;</span>

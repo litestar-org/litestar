@@ -455,6 +455,8 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#exception-handling-layers">Exception handling layers</a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#debug-mode">Debug mode</a></li>
+<li><a class="reference internal" href="#logging-and-reporting-exceptions">Logging and reporting exceptions</a></li>
 </ul>
 </div><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/litestar-org/litestar"
   data-type="github" data-user="litestar-org" data-repo="litestar">
@@ -559,7 +561,7 @@ exceptions in route handlers, dependencies, and middleware, that should be retur
 </ul>
 <section id="configuration-exceptions">
 <h2>Configuration Exceptions<a class="headerlink" href="#configuration-exceptions" title="Link to this heading">¶</a></h2>
-<p>For missing extra dependencies, Litestar will raise either
+<p>For missing extra dependencies, Litestar will raise
 <a class="reference internal" href="../reference/exceptions.html#litestar.exceptions.MissingDependencyException" title="litestar.exceptions.MissingDependencyException"><code class="xref py py-class docutils literal notranslate"><span class="pre">MissingDependencyException</span></code></a>. For example, if you try to use the
 <a class="reference internal" href="plugins/index.html#plugins"><span class="std std-ref">SQLAlchemyPlugin</span></a> without having SQLAlchemy installed, this will be raised when you
 start the application.</p>
@@ -574,11 +576,13 @@ which inherits from <a class="reference internal" href="../reference/exceptions.
 into a JSON response of the following schema:</p>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span>
 </span><span data-line="2"><span class="w">  </span><span class="nt">&quot;status_code&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">500</span><span class="p">,</span>
-</span><span data-line="3"><span class="w">  </span><span class="nt">&quot;detail&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Internal Server Error&quot;</span><span class="p">,</span>
-</span><span data-line="4"><span class="w">  </span><span class="nt">&quot;extra&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{}</span>
-</span><span data-line="5"><span class="p">}</span>
+</span><span data-line="3"><span class="w">  </span><span class="nt">&quot;detail&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Internal Server Error&quot;</span>
+</span><span data-line="4"><span class="p">}</span>
 </span></pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">detail</span></code> is the message passed to the exception. For exceptions with the status code <code class="docutils literal notranslate"><span class="pre">500</span></code> it is replaced with
+<code class="docutils literal notranslate"><span class="pre">&quot;Internal</span> <span class="pre">Server</span> <span class="pre">Error&quot;</span></code> unless <a class="reference internal" href="#debug-mode">debug mode</a> is enabled, so that internal details are not exposed.
+If <code class="docutils literal notranslate"><span class="pre">extra</span></code> is passed to the exception it is added to the response body, and <code class="docutils literal notranslate"><span class="pre">headers</span></code> are set on the response.</p>
 <p>Litestar also offers several pre-configured <code class="docutils literal notranslate"><span class="pre">HTTPException</span></code> subclasses with pre-set error codes that you can use, such as:</p>
 <div class="table-wrapper docutils container">
 <table class="docutils align-default">
@@ -620,7 +624,23 @@ into a JSON response of the following schema:</p>
 </tbody>
 </table>
 </div>
-<p>When a value fails validation, the result will be a <a class="reference internal" href="../reference/exceptions.html#litestar.exceptions.ValidationException" title="litestar.exceptions.http_exceptions.ValidationException"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValidationException</span></code></a> with the <code class="docutils literal notranslate"><span class="pre">extra</span></code> key set to the validation error message.</p>
+<p>When a value fails validation, the result will be a <a class="reference internal" href="../reference/exceptions.html#litestar.exceptions.ValidationException" title="litestar.exceptions.http_exceptions.ValidationException"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValidationException</span></code></a> with the <code class="docutils literal notranslate"><span class="pre">extra</span></code> key set to a list of
+validation errors. The response has the status code <code class="docutils literal notranslate"><span class="pre">400</span></code>:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span>
+</span><span data-line="2"><span class="w">  </span><span class="nt">&quot;status_code&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">400</span><span class="p">,</span>
+</span><span data-line="3"><span class="w">  </span><span class="nt">&quot;detail&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Validation failed for POST /users&quot;</span><span class="p">,</span>
+</span><span data-line="4"><span class="w">  </span><span class="nt">&quot;extra&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+</span><span data-line="5"><span class="w">    </span><span class="p">{</span>
+</span><span data-line="6"><span class="w">      </span><span class="nt">&quot;message&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Expected `int`, got `str`&quot;</span><span class="p">,</span>
+</span><span data-line="7"><span class="w">      </span><span class="nt">&quot;key&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;id&quot;</span><span class="p">,</span>
+</span><span data-line="8"><span class="w">      </span><span class="nt">&quot;source&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;body&quot;</span>
+</span><span data-line="9"><span class="w">    </span><span class="p">}</span>
+</span><span data-line="10"><span class="w">  </span><span class="p">]</span>
+</span><span data-line="11"><span class="p">}</span>
+</span></pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">key</span></code> is the name of the invalid field or parameter, and <code class="docutils literal notranslate"><span class="pre">source</span></code> the part of the request it was taken from, for example
+<code class="docutils literal notranslate"><span class="pre">body</span></code> or <code class="docutils literal notranslate"><span class="pre">query</span></code>.</p>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <p>All validation error messages will be made available for the API consumers by default.
@@ -631,24 +651,30 @@ If this is not your intent, adjust the exception contents.</p>
 <h2>Exception handling<a class="headerlink" href="#exception-handling" title="Link to this heading">¶</a></h2>
 <p>There are 2 layers of exception handling:</p>
 <ul class="simple">
-<li><p>Built-in exception handlers, for all exceptions deriving from <a class="reference internal" href="../reference/exceptions.html#litestar.exceptions.LitestarException" title="litestar.exceptions.LitestarException"><code class="xref py py-exc docutils literal notranslate"><span class="pre">LitestarException</span></code></a>
-and <a class="reference internal" href="../reference/exceptions.html#litestar.exceptions.HTTPException" title="litestar.exceptions.HTTPException"><code class="xref py py-exc docutils literal notranslate"><span class="pre">HTTPException</span></code></a></p></li>
+<li><p>Built-in exception handlers, for all exceptions deriving from <a class="reference internal" href="../reference/exceptions.html#litestar.exceptions.HTTPException" title="litestar.exceptions.HTTPException"><code class="xref py py-exc docutils literal notranslate"><span class="pre">HTTPException</span></code></a></p></li>
 <li><p>User-defined exception handlers</p></li>
 </ul>
 <p>If an exception is raised, Litestar will first attempt to find a user-defined exception
-handler (traversing all application layers from route handler -&gt; application), defaulting
-to the built-in ones.</p>
+handler, defaulting to the built-in ones. The first match is used:</p>
+<ol class="arabic simple">
+<li><p>For an <a class="reference internal" href="../reference/exceptions.html#litestar.exceptions.HTTPException" title="litestar.exceptions.HTTPException"><code class="xref py py-exc docutils literal notranslate"><span class="pre">HTTPException</span></code></a>, the handler registered for its status code</p></li>
+<li><p>The handler registered for the class of the exception, or its closest base class</p></li>
+<li><p>For any other exception, the handler registered for the status code <code class="docutils literal notranslate"><span class="pre">500</span></code></p></li>
+<li><p>For an <a class="reference internal" href="../reference/exceptions.html#litestar.exceptions.HTTPException" title="litestar.exceptions.HTTPException"><code class="xref py py-exc docutils literal notranslate"><span class="pre">HTTPException</span></code></a>, the built-in handler</p></li>
+</ol>
 <p>If no exception handler is found, the exception will be re-raised, to be handled by the
 ASGI server.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Exception handlers are only used for HTTP requests. If an exception is raised while
+handling a WebSocket, the connection is closed instead.</p>
+</div>
 <section id="built-in-exception-handlers">
 <h3>Built-in exception handlers<a class="headerlink" href="#built-in-exception-handlers" title="Link to this heading">¶</a></h3>
-<p>Exceptions derived from <a class="reference internal" href="../reference/exceptions.html#litestar.exceptions.LitestarException" title="litestar.exceptions.LitestarException"><code class="xref py py-exc docutils literal notranslate"><span class="pre">LitestarException</span></code></a> and <a class="reference internal" href="../reference/exceptions.html#litestar.exceptions.HTTPException" title="litestar.exceptions.HTTPException"><code class="xref py py-exc docutils literal notranslate"><span class="pre">HTTPException</span></code></a> will be
-handled by Litestar’s built-in exception handlers. Error responses for these will
-include the <code class="docutils literal notranslate"><span class="pre">detail</span></code> passed to the exception.</p>
-<p>If a subclass the exception is an <a class="reference internal" href="../reference/exceptions.html#litestar.exceptions.HTTPException" title="litestar.exceptions.HTTPException"><code class="xref py py-exc docutils literal notranslate"><span class="pre">HTTPException</span></code></a>, the response will have the
-status code set on that exception, and default to <code class="docutils literal notranslate"><span class="pre">500</span> <span class="pre">-</span> <span class="pre">&quot;Internal</span> <span class="pre">Server</span> <span class="pre">Error&quot;</span></code>
-otherwise.</p>
-<p>The exception handlers will respect the handler’s media type, and but fall back to JSON.</p>
+<p>Exceptions derived from <a class="reference internal" href="../reference/exceptions.html#litestar.exceptions.HTTPException" title="litestar.exceptions.HTTPException"><code class="xref py py-exc docutils literal notranslate"><span class="pre">HTTPException</span></code></a> will be handled by Litestar’s built-in
+exception handlers. The response will have the status code set on that exception, which
+defaults to <code class="docutils literal notranslate"><span class="pre">500</span></code>, and the content described in <a class="reference internal" href="#application-exceptions">Application Exceptions</a>.</p>
+<p>The exception handlers will respect the handler’s media type, but fall back to JSON.</p>
 <p>The following handler for instance will default to <code class="docutils literal notranslate"><span class="pre">MediaType.TEXT</span></code> so the exception will be raised as text.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">get</span>
 </span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">HTTPException</span>
@@ -680,18 +706,19 @@ exception handler with a handler that returns plain-text responses you could do 
 </span><span data-line="12">        <span class="n">media_type</span><span class="o">=</span><span class="n">MediaType</span><span class="o">.</span><span class="n">TEXT</span><span class="p">,</span>
 </span><span data-line="13">        <span class="n">content</span><span class="o">=</span><span class="n">detail</span><span class="p">,</span>
 </span><span data-line="14">        <span class="n">status_code</span><span class="o">=</span><span class="n">status_code</span><span class="p">,</span>
-</span><span data-line="15">    <span class="p">)</span>
-</span><span data-line="16">
+</span><span data-line="15">        <span class="n">headers</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="n">exc</span><span class="p">,</span> <span class="s2">&quot;headers&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+</span><span data-line="16">    <span class="p">)</span>
 </span><span data-line="17">
-</span><span data-line="18"><span class="nd">@get</span><span class="p">(</span><span class="s2">&quot;/&quot;</span><span class="p">)</span>
-</span><span data-line="19"><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">index</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="20">    <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="n">detail</span><span class="o">=</span><span class="s2">&quot;an error occurred&quot;</span><span class="p">,</span> <span class="n">status_code</span><span class="o">=</span><span class="mi">400</span><span class="p">)</span>
-</span><span data-line="21">
+</span><span data-line="18">
+</span><span data-line="19"><span class="nd">@get</span><span class="p">(</span><span class="s2">&quot;/&quot;</span><span class="p">)</span>
+</span><span data-line="20"><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">index</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="21">    <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="n">detail</span><span class="o">=</span><span class="s2">&quot;an error occurred&quot;</span><span class="p">,</span> <span class="n">status_code</span><span class="o">=</span><span class="mi">400</span><span class="p">)</span>
 </span><span data-line="22">
-</span><span data-line="23"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span>
-</span><span data-line="24">    <span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="n">index</span><span class="p">],</span>
-</span><span data-line="25">    <span class="n">exception_handlers</span><span class="o">=</span><span class="p">{</span><span class="n">HTTPException</span><span class="p">:</span> <span class="n">plain_text_exception_handler</span><span class="p">},</span>
-</span><span data-line="26"><span class="p">)</span>
+</span><span data-line="23">
+</span><span data-line="24"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span>
+</span><span data-line="25">    <span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="n">index</span><span class="p">],</span>
+</span><span data-line="26">    <span class="n">exception_handlers</span><span class="o">=</span><span class="p">{</span><span class="n">HTTPException</span><span class="p">:</span> <span class="n">plain_text_exception_handler</span><span class="p">},</span>
+</span><span data-line="27"><span class="p">)</span>
 </span></pre></div>
 </div>
 <div class="admonition">
@@ -780,6 +807,11 @@ exceptions, and no error is raised.</p>
 </div>
 <p>The choice whether to use a single function that has switching logic inside it, or
 multiple functions depends on your specific needs.</p>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<p>To return errors in the standardized format defined by RFC 9457, use the
+<a class="reference internal" href="plugins/problem_details.html"><span class="doc">problem details plugin</span></a>.</p>
+</div>
 </section>
 <section id="exception-handling-layers">
 <h3>Exception handling layers<a class="headerlink" href="#exception-handling-layers" title="Link to this heading">¶</a></h3>
@@ -797,8 +829,10 @@ exceptions are handled correctly:</p>
 and <code class="docutils literal notranslate"><span class="pre">405</span> <span class="pre">Method</span> <span class="pre">Not</span> <span class="pre">Allowed</span></code> are handled only by exception handlers defined on the app layer. Thus, if you want to affect
 these exceptions, you will need to pass the exception handlers for them to the Litestar constructor and cannot use other
 layers for this purpose.</p>
-<p>Litestar supports defining exception handlers on all layers of the app, with the lower layers overriding layer above
-them. In the following example, the exception handler for the route handler function will only handle
+<p>Litestar supports defining exception handlers on all layers of the app. The handlers of all layers are merged before one is
+selected, and a lower layer only overrides a handler that a layer above it registered for the same status code or exception
+class. A handler for the status code <code class="docutils literal notranslate"><span class="pre">404</span></code> on the app layer is therefore used before a handler for <code class="docutils literal notranslate"><span class="pre">HTTPException</span></code> on the
+route handler. In the following example, the exception handler for the route handler function will only handle
 the <code class="docutils literal notranslate"><span class="pre">ValidationException</span></code> occurring within that route handler:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span><span class="p">,</span> <span class="n">Request</span><span class="p">,</span> <span class="n">Response</span><span class="p">,</span> <span class="n">get</span>
 </span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">HTTPException</span><span class="p">,</span> <span class="n">ValidationException</span>
@@ -853,6 +887,21 @@ the <code class="docutils literal notranslate"><span class="pre">ValidationExcep
 </div>
 </div>
 </section>
+</section>
+<section id="debug-mode">
+<h2>Debug mode<a class="headerlink" href="#debug-mode" title="Link to this heading">¶</a></h2>
+<p>If the application is created with <code class="docutils literal notranslate"><span class="pre">debug=True</span></code> or run with <code class="docutils literal notranslate"><span class="pre">litestar</span> <span class="pre">run</span> <span class="pre">--debug</span></code>, exceptions that would result in a
+<code class="docutils literal notranslate"><span class="pre">500</span></code> response, and that have no user-defined exception handler, return the full traceback to the client.</p>
+<div class="admonition danger">
+<p class="admonition-title">Danger</p>
+<p>Never enable debug mode in production, as it exposes details of your application.</p>
+</div>
+</section>
+<section id="logging-and-reporting-exceptions">
+<h2>Logging and reporting exceptions<a class="headerlink" href="#logging-and-reporting-exceptions" title="Link to this heading">¶</a></h2>
+<p>To log exceptions or to report them to a monitoring service, use the <a class="reference internal" href="applications.html#after-exception"><span class="std std-ref">after_exception</span></a>
+hook. It is called whether or not there is an exception handler for the exception, but not for exceptions raised after the
+response has started, for example while streaming.</p>
 </section>
 </section>
 

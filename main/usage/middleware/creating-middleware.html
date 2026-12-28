@@ -675,13 +675,13 @@ note that the order is defined in terms of proximity to the location. In practic
 means that a middleware that has set <code class="docutils literal notranslate"><span class="pre">first=True</span></code> must be the <em>first</em> middleware on
 the <em>first</em> layer (i.e. the application), and a middleware setting <code class="docutils literal notranslate"><span class="pre">last=True</span></code> must
 be the <em>last</em> middleware on the <em>last</em> layer (i.e. the route handler).</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nd">@get</span><span class="p">(</span><span class="s2">&quot;/&quot;</span><span class="p">,</span> <span class="n">middleware</span><span class="o">=</span><span class="p">[</span><span class="n">FifthMiddleware</span><span class="p">,</span> <span class="n">SixthMiddleware</span><span class="p">])</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nd">@get</span><span class="p">(</span><span class="s2">&quot;/&quot;</span><span class="p">,</span> <span class="n">middleware</span><span class="o">=</span><span class="p">[</span><span class="n">FifthMiddleware</span><span class="p">(),</span> <span class="n">SixthMiddleware</span><span class="p">()])</span>
 </span><span data-line="2"><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">handler</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="3">    <span class="k">pass</span>
 </span><span data-line="4">
 </span><span data-line="5"><span class="n">router</span> <span class="o">=</span> <span class="n">Router</span><span class="p">(</span>
-</span><span data-line="6">    <span class="s2">&quot;/&quot;</span><span class="p">,</span>
-</span><span data-line="7">    <span class="p">[</span><span class="n">handler</span><span class="p">],</span>
+</span><span data-line="6">    <span class="n">path</span><span class="o">=</span><span class="s2">&quot;/&quot;</span><span class="p">,</span>
+</span><span data-line="7">    <span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="n">handler</span><span class="p">],</span>
 </span><span data-line="8">    <span class="n">middleware</span><span class="o">=</span><span class="p">[</span>
 </span><span data-line="9">        <span class="n">ThirdMiddleware</span><span class="p">(),</span>
 </span><span data-line="10">        <span class="n">FourthMiddleware</span><span class="p">()</span>
@@ -689,11 +689,12 @@ be the <em>last</em> middleware on the <em>last</em> layer (i.e. the route handl
 </span><span data-line="12"><span class="p">)</span>
 </span><span data-line="13">
 </span><span data-line="14"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span>
-</span><span data-line="15">    <span class="n">middleware</span><span class="o">=</span><span class="p">[</span>
-</span><span data-line="16">        <span class="n">FirstMiddleware</span><span class="p">(),</span>
-</span><span data-line="17">        <span class="n">SecondMiddleware</span><span class="p">()</span>
-</span><span data-line="18">    <span class="p">]</span>
-</span><span data-line="19"><span class="p">)</span>
+</span><span data-line="15">    <span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="n">router</span><span class="p">],</span>
+</span><span data-line="16">    <span class="n">middleware</span><span class="o">=</span><span class="p">[</span>
+</span><span data-line="17">        <span class="n">FirstMiddleware</span><span class="p">(),</span>
+</span><span data-line="18">        <span class="n">SecondMiddleware</span><span class="p">()</span>
+</span><span data-line="19">    <span class="p">]</span>
+</span><span data-line="20"><span class="p">)</span>
 </span></pre></div>
 </div>
 </section>
@@ -703,7 +704,7 @@ be the <em>last</em> middleware on the <em>last</em> layer (i.e. the route handl
 middleware(s) are added <em>after</em> middlewares defined on the application and <em>before</em> middlewares defined on the other layers.</p>
 <p>Constraints are evaluated after all middlewares have been added though, so an order constraint on a middleware added by
 a plugin has to take into account the position it is being added to.</p>
-<p>Most of the time in a plugin you would do <code class="docutils literal notranslate"><span class="pre">app_config.middleware.append(MyCustomMiddleware)</span></code> which will be
+<p>Most of the time in a plugin you would do <code class="docutils literal notranslate"><span class="pre">app_config.middleware.append(MyCustomMiddleware())</span></code> which will be
 ok if it has no constraints attached.</p>
 <p>Now suppose that <code class="docutils literal notranslate"><span class="pre">MyCustomMiddleware</span></code> has the constraint <code class="docutils literal notranslate"><span class="pre">first=True</span></code> then the correct way to add it is to do
 <code class="docutils literal notranslate"><span class="pre">app_config.middleware.insert(0,</span> <span class="pre">MyCustomMiddleware())</span></code> so that it is the first middleware in the stack.</p>
