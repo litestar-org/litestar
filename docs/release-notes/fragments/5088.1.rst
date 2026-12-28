@@ -11,8 +11,8 @@
 
     The JSON output changes in the following cases:
 
-    - A ``ser_json_inf_nan`` config is respected, where ``inf`` / ``nan`` were previously
-      always encoded as ``null``. ``"constants"`` yields non-standard JSON
+    - The JSON option for ``inf`` / ``nan`` in a model's ``ConfigDict`` is respected, where they
+      were previously always encoded as ``null``. ``"constants"`` yields non-standard JSON
     - Keys colliding after serialization, e.g. a ``serialization_alias`` equal to another
       field's name, are no longer deduplicated
     - A ``model_dump`` override on a model that is not nested inside another Pydantic model is
