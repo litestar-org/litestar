@@ -69,6 +69,9 @@ keep a certain context object, such as a connection, around.
 Order of execution
 ------------------
 
+On startup, the lifespan :term:`context managers <asynchronous context manager>` are entered in the order given, then
+the :paramref:`~litestar.app.Litestar.on_startup` hooks are called.
+
 When multiple lifespan context managers and :paramref:`~litestar.app.Litestar.on_shutdown`  hooks are specified,
 Litestar will invoke the :term:`context managers <asynchronous context manager>` in inverse order before the
 shutdown hooks are invoked.
@@ -97,7 +100,7 @@ Using Application State
 -----------------------
 
 As seen in the examples for the `on_startup / on_shutdown <#startup-and-shutdown>`_, :term:`callables <python:callable>`
-passed to these hooks can receive an optional :term:`kwarg <argument>` called ``app``, through which the application's
+passed to these hooks can optionally take the application as their only argument, through which the application's
 state object and other properties can be accessed. The advantage of using application :paramref:`~.app.Litestar.state`,
 is that it can be accessed during multiple stages of the connection, and it can be injected into dependencies and
 route handlers.
@@ -161,8 +164,13 @@ by specifying ``state`` as a kwarg to the handler or dependency function. For ex
     def handler(state: State) -> None: ...
 
 When using this pattern you can specify the class to use for the state object. This type is not merely for type
-checkers, rather Litestar will instantiate a new ``state`` instance based on the type you set there.
-This allows users to use custom classes for :class:`~.datastructures.state.State`.
+checkers: :class:`~.datastructures.state.State` injects the application state itself, while for a subclass of it, Litestar
+creates one instance per application, which shares its data with the application state. In both cases, it is a single
+instance, shared across the whole application.
+
+.. literalinclude:: /examples/application_state/using_custom_state.py
+    :language: python
+    :caption: Using a custom state class
 
 While this is very powerful, it might encourage users to follow anti-patterns: it is important to emphasize that using
 state can lead to code that is hard to reason about and bugs that are difficult to understand, due to changes in
@@ -174,6 +182,10 @@ You can use this class to type state and ensure that no mutation of state is all
     :language: python
     :caption: Using Custom State to ensure immutability
 
+.. note:: The :class:`~.datastructures.state.ImmutableState` is a deep copy of the application state, created for each
+    request that uses it. All values in the state must therefore support being copied, which is not the case for e.g. a
+    database engine or a lock.
+
 Application Hooks
 -----------------
 
@@ -181,9 +193,8 @@ Litestar includes several application level hooks that allow users to run their 
 :term:`callables <python:callable>`. While you are free to use these hooks as you see fit, the design intention
 behind them is to allow for easy instrumentation for observability (monitoring, tracing, logging, etc.).
 
-.. note:: All application hook kwargs detailed below receive either a single :term:`python:callable` or a :class:`list`
-    of :term:`callables <python:callable>`.
-    If a :class:`list` is provided, it is called in the order it is given.
+.. note:: All application hook kwargs detailed below receive a :class:`list` of :term:`callables <python:callable>`,
+    which are called in the order given.
 
 After Exception
 ^^^^^^^^^^^^^^^
@@ -234,40 +245,52 @@ develop third-party application configuration systems.
 Layered architecture
 --------------------
 
-Litestar has a layered architecture comprising of 4 layers:
+Litestar has a layered architecture consisting of 4 layers:
 
 #. :class:`The application object <litestar.app.Litestar>`
 #. :class:`Routers <.router.Router>`
 #. :class:`Controllers <.controller.Controller>`
 #. :class:`Handlers <.handlers.BaseRouteHandler>`
 
-There are many :term:`parameters <parameter>` that can be defined on every layer, in which case the :term:`parameter`
-defined on the layer **closest to the handler** takes precedence. This allows for maximum
-flexibility and simplicity when configuring complex applications and enables transparent
-overriding of parameters.
+There are many :term:`parameters <parameter>` that can be defined on every layer. This allows for maximum
+flexibility and simplicity when configuring complex applications. How the values of the different layers are combined
+depends on the parameter.
 
-Parameters that support layering are:
+For these parameters, the value defined on the layer **closest to the handler** takes precedence and replaces the others:
 
 * :ref:`after_request <after_request>`
 * :ref:`after_response <after_response>`
 * :ref:`before_request <before_request>`
 * :ref:`cache_control <usage/responses:cache control>`
-* :doc:`dependencies </usage/dependency-injection>`
 * :doc:`dto </usage/dto/0-basic-use>`
 * :ref:`etag <usage/responses:etag>`
-* :doc:`exception_handlers </usage/exceptions>`
-* :doc:`guards </usage/security/guards>`
 * :ref:`include_in_schema <usage/openapi/schema_generation:configuring schema generation on a route handler>`
-* :doc:`middleware </usage/middleware/index>`
-* :ref:`opt <handler_opts>`
 * :ref:`request_class <usage/requests:custom request>`
+* :ref:`request_max_body_size <usage/requests:body size>`
 * :ref:`response_class <usage/responses:custom responses>`
+* :doc:`return_dto </usage/dto/0-basic-use>`
+* :ref:`upload_file_class <usage/requests:Customising UploadFile>`
+* :ref:`websocket_class <usage/websockets:custom websocket>`
+
+These parameters are merged. If multiple layers define the same key, e.g. the same dependency name or exception type, the
+value from the layer closest to the handler takes precedence:
+
+* :doc:`dependencies </usage/dependency-injection>`
+* :doc:`exception_handlers </usage/exceptions>`
+* :ref:`opt <handler_opts>`
+* :ref:`parameters <usage/routing/parameters:layered parameters>`
+* ``plugin_configs``
 * :ref:`response_cookies <usage/responses:setting response cookies>`
 * :ref:`response_headers <usage/responses:setting response headers>`
-* :doc:`return_dto </usage/dto/0-basic-use>`
+* :ref:`signature_namespace <signature_namespace>`
+* :ref:`signature_types <signature_namespace>`
+* :doc:`type_encoders </usage/custom-types>`
+
+These parameters add up. The values of all layers apply, so e.g. a guard on a handler does not replace the guards of the
+application:
+
+* :doc:`guards </usage/security/guards>`
+* :doc:`middleware </usage/middleware/index>`
 * ``security``
 * ``tags``
 * :doc:`type_decoders </usage/custom-types>`
-* :doc:`type_encoders </usage/custom-types>`
-* :ref:`upload_file_class <usage/requests:Customising UploadFile>`
-* :ref:`websocket_class <usage/websockets:custom websocket>`
