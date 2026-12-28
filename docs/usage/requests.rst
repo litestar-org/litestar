@@ -45,7 +45,7 @@ of the request body, and can also customize the OpenAPI documentation:
 
         .. literalinclude:: ../../tests/examples/test_request_data.py
             :language: python
-            :lines: 35-41
+            :pyobject: test_request_data_3
 
 
 Content-type
@@ -74,7 +74,7 @@ annotation with :data:`~litestar.params.URLEncodedBody`:
 
         .. literalinclude:: ../../tests/examples/test_request_data.py
             :language: python
-            :lines: 44-48
+            :pyobject: test_request_data_4
 
 .. note::
 
@@ -107,7 +107,7 @@ Content-Type header by specifying the data with :data:`~litestar.params.Multipar
 
         .. literalinclude:: ../../tests/examples/test_request_data.py
             :language: python
-            :lines: 51-64
+            :pyobject: test_request_data_5
 
 
 .. tip::
@@ -156,7 +156,7 @@ To access a single file simply type ``data`` as :class:`UploadFile <.datastructu
 
                 .. literalinclude:: ../../tests/examples/test_request_data.py
                     :language: python
-                    :lines: 67-71
+                    :pyobject: test_request_data_6
 
     .. tab-item:: Sync
 
@@ -171,7 +171,7 @@ To access a single file simply type ``data`` as :class:`UploadFile <.datastructu
 
                 .. literalinclude:: ../../tests/examples/test_request_data.py
                     :language: python
-                    :lines: 74-78
+                    :pyobject: test_request_data_7
 
 .. admonition:: Technical details
     :class: info
@@ -199,7 +199,7 @@ To access multiple files with known filenames, you can use any structured type:
 
         .. literalinclude:: ../../tests/examples/test_request_data.py
             :language: python
-            :lines: 81-87
+            :pyobject: test_request_data_8
 
 
 Files as a dictionary
@@ -218,7 +218,7 @@ If you do not care about parsing and validation and only want to access the form
 
         .. literalinclude:: ../../tests/examples/test_request_data.py
             :language: python
-            :lines: 90-97
+            :pyobject: test_request_data_9
 
 
 Files as a list
@@ -237,7 +237,7 @@ Finally, you can also access the files as a list without the filenames:
 
         .. literalinclude:: ../../tests/examples/test_request_data.py
             :language: python
-            :lines: 100-137
+            :pyobject: test_request_data_10
 
 Customising UploadFile
 ^^^^^^^^^^^^^^^^^^^^^^
@@ -267,7 +267,7 @@ To receive `MessagePack <https://msgpack.org/>`_ data, annotate ``data`` with
 
         .. literalinclude:: ../../tests/examples/test_request_data.py
             :language: python
-            :lines: 140-145
+            :pyobject: test_msgpack_app
 
 .. tip::
     ``MsgPackBody[<type>]`` is a shorthand for
@@ -298,7 +298,7 @@ The example below illustrates how to implement custom request class for the whol
 
             .. literalinclude:: ../../tests/examples/test_request_data.py
                 :language: python
-                :lines: 148-151
+                :pyobject: test_custom_request_app
 
 .. admonition:: Layered architecture
 
