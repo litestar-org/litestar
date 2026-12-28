@@ -28,7 +28,6 @@ project = "Litestar"
 copyright = f"{current_year}, Litestar Organization"
 author = "Litestar Organization"
 release = os.getenv("_LITESTAR_DOCS_BUILD_VERSION", importlib.metadata.version("litestar").rsplit(".")[0])
-environment = os.getenv("_LITESTAR_DOCS_BUILD_ENVIRONMENT", "local")
 
 rst_epilog = f"""
 .. |version| replace:: {release}
@@ -300,14 +299,14 @@ html_title = "Litestar Framework"
 # Pygments theming.
 # Shibuya only reads `pygments_style` from conf.py; the dark companion lives on
 # `ShibuyaPygmentsBridge.dark_style_name` as a class attribute, so we set it here.
-pygments_style = "one-light"
+pygments_style = "github-light-high-contrast"
 ShibuyaPygmentsBridge.dark_style_name = "one-dark-pro"
 
 html_static_path = ["_static"]
-templates_path = ["_templates"]
 html_css_files = ["style.css"]
 
 _versions = json.loads((Path(__file__).parent / "_static" / "versions.json").read_text())
+_version_label = _versions["labels"].get(release, release)
 
 html_show_sourcelink = True
 html_copy_source = True
@@ -318,7 +317,7 @@ html_context = {
     "source_user": "litestar-org",
     "source_repo": "litestar",
     "source_version": os.getenv("LITESTAR_DOCS_SOURCE_REF", "main"),
-    "current_version": release,  # Use the detected version
+    "current_version": _version_label,
     "versions": [
         ("latest", "/latest"),
         *((_versions["labels"][slug], f"/{slug}") for slug in reversed(_versions["versions"])),
@@ -327,7 +326,6 @@ html_context = {
 }
 
 html_theme_options = {
-    "logo_target": "/",
     "github_repo_name": "litestar",
     "navigation_with_keys": True,
     "nav_links": [  # TODO(provinzkraut): I need a guide on extra_navbar_items and its magic :P
@@ -372,8 +370,8 @@ html_theme_options = {
                 },
                 {
                     "title": "Releases",
-                    "summary": "Explore the release process, versioning, and deprecation policy for Litestar",
-                    "url": "https://litestar.dev/about/litestar-releases",
+                    "summary": "All Litestar releases and their release notes",
+                    "url": "https://github.com/litestar-org/litestar/releases",
                     "icon": "releases",
                 },
             ],
@@ -419,10 +417,14 @@ html_theme_options = {
     ],
 }
 
-if environment != "latest":
+if "_LITESTAR_DOCS_BUILD_VERSION" in os.environ:
+    html_baseurl = f"https://docs.litestar.dev/{'latest' if release == _versions['latest'] else release}/"
+    html_theme_options["og_image_url"] = f"{html_baseurl}_static/logo-light.png"
+
+if release != _versions["latest"]:
     html_theme_options["announcement"] = (
-        f"You are viewing the <strong>{environment}</strong> version of the documentation. "
-        f'<a href="/latest/">Click here to go to the latest version.</a>'
+        f"You are viewing the documentation for <strong>{_version_label}</strong>. "
+        '<a href="/latest/">Go to the latest stable version.</a>'
     )
 
 
