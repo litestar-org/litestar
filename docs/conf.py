@@ -212,10 +212,6 @@ nitpick_ignore = [
 ]
 
 nitpick_ignore_regex = [
-    (PY_ATTR, "litestar.repository.testing.AsyncGenericMockRepository.id_attribute"),
-    (PY_ATTR, "litestar.repository.AbstractAsyncRepository.id_attribute"),
-    (PY_ATTR, "litestar.repository.AbstractSyncRepository.id_attribute"),
-    # (PY_ATTR, "litestar.repository.AsyncGenericMockRepository.id_attribute"),
     (PY_OBJ, r"typing\..*"),
     (PY_RE, r".*R_co"),
     (PY_RE, r".*UserType"),

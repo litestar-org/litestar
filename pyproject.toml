@@ -324,7 +324,6 @@ exclude = [
   "litestar/plugins/pydantic/plugins/schema.py",
   "litestar/plugins/pydantic/dto_factory.py",
   "tests/unit/test_plugins/test_pydantic/test_openapi.py",
-  "tests/unit/test_repository/test_generic_mock_repository.py",
   "**/node_modules/**",
   "**/__pycache__/**",
   "**/.venv/**",
@@ -495,14 +494,3 @@ known-first-party = ["litestar", "tests", "examples"]
 [tool.ruff.format]
 docstring-code-format = true
 docstring-code-line-length = 88
-
-[tool.unasyncd]
-add_editors_note = true
-ruff_fix = true
-
-[tool.unasyncd.files]
-"litestar/repository/abc/_async.py" = "litestar/repository/abc/_sync.py"
-
-[tool.unasyncd.per_file_add_replacements."litestar/repository/abc/_async.py"]
-"AbstractAsyncRepository" = "AbstractSyncRepository"
-"AsyncRepoT" = "SyncRepoT"

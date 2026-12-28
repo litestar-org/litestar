@@ -18,11 +18,6 @@ repos:
       - id: mixed-line-ending
       - id: trailing-whitespace
         exclude: "tests/unit/test_openapi/test_typescript_converter/test_converter.py"
-  - repo: https://github.com/provinzkraut/unasyncd
-    rev: "v0.8.1"
-    hooks:
-      - id: unasyncd
-        additional_dependencies: ["ruff"]
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: "v0.15.7"
     hooks:
