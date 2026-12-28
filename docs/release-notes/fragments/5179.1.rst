@@ -1,0 +1,19 @@
+.. change:: Parse every ``cookie`` header of a request
+    :type: bugfix
+    :breaking:
+    :issue: 5177
+    :pr: 5179
+
+    Only the first ``cookie`` header was parsed into
+    :attr:`~litestar.connection.ASGIConnection.cookies`. Over HTTP/2 and HTTP/3 the
+    header may repeat, and browsers send one per cookie, so every cookie but those in
+    the first header went missing. All ``cookie`` headers are now parsed, joined with
+    the ``"; "`` delimiter :rfc:`9113` and :rfc:`9114` prescribe.
+
+    A cookie name sent more than once now keeps its first value, where it kept its last
+    one before, following the :rfc:`6265` ordering that serialises the cookie of the
+    longer path first. Scope a cookie holding a session or a CSRF token with the
+    ``__Host-`` prefix so that a cookie of the same name, set under a longer path,
+    cannot take precedence over it. ``cookies`` of
+    :class:`~litestar.middleware.logging.LoggingMiddleware`'s response log likewise
+    holds the first of several ``set-cookie`` headers of one name, not the last.

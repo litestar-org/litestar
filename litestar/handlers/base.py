@@ -7,8 +7,14 @@ from functools import partial
 from typing import TYPE_CHECKING, Any, NoReturn, cast
 
 from litestar._layers.utils import narrow_dependencies, narrow_parameters, warn_parameters_mapping
+from litestar._request_parameters.validation import create_request_param_validaton_fn
 from litestar.dto import DTOData
-from litestar.exceptions import ImproperlyConfiguredException, LitestarException
+from litestar.exceptions import (
+    ImproperlyConfiguredException,
+    LitestarException,
+    NotAuthorizedException,
+    ValidationException,
+)
 from litestar.middleware.constraints import check_middleware_constraints
 from litestar.serialization import default_deserializer, default_serializer
 from litestar.types import (
@@ -29,17 +35,20 @@ from litestar.utils.scope.state import ScopeState
 from litestar.utils.signature import ParsedSignature, add_types_to_signature_namespace, merge_signature_namespaces
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Coroutine, Mapping, Sequence
+    from collections.abc import Callable, Collection, Coroutine, Mapping, Sequence
     from typing import Self
 
+    from litestar._request_parameters.declarations import RequestParameterDefinition
     from litestar.app import Litestar
     from litestar.connection import ASGIConnection
-    from litestar.di import DependencyKey, DIContext, Provide, Provider
-    from litestar.di._route_handler import HandlerInjectionSetup
+    from litestar.di import DependencyKey, DIContext, InjectionTarget, Provide, Provider
+    from litestar.di._route_handler import HandlerInjectionSetup, HandlerInjectionTargets
     from litestar.dto import AbstractDTO
     from litestar.dto._backend import DTOBackend
+    from litestar.plugins import PluginConfig
     from litestar.router import Router
     from litestar.routes import BaseRoute
+    from litestar.security.guards import ComposableGuard
     from litestar.types import AsyncAnyCallable, Scope
     from litestar.types.callable_types import AnyCallable, AsyncGuard
     from litestar.types.empty import EmptyType
@@ -59,10 +68,12 @@ class BaseRouteHandler:
         "_dto_data_backend",
         "_dto_return_backend",
         "_injection_setup",
+        "_instrumented_guards",
         "_parsed_data_field",
         "_parsed_fn_signature",
         "_parsed_return_field",
         "_return_dto",
+        "_validate_guard_request_parameters",
         "_validate_request_parameters",
         "dependencies",
         "exception_handlers",
@@ -73,13 +84,25 @@ class BaseRouteHandler:
         "opt",
         "parameters",
         "paths",
+        "plugin_configs",
         "signature_namespace",
         "type_decoders",
         "type_encoders",
     )
 
     _injection_setup: HandlerInjectionSetup
-    """What injecting the handler's function takes. Set on registration"""
+    """What injecting the handler's callables takes. Set on registration"""
+
+    _instrumented_guards: tuple[AsyncGuard, ...]
+    """The handler's guards as they are called with the connection and the handler, in
+    the same order as 'BaseRouteHandler.guards'. Set on registration
+    """
+
+    _validate_guard_request_parameters: Callable[[ASGIConnection], Coroutine[Any, Any, dict[str, Any]]] | None
+    """The validation pass over the request parameters the handler's guards and the dependencies of the
+    guards declare, see :func:`~litestar._request_parameters.validation.create_request_param_validaton_fn`.
+    ``None`` if there are none. Set on registration
+    """
 
     _validate_request_parameters: Callable[[ASGIConnection], Coroutine[Any, Any, dict[str, Any]]] | None
     """The validation pass over the request parameters of the handler's function, dependencies and layers,
@@ -111,6 +134,7 @@ class BaseRouteHandler:
         parameters: Parameters | None = None,
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
+        plugin_configs: Sequence[PluginConfig] | None = None,
         **kwargs: Any,
     ) -> None:
         """Initialize ``HTTPRouteHandler``.
@@ -139,6 +163,7 @@ class BaseRouteHandler:
                 These types will be added to the signature namespace using their ``__name__`` attribute.
             type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec hook for deserialization.
             type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+            plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
             parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
                 A mapping of them is deprecated.
             **kwargs: Any additional kwarg - will be set in the opt dictionary.
@@ -153,7 +178,9 @@ class BaseRouteHandler:
         self._dto = dto
         self._return_dto = return_dto
         self.exception_handlers = exception_handlers or {}
-        self.guards: tuple[AsyncGuard, ...] = tuple(ensure_async_callable(guard) for guard in guards) if guards else ()  # pyright: ignore[reportAttributeAccessIssue]
+        self.guards: tuple[AsyncGuard | ComposableGuard, ...] = (
+            tuple(ensure_async_callable(guard) for guard in guards) if guards else ()
+        )  # pyright: ignore[reportAttributeAccessIssue]
         self.middleware = tuple(middleware) if middleware else ()
         self.name = name
         self.opt = dict(opt or {})
@@ -163,6 +190,7 @@ class BaseRouteHandler:
         )
         self.type_decoders = type_decoders or ()
         self.type_encoders = type_encoders or {}
+        self.plugin_configs = tuple(plugin_configs or ())
         self.paths = (
             {normalize_path(p) for p in path} if path and isinstance(path, list) else {normalize_path(path or "/")}  # type: ignore[arg-type]
         )
@@ -215,6 +243,7 @@ class BaseRouteHandler:
             merge_opts["opt"] = {**other.opt, **merge_opts.get("opt", {})}
             merge_opts["type_decoders"] = (*merge_opts.get("type_decoders", ()), *other.type_decoders)
             merge_opts["type_encoders"] = {**other.type_encoders, **merge_opts.get("type_encoders", {})}
+            merge_opts["plugin_configs"] = (*other.plugin_configs, *merge_opts.get("plugin_configs", ()))
             merge_opts["signature_namespace"] = merge_signature_namespaces(
                 dict(other.signature_namespace), merge_opts.get("signature_namespace", {})
             )
@@ -235,6 +264,13 @@ class BaseRouteHandler:
 
         # from the outermost layer inwards: a parameter stays replaced when a closer layer replaces its replacement
         merge_opts["parameters"] = functools.reduce(lambda outer, layer: layer.over(outer), reversed(parameters))
+        # from the outermost layer inwards as well: a configuration is merged with the one for the same plugin class
+        # that applies around its layer
+        plugin_configs: dict[Any, PluginConfig] = {}
+        for config in merge_opts["plugin_configs"]:
+            outer = plugin_configs.pop(config.plugin_class, None)
+            plugin_configs[config.plugin_class] = config if outer is None else config.merge(outer)
+        merge_opts["plugin_configs"] = tuple(plugin_configs.values())
         merge_opts["dto"] = value_or_default(self._dto, merge_opts.get("dto", Empty))
         merge_opts["return_dto"] = value_or_default(self._return_dto, merge_opts.get("return_dto", Empty))
 
@@ -481,16 +517,83 @@ class BaseRouteHandler:
         ScopeState.from_scope(scope).dependency_context = request_ctx
         return request_ctx
 
+    def _instrument_callables(self, injection_targets: HandlerInjectionTargets) -> None:
+        """Instrument the handler's callables that take dependencies as ``injection_targets`` and keep the
+        injection target of each: here the guards that are a :class:`~litestar.security.guards.ComposableGuard`.
+        A subclass instruments its own callables in an override that calls this method.
+        """
+        from litestar.security.guards import ComposableGuard
+
+        self._instrumented_guards = tuple(
+            partial(
+                self._call_guard_with_context,
+                guard=guard,
+                injection_target=injection_targets.instrument_guard(guard),
+            )
+            if isinstance(guard, ComposableGuard)
+            else guard
+            for guard in self.guards
+        )
+
+    @staticmethod
+    async def _call_guard_with_context(
+        connection: ASGIConnection,
+        route_handler: BaseRouteHandler,
+        guard: ComposableGuard,
+        injection_target: InjectionTarget,
+    ) -> None:
+        context = cast("DIContext", ScopeState.from_scope(connection.scope).handler_dependency_context)
+        await guard(**await context.solve_arguments(injection_target))
+
+    def _create_request_parameter_validation(
+        self, definitions: Collection[RequestParameterDefinition], data_dto: type[AbstractDTO] | None = None
+    ) -> Callable[[ASGIConnection], Coroutine[Any, Any, dict[str, Any]]] | None:
+        """Return the validation pass over ``definitions``, see
+        :func:`~litestar._request_parameters.validation.create_request_param_validaton_fn`. ``None`` without
+        definitions.
+
+        Args:
+            definitions: The request parameters to validate
+            data_dto: The DTO decoding the body, if there is one
+        """
+        if not definitions:
+            return None
+        return create_request_param_validaton_fn(definitions, data_dto=data_dto, type_decoders=self.type_decoders)
+
+    def _create_guard_request_parameter_validation(
+        self, definitions: Collection[RequestParameterDefinition]
+    ) -> Callable[[ASGIConnection], Coroutine[Any, Any, dict[str, Any]]] | None:
+        """Return the validation pass over ``definitions``, the request parameters the guards and the
+        dependencies of the guards declare. It raises a :exc:`~litestar.exceptions.NotAuthorizedException` for a
+        missing or invalid parameter. ``None`` without definitions.
+        """
+        validate = self._create_request_parameter_validation(definitions)
+        if validate is None:
+            return None
+
+        async def validate_unauthorized_if_invalid(connection: ASGIConnection) -> dict[str, Any]:
+            try:
+                return await validate(connection)
+            except ValidationException as exc:
+                # a request that is not authorized does not get to know what the guards expect
+                raise NotAuthorizedException from exc
+
+        return validate_unauthorized_if_invalid
+
     def _create_di_handler_context(self, connection: ASGIConnection, seeds: dict[Any, Any]) -> DIContext:
         """Return the handler's dependency context for ``connection``, not yet entered: nested in the request's
-        and seeded with ``seeds``.
+        and seeded with ``seeds``, the seeds that have a value so far. It is stored in the scope state.
         """
-        request_ctx = cast("DIContext", ScopeState.from_scope(connection.scope).dependency_context)
-        return self._injection_setup.handler_context.create(request_ctx, seeds, allow_lazy_seeds=True)
+        scope_state = ScopeState.from_scope(connection.scope)
+        request_ctx = cast("DIContext", scope_state.dependency_context)
+        scope_state.handler_dependency_context = handler_ctx = self._injection_setup.handler_context.create(
+            request_ctx, seeds, allow_lazy_seeds=True
+        )
+        return handler_ctx
 
     async def authorize_connection(self, connection: ASGIConnection) -> None:
         """Ensure the connection is authorized by running all the route guards in scope."""
-        for guard in self.guards:
+        for guard in self._instrumented_guards:
             await guard(connection, self)
 
     def on_registration(self, route: BaseRoute, app: Litestar) -> None:
@@ -504,12 +607,41 @@ class BaseRouteHandler:
             None
         """
 
+        self._apply_plugin_configs(app)
         self._dto = self._resolve_data_dto(app=app)
         self._return_dto = self._resolve_return_dto(app=app, data_dto=self._dto)
 
         self._validate_handler_function()
 
         check_middleware_constraints(self.middleware)
+
+    def _apply_plugin_configs(self, app: Litestar) -> None:
+        from litestar.plugins import TypePlugin
+
+        for config in self.plugin_configs:
+            plugins = app.plugins.get_configurable(config.plugin_class)
+            if not plugins:
+                raise ImproperlyConfiguredException(
+                    f"{self} declares the plugin configuration {config!r}, but the application has no plugin of the "
+                    f"class {config.plugin_class.__name__}"
+                )
+            # 'Litestar._apply_type_plugins' adds the type decoder and the type encoder of a type plugin as partials
+            # of its 'decode' and 'encode'
+            for plugin in plugins:
+                if not isinstance(plugin, TypePlugin):
+                    continue
+                self.type_decoders = tuple(
+                    (predicate, partial(plugin.decode, config=config))
+                    if isinstance(decoder, partial) and decoder.func == plugin.decode
+                    else (predicate, decoder)
+                    for predicate, decoder in self.type_decoders
+                )
+                encoder = self.type_encoders.get(plugin.supported_type)
+                if isinstance(encoder, partial) and encoder.func == plugin.encode:
+                    self.type_encoders = {
+                        **self.type_encoders,
+                        plugin.supported_type: partial(plugin.encode, config=config),
+                    }
 
     def _validate_handler_function(self) -> None:
         """Validate the route handler function once set by inspecting its return annotations."""

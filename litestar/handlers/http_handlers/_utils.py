@@ -4,7 +4,6 @@ from functools import lru_cache
 from inspect import isawaitable
 from typing import TYPE_CHECKING, Any, cast
 
-from litestar.datastructures import UploadFile
 from litestar.enums import HttpMethod, RequestEncodingType
 from litestar.exceptions import ClientException, HTTPException, ValidationException
 from litestar.response import Response
@@ -228,12 +227,6 @@ def is_empty_response_annotation(return_annotation: FieldDefinition) -> bool:
 
 
 HTTP_METHOD_NAMES = {m.value for m in HttpMethod}
-
-
-async def cleanup_temporary_files(form_data: dict[str, Any]) -> None:
-    for v in form_data.values():
-        if isinstance(v, UploadFile) and not v.file.closed:
-            await v.close()
 
 
 def validate_content_type(request: Request[Any, Any, Any], media_type: str | None) -> None:

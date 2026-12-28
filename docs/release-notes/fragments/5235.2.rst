@@ -1,0 +1,6 @@
+.. change:: OpenAPI: Update the default versions of Swagger UI and Stoplight Elements
+    :type: misc
+    :pr: 5235
+
+    :class:`~litestar.openapi.plugins.SwaggerRenderPlugin` now loads Swagger UI 5.35.0 instead of 5.18.2, and
+    :class:`~litestar.openapi.plugins.StoplightRenderPlugin` loads Stoplight Elements 9.0.29 instead of 7.7.18.

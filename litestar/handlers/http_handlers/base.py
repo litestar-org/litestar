@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 from enum import Enum
-from typing import TYPE_CHECKING, AnyStr, TypedDict, cast
+from typing import TYPE_CHECKING, AnyStr, cast
 
 from msgspec.msgpack import decode as _decode_msgpack_plain
 
 from litestar._layers.utils import narrow_response_cookies, narrow_response_headers
-from litestar._request_parameters.validation import create_request_param_validaton_fn
 from litestar.connection import Request
-from litestar.datastructures import CacheControlHeader, ETag, FormMultiDict, Header
+from litestar.datastructures import CacheControlHeader, ETag, FormMultiDict, Header, UploadFile
 from litestar.datastructures.response_header import ResponseHeader
 from litestar.enums import HttpMethod, MediaType
 from litestar.exceptions import (
@@ -68,10 +67,13 @@ if TYPE_CHECKING:
     from litestar.background_tasks import BackgroundTask, BackgroundTasks
     from litestar.config.response_cache import CACHE_FOREVER
     from litestar.datastructures.cookie import Cookie
+    from litestar.di import DependencyKey, DIContext, InjectionTarget
+    from litestar.di._route_handler import HandlerInjectionTargets
     from litestar.dto import AbstractDTO
     from litestar.openapi.datastructures import ResponseSpec
     from litestar.openapi.spec import SecurityRequirement
     from litestar.params import BodyKwarg
+    from litestar.plugins import PluginConfig
     from litestar.routes import BaseRoute
     from litestar.types.callable_types import (
         AsyncAfterRequestHookHandler,
@@ -86,22 +88,19 @@ if TYPE_CHECKING:
 __all__ = ("HTTPRouteHandler",)
 
 
-class ResponseHandlerMap(TypedDict):
-    default_handler: Callable[[Any], Awaitable[ASGIApp]] | EmptyType
-    response_type_handler: Callable[[Any], Awaitable[ASGIApp]] | EmptyType
-
-
 class HTTPRouteHandler(BaseRouteHandler):
     __slots__ = (
         "_data_media_type",
         "_default_response_handler",
+        "_fn_injection_target",
+        "_fn_seed_parameters",
         "_include_in_schema",
         "_request_class",
         "_request_max_body_size",
         "_resolved_before_request",
         "_response_class",
         "_response_type_handler",
-        "_sync_to_thread",
+        "_upload_file_class",
         "after_request",
         "after_response",
         "background",
@@ -129,6 +128,15 @@ class HTTPRouteHandler(BaseRouteHandler):
         "summary",
         "tags",
     )
+
+    _fn_injection_target: InjectionTarget
+    """The handler's function as an injection target. Set on registration"""
+
+    _fn_seed_parameters: tuple[tuple[str, DependencyKey], ...]
+    """The parameters of the handler's function that take a seed of the handler context,
+    the request or a request parameter, each as its name and the seed's key. Set in
+    on_registration
+    """
 
     def __init__(
         self,
@@ -177,6 +185,8 @@ class HTTPRouteHandler(BaseRouteHandler):
         tags: Sequence[str] | None = None,
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
+        plugin_configs: Sequence[PluginConfig] | None = None,
+        upload_file_class: type[UploadFile] | None = None,
         parameters: Parameters | None = None,
         **kwargs: Any,
     ) -> None:
@@ -255,6 +265,8 @@ class HTTPRouteHandler(BaseRouteHandler):
             tags: A sequence of string tags that will be appended to the OpenAPI schema.
             type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec hook for deserialization.
             type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+            plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
+            upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart form uploads
             parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
                 A mapping of them is deprecated.
             **kwargs: Any additional kwarg - will be set in the opt dictionary.
@@ -264,7 +276,6 @@ class HTTPRouteHandler(BaseRouteHandler):
 
         self.http_methods = normalize_http_method(http_methods=http_method)
         self.status_code = status_code or get_default_status_code(http_methods=self.http_methods)
-        self._sync_to_thread = sync_to_thread
 
         if not is_async_callable(fn):
             if sync_to_thread is None:
@@ -293,6 +304,7 @@ class HTTPRouteHandler(BaseRouteHandler):
             signature_namespace=signature_namespace,
             type_decoders=type_decoders,
             type_encoders=type_encoders,
+            plugin_configs=plugin_configs,
             parameters=parameters,
             **kwargs,
         )
@@ -316,6 +328,7 @@ class HTTPRouteHandler(BaseRouteHandler):
         self.media_type: MediaType | str = media_type or ""
         self._request_class = request_class
         self._response_class = response_class
+        self._upload_file_class = upload_file_class
         self.response_cookies = frozenset(narrow_response_cookies(response_cookies if response_cookies else ()))
         self.response_headers: frozenset[ResponseHeader] = self._resolve_response_headers(
             response_headers,
@@ -388,12 +401,14 @@ class HTTPRouteHandler(BaseRouteHandler):
             if other is not self:
                 merge_opts["request_class"] = merge_opts.get("request_class") or other.request_class
                 merge_opts["response_class"] = merge_opts.get("response_class") or other.response_class
+                merge_opts["upload_file_class"] = merge_opts.get("upload_file_class") or other.upload_file_class
                 merge_opts["include_in_schema"] = value_or_default(
                     merge_opts.get("include_in_schema", Empty), other.include_in_schema
                 )
 
         merge_opts["request_class"] = self._request_class or merge_opts.get("request_class")
         merge_opts["response_class"] = self._response_class or merge_opts.get("response_class")
+        merge_opts["upload_file_class"] = self._upload_file_class or merge_opts.get("upload_file_class")
         merge_opts["request_max_body_size"] = value_or_default(
             self._request_max_body_size,
             next((o.request_max_body_size for o in others if o.request_max_body_size is not Empty), Empty),
@@ -433,6 +448,10 @@ class HTTPRouteHandler(BaseRouteHandler):
     @property
     def response_class(self) -> type[Response]:
         return self._response_class or Response
+
+    @property
+    def upload_file_class(self) -> type[UploadFile]:
+        return self._upload_file_class or UploadFile
 
     @litestar_deprecated("3.0", removal_in="4.0", alternative=".response_headers attribute")
     def resolve_response_headers(self) -> frozenset[ResponseHeader]:
@@ -535,13 +554,20 @@ class HTTPRouteHandler(BaseRouteHandler):
     def request_max_body_size(self) -> int | None:
         return value_or_default(self._request_max_body_size, None)  # pyright: ignore[reportReturnType]
 
-    def on_registration(self, route: BaseRoute, app: Litestar) -> None:
-        from litestar.di._route_handler import create_handler_injection_setup
+    def _instrument_callables(self, injection_targets: HandlerInjectionTargets) -> None:
+        super()._instrument_callables(injection_targets)
+        self._fn_injection_target = injection_targets.instrument_function()
 
-        self._injection_setup = create_handler_injection_setup(
-            self, app, connection_class=self.request_class, accepts_body="GET" not in self.http_methods
+    def on_registration(self, route: BaseRoute, app: Litestar) -> None:
+        from litestar.di._route_handler import HandlerInjectionTargets
+
+        injection_targets = HandlerInjectionTargets(self)
+        self._instrument_callables(injection_targets)
+        self._injection_setup = setup = injection_targets.create_injection_setup(
+            app, connection_class=self.request_class, accepts_body="GET" not in self.http_methods
         )
-        definitions = self._injection_setup.request_parameter_definitions
+        self._fn_seed_parameters = setup.seed_parameters(self._fn_injection_target)
+        definitions = setup.request_parameter_definitions
         # there is at most one definition of the request body, since declarations of it,
         # by the handler and its dependencies are merged into one
         for definition in definitions.values():
@@ -552,12 +578,11 @@ class HTTPRouteHandler(BaseRouteHandler):
 
         super().on_registration(route=route, app=app)
 
-        self._validate_request_parameters = (
-            create_request_param_validaton_fn(
-                definitions.values(), data_dto=self.data_dto, type_decoders=self.type_decoders
-            )
-            if definitions
-            else None
+        self._validate_guard_request_parameters = self._create_guard_request_parameter_validation(
+            setup.guard_request_parameters
+        )
+        self._validate_request_parameters = self._create_request_parameter_validation(
+            setup.handler_request_parameters, self.data_dto
         )
 
         if type(self).resolve_before_request is not HTTPRouteHandler.resolve_before_request:
@@ -602,7 +627,11 @@ class HTTPRouteHandler(BaseRouteHandler):
             )
 
         if not self.media_type:
-            if return_type.is_subclass_of((str, bytes)) or return_type.annotation is AnyStr:
+            if (
+                return_type.is_subclass_of((str, bytes))
+                or return_type.annotation is AnyStr
+                or (return_type.is_literal and all(isinstance(arg, str) for arg in return_type.args))
+            ):
                 self.media_type = MediaType.TEXT
             elif not return_type.is_subclass_of(Response):
                 self.media_type = MediaType.JSON
@@ -679,30 +708,45 @@ class HTTPRouteHandler(BaseRouteHandler):
                 None
         """
 
+        setup = self._injection_setup
         try:
-            if self.guards:
-                await self.authorize_connection(connection=connection)
-
-            response = await self._call_handler_function(request=connection)
+            # the seeds of the handler context. the validated request parameters
+            # the guards and their dependencies declare, and the connection
+            validate = self._validate_guard_request_parameters
+            seeds: dict[Any, Any] = await validate(connection) if validate else {}
+            for key in setup.connection_seed_keys:
+                seeds[key] = connection
+            if setup.fn_has_dependencies_to_resolve or setup.guards_take_dependencies:
+                async with self._create_di_handler_context(connection, seeds) as handler_context:
+                    response = await self._call_handler_function(connection, seeds, handler_context)
+            else:
+                # nothing to resolve
+                response = await self._call_handler_function(connection, seeds, None)
 
             await response(connection.scope, connection.receive, connection.send)
 
             if after_response_handler := self.after_response:
                 await after_response_handler(connection)
         finally:
-            if (form_data := ScopeState.from_scope(connection.scope).form) is not Empty:
+            scope_state = ScopeState.from_scope(connection.scope)
+            # the handler context holds the connection, which holds the scope state,
+            # forming a reference cycle. clearing this explicitly is a bit faster
+            scope_state.handler_dependency_context = Empty
+            if (form_data := scope_state.form) is not Empty:
                 await FormMultiDict.from_form_data(form_data).close()
 
     async def _call_handler_function(
-        self,
-        request: Request,
+        self, request: Request, seeds: dict[Any, Any], handler_context: DIContext | None
     ) -> ASGIApp:
-        """Call the before request handlers, retrieve any data required for the route handler, then return the cached
-        response if there is one, or call the route handler's ``to_response`` method.
+        """Run the guards, call the before request handlers, retrieve any data required for the route handler, then
+        return the cached response if there is one, or call the route handler's ``to_response`` method.
 
         This is wrapped in a try except block - and if an exception is raised,
-        it tries to pass it to an appropriate exception handler - if defined.
+        it tries to pass it to an appropriate exception handler - if defined
         """
+        if self.guards:
+            await self.authorize_connection(connection=request)
+
         response_data: Any = None
 
         if request.method == HttpMethod.QUERY:
@@ -714,31 +758,23 @@ class HTTPRouteHandler(BaseRouteHandler):
         if response_data:
             return await self.to_response(data=response_data, request=request)
 
-        setup = self._injection_setup
-        # the seeds of the handler context, by key: the validated request parameters of the handler, its
-        # dependencies and its layers, and the request
-        validate = self._validate_request_parameters
-        seeds: dict[Any, Any] = await validate(request) if validate else {}
-        for key in setup.connection_seed_keys:
-            seeds[key] = request
-        kwargs = {name: seeds[key] for name, key in setup.fn_seed_parameters}
-        if not setup.fn_has_dependencies_to_resolve:
-            # nothing is resolved in a handler context: the function takes seeds only
-            if self.cache:
-                if cached_response := await self._get_cached_response(request=request):
-                    return cached_response
-                ScopeState.from_scope(request.scope).do_cache = True
-            response_data = self.fn(**kwargs) if self.has_sync_callable else await self.fn(**kwargs)
-            return await self.to_response(data=response_data, request=request)
-
-        async with self._create_di_handler_context(request, seeds) as handler_context:
-            kwargs.update(await handler_context.solve_arguments(setup.target, supplied=kwargs.keys()))
-            if self.cache:
-                if cached_response := await self._get_cached_response(request=request):
-                    return cached_response
-                ScopeState.from_scope(request.scope).do_cache = True
-            response_data = self.fn(**kwargs) if self.has_sync_callable else await self.fn(**kwargs)
-            return await self.to_response(data=response_data, request=request)
+        # the validated request parameters of the handler, its dependencies and its layers that are left
+        if validate := self._validate_request_parameters:
+            values: dict[Any, Any] = await validate(request)
+            seeds.update(values)
+            if handler_context is not None:
+                handler_context.seed(values)
+        if handler_context is not None and self._injection_setup.fn_has_dependencies_to_resolve:
+            kwargs = await handler_context.solve_arguments(self._fn_injection_target)
+        else:
+            # the function takes seeds only: nothing of it is resolved in a context
+            kwargs = {name: seeds[key] for name, key in self._fn_seed_parameters}
+        if self.cache:
+            if cached_response := await self._get_cached_response(request=request):
+                return cached_response
+            ScopeState.from_scope(request.scope).do_cache = True
+        response_data = self.fn(**kwargs) if self.has_sync_callable else await self.fn(**kwargs)
+        return await self.to_response(data=response_data, request=request)
 
     async def _get_cached_response(self, request: Request) -> ASGIApp | None:
         """Retrieve and un-pickle the cached response, if existing.
