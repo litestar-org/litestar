@@ -24,10 +24,11 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from litestar.connection import Request, WebSocket
-    from litestar.datastructures import CacheControlHeader, ETag
+    from litestar.datastructures import CacheControlHeader, ETag, UploadFile
     from litestar.dto import AbstractDTO
     from litestar.openapi.spec import SecurityRequirement
     from litestar.params import ParameterKwarg
+    from litestar.plugins import PluginConfig
     from litestar.response import Response
     from litestar.types import (
         AfterRequestHookHandler,
@@ -67,6 +68,7 @@ class Router:
         "opt",
         "parameters",
         "path",
+        "plugin_configs",
         "registered_route_handler_ids",
         "request_class",
         "request_max_body_size",
@@ -80,6 +82,7 @@ class Router:
         "tags",
         "type_decoders",
         "type_encoders",
+        "upload_file_class",
         "websocket_class",
     )
 
@@ -112,6 +115,8 @@ class Router:
         tags: Sequence[str] | None = None,
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
+        plugin_configs: Sequence[PluginConfig] | None = None,
+        upload_file_class: type[UploadFile] | None = None,
         websocket_class: type[WebSocket] | None = None,
         request_max_body_size: int | None | EmptyType = Empty,
     ) -> None:
@@ -168,6 +173,9 @@ class Router:
                 application.
             type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec hook for deserialization.
             type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+            plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
+            upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` that the files of a multipart form are
+                instances of.
             websocket_class: A custom subclass of :class:`WebSocket <.connection.WebSocket>` to be used as the default for
                 all route handlers, controllers and other routers associated with the router instance.
         """
@@ -205,7 +213,9 @@ class Router:
         self.tags = list(tags or [])
         self.registered_route_handler_ids: set[int] = set()
         self.type_encoders = dict(type_encoders) if type_encoders is not None else {}
+        self.plugin_configs = tuple(plugin_configs or ())
         self.type_decoders = list(type_decoders) if type_decoders is not None else ()
+        self.upload_file_class = upload_file_class
         self.websocket_class = websocket_class
         self.request_max_body_size = request_max_body_size
 

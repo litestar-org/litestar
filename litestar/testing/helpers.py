@@ -21,13 +21,13 @@ if TYPE_CHECKING:
     from litestar.config.cors import CORSConfig
     from litestar.config.csrf import CSRFConfig
     from litestar.config.response_cache import ResponseCacheConfig
-    from litestar.datastructures import CacheControlHeader, ETag, State
+    from litestar.datastructures import CacheControlHeader, ETag, State, UploadFile
     from litestar.dto import AbstractDTO
     from litestar.events import BaseEventEmitterBackend, EventListener
     from litestar.middleware.session.base import BaseBackendConfig
     from litestar.openapi.config import OpenAPIConfig
     from litestar.openapi.spec import SecurityRequirement
-    from litestar.plugins import PluginProtocol
+    from litestar.plugins import PluginConfig, PluginProtocol
     from litestar.stores.base import Store
     from litestar.stores.registry import StoreRegistry
     from litestar.template.config import TemplateConfig
@@ -107,6 +107,8 @@ def create_test_client(
     template_config: TemplateConfig | None = None,
     timeout: float | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
+    upload_file_class: type[UploadFile] | None = None,
     websocket_class: type[WebSocket] | None = None,
     experimental_features: list[ExperimentalFeatures] | None = None,
 ) -> TestClient[Litestar]:
@@ -233,6 +235,9 @@ def create_test_client(
         template_config: An instance of :class:`TemplateConfig <.template.TemplateConfig>`
         timeout: Request timeout
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
+        upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
+            form uploads
         websocket_class: An optional subclass of :class:`WebSocket <.connection.WebSocket>` to use for websocket
             connections.
         experimental_features: An iterable of experimental features to enable
@@ -293,6 +298,8 @@ def create_test_client(
         tags=tags,
         template_config=template_config,
         type_encoders=type_encoders,
+        plugin_configs=plugin_configs,
+        upload_file_class=upload_file_class,
         websocket_class=websocket_class,
         experimental_features=experimental_features,
     )
@@ -362,6 +369,8 @@ def create_async_test_client(
     template_config: TemplateConfig | None = None,
     timeout: float | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
+    upload_file_class: type[UploadFile] | None = None,
     websocket_class: type[WebSocket] | None = None,
     experimental_features: list[ExperimentalFeatures] | None = None,
 ) -> AsyncTestClient[Litestar]:
@@ -487,6 +496,9 @@ def create_async_test_client(
         template_config: An instance of :class:`TemplateConfig <.template.TemplateConfig>`
         timeout: Request timeout
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
+        upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
+            form uploads
         websocket_class: An optional subclass of :class:`WebSocket <.connection.WebSocket>` to use for websocket
             connections.
         experimental_features: An iterable of experimental features to enable
@@ -546,6 +558,8 @@ def create_async_test_client(
         tags=tags,
         template_config=template_config,
         type_encoders=type_encoders,
+        plugin_configs=plugin_configs,
+        upload_file_class=upload_file_class,
         websocket_class=websocket_class,
         experimental_features=experimental_features,
     )

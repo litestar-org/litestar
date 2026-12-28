@@ -89,8 +89,8 @@ class PydanticDTO(AbstractDTO[T], Generic[T]):
         model_field_definitions = model_info.field_definitions
 
         for field_name, field_definition in model_field_definitions.items():
-            field_definition = downtype_for_data_transfer(field_definition)
             dto_field = extract_dto_field(field_definition, field_definition.extra)
+            field_definition = downtype_for_data_transfer(field_definition)
 
             default: Any = Empty
             default_factory: Any = None

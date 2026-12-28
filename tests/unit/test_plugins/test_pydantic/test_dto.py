@@ -10,7 +10,7 @@ import pytest
 from pydantic import AwareDatetime
 
 from litestar import Litestar, Request, post
-from litestar.dto import DTOConfig
+from litestar.dto import DTOConfig, DTOField, Mark
 from litestar.params import JSONBody
 from litestar.plugins.pydantic import PydanticDTO, _model_dump, _model_dump_json
 from litestar.status_codes import HTTP_201_CREATED
@@ -47,6 +47,23 @@ def test_aware_datetime_serialization_v2() -> None:
         )
         assert response.status_code == HTTP_201_CREATED
         assert response.json() == dict_payload
+
+
+def test_marks_are_applied_to_downtyped_fields() -> None:
+    class Model(pydantic_v2.BaseModel):
+        name: str
+        email: Annotated[pydantic_v2.EmailStr, DTOField(mark=Mark.PRIVATE)] = "private@example.com"
+        created_at: Annotated[AwareDatetime, DTOField(mark=Mark.READ_ONLY)] = datetime(2020, 1, 1, tzinfo=UTC)
+
+    @post(dto=PydanticDTO[Model], signature_types=[Model])
+    def handler(data: JSONBody[Model]) -> Model:
+        return data
+
+    with create_test_client(handler) as client:
+        response = client.post("/", json={"name": "a", "created_at": "1999-01-01T00:00:00Z"})
+
+    assert response.status_code == HTTP_201_CREATED
+    assert response.json() == {"name": "a", "created_at": "2020-01-01T00:00:00Z"}
 
 
 def test_schema_required_fields_with_pydantic_dto(base_model: type[BaseModel]) -> None:
@@ -112,7 +129,7 @@ app = Litestar(route_handlers=[get_user])
     app = cast(Litestar, module.app)
     schema = app.openapi_schema
     assert schema.components.schemas is not None
-    component_schema = schema.components.schemas["GetUserUserResponseBody"]
+    component_schema = schema.components.schemas["DataCollectionDTOResponseBody"]
     assert component_schema.properties is not None
     assert component_schema.properties["id"].description == "This is a test (id description)."
     assert component_schema.properties["id"].exclusive_minimum == 1  # type: ignore[union-attr]
@@ -148,3 +165,19 @@ def test_forbid_unknown_fields_if_forbid_extra_is_set_v2(
     assert dto.config.forbid_unknown_fields is expected_dto_config_option
     # ensure the config is merged
     assert dto.config.max_nested_depth == 2
+
+
+def test_dtos_over_a_model_forbidding_extra_share_one_transfer_model() -> None:
+    class Model(pydantic_v2.BaseModel):
+        model_config = pydantic_v2.ConfigDict(extra="forbid")
+        a: int = 0
+
+    @post("/a", dto=PydanticDTO[Model], return_dto=None, signature_namespace={"Model": Model})
+    async def create(data: JSONBody[Model]) -> None:
+        return None
+
+    @post("/b", dto=PydanticDTO[Model], return_dto=None, signature_namespace={"Model": Model})
+    async def replace(data: JSONBody[Model]) -> None:
+        return None
+
+    assert list(Litestar([create, replace]).openapi_schema.components.schemas) == ["ModelRequestBody"]
