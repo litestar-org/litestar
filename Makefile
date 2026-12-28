@@ -148,3 +148,19 @@ docs-linkcheck: 									## Run the link check on the docs
 .PHONY: docs-linkcheck-full
 docs-linkcheck-full: 									## Run the full link check on the docs
 	@uv run --isolated sphinx-build -b linkcheck ./docs ./docs/_build -D linkcheck_anchors=0
+
+# =============================================================================
+# Release
+# =============================================================================
+
+.PHONY: release-preview
+release-preview: 									## Preview a release (no writes). Usage: make release-preview BUMP=stable
+	@uv run python -m tools.prepare_release preview "$(or $(VERSION),$(BUMP),patch)"
+
+.PHONY: release-prepare
+release-prepare: 									## Prepare a release locally (branch+bump+changelog+commit, no push). Usage: make release-prepare BUMP=minor | VERSION=4.0.0b1
+	@uv run python -m tools.prepare_release prepare "$(or $(VERSION),$(BUMP),patch)"
+
+.PHONY: release-draft
+release-draft: 										## Create the draft GitHub release for the version on main (after the release PR is merged)
+	@uv run python -m tools.prepare_release draft
