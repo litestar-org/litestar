@@ -693,8 +693,8 @@ Litestar supports both of these:</p>
 </span><span data-line="4">    <span class="k">return</span> <span class="n">HXLocation</span><span class="p">(</span>
 </span><span data-line="5">        <span class="n">redirect_to</span><span class="o">=</span><span class="s2">&quot;/contact-us&quot;</span><span class="p">,</span>
 </span><span data-line="6">        <span class="c1"># Optional parameters</span>
-</span><span data-line="7">        <span class="n">source</span><span class="p">,</span>  <span class="c1"># the source element of the request.</span>
-</span><span data-line="8">        <span class="n">event</span><span class="p">,</span>  <span class="c1"># an event that &quot;triggered&quot; the request.</span>
+</span><span data-line="7">        <span class="n">source</span><span class="o">=</span><span class="s2">&quot;#source-element&quot;</span><span class="p">,</span>  <span class="c1"># the source element of the request.</span>
+</span><span data-line="8">        <span class="n">event</span><span class="o">=</span><span class="s2">&quot;click&quot;</span><span class="p">,</span>  <span class="c1"># an event that &quot;triggered&quot; the request.</span>
 </span><span data-line="9">        <span class="n">target</span><span class="o">=</span><span class="s2">&quot;#target&quot;</span><span class="p">,</span>  <span class="c1"># element id to target to.</span>
 </span><span data-line="10">        <span class="n">swap</span><span class="o">=</span><span class="s2">&quot;outerHTML&quot;</span><span class="p">,</span>  <span class="c1"># swapping method to use.</span>
 </span><span data-line="11">        <span class="n">hx_headers</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;attr&quot;</span><span class="p">:</span> <span class="s2">&quot;val&quot;</span><span class="p">},</span>  <span class="c1"># headers to pass to HTMX.</span>

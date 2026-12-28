@@ -70,6 +70,7 @@ To enable CSRF protection in a Litestar application simply pass an instance of
 
     from litestar import Litestar, get, post
     from litestar.config.csrf import CSRFConfig
+    from litestar.params import FromPath
 
 
     @get()
@@ -78,7 +79,7 @@ To enable CSRF protection in a Litestar application simply pass an instance of
         return "some_resource"
 
     @post("{id:int}")
-    async def create_resource(id: int) -> bool:
+    async def create_resource(id: FromPath[int]) -> bool:
         # POST is one of the unsafe methods
         return True
 

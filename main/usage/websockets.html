@@ -907,14 +907,15 @@ function via the <code class="docutils literal notranslate"><span class="pre">so
 </span><span data-line="2">
 </span><span data-line="3">
 </span><span data-line="4"><span class="nd">@websocket_listener</span><span class="p">(</span><span class="s2">&quot;/&quot;</span><span class="p">)</span>
-</span><span data-line="5"><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">handler</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">socket</span><span class="p">:</span> <span class="n">WebSocket</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="5"><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">handler</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">socket</span><span class="p">:</span> <span class="n">WebSocket</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="6">    <span class="k">if</span> <span class="n">data</span> <span class="o">==</span> <span class="s2">&quot;goodbye&quot;</span><span class="p">:</span>
 </span><span data-line="7">        <span class="k">await</span> <span class="n">socket</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
-</span><span data-line="8">
-</span><span data-line="9">    <span class="k">return</span> <span class="n">data</span>
-</span><span data-line="10">
+</span><span data-line="8">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="9">
+</span><span data-line="10">    <span class="k">return</span> <span class="n">data</span>
 </span><span data-line="11">
-</span><span data-line="12"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">([</span><span class="n">handler</span><span class="p">])</span>
+</span><span data-line="12">
+</span><span data-line="13"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">([</span><span class="n">handler</span><span class="p">])</span>
 </span></pre></div>
 </div>
 <div class="admonition important">

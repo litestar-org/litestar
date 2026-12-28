@@ -653,25 +653,26 @@ model. It can also include a description and the expected media type. For exampl
 </span><span data-line="4">
 </span><span data-line="5"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">get</span>
 </span><span data-line="6"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.openapi.datastructures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ResponseSpec</span>
-</span><span data-line="7">
+</span><span data-line="7"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.params</span><span class="w"> </span><span class="kn">import</span> <span class="n">FromPath</span>
 </span><span data-line="8">
-</span><span data-line="9"><span class="k">class</span><span class="w"> </span><span class="nc">Item</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span> <span class="o">...</span>
-</span><span data-line="10">
+</span><span data-line="9">
+</span><span data-line="10"><span class="k">class</span><span class="w"> </span><span class="nc">Item</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span> <span class="o">...</span>
 </span><span data-line="11">
-</span><span data-line="12"><span class="k">class</span><span class="w"> </span><span class="nc">ItemNotFound</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
-</span><span data-line="13">    <span class="n">was_removed</span><span class="p">:</span> <span class="nb">bool</span>
-</span><span data-line="14">    <span class="n">removed_at</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span>
-</span><span data-line="15">
+</span><span data-line="12">
+</span><span data-line="13"><span class="k">class</span><span class="w"> </span><span class="nc">ItemNotFound</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+</span><span data-line="14">    <span class="n">was_removed</span><span class="p">:</span> <span class="nb">bool</span>
+</span><span data-line="15">    <span class="n">removed_at</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span>
 </span><span data-line="16">
-</span><span data-line="17"><span class="nd">@get</span><span class="p">(</span>
-</span><span data-line="18">    <span class="n">path</span><span class="o">=</span><span class="s2">&quot;/items/{pk:int}&quot;</span><span class="p">,</span>
-</span><span data-line="19">    <span class="n">responses</span><span class="o">=</span><span class="p">{</span>
-</span><span data-line="20">        <span class="mi">404</span><span class="p">:</span> <span class="n">ResponseSpec</span><span class="p">(</span>
-</span><span data-line="21">            <span class="n">data_container</span><span class="o">=</span><span class="n">ItemNotFound</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Item was removed or not found&quot;</span>
-</span><span data-line="22">        <span class="p">)</span>
-</span><span data-line="23">    <span class="p">},</span>
-</span><span data-line="24"><span class="p">)</span>
-</span><span data-line="25"><span class="k">def</span><span class="w"> </span><span class="nf">retrieve_item</span><span class="p">(</span><span class="n">pk</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Item</span><span class="p">:</span> <span class="o">...</span>
+</span><span data-line="17">
+</span><span data-line="18"><span class="nd">@get</span><span class="p">(</span>
+</span><span data-line="19">    <span class="n">path</span><span class="o">=</span><span class="s2">&quot;/items/{pk:int}&quot;</span><span class="p">,</span>
+</span><span data-line="20">    <span class="n">responses</span><span class="o">=</span><span class="p">{</span>
+</span><span data-line="21">        <span class="mi">404</span><span class="p">:</span> <span class="n">ResponseSpec</span><span class="p">(</span>
+</span><span data-line="22">            <span class="n">data_container</span><span class="o">=</span><span class="n">ItemNotFound</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Item was removed or not found&quot;</span>
+</span><span data-line="23">        <span class="p">)</span>
+</span><span data-line="24">    <span class="p">},</span>
+</span><span data-line="25"><span class="p">)</span>
+</span><span data-line="26"><span class="k">def</span><span class="w"> </span><span class="nf">retrieve_item</span><span class="p">(</span><span class="n">pk</span><span class="p">:</span> <span class="n">FromPath</span><span class="p">[</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Item</span><span class="p">:</span> <span class="o">...</span>
 </span></pre></div>
 </div>
 <p>You can also specify <code class="docutils literal notranslate"><span class="pre">security</span></code> and <code class="docutils literal notranslate"><span class="pre">tags</span></code> on higher level of the application, e.g. on a controller, router, or the

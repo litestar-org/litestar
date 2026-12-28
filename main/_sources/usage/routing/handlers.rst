@@ -243,7 +243,7 @@ the :paramref:`~.handlers.HTTPRouteHandler.http_method` :term:`kwarg <argument>`
 
         @patch(path="/resources/{pk:int}", dto=PartialResourceDTO)
         async def partially_update_resource(
-           data: JSONBody[DTOData[PartialResourceDTO]], pk: FromPath[int]
+           data: JSONBody[DTOData[Resource]], pk: FromPath[int]
         ) -> Resource: ...
 
 
@@ -436,11 +436,11 @@ containing the route handler instance and paths. It can also be used to build a 
         if not handler_index:
             raise NotFoundException(f"no handler matching the name {handler_name} was found")
 
-        # handler_index == { "paths": ["/"], "handler": ..., "qualname": ... }
+        # handler_index == { "paths": ["/"], "handler": ..., "identifier": ... }
         # do something with the handler index below, e.g. send a redirect response to the handler, or access
         # handler.opt and some values stored there etc.
 
-        return Redirect(path=handler_index[0])
+        return Redirect(path=handler_index["paths"][0])
 
 
     @get("/redirect/{param_value:int}", name="five")
@@ -449,7 +449,9 @@ containing the route handler instance and paths. It can also be used to build a 
         return Redirect(path=path)
 
 
-    app = Litestar(route_handlers=[handler_one, handler_two, handler_three])
+    app = Litestar(
+        route_handlers=[handler_one, handler_two, handler_three, handler_four, handler_five]
+    )
 
 As a convenience, you can also pass the route handler directly to :meth:`~.app.Litestar.route_reverse`:
 
@@ -459,11 +461,12 @@ As a convenience, you can also pass the route handler directly to :meth:`~.app.L
     from litestar import Litestar, get
 
 
-    @get("/abc", name="one")
+    @get("/abc")
     def handler_one() -> None:
         pass
 
-    app = Litestar(route_handlers=[handler])
+
+    app = Litestar(route_handlers=[handler_one])
 
     app.route_reverse(handler_one)  # Returns "/abc"
 

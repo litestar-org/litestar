@@ -625,21 +625,22 @@ user to perform an action the user didn’t intend, for example:</p>
 <a class="reference internal" href="../../reference/config.html#litestar.config.csrf.CSRFConfig" title="litestar.config.csrf.CSRFConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">CSRFConfig</span></code></a> to the Litestar constructor:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span><span class="p">,</span> <span class="n">get</span><span class="p">,</span> <span class="n">post</span>
 </span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.config.csrf</span><span class="w"> </span><span class="kn">import</span> <span class="n">CSRFConfig</span>
-</span><span data-line="3">
+</span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.params</span><span class="w"> </span><span class="kn">import</span> <span class="n">FromPath</span>
 </span><span data-line="4">
-</span><span data-line="5"><span class="nd">@get</span><span class="p">()</span>
-</span><span data-line="6"><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_resource</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="7">    <span class="c1"># GET is one of the safe methods</span>
-</span><span data-line="8">    <span class="k">return</span> <span class="s2">&quot;some_resource&quot;</span>
-</span><span data-line="9">
-</span><span data-line="10"><span class="nd">@post</span><span class="p">(</span><span class="s2">&quot;{id:int}&quot;</span><span class="p">)</span>
-</span><span data-line="11"><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">create_resource</span><span class="p">(</span><span class="nb">id</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="12">    <span class="c1"># POST is one of the unsafe methods</span>
-</span><span data-line="13">    <span class="k">return</span> <span class="kc">True</span>
-</span><span data-line="14">
-</span><span data-line="15"><span class="n">csrf_config</span> <span class="o">=</span> <span class="n">CSRFConfig</span><span class="p">(</span><span class="n">secret</span><span class="o">=</span><span class="s2">&quot;my-secret&quot;</span><span class="p">)</span>
-</span><span data-line="16">
-</span><span data-line="17"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">([</span><span class="n">get_resource</span><span class="p">,</span> <span class="n">create_resource</span><span class="p">],</span> <span class="n">csrf_config</span><span class="o">=</span><span class="n">csrf_config</span><span class="p">)</span>
+</span><span data-line="5">
+</span><span data-line="6"><span class="nd">@get</span><span class="p">()</span>
+</span><span data-line="7"><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_resource</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="8">    <span class="c1"># GET is one of the safe methods</span>
+</span><span data-line="9">    <span class="k">return</span> <span class="s2">&quot;some_resource&quot;</span>
+</span><span data-line="10">
+</span><span data-line="11"><span class="nd">@post</span><span class="p">(</span><span class="s2">&quot;{id:int}&quot;</span><span class="p">)</span>
+</span><span data-line="12"><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">create_resource</span><span class="p">(</span><span class="nb">id</span><span class="p">:</span> <span class="n">FromPath</span><span class="p">[</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="13">    <span class="c1"># POST is one of the unsafe methods</span>
+</span><span data-line="14">    <span class="k">return</span> <span class="kc">True</span>
+</span><span data-line="15">
+</span><span data-line="16"><span class="n">csrf_config</span> <span class="o">=</span> <span class="n">CSRFConfig</span><span class="p">(</span><span class="n">secret</span><span class="o">=</span><span class="s2">&quot;my-secret&quot;</span><span class="p">)</span>
+</span><span data-line="17">
+</span><span data-line="18"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">([</span><span class="n">get_resource</span><span class="p">,</span> <span class="n">create_resource</span><span class="p">],</span> <span class="n">csrf_config</span><span class="o">=</span><span class="n">csrf_config</span><span class="p">)</span>
 </span></pre></div>
 </div>
 <p>The following snippet demonstrates how to change the cookie name to <code class="docutils literal notranslate"><span class="pre">&quot;some-cookie-name&quot;</span></code> and header name to <code class="docutils literal notranslate"><span class="pre">&quot;some-header-name&quot;</span></code>.</p>
