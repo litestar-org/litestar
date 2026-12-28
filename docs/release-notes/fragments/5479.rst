@@ -1,0 +1,6 @@
+.. change:: Remove deprecated ``litestar.repository`` package
+    :type: feature
+    :breaking:
+
+    Remove ``litestar.repository`` following its deprecation in 2.22.0. Import
+    repository classes, exceptions, and filters from ``advanced_alchemy`` instead.
