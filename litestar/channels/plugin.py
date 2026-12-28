@@ -129,8 +129,7 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         self._encode_json = msgspec.json.Encoder(
             enc_hook=partial(default_serializer, type_encoders=type_encoders)
         ).encode
-        self._handler_should_send_history = bool(ws_handler_send_history)
-        self._history_limit = None if ws_handler_send_history < 0 else ws_handler_send_history
+        self._handler_history = ws_handler_send_history
         self._max_backlog = subscriber_max_backlog
         self._backlog_strategy: BacklogStrategy = subscriber_backlog_strategy
         self._subscriber_class = subscriber_class
@@ -252,7 +251,7 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
 
         if history:
             try:
-                await self.put_subscriber_history(subscriber=subscriber, limit=history, channels=channels)
+                await self.put_subscriber_history(subscriber=subscriber, limit=max(history, 0), channels=channels)
             except BaseException:
                 await self.unsubscribe(subscriber, channels)
                 raise
@@ -401,14 +400,13 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
 
         on_event: EventCallback = send_text if self._socket_send_mode == "text" else socket.send_bytes
 
-        async with self.start_subscription(channel_name) as subscriber:
-            if self._handler_should_send_history:
-                await self.put_subscriber_history(subscriber, channels=channel_name, limit=self._history_limit)
-
-            # use the background task, so we can block on receive(), breaking the loop when a connection closes
-            async with subscriber.run_in_background(on_event, join=False):
-                while (await socket.receive())["type"] != "websocket.disconnect":
-                    continue
+        # use the background task, so we can block on receive(), breaking the loop when a connection closes
+        async with (
+            self.start_subscription(channel_name, history=self._handler_history) as subscriber,
+            subscriber.run_in_background(on_event, join=False),
+        ):
+            while (await socket.receive())["type"] != "websocket.disconnect":
+                continue
 
     def _create_ws_handler_func(self, channel_name: str) -> Callable[[WebSocket], Awaitable[None]]:
         async def ws_handler_func(socket: WebSocket) -> None:
