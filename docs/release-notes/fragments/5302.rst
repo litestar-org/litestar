@@ -1,0 +1,7 @@
+.. change:: Always close file uploads when a guard raises an exception
+    :type: bugfix
+    :pr: 5302
+
+    Fix a bug where ``UploadFile`` instances were not closed, if a guard read
+    :meth:`~litestar.connection.Request.form`, and raised an exception
+    afterwards.

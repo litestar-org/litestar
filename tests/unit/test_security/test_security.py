@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING, Any, Optional
 
 import pytest
 
-from litestar import get
+from litestar import get, head
 from litestar.di import Provide, Provider
 from litestar.middleware.session.server_side import (
     ServerSideSessionBackend,
@@ -10,8 +10,9 @@ from litestar.middleware.session.server_side import (
 )
 from litestar.openapi.config import OpenAPIConfig
 from litestar.openapi.spec import Components, SecurityScheme
+from litestar.security.jwt import JWTAuth, JWTCookieAuth, OAuth2PasswordBearerAuth
 from litestar.security.session_auth import SessionAuth
-from litestar.status_codes import HTTP_200_OK
+from litestar.status_codes import HTTP_200_OK, HTTP_204_NO_CONTENT, HTTP_401_UNAUTHORIZED
 from litestar.testing import create_test_client
 
 if TYPE_CHECKING:
@@ -168,7 +169,7 @@ def test_abstract_security_config_setting_openapi_components(
     openapi_config: Optional["OpenAPIConfig"], expected: dict, session_backend_config_memory: ServerSideSessionConfig
 ) -> None:
     security_config = SessionAuth[Any, ServerSideSessionBackend](
-        retrieve_user_handler=retrieve_user_handler, exclude=["/"], session_backend_config=session_backend_config_memory
+        retrieve_user_handler=retrieve_user_handler, session_backend_config=session_backend_config_memory
     )
     with create_test_client([], on_app_init=[security_config.on_app_init], openapi_config=openapi_config) as client:
         if openapi_config is not None:
@@ -195,7 +196,7 @@ def test_abstract_security_config_setting_openapi_security_requirements(
     openapi_config: Optional[OpenAPIConfig], expected: list, session_backend_config_memory: ServerSideSessionConfig
 ) -> None:
     security_config = SessionAuth[Any, ServerSideSessionBackend](
-        retrieve_user_handler=retrieve_user_handler, exclude=["/"], session_backend_config=session_backend_config_memory
+        retrieve_user_handler=retrieve_user_handler, session_backend_config=session_backend_config_memory
     )
 
     with create_test_client([], on_app_init=[security_config.on_app_init], openapi_config=openapi_config) as client:
@@ -205,3 +206,36 @@ def test_abstract_security_config_setting_openapi_security_requirements(
             assert client.app.openapi_config.security == expected
         else:
             assert not client.app.openapi_config
+
+
+@pytest.mark.parametrize(
+    "auth_cls, auth_kwargs",
+    [
+        (SessionAuth, {"session_backend_config": ServerSideSessionConfig()}),
+        (JWTAuth, {"token_secret": "secret"}),
+        (JWTCookieAuth, {"token_secret": "secret"}),
+        (OAuth2PasswordBearerAuth, {"token_secret": "secret", "token_url": "/login"}),
+    ],
+)
+@pytest.mark.parametrize(
+    "exclude_kwargs, expected_head_status",
+    [({}, HTTP_401_UNAUTHORIZED), ({"exclude_http_methods": ["OPTIONS", "HEAD"]}, HTTP_200_OK)],
+    ids=["default", "exclude_head"],
+)
+def test_security_config_exclude_http_methods(
+    auth_cls: Any, auth_kwargs: dict[str, Any], exclude_kwargs: dict[str, Any], expected_head_status: int
+) -> None:
+    security_config = auth_cls(retrieve_user_handler=retrieve_user_handler, **auth_kwargs, **exclude_kwargs)
+
+    @get("/")
+    def get_handler() -> None:
+        return None
+
+    @head("/")
+    def head_handler() -> None:
+        return None
+
+    with create_test_client([get_handler, head_handler], on_app_init=[security_config.on_app_init]) as client:
+        assert client.get("/").status_code == HTTP_401_UNAUTHORIZED
+        assert client.head("/").status_code == expected_head_status
+        assert client.options("/").status_code == HTTP_204_NO_CONTENT
