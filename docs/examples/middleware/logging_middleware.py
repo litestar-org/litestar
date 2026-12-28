@@ -3,8 +3,6 @@ import logging
 from litestar import Litestar, get
 from litestar.middleware.logging import LoggingMiddleware
 
-logging.basicConfig(level=logging.INFO)
-
 
 @get("/")
 async def my_handler() -> dict[str, str]:

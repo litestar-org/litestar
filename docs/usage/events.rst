@@ -49,9 +49,6 @@ Litestar supports a simple implementation of the event emitter / listener patter
 The above example illustrates the power of this pattern - it allows us to perform async operations without blocking,
 and without slowing down the response cycle.
 
-Listeners for the same event run concurrently, in no particular order, and synchronous listeners run in a thread. Events
-can only be emitted while the application is running. On shutdown, the application waits for running listeners to finish.
-
 Emitting an event that no listener is registered for does nothing, so the code emitting an event does not need to know
 whether anything listens to it. As a consequence, a misspelled event ID is not reported; defining event IDs once, for
 example as constants, catches such typos before runtime.
@@ -137,8 +134,7 @@ This means that it expects a string for ``event_id`` followed by any number of p
 this is highly flexible, it also means you need to ensure the listeners for a given event can handle all the expected args
 and kwargs.
 
-For example, calling the listeners would fail in the following case. Errors in a listener are logged, not raised, so the
-request itself, and the other listeners, are not affected:
+For example, the following would raise an exception in python:
 
 .. code-block:: python
 
@@ -198,9 +194,9 @@ emitter to be used as an async context manager.
 
 By default Litestar uses the
 :class:`SimpleEventEmitter <litestar.events.SimpleEventEmitter>`, which offers an
-in-memory async queue. An event only reaches the listeners in the process it has been emitted in.
+in-memory async queue.
 
 This solution works well if the system does not need to rely on complex behaviour, such as a retry
 mechanism, persistence, or scheduling/cron. For these more complex use cases, users should implement their own backend
 using either a DB/Key store that supports events (Redis, Postgres, etc.), or a message broker, job queue, or task queue
-technology. To use it, pass the class to the application: ``Litestar(event_emitter_backend=MyEventEmitter)``.
+technology.

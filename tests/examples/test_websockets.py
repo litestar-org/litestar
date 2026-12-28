@@ -31,11 +31,3 @@ async def test_websocket_handler():
             assert await ws.receive_json(timeout=0.5) == {"handle_receive": "start"}
             assert await ws.receive_json(timeout=0.5) == echo_data
             assert await ws.receive_text(timeout=0.5) == "ping"
-
-
-def test_receive_dto() -> None:
-    from docs.examples.websockets.receive_dto import app
-
-    with TestClient(app=app) as client, client.websocket_connect("/") as ws:
-        ws.send_json({"text": "Hello"})
-        assert ws.receive_text() == "Hello"

@@ -192,9 +192,7 @@ internal message queue, publishing the data to the backend directly.
 .. note::
     While calling :meth:`~ChannelsPlugin.publish` does not guarantee the
     message is sent to the backend immediately, it will be sent there *eventually*; On
-    shutdown, the plugin will wait for all queues to empty. If the backend raises an
-    error, it is logged and the message is dropped. Use
-    :meth:`~ChannelsPlugin.wait_published` to handle such errors.
+    shutdown, the plugin will wait for all queues to empty
 
 Managing :term:`subscriptions <subscription>`
 +++++++++++++++++++++++++++++++++++++++++++++
@@ -254,8 +252,7 @@ Or, using the context manager
 Managing :term:`history`
 ++++++++++++++++++++++++
 
-The memory and Redis stream `backends`_ support per-:term:`channel` :term:`history`, keeping a certain amount of
-:term:`events <event>` in storage.
+Some backends support per-:term:`channel` :term:`history`, keeping a certain amount of :term:`events <event>` in storage.
 This :term:`history` can then be pushed to a :term:`subscriber`.
 
 The plugin's :meth:`put_subscriber_history <ChannelsPlugin.put_subscriber_history>` can
@@ -432,35 +429,6 @@ The following backends are currently implemented:
     A postgres backend using version 3.2.4 or newer of the
     `psycopg3 <https://www.psycopg.org/psycopg3/docs/>`_ async driver
 
-.. list-table::
-    :header-rows: 1
-
-    * - Backend
-      - Multiple processes
-      - :term:`History <history>`
-      - Limits
-    * - Memory
-      - No
-      - Yes, with ``history=<n>``
-      - The history of a channel is deleted when its last subscriber unsubscribes
-    * - Redis Pub/Sub
-      - Yes
-      - No
-      -
-    * - Redis streams
-      - Yes
-      - Yes
-      - The history of a channel expires after ``stream_ttl``, by default 60 seconds after the last event was
-        published to it
-    * - asyncpg, psycopg
-      - Yes
-      - No
-      - Only UTF-8 encoded data of less than 8000 bytes, channel names of up to 63 bytes. Every call to
-        ``publish`` opens a new connection
-
-With all backends, an event is delivered at most once, and only to those subscribed at the time it is published. Events
-published while a backend is disconnected from its broker may be lost.
-
 Integrating with websocket handlers
 -----------------------------------
 
@@ -473,9 +441,6 @@ client from that channel. This can be fully automated, using the plugin to creat
 .. literalinclude:: /examples/channels/create_route_handlers.py
     :language: python
     :caption: Setting ``create_ws_route_handlers=True`` will create route handlers for all ``channels``
-
-The handlers are served at ``/foo`` and ``/bar``. A different base path can be set with
-:paramref:`~litestar.channels.plugin.ChannelsPlugin.ws_handler_base_path`.
 
 The generated route handlers can optionally be configured to send the :term:`channel`'s :term:`history`
 after a client has connected:

@@ -7,8 +7,8 @@ Plugins
 Litestar supports a plugin system that allows you to extend the functionality of the framework.
 
 
-A plugin is a class that inherits from one or more of the base classes below. Instances of it are passed to the
-``plugins`` argument of the :class:`app <litestar.app.Litestar>`.
+Plugins are defined by protocols, and any type that satisfies a protocol can be included in the ``plugins`` argument of
+the :class:`app <litestar.app.Litestar>`.
 
 
 InitPlugin
@@ -108,6 +108,13 @@ signature (their :func:`__init__` method).
    :language: python
    :caption: Dynamically generating signature information for a custom type
 
+.. toctree::
+    :titlesonly:
+
+    flash_messages
+    problem_details
+
+
 ReceiveRoutePlugin
 ------------------
 
@@ -133,36 +140,4 @@ The following example shows a simple plugin that logs information about each rou
 
     class RouteLoggerPlugin(ReceiveRoutePlugin):
         def receive_route(self, route: BaseRoute) -> None:
-            print(f"Route registered: {route.path}")
-
-
-CLIPlugin
----------
-
-:class:`~litestar.plugins.CLIPlugin` allows you to add commands to the Litestar CLI, and to run code before and after the
-server runs. See :ref:`usage/cli:Extending the CLI`.
-
-
-OpenAPISchemaPlugin
--------------------
-
-:class:`~litestar.plugins.OpenAPISchemaPlugin` allows you to define the OpenAPI schema of types that are otherwise
-unsupported by the framework.
-
-Implementations of this plugin must define the following methods:
-
-1. :meth:`is_plugin_supported_field(self, field_definition: FieldDefinition) -> bool: <litestar.plugins.OpenAPISchemaPlugin.is_plugin_supported_field>`
-
-2. :meth:`to_openapi_schema(self, field_definition: FieldDefinition, schema_creator: SchemaCreator) -> Schema | Reference: <litestar.plugins.OpenAPISchemaPlugin.to_openapi_schema>`
-
-
-Built-in plugins
-----------------
-
-.. toctree::
-    :titlesonly:
-
-    flash_messages
-    problem_details
-
-See also :doc:`/usage/htmx`, :doc:`/usage/metrics/opentelemetry` and :doc:`/usage/metrics/prometheus`.
+            print(f"Route registered: {route.path} [{', '.join(route.methods)}]")

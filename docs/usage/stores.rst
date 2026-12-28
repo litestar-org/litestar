@@ -27,11 +27,9 @@ Built-in stores
     across multiple worker processes, you should use one of the other non-memory stores instead.
 
 :class:`FileStore <litestar.stores.file.FileStore>`
-    A store that saves data as files on disk. Persistence is built in, and data is easy to back up.
+    A store that saves data as files on disk. Persistence is built in, and data is easy to extract and back up.
     It is slower compared to in-memory solutions, and primarily suitable for situations when larger amounts of data
     need to be stored, is particularly long-lived, or persistence has a very high importance. Offers `namespacing`_.
-    The parent of its directory has to exist, unless it is `registered <Managing stores with the registry_>`_ with
-    ``create_directories=True``, in which case missing directories are created when the application starts.
 
 :class:`RedisStore <litestar.stores.redis.RedisStore>`
     A store backend by `redis <https://redis.io/>`_. It offers all the guarantees and features of Redis, making it
@@ -186,8 +184,7 @@ When using the :class:`RedisStore <.redis.RedisStore>`, this allows to reuse the
     :meth:`RedisStore.delete_all <.redis.RedisStore.delete_all>` is implemented in such a way that it will only delete
     keys matching the current namespace, making it safe and side-effect free.
 
-    The prefix can be turned off by explicitly passing ``namespace=None`` to the store when creating a new instance, in
-    which case ``delete_all`` is not available.
+    This can be turned off by explicitly passing ``namespace=None`` to the store when creating a new instance.
 
 
 .. literalinclude:: /examples/stores/namespacing.py
@@ -291,9 +288,6 @@ name only, while re-using the underlying Redis instance.
 Store lifetime
 ++++++++++++++
 
-Only stores passed to the application via ``stores`` are opened when it starts and closed when it is shut down. Stores
-created by a default factory, or outside of the registry, are not. To have the application manage such a store, or the
-root store its namespaces are created from, pass it to ``lifespan``, as shown in the example above.
-
-If you are not using the class method :meth:`RedisStore.with_client <.redis.RedisStore.with_client>` and passing in your own Redis instance,
-closing the store does not close the Redis instance, and you're responsible to do so yourself.
+Stores may not be automatically closed when the application is shut down.
+This is the case in particular for the RedisStore if you are not using the class method :meth:`RedisStore.with_client <.redis.RedisStore.with_client>` and passing in your own Redis instance.
+In this case you're responsible to close the Redis instance yourself.

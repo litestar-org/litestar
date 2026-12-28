@@ -37,7 +37,7 @@ class ScalarRenderPlugin(OpenAPIRenderPlugin):
         body = f"""
                 <script
                   id="api-reference"
-                  data-url="{self.get_openapi_json_route(request)}">
+                  data-url="openapi.json">
                 </script>
                 <script src="{self.js_url}" crossorigin></script>
                 """

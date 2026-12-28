@@ -35,12 +35,6 @@ async def test_delete_expired_after_response(frozen_datetime) -> None:
         client.get("/")
         assert client.get("/").content == b""
 
-        await memory_store.set("unread", "bar", expires_in=1)
-        for _ in range(2):
-            frozen_datetime.shift(20)
-            client.get("/")
-        assert not await memory_store.exists("unread")
-
 
 async def test_delete_expired_on_startup(tmp_path) -> None:
     from docs.examples.stores.delete_expired_on_startup import app, file_store

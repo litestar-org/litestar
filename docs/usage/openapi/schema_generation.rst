@@ -76,9 +76,7 @@ You can also modify the generated schema for the route handler using the followi
 ``security``:
     A list of dictionaries that correlate to the
     `security requirements specification <https://spec.openapis.org/oas/latest.html#securityRequirementObject>`_. The
-    values for this key are string keyed dictionaries with the values being a list of objects. This only documents the
-    requirements and does not enforce them. To restrict access, use :doc:`guards </usage/security/guards>` or a
-    :doc:`security backend </usage/security/security-backends>`.
+    values for this key are string keyed dictionaries with the values being a list of objects.
 
 ``summary``
     Text used for the route's schema *summary* section.
@@ -95,16 +93,14 @@ You can also modify the generated schema for the route handler using the followi
 
 ``operation_id``
     A string or callable that returns a string, which servers as an identifier used for the route's schema *operationId*.
-    By default, it is generated from the path and the name of the handler, and includes the HTTP method if the handler
-    has more than one. A string is used as is and has to be unique, so pass a callable to handlers with multiple methods.
 
 ``deprecated``
     A boolean dictating whether this route should be marked as deprecated in the OpenAPI schema. Defaults
     to ``False``.
 
 ``raises``
-    A list of exception classes extending from :exc:`HTTPException <litestar.exceptions.HTTPException>`. This list
-    should describe all exceptions raised within the route handler's function/method. The Litestar ``ValidationException`` will be added
+    A list of exception classes extending from ``litestar.HttpException``. This list should describe all
+    exceptions raised within the route handler's function/method. The Litestar ``ValidationException`` will be added
     automatically for the schema if any validation is involved (e.g. there are parameters specified in the
     method/function). For custom exceptions, a `detail` class property should be defined, which will be integrated
     into the OpenAPI schema. If `detail` isn't specified and the exception's status code matches one
@@ -113,8 +109,13 @@ You can also modify the generated schema for the route handler using the followi
 
 ``responses``
     A dictionary of additional status codes and a description of their expected content.
-    The expected content should be based on a type describing its structure, for example a dataclass or a Pydantic
-    model. It can also include a description and the expected media type. For example:
+    The expected content should be based on a Pydantic model describing its structure. It can also include
+    a description and the expected media type. For example:
+
+.. note::
+
+    `operation_id` will be prefixed with the method name when function is decorated with `HTTPRouteHandler` and multiple
+    `http_method`. Will also be prefixed with path strings used in `Routers` and `Controllers` to make sure id is unique.
 
 .. code-block:: python
 
@@ -158,7 +159,7 @@ app instance itself. For example:
    @get(
        "/public",
        tags=["public"],
-       security=[{}],  # overrides the global security: this endpoint is marked as public
+       security=[{}],  # this endpoint is marked as having optional security
    )
    def public_path_handler() -> dict[str, str]:
        return {"hello": "world"}
@@ -183,12 +184,7 @@ app instance itself. For example:
                    "BearerToken": SecurityScheme(
                        type="http",
                        scheme="bearer",
-                   ),
-                   "apiKey": SecurityScheme(
-                       type="apiKey",
-                       name="X-API-KEY",
-                       security_scheme_in="header",
-                   ),
+                   )
                },
            ),
        ),
@@ -198,9 +194,9 @@ app instance itself. For example:
 Accessing the OpenAPI schema in code
 ------------------------------------
 
-The OpenAPI schema is generated when it is first accessed, not when the :class:`Litestar <litestar.app.Litestar>` app is
-created, so errors in it only occur then. It is accessible as ``app.openapi_schema``. As such
-you can always access it inside route handlers, dependencies, etc. by access the request instance:
+The OpenAPI schema is generated during the :class:`Litestar <litestar.app.Litestar>` app's init method. Once init is finished,
+its accessible as ``app.openapi_schema``. As such you can always access it inside route handlers, dependencies, etc. by
+access the request instance:
 
 .. code-block:: python
 
@@ -219,8 +215,8 @@ Customizing Pydantic model schemas
 You can customize the OpenAPI schemas generated for pydantic models by following the guidelines in
 the `Pydantic docs <https://docs.pydantic.dev/latest/usage/json_schema/>`_.
 
-Additionally, you can set the ``title`` of the schema generated for a pydantic model with a special dunder attribute on the
-model called ``__schema_name__``:
+Additionally, you can affect how pydantic models are translated into OpenAPI ``components`` by settings a special dunder
+attribute on the model called ``__schema_name__``:
 
 .. literalinclude:: /examples/openapi/customize_pydantic_model_name.py
     :caption: Customize Components Example
@@ -238,8 +234,7 @@ The above will result in an OpenAPI schema object that looks like this:
        "paths": {
            "/id": {
                "get": {
-                   "summary": "RetrieveIdHandler",
-                   "operationId": "IdRetrieveIdHandler",
+                   "operationId": "Retrieve Id Handler",
                    "responses": {
                        "200": {
                            "description": "Request fulfilled, document follows",
@@ -247,7 +242,7 @@ The above will result in an OpenAPI schema object that looks like this:
                            "content": {
                                "application/json": {
                                    "schema": {
-                                       "$ref": "#/components/schemas/IdModel"
+                                       "$ref": "#/components/schemas/IdContainer"
                                    }
                                }
                            }
@@ -259,9 +254,9 @@ The above will result in an OpenAPI schema object that looks like this:
        },
        "components": {
            "schemas": {
-               "IdModel": {
+               "IdContainer": {
                    "properties": {
-                       "id": {"type": "string", "format": "uuid"}
+                       "id": {"type": "string", "format": "uuid", "title": "Id"}
                    },
                    "type": "object",
                    "required": ["id"],
@@ -270,6 +265,12 @@ The above will result in an OpenAPI schema object that looks like this:
            }
        }
    }
+
+.. attention::
+
+   If you use multiple pydantic models that use the same name in the schema, you will need to use the `__schema_name__`
+   dunder to ensure each has a unique name in the schema, otherwise the schema components will be ambivalent.
+
 
 
 Customizing ``Operation`` class
@@ -292,7 +293,7 @@ The above example will result in an OpenAPI schema object that looks like this:
 
     {
         "info": { "title": "Litestar API", "version": "1.0.0" },
-        "openapi": "3.1.0",
+        "openapi": "3.0.3",
         "servers": [{ "url": "/" }],
         "paths": {
             "/": {
@@ -313,12 +314,7 @@ The above example will result in an OpenAPI schema object that looks like this:
                     "responses": {
                         "201": {
                             "description": "Document created, URL follows",
-                            "headers": {},
-                            "content": {
-                                "text/plain": {
-                                    "schema": { "type": "string" }
-                                }
-                            }
+                            "headers": {}
                         }
                     },
                     "deprecated": false,
@@ -351,12 +347,12 @@ The above example will result in an OpenAPI schema object that looks like this:
 Generating examples
 -------------------
 
-Litestar can automatically generate examples for the ``examples`` section of a schema.
+Litestar can automatically generate examples for the ``example`` section of a schema.
 To enable this feature, you'll need to have the
 `polyfactory <https://polyfactory.litestar.dev/>`_ library installed, which is included
-as a package extra under ``litestar[polyfactory]`` and ``litestar[full]``.
+as a package extra under ``litestar[polyfactory`` and ``litestar[full]``.
 
 Once installed, you can turn on example generation via the OpenAPI config:
 
-.. literalinclude:: /examples/openapi/generating_examples.py
+.. literalinclude:: /examples/openapi/customize_pydantic_model_name.py
     :language: python

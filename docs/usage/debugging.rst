@@ -1,35 +1,11 @@
 Debugging
 =========
 
-Debug mode
-----------
-
-In debug mode, the response to an unhandled exception contains the stack trace. It can be enabled in different ways:
-
-Configuring ``Litestar`` with the ``debug`` option
-    .. code-block:: python
-
-        app = Litestar(debug=True)
-
-
-Running your app with the CLI and using the ``--debug`` flag
-    .. code-block:: shell
-
-        litestar run --debug
-
-Using the ``LITESTAR_DEBUG`` environment variable
-    ``LITESTAR_DEBUG=1``
-
-.. warning::
-    Do not enable debug mode in production: The stack trace exposes parts of the source code of your
-    application to clients.
-
-
 Using the Python debugger
 --------------------------
 
 You can configure Litestar to drop into the :doc:`Python Debugger <python:library/pdb>`
-when an exception occurs. This is meant for development only, and can be configured in different ways:
+when an exception occurs. This can be configured in different ways:
 
 Configuring ``Litestar`` with the ``pdb_on_exception`` option
     .. code-block:: python
@@ -155,7 +131,7 @@ Using uvicorn
 Customizing the debugger
 -------------------------
 
-You can configure Litestar with the ``debugger_module`` option to enable interactive debugging. Currently, it supports the following debugging tools:
+You can configure Litestar with the debug_module option to enable interactive debugging. Currently, it supports the following debugging tools:
 `ipdb <https://github.com/gotcha/ipdb>`_, `PuDB <https://documen.tician.de/pudb/>`_ and `pdbr <https://github.com/cansarigol/pdbr>`_. Also supports `pdb++ <https://github.com/pdbpp/pdbpp>`_.
 The default value is `pdb <https://docs.python.org/3/library/pdb.html>`_.
 
