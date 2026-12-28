@@ -161,9 +161,11 @@ class SchemaRegistry:
         self._discriminators: list[Discriminator] = []
         self._dropped_keys: dict[tuple[Any, str | None], set[str]] = {}
         self._type_plugin_uses: defaultdict[
-            TypePlugin[Any], list[tuple[FieldDefinition, SerializationMode, int, Reference]]
+            tuple[TypePlugin[Any], SerializationMode, int], list[tuple[FieldDefinition, int, Reference]]
         ] = defaultdict(list)
-        # the uses of the types that a type plugin generates the schemas of, each with the reference that stands for it
+        # the usages of the types that a TypePlugin generates the schemas of within one
+        # call, keyed by plugin, mode and id of the plugin's configuration. each has th
+        # number of its plugin configurations and the reference that stands for it
         self.qualifiers: dict[Any, str] = {}
         self.schema_names: dict[str, Any] = {}
 
@@ -345,7 +347,7 @@ class SchemaRegistry:
             owner = (field, None, None)
             self._component_type_map[self._get_key(owner)] = owner
         reference = Reference("")
-        self._type_plugin_uses[plugin].append((field, mode, plugin_configs_number, reference))
+        self._type_plugin_uses[plugin, mode, id(config)].append((field, plugin_configs_number, reference))
         return reference
 
     def _create_reference(self, registered_schema: RegisteredSchema) -> Reference:
@@ -363,39 +365,33 @@ class SchemaRegistry:
         a type plugin, mode and configuration. A definition is a schema with its name as the key. The schema of a type
         that is no reference to a definition has the key of the type.
         """
-        uses_by_plugin, self._type_plugin_uses = self._type_plugin_uses, defaultdict(list)
-        for plugin, uses in uses_by_plugin.items():
-            uses_by_config: defaultdict[
-                tuple[SerializationMode, int], list[tuple[FieldDefinition, SerializationMode, int, Reference]]
-            ] = defaultdict(list)
-            for use in uses:
-                uses_by_config[use[1], id(self._type_plugin_configs[use[2]].get(plugin))].append(use)
-            for call, ((call_mode, _), call_uses) in enumerate(uses_by_config.items()):
-                config = self._type_plugin_configs[call_uses[0][2]].get(plugin)
-                types = list(dict.fromkeys(field.annotation for field, _, _, _ in call_uses))
-                json_schemas, definitions = plugin.get_json_schemas(types, call_mode, config)
-                json_schema_by_type = dict(zip(types, json_schemas, strict=True))
-                for field, mode, plugin_configs_number, reference in call_uses:
-                    json_schema = json_schema_by_type[field.annotation]
-                    definition_ref = json_schema["$ref"] if json_schema.keys() == {"$ref"} else None
-                    if definition_ref and not getattr(field.kwarg_definition, "schema_component_key", None):
-                        registered_schema = self._get_definition(plugin, definitions, definition_ref, call_mode, call)
+        uses_by_call, self._type_plugin_uses = self._type_plugin_uses, defaultdict(list)
+        for call, ((plugin, mode, _), uses) in enumerate(uses_by_call.items()):
+            config = self._type_plugin_configs[uses[0][1]].get(plugin)
+            types = list(dict.fromkeys(field.annotation for field, _, _ in uses))
+            json_schemas, definitions = plugin.get_json_schemas(types, mode, config)
+            json_schema_by_type = dict(zip(types, json_schemas, strict=True))
+            for field, plugin_configs_number, reference in uses:
+                json_schema = json_schema_by_type[field.annotation]
+                definition_ref = json_schema["$ref"] if json_schema.keys() == {"$ref"} else None
+                if definition_ref and not getattr(field.kwarg_definition, "schema_component_key", None):
+                    registered_schema = self._get_definition(plugin, definitions, definition_ref, mode, call)
+                else:
+                    owner = (field, None, None)
+                    key = self._get_key(owner)
+                    variant = (key, mode, plugin_configs_number)
+                    if variant in self._schema_key_map:
+                        registered_schema = self._schema_key_map[variant]
                     else:
-                        owner = (field, None, None)
-                        key = self._get_key(owner)
-                        variant = (key, mode, plugin_configs_number)
-                        if variant in self._schema_key_map:
-                            registered_schema = self._schema_key_map[variant]
-                        else:
-                            self._component_type_map[key] = owner
-                            registered_schema = self._schema_key_map[variant] = RegisteredSchema(key, Schema(), [])
-                            if definition_ref:
-                                # this use names the component, not the plugin
-                                json_schema = definitions[definition_ref.removeprefix(_DEFINITION_PREFIX)]
-                            registered_schema.schema = self._convert_type_plugin_schema(
-                                json_schema, plugin, definitions, get_name(field.annotation), call_mode, call
-                            )
-                    self._add_reference(registered_schema, reference)
+                        self._component_type_map[key] = owner
+                        registered_schema = self._schema_key_map[variant] = RegisteredSchema(key, Schema(), [])
+                        if definition_ref:
+                            # this use names the component, not the plugin
+                            json_schema = definitions[definition_ref.removeprefix(_DEFINITION_PREFIX)]
+                        registered_schema.schema = self._convert_type_plugin_schema(
+                            json_schema, plugin, definitions, get_name(field.annotation), mode, call
+                        )
+                self._add_reference(registered_schema, reference)
 
     def _get_definition(
         self,
@@ -523,8 +519,8 @@ class SchemaRegistry:
                 :meth:`generate_components_schemas` has not generated its schema.
         """
         if id(reference) not in self._schema_reference_map:
-            for plugin, uses in self._type_plugin_uses.items():
-                for field, _, _, plugin_reference in uses:
+            for (plugin, _, _), uses in self._type_plugin_uses.items():
+                for field, _, plugin_reference in uses:
                     if plugin_reference is reference:
                         raise ImproperlyConfiguredException(
                             f"The schema of {field.annotation!r} cannot be read yet: {get_name(plugin)} generates "
