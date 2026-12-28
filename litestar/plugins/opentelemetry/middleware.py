@@ -79,7 +79,7 @@ class OpenTelemetryInstrumentationMiddleware(ASGIMiddleware):
             else:
                 if (litestar_app := scope.get("litestar_app")) is not None and litestar_app.asgi_handler is middleware:
                     try:
-                        *_, scope["path_template"], _ = litestar_app.asgi_router.resolve_route(scope)
+                        *_, scope["path_template"] = litestar_app.asgi_router.resolve_route(scope)
                     except Exception:  # noqa: BLE001
                         cast("dict[str, Any]", scope).pop("path_template", None)
                 await handle(scope=scope, receive=receive, send=send, next_app=instrumented)

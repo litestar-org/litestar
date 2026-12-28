@@ -6,7 +6,7 @@ import os
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 import click
-import httpx2
+import httpx
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -18,7 +18,7 @@ class Sponsor(NamedTuple):
     monthly_cents: int
 
 
-def _graphql(client: httpx2.Client, url: str, query: str, variables: dict[str, Any], **headers: str) -> Any:
+def _graphql(client: httpx.Client, url: str, query: str, variables: dict[str, Any], **headers: str) -> Any:
     res = client.post(url, headers=headers, json={"query": query, "variables": variables})
     res.raise_for_status()
     payload = res.json()
@@ -30,7 +30,7 @@ def _graphql(client: httpx2.Client, url: str, query: str, variables: dict[str, A
 # The lookups yield None for a sponsor who does not want to be named.
 
 
-def _github(client: httpx2.Client, token: str | None) -> Iterator[Sponsor | None]:
+def _github(client: httpx.Client, token: str | None) -> Iterator[Sponsor | None]:
     if not token:
         raise RuntimeError("no GitHub token")
     query = """
@@ -68,7 +68,7 @@ def _github(client: httpx2.Client, token: str | None) -> Iterator[Sponsor | None
         after = sponsorships["pageInfo"]["endCursor"]
 
 
-def _opencollective(client: httpx2.Client) -> Iterator[Sponsor | None]:
+def _opencollective(client: httpx.Client) -> Iterator[Sponsor | None]:
     # ACTIVE orders are the running recurring contributions. They leave out the payouts of GitHub
     # Sponsors and Polar, which OpenCollective books as one-time contributions.
     query = """
@@ -98,7 +98,7 @@ def _opencollective(client: httpx2.Client) -> Iterator[Sponsor | None]:
             return
 
 
-def _polar(client: httpx2.Client, token: str | None) -> Iterator[Sponsor | None]:
+def _polar(client: httpx.Client, token: str | None) -> Iterator[Sponsor | None]:
     if not token:
         raise RuntimeError("POLAR_TOKEN is not set")
     page = 1
@@ -125,7 +125,7 @@ def fetch_sponsors(gh_token: str | None) -> tuple[list[Sponsor], int]:
     A platform that cannot be read is left out and named on stderr.
     """
     found: list[Sponsor | None] = []
-    with httpx2.Client(timeout=20) as client:
+    with httpx.Client(timeout=20) as client:
         for platform, sponsors in (
             ("GitHub Sponsors", _github(client, gh_token)),
             ("OpenCollective", _opencollective(client)),
