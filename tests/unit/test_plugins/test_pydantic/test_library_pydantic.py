@@ -453,6 +453,11 @@ class PydanticFieldDefaults:
     factory: list[int] = Field(default_factory=list)
 
 
+class Described:
+    def __get_pydantic_json_schema__(self, schema: Any, handler: Any) -> Any:
+        return {**handler.resolve_ref_schema(handler(schema)), "description": "described"}
+
+
 class Features(pydantic.BaseModel):
     extra_dict: ExtraDict
     extra_callable: ExtraCallable
@@ -461,6 +466,7 @@ class Features(pydantic.BaseModel):
     page: Page[int]
     pets: Pets
     measure: Measure
+    described: Annotated[Plain, Described()]
 
 
 @pytest.fixture()
@@ -1064,6 +1070,7 @@ def test_model_level_features_pass_through() -> None:
     }
     assert schemas["Node"]["properties"]["children"]["items"] == {"$ref": f"{PREFIX}Node"}
     assert schemas["Features"]["properties"]["page"] == {"$ref": f"{PREFIX}Page_int_"}
+    assert schemas["Features"]["properties"]["described"]["description"] == "described"
     assert schemas["Pets"] == {"items": {"type": "integer"}, "title": "Pets", "type": "array"}
     assert schemas["Measure"]["properties"]["value"] == {"minimum": 0, "title": "Value", "type": "integer"}
 

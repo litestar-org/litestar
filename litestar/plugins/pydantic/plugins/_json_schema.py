@@ -7,6 +7,7 @@ import pydantic
 from pydantic.errors import PydanticInvalidForJsonSchema, PydanticUserError
 from pydantic.json_schema import (
     CoreRef,
+    JsonRef,
     JsonSchemaMode,
     JsonSchemaValue,
     _DefinitionsRemapping,
@@ -218,6 +219,7 @@ class LitestarGenerateJsonSchema(_RegisteredFormatsJsonSchema):
         self._field_names: Mapping[int, str] = {}
         self._core_fingerprints: dict[type, Any] = {}
         self._shared: Sequence[tuple[Any, str | None]] = ()
+        self._pending: dict[str, core_schema.CoreSchema] = {}
         self._ref_contexts: dict[str, list[tuple[Any, str | None]]] = {}
         self.warnings: dict[str, None] = {}
         super().__init__(by_alias=True, ref_template=ref_template)
@@ -239,18 +241,27 @@ class LitestarGenerateJsonSchema(_RegisteredFormatsJsonSchema):
         return _DefinitionsRemapping({}, {})
 
     def definitions_schema(self, schema: core_schema.DefinitionsSchema) -> JsonSchemaValue:
+        self._pending.update({definition["ref"]: definition for definition in schema["definitions"]})  # type: ignore[typeddict-item]
         result = self.generate_inner(schema["schema"])
-        remaining = {definition["ref"]: definition for definition in schema["definitions"]}  # type: ignore[typeddict-item]
-        while remaining:
-            ready = [ref for ref in remaining if ref in self._ref_contexts] or list(remaining)
-            for ref in ready:
-                (owner, field), *shared = self._ref_contexts.get(ref, [(None, None)])
-                with self._scope(owner=owner, field=field, shared=shared):
-                    try:
-                        self.generate_inner(remaining.pop(ref))
-                    except PydanticInvalidForJsonSchema as exc:
-                        self._core_defs_invalid_for_json_schema[self.get_defs_ref((CoreRef(ref), self.mode))] = exc
+        while self._pending:
+            for ref in [ref for ref in self._pending if ref in self._ref_contexts] or list(self._pending):
+                self._generate_definition(ref)
         return result
+
+    def get_schema_from_definitions(self, json_ref: JsonRef) -> JsonSchemaValue | None:
+        if (defs_ref := self.json_to_defs_refs.get(json_ref)) is not None:
+            self._generate_definition(self.defs_to_core_refs[defs_ref][0])
+        return super().get_schema_from_definitions(json_ref)
+
+    def _generate_definition(self, ref: str) -> None:
+        if (definition := self._pending.pop(ref, None)) is None:
+            return
+        (owner, field), *shared = self._ref_contexts.get(ref, [(None, None)])
+        with self._scope(owner=owner, field=field, shared=shared):
+            try:
+                self.generate_inner(definition)
+            except PydanticInvalidForJsonSchema as exc:
+                self._core_defs_invalid_for_json_schema[self.get_defs_ref((CoreRef(ref), self.mode))] = exc
 
     def definition_ref_schema(self, schema: core_schema.DefinitionReferenceSchema) -> JsonSchemaValue:
         contexts = self._ref_contexts.setdefault(schema["schema_ref"], [])
