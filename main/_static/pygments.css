@@ -1,75 +1,74 @@
 :root {
---syntax-light-background: #FAFAFA;
---syntax-light-highlight: #E5E5E6;
---syntax-light-text: #383A42;
---syntax-light-escape: #0184BC;
---syntax-light-error: #CA1243;
---syntax-light-keyword: #A626A4;
---syntax-light-keyword-constant: #986801;
---syntax-light-keyword-pseudo: #4078F2;
---syntax-light-keyword-type: #986801;
---syntax-light-name-attribute: #986801;
---syntax-light-name-builtin: #0184BC;
---syntax-light-name-builtin-pseudo: #C18401;
---syntax-light-name-class: #C18401;
---syntax-light-name-constant: #C18401;
---syntax-light-name-decorator: #0184BC;
---syntax-light-name-exception: #0184BC;
---syntax-light-name-function: #4078F2;
---syntax-light-name-label: #4078F2;
---syntax-light-name-tag: #E45649;
---syntax-light-name-variable: #E45649;
---syntax-light-literal: #50A14F;
---syntax-light-literal-string: #50A14F;
---syntax-light-literal-string-affix: #A626A4;
---syntax-light-literal-string-backtick: #50A14F;
---syntax-light-literal-string-escape: #0184BC;
---syntax-light-literal-string-interpol: #986801;
---syntax-light-literal-string-regex: #E45649;
---syntax-light-literal-string-symbol: #0184BC;
---syntax-light-literal-number: #986801;
---syntax-light-operator: #0184BC;
---syntax-light-comment: #A0A1A7;
---syntax-light-comment-multiline: #A0A1A7;
---syntax-light-comment-preproc: #A626A4;
---syntax-light-comment-preprocfile: #50A14F;
---syntax-light-comment-single: #A0A1A7;
---syntax-light-generic-deleted: #E45649;
---syntax-light-generic-emph: #A626A4;
---syntax-light-generic-error: #CA1243;
---syntax-light-generic-heading: #E45649;
---syntax-light-generic-inserted: #50A14F;
---syntax-light-generic-output: #50A14F;
---syntax-light-generic-prompt: #9D9D9F;
---syntax-light-generic-strong: #986801;
---syntax-light-generic-subheading: #E45649;
---syntax-light-generic-traceback: #CA1243;
---syntax-light-text-whitespace: #383A42;
---syntax-light-keyword-declaration: #A626A4;
---syntax-light-keyword-namespace: #A626A4;
---syntax-light-keyword-reserved: #A626A4;
---syntax-light-name-function-magic: #4078F2;
---syntax-light-name-variable-class: #E45649;
---syntax-light-name-variable-global: #E45649;
---syntax-light-name-variable-instance: #E45649;
---syntax-light-name-variable-magic: #E45649;
---syntax-light-literal-date: #50A14F;
---syntax-light-literal-string-char: #50A14F;
---syntax-light-literal-string-delimiter: #50A14F;
---syntax-light-literal-string-doc: #50A14F;
---syntax-light-literal-string-double: #50A14F;
---syntax-light-literal-string-heredoc: #50A14F;
---syntax-light-literal-string-other: #50A14F;
---syntax-light-literal-string-single: #50A14F;
---syntax-light-literal-number-bin: #986801;
---syntax-light-literal-number-float: #986801;
---syntax-light-literal-number-hex: #986801;
---syntax-light-literal-number-integer: #986801;
---syntax-light-literal-number-integer-long: #986801;
---syntax-light-literal-number-oct: #986801;
---syntax-light-operator-word: #0184BC;
---syntax-light-comment-hashbang: #A0A1A7;
---syntax-light-comment-special: #A0A1A7;
+--syntax-light-background: #ffffff;
+--syntax-light-highlight: #26a14840;
+--syntax-light-text: #0E1116;
+--syntax-light-escape: #032563;
+--syntax-light-error: #6E011A;
+--syntax-light-keyword: #A0111F;
+--syntax-light-keyword-constant: #023B95;
+--syntax-light-keyword-type: #702C00;
+--syntax-light-name-attribute: #023B95;
+--syntax-light-name-builtin: #023B95;
+--syntax-light-name-class: #702C00;
+--syntax-light-name-constant: #023B95;
+--syntax-light-name-decorator: #023B95;
+--syntax-light-name-entity: #023B95;
+--syntax-light-name-exception: #023B95;
+--syntax-light-name-function: #622CBC;
+--syntax-light-name-function-magic: #023B95;
+--syntax-light-name-property: #023B95;
+--syntax-light-name-label: #032563;
+--syntax-light-name-tag: #024C1A;
+--syntax-light-name-variable-class: #702C00;
+--syntax-light-literal: #032563;
+--syntax-light-literal-string: #032563;
+--syntax-light-literal-string-affix: #A0111F;
+--syntax-light-literal-string-backtick: #023B95;
+--syntax-light-literal-string-interpol: #A0111F;
+--syntax-light-literal-string-regex: #032563;
+--syntax-light-literal-string-symbol: #023B95;
+--syntax-light-literal-number: #023B95;
+--syntax-light-operator: #A0111F;
+--syntax-light-operator-word: #023B95;
+--syntax-light-comment: #66707B;
+--syntax-light-comment-preproc: #A0111F;
+--syntax-light-comment-preprocfile: #032563;
+--syntax-light-generic-deleted: #6E011A;
+--syntax-light-generic-emph: #0E1116;
+--syntax-light-generic-error: #6E011A;
+--syntax-light-generic-heading: #023B95;
+--syntax-light-generic-inserted: #024C1A;
+--syntax-light-generic-output: #032563;
+--syntax-light-generic-prompt: #A0111F;
+--syntax-light-generic-strong: #0E1116;
+--syntax-light-generic-subheading: #023B95;
+--syntax-light-generic-emphstrong: #0E1116;
+--syntax-light-generic-traceback: #6E011A;
+--syntax-light-text-whitespace: #0E1116;
+--syntax-light-keyword-declaration: #A0111F;
+--syntax-light-keyword-namespace: #A0111F;
+--syntax-light-keyword-pseudo: #A0111F;
+--syntax-light-keyword-reserved: #A0111F;
+--syntax-light-name-builtin-pseudo: #023B95;
+--syntax-light-literal-date: #032563;
+--syntax-light-literal-string-char: #032563;
+--syntax-light-literal-string-delimiter: #032563;
+--syntax-light-literal-string-doc: #032563;
+--syntax-light-literal-string-double: #032563;
+--syntax-light-literal-string-escape: #032563;
+--syntax-light-literal-string-heredoc: #032563;
+--syntax-light-literal-string-other: #032563;
+--syntax-light-literal-string-single: #032563;
+--syntax-light-literal-number-bin: #023B95;
+--syntax-light-literal-number-float: #023B95;
+--syntax-light-literal-number-hex: #023B95;
+--syntax-light-literal-number-integer: #023B95;
+--syntax-light-literal-number-integer-long: #023B95;
+--syntax-light-literal-number-oct: #023B95;
+--syntax-light-comment-hashbang: #66707B;
+--syntax-light-comment-multiline: #66707B;
+--syntax-light-comment-single: #66707B;
+--syntax-light-comment-special: #66707B;
 }
 html.light .highlight .c { color: var(--syntax-light-comment) }
 html.light .highlight .err { color: var(--syntax-light-error) }
@@ -78,19 +77,20 @@ html.light .highlight .k { color: var(--syntax-light-keyword) }
 html.light .highlight .l { color: var(--syntax-light-literal) }
 html.light .highlight .o { color: var(--syntax-light-operator) }
 html.light .highlight .ch { color: var(--syntax-light-comment-hashbang) }
-html.light .highlight .cm { color: var(--syntax-light-comment-multiline); font-style: italic }
+html.light .highlight .cm { color: var(--syntax-light-comment-multiline) }
 html.light .highlight .cp { color: var(--syntax-light-comment-preproc) }
 html.light .highlight .cpf { color: var(--syntax-light-comment-preprocfile) }
-html.light .highlight .c1 { color: var(--syntax-light-comment-single); font-style: italic }
+html.light .highlight .c1 { color: var(--syntax-light-comment-single) }
 html.light .highlight .cs { color: var(--syntax-light-comment-special) }
 html.light .highlight .gd { color: var(--syntax-light-generic-deleted) }
 html.light .highlight .ge { color: var(--syntax-light-generic-emph); font-style: italic }
+html.light .highlight .ges { color: var(--syntax-light-generic-emphstrong); font-weight: bold; font-style: italic }
 html.light .highlight .gr { color: var(--syntax-light-generic-error) }
-html.light .highlight .gh { color: var(--syntax-light-generic-heading) }
+html.light .highlight .gh { color: var(--syntax-light-generic-heading); font-weight: bold }
 html.light .highlight .gi { color: var(--syntax-light-generic-inserted) }
 html.light .highlight .go { color: var(--syntax-light-generic-output) }
 html.light .highlight .gp { color: var(--syntax-light-generic-prompt) }
-html.light .highlight .gs { color: var(--syntax-light-generic-strong) }
+html.light .highlight .gs { color: var(--syntax-light-generic-strong); font-weight: bold }
 html.light .highlight .gu { color: var(--syntax-light-generic-subheading) }
 html.light .highlight .gt { color: var(--syntax-light-generic-traceback) }
 html.light .highlight .kc { color: var(--syntax-light-keyword-constant) }
@@ -107,11 +107,12 @@ html.light .highlight .nb { color: var(--syntax-light-name-builtin) }
 html.light .highlight .nc { color: var(--syntax-light-name-class) }
 html.light .highlight .no { color: var(--syntax-light-name-constant) }
 html.light .highlight .nd { color: var(--syntax-light-name-decorator) }
+html.light .highlight .ni { color: var(--syntax-light-name-entity) }
 html.light .highlight .ne { color: var(--syntax-light-name-exception) }
 html.light .highlight .nf { color: var(--syntax-light-name-function) }
 html.light .highlight .nl { color: var(--syntax-light-name-label) }
+html.light .highlight .py { color: var(--syntax-light-name-property) }
 html.light .highlight .nt { color: var(--syntax-light-name-tag) }
-html.light .highlight .nv { color: var(--syntax-light-name-variable) }
 html.light .highlight .ow { color: var(--syntax-light-operator-word) }
 html.light .highlight .w { color: var(--syntax-light-text-whitespace) }
 html.light .highlight .mb { color: var(--syntax-light-literal-number-bin) }
@@ -135,9 +136,6 @@ html.light .highlight .ss { color: var(--syntax-light-literal-string-symbol) }
 html.light .highlight .bp { color: var(--syntax-light-name-builtin-pseudo) }
 html.light .highlight .fm { color: var(--syntax-light-name-function-magic) }
 html.light .highlight .vc { color: var(--syntax-light-name-variable-class) }
-html.light .highlight .vg { color: var(--syntax-light-name-variable-global) }
-html.light .highlight .vi { color: var(--syntax-light-name-variable-instance) }
-html.light .highlight .vm { color: var(--syntax-light-name-variable-magic) }
 html.light .highlight .il { color: var(--syntax-light-literal-number-integer-long) }
 :root {
 --syntax-dark-background: #282c34;

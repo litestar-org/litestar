@@ -2,18 +2,19 @@
 <html lang="en" data-accent-color="amber" data-content_root="./">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Contribution Guide - Litestar Framework</title><link rel="shortcut icon" href="_static/favicon.svg"/><link rel="index" title="Index" href="genindex.html" /><link rel="search" title="Search" href="search.html" /><link rel="prev" title="Adding Additional Features to the Repository" href="tutorials/repository-tutorial/04-repository-other.html" /><script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Contribution Guide - Litestar Framework</title><link rel="shortcut icon" href="_static/favicon.svg"/><link rel="index" title="Index" href="genindex.html" /><link rel="search" title="Search" href="search.html" /><link rel="prev" title="Adding Additional Features to the Repository" href="tutorials/repository-tutorial/04-repository-other.html" />
+      <link rel="canonical" href="https://docs.litestar.dev/main/contribution-guide.html" /><script>
     function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
     setColorMode(localStorage._theme||"auto");
-  </script><link rel="stylesheet" type="text/css" href="_static/pygments.css?v=470ca8b0" />
+  </script><link rel="stylesheet" type="text/css" href="_static/pygments.css?v=43ee53b8" />
     <link rel="stylesheet" type="text/css" href="_static/shibuya.css?v=44020203" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
     <link rel="stylesheet" type="text/css" href="_static/togglebutton.css?v=9c3e77be" />
     <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=95c83b7e" />
     <link rel="stylesheet" type="text/css" href="_static/sphinx_paramlinks.css" />
     <link media="print" rel="stylesheet" type="text/css" href="_static/print.css?v=20ff2c19" />
-    <link rel="stylesheet" type="text/css" href="_static/style.css?v=326d68a3" />
-    <link rel="stylesheet" type="text/css" href="_static/litestar-sphinx-theme.css?v=f8f74789" />
+    <link rel="stylesheet" type="text/css" href="_static/style.css?v=8cfe20ef" />
+    <link rel="stylesheet" type="text/css" href="_static/litestar-sphinx-theme.css?v=9a8390f1" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -23,13 +24,15 @@
   --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
 }
 </style>
-    <meta property="og:type" content="website"/><meta property="og:title" content="Contribution Guide"/>
-  <meta property="og:image" content="_static/logo-light.png"/>
+    <meta property="og:type" content="website"/>
+  <meta property="og:url" content="https://docs.litestar.dev/main/contribution-guide.html"/>
+  <meta property="og:title" content="Contribution Guide"/>
+  <meta property="og:image" content="https://docs.litestar.dev/main/_static/logo-light.png"/>
     <meta name="twitter:card" content="summary"/>
   </head>
 <body><div class="announcement">
     <div class="announcement-inner">
-      <p>You are viewing the <strong>local</strong> version of the documentation. <a href="/latest/">Click here to go to the latest version.</a></p>
+      <p>You are viewing the documentation for <strong>v3 (development)</strong>. <a href="/latest/">Go to the latest stable version.</a></p>
       <button class="announcement-close" aria-label="Close announcement">
         <i class="i-lucide close"></i>
       </button>
@@ -37,7 +40,7 @@
   </div><div class="sy-head">
   <div class="sy-head-blur"></div>
   <div class="sy-head-inner sy-container mx-auto">
-    <a class="sy-head-brand" href="/">
+    <a class="sy-head-brand" href="index.html">
       <img class="light-logo" src="_static/logo-light.png" alt="Litestar" height="28" loading="lazy" />
       <img class="dark-logo" src="_static/logo-dark.png" alt="Litestar" height="28" loading="lazy" />
       <strong>Litestar</strong>
@@ -69,9 +72,9 @@
               </a></li><li><a href="https://litestar.dev/about">
                 <span>Litestar Organization</span>
                 <small>Details about the Litestar organization</small>
-              </a></li><li><a href="https://litestar.dev/about/litestar-releases">
+              </a></li><li><a href="https://github.com/litestar-org/litestar/releases">
                 <span>Releases</span>
-                <small>Explore the release process, versioning, and deprecation policy for Litestar</small>
+                <small>All Litestar releases and their release notes</small>
               </a></li></ul>
       </li>
       <li class="link"><button class="js-menu" type="button" id="nav-trigger-4" aria-controls="nav-children-4">
@@ -110,7 +113,7 @@
 </form><div class="nav-versions">
     <button type="button" aria-label="Versions">
       <span class="md:hidden">Versions</span>
-      <span class="hidden md:inline">main</span>
+      <span class="hidden md:inline">v3 (development)</span>
       <i class="i-lucide chevron-down"></i>
     </button>
     <div class="nav-versions-choices"><ul><li><a href="/latest">latest</a></li><li><a href="/main">v3 (development)</a></li><li><a href="/3">v3</a></li><li><a href="/2">v2</a></li><li><a href="/1">v1</a></li></ul></div>
@@ -535,7 +538,7 @@ data-aria-dark="Switch to auto color mode">
     <button
       type="button"
       class="js-copy px-3 py-1 inline-flex items-center gap-1"
-      data-url="https://raw.githubusercontent.com/litestar-org/litestar/refs/heads/main/docs/contribution-guide.rst"
+      data-url="https://docs.litestar.dev/main/_sources/contribution-guide.rst"
     >
       <i class="i-lucide" data-icon="copy"></i>
       <span>Copy page</span>
@@ -549,17 +552,17 @@ data-aria-dark="Switch to auto color mode">
     <div role="presentation">
       <div class="flex flex-col" role="group">
         <button class="js-copy" type="button" role="menuitem"
-          data-url="https://raw.githubusercontent.com/litestar-org/litestar/refs/heads/main/docs/contribution-guide.rst">
+          data-url="https://docs.litestar.dev/main/_sources/contribution-guide.rst">
           <span class="iconify-icon">
             <i class="i-lucide" data-icon="copy"></i>
           </span>
           <span>Copy page</span>
         </button>
-        <a role="menuitem" href="https://raw.githubusercontent.com/litestar-org/litestar/refs/heads/main/docs/contribution-guide.rst" target="_blank" rel="nofollow"><iconify-icon icon="bi:code-slash"></iconify-icon>
-            <span>View Source</span></a><a role="menuitem" href="https://chatgpt.com/?hints=search&q=Read%20https%3A//raw.githubusercontent.com/litestar-org/litestar/refs/heads/main/docs/contribution-guide.rst%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
+        <a role="menuitem" href="https://docs.litestar.dev/main/_sources/contribution-guide.rst" target="_blank" rel="nofollow"><iconify-icon icon="bi:code-slash"></iconify-icon>
+            <span>View Source</span></a><a role="menuitem" href="https://chatgpt.com/?hints=search&q=Read%20https%3A//docs.litestar.dev/main/_sources/contribution-guide.rst%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
           <iconify-icon icon="bi:openai"></iconify-icon>
           <span>Open in ChatGPT</span>
-        </a><a role="menuitem" href="https://claude.ai/new?q=Read%20https%3A//raw.githubusercontent.com/litestar-org/litestar/refs/heads/main/docs/contribution-guide.rst%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
+        </a><a role="menuitem" href="https://claude.ai/new?q=Read%20https%3A//docs.litestar.dev/main/_sources/contribution-guide.rst%20so%20I%20can%20ask%20questions%20about%20it." target="_blank" rel="nofollow">
           <iconify-icon icon="bi:claude"></iconify-icon>
           <span>Open in Claude</span>
         </a></div>
@@ -762,9 +765,10 @@ enforce type safety. You can run them with:</p>
 <a class="reference external" href="https://www.sphinx-doc.org/en/master/usage/quickstart.html">Sphinx quickstart</a> are recommended reads.</p>
 <section id="docs-theme-and-appearance">
 <h3>Docs theme and appearance<a class="headerlink" href="#docs-theme-and-appearance" title="Link to this heading">¶</a></h3>
-<p>We welcome contributions that enhance / improve the appearance and usability of the docs. We use the excellent
-<a class="reference external" href="https://pydata-sphinx-theme.readthedocs.io/">PyData Sphinx Theme</a> theme, which comes with a lot of options out of the box.
-If you wish to contribute to the docs style / setup, or static site generation, you should consult the theme docs
+<p>We welcome contributions that enhance / improve the appearance and usability of the docs. We use our
+<a class="reference external" href="https://github.com/litestar-org/litestar-sphinx-theme">litestar-sphinx-theme</a>, which is based on the excellent
+<a class="reference external" href="https://shibuya.lepture.com/">Shibuya</a> theme. Shibuya comes with a lot of options out of the box.
+If you wish to contribute to the docs style / setup, or static site generation, you should consult the Shibuya docs
 as a first step.</p>
 </section>
 <section id="running-the-docs-locally">
@@ -912,8 +916,7 @@ organization access token with <code class="docutils literal notranslate"><span 
 the command’s output; add its sponsors to the draft by hand.</p>
 <p>While a pre-release is pending, a bump may only continue that line (<code class="docutils literal notranslate"><span class="pre">alpha</span></code> / <code class="docutils literal notranslate"><span class="pre">beta</span></code> /
 <code class="docutils literal notranslate"><span class="pre">rc</span></code>) or finish it (<code class="docutils literal notranslate"><span class="pre">stable</span></code>). Pass an explicit <code class="docutils literal notranslate"><span class="pre">version</span></code> to override. Versions follow
-<a class="reference external" href="https://semver.org/">semantic versioning</a>, <a class="reference external" href="https://peps.python.org/pep-0440/">PEP 440</a>
-and the <a class="reference external" href="https://litestar.dev/about/litestar-releases#version-numbering">versioning scheme</a>.</p>
+<a class="reference external" href="https://semver.org/">semantic versioning</a> and <a class="reference external" href="https://peps.python.org/pep-0440/">PEP 440</a>.</p>
 <section id="locally">
 <h3>Locally<a class="headerlink" href="#locally" title="Link to this heading">¶</a></h3>
 <p>The same two steps, without touching GitHub:</p>
