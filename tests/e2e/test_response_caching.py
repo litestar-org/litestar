@@ -459,11 +459,12 @@ def test_returned_response_subclass_is_cached_as_rendered(mock: MagicMock) -> No
     assert first.headers["x-own"] == second.headers["x-own"] == "1"
 
 
-def test_headers_set_in_to_asgi_response_are_cached(mock: MagicMock) -> None:
-    @get("/", cache=True, sync_to_thread=False, response_class=_RequestIdResponse)
-    def handler() -> dict[str, int]:
+@pytest.mark.parametrize("own_headers", [{}, {"X-Request-ID": "own"}])
+def test_headers_set_in_to_asgi_response_are_cached(mock: MagicMock, own_headers: dict[str, str]) -> None:
+    @get("/", cache=True, sync_to_thread=False)
+    def handler() -> _RequestIdResponse:
         mock()
-        return {"a": 1}
+        return _RequestIdResponse({"a": 1}, headers=own_headers)
 
     with create_test_client([handler]) as client:
         first = client.get("/", headers={"x-request-id": "r1"})

@@ -62,11 +62,12 @@ def create_cache_entry(response: Response, asgi_response: "ASGIApp") -> CacheEnt
     ):
         return None
 
-    headers = {name: str(value) for name, value in response.headers.items()}
-    own_header_names = {name.lower() for name in headers}
-    for name, value in asgi_response.headers.items():
-        if name not in own_header_names and name not in ("content-type", "content-length"):
-            headers[name] = value
+    own_header_names = {name.lower(): name for name in response.headers}
+    headers = {
+        own_header_names.get(name, name): value
+        for name, value in asgi_response.headers.items()
+        if name in own_header_names or name not in ("content-type", "content-length")
+    }
 
     media_type = asgi_response.headers.get("content-type", "")
     if media_type.startswith("text/"):
