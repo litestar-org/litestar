@@ -11,7 +11,7 @@ async def numbers() -> AsyncIterator[bytes]:
 
 @get("/numbers")
 async def stream_numbers() -> Stream:
-    return Stream(numbers())
+    return Stream(numbers(), media_type="text/plain")
 
 
 app = Litestar(route_handlers=[stream_numbers])
