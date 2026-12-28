@@ -1,0 +1,4 @@
+.. change:: Faster streaming of local files
+    :type: misc
+
+    Remove one worker thread call per chunk when streaming local files.

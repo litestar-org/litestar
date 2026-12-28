@@ -6,6 +6,7 @@ import itertools
 import pdb  # noqa: T100
 import warnings
 from collections import defaultdict
+from collections.abc import Mapping
 from contextlib import (
     AbstractAsyncContextManager,
     AsyncExitStack,
@@ -21,7 +22,7 @@ from uuid import UUID
 
 from litestar._asgi import ASGIRouter
 from litestar._asgi.utils import get_route_handlers, run_asgi_lifespan, wrap_in_exception_handler
-from litestar._layers.utils import narrow_dependencies
+from litestar._layers.utils import narrow_dependencies, narrow_response_cookies, narrow_response_headers
 from litestar._openapi.plugin import OpenAPIPlugin
 from litestar._openapi.schema_generation import openapi_schema_plugins
 from litestar.config.allowed_hosts import AllowedHostsConfig
@@ -47,6 +48,7 @@ from litestar.plugins import (
     InitPluginProtocol,
     PluginProtocol,
     PluginRegistry,
+    TypePlugin,
 )
 from litestar.router import Router
 from litestar.routes import ASGIRoute, HTTPRoute, WebSocketRoute
@@ -60,18 +62,19 @@ from litestar.utils.predicates import is_async_callable, is_class_and_subclass
 from litestar.utils.warnings import warn_pdb_on_exception
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Callable, Generator, Iterable, Mapping, Sequence
+    from collections.abc import AsyncGenerator, Callable, Generator, Iterable, Sequence
     from typing import Self
 
     from litestar.config.compression import CompressionConfig
     from litestar.config.cors import CORSConfig
     from litestar.config.csrf import CSRFConfig
-    from litestar.datastructures import CacheControlHeader, ETag
+    from litestar.datastructures import CacheControlHeader, ETag, UploadFile
     from litestar.di import DependencyKey, DIContext, Provider
     from litestar.dto import AbstractDTO
     from litestar.events.listener import EventListener
     from litestar.openapi.spec import SecurityRequirement
     from litestar.openapi.spec.open_api import OpenAPI
+    from litestar.plugins import PluginConfig
     from litestar.plugins.opentelemetry import OpenTelemetryPlugin
     from litestar.response import Response
     from litestar.stores.base import Store
@@ -138,45 +141,6 @@ class Litestar(Router):
     and Route Handlers should be registered on it.
     """
 
-    __slots__ = (
-        "_builtin_provider_factory",
-        "_debug",
-        "_dependency_scopes",
-        "_is_using_litestar_test_client",
-        "_lifespan_managers",
-        "_logger_shutdown",
-        "_openapi_schema",
-        "_provide_converter",
-        "_server_lifespan_managers",
-        "after_exception",
-        "allowed_hosts",
-        "asgi_handler",
-        "asgi_router",
-        "before_send",
-        "compression_config",
-        "cors_config",
-        "csrf_config",
-        "debugger_module",
-        "dependency_context",
-        "dependency_registry",
-        "event_emitter",
-        "experimental_features",
-        "multipart_form_allowed_charsets",
-        "multipart_form_part_limit",
-        "on_shutdown",
-        "on_startup",
-        "openapi_config",
-        "pdb_on_exception",
-        "plugins",
-        "response_cache_config",
-        "route_handler_method_map",
-        "route_map",
-        "routes",
-        "state",
-        "stores",
-        "template_engine",
-    )
-
     def __init__(
         self,
         route_handlers: Sequence[ControllerRouterHandler] | None = None,
@@ -228,6 +192,8 @@ class Litestar(Router):
         template_config: TemplateConfigType | None = None,
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
+        plugin_configs: Sequence[PluginConfig] | None = None,
+        upload_file_class: type[UploadFile] | None = None,
         websocket_class: type[WebSocket] | None = None,
         lifespan: Sequence[Callable[[Litestar], AbstractAsyncContextManager] | AbstractAsyncContextManager]
         | None = None,
@@ -262,7 +228,8 @@ class Litestar(Router):
                 defined Compression middleware.
             cors_config: If set, configures CORS handling for the application.
             csrf_config: If set, enables CSRF protection.
-            debug: If ``True``, app errors rendered as HTML with a stack trace.
+            debug: If ``True``, app errors rendered as HTML with a stack trace. Defaults to the
+                ``LITESTAR_DEBUG`` environment variable. ``LITESTAR_FORCE_DEBUG`` overrides this argument.
             dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
             dependency_scopes: The scopes of the app's dependencies, outermost first. Defaults to
                 ``("app", "request", "handler")``. Without ``"app"``, HTTP and websocket requests are handled
@@ -301,7 +268,8 @@ class Litestar(Router):
                 with the application instance.
 
                 .. versionadded:: 2.8.0
-            pdb_on_exception: Drop into the PDB when an exception occurs.
+            pdb_on_exception: Drop into the PDB when an exception occurs. Defaults to the ``LITESTAR_PDB``
+                environment variable. ``LITESTAR_FORCE_PDB`` overrides this argument.
             debugger_module: A `pdb`-like debugger module that supports the `post_mortem()` protocol.
                 This module will be used when `pdb_on_exception` is set to True.
             plugins: Sequence of plugins.
@@ -310,8 +278,9 @@ class Litestar(Router):
                 '413 - Request Entity Too Large' error response is returned.
             response_class: A custom subclass of :class:`Response <.response.Response>` to be used as the app's default
                 response.
-            response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>`.
-            response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
+            response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>`, or a mapping of cookie names to values.
+            response_headers: A sequence of :class:`ResponseHeader <.datastructures.ResponseHeader>`, or a mapping of
+                header names to values.
             response_cache_config: Configures caching behavior of the application.
             return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
                 outbound response data.
@@ -335,6 +304,9 @@ class Litestar(Router):
             type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec
                 hook for deserialization.
             type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+            plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
+            upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
+                form uploads
             websocket_class: An optional subclass of :class:`WebSocket <.connection.WebSocket>` to use for websocket
                 connections.
             experimental_features: An iterable of experimental features to enable
@@ -345,11 +317,10 @@ class Litestar(Router):
                 divergence check.
         """
 
-        if debug is None:
-            debug = envflag("LITESTAR_DEBUG")
-
-        if pdb_on_exception is None:
-            pdb_on_exception = envflag("LITESTAR_PDB")
+        debug = envflag("LITESTAR_FORCE_DEBUG") or (envflag("LITESTAR_DEBUG") if debug is None else debug)
+        pdb_on_exception = envflag("LITESTAR_FORCE_PDB") or (
+            envflag("LITESTAR_PDB") if pdb_on_exception is None else pdb_on_exception
+        )
 
         config = AppConfig(
             after_exception=list(after_exception or []),
@@ -364,24 +335,24 @@ class Litestar(Router):
             csrf_config=csrf_config,
             debug=debug,
             dependencies=narrow_dependencies(dependencies),
-            dependency_scopes=dependency_scopes,
+            dependency_scopes=list(dependency_scopes) if dependency_scopes is not None else None,
             dto=dto,
             etag=etag,
             event_emitter_backend=event_emitter_backend,
-            exception_handlers=exception_handlers or {},
+            exception_handlers=dict(exception_handlers or {}),
             guards=list(guards or []),
             include_in_schema=include_in_schema,
             lifespan=list(lifespan or []),
             listeners=list(listeners or []),
             middleware=list(middleware or []),
             multipart_form_part_limit=multipart_form_part_limit,
-            multipart_form_allowed_charsets=multipart_form_allowed_charsets,
+            multipart_form_allowed_charsets=list(multipart_form_allowed_charsets),
             on_shutdown=list(on_shutdown or []),
             on_startup=list(on_startup or []),
             openapi_config=openapi_config,
             opt=dict(opt or {}),
             path=path or "",
-            parameters=parameters or {},
+            parameters=dict(parameters) if isinstance(parameters, Mapping) else list(parameters or []),
             pdb_on_exception=pdb_on_exception,
             debugger_module=debugger_module,
             plugins=self._get_default_plugins(list(plugins or [])),
@@ -389,8 +360,8 @@ class Litestar(Router):
             request_max_body_size=request_max_body_size,
             response_cache_config=response_cache_config or ResponseCacheConfig(),
             response_class=response_class,
-            response_cookies=response_cookies or [],
-            response_headers=response_headers or [],
+            response_cookies=list(narrow_response_cookies(response_cookies)),
+            response_headers=list(narrow_response_headers(response_headers)),
             return_dto=return_dto,
             route_handlers=list(route_handlers) if route_handlers is not None else [],
             security=list(security or []),
@@ -400,12 +371,16 @@ class Litestar(Router):
             stores=stores,
             tags=list(tags or []),
             template_config=template_config,
-            type_encoders=type_encoders,
-            type_decoders=type_decoders,
+            type_encoders=dict(type_encoders) if type_encoders is not None else None,
+            plugin_configs=list(plugin_configs) if plugin_configs is not None else None,
+            type_decoders=list(type_decoders) if type_decoders is not None else None,
+            upload_file_class=upload_file_class,
             websocket_class=websocket_class,
             experimental_features=list(experimental_features or []),
             di_check_graph_divergence=di_check_graph_divergence,
-            di_check_graph_divergence_ignore=di_check_graph_divergence_ignore,
+            di_check_graph_divergence_ignore=list(di_check_graph_divergence_ignore)
+            if di_check_graph_divergence_ignore is not None
+            else None,
         )
 
         config.plugins.extend([OpenAPIPlugin(self), *openapi_schema_plugins])
@@ -418,8 +393,8 @@ class Litestar(Router):
             config = handler(config)
 
         self.plugins = PluginRegistry(config.plugins)
+        self._apply_type_plugins(config)
 
-        self._openapi_schema: OpenAPI | None = None
         self._debug: bool = True
         self.stores: StoreRegistry = (
             config.stores
@@ -431,15 +406,6 @@ class Litestar(Router):
             self._lifespan_managers.append(store)
         self._server_lifespan_managers = [p.server_lifespan for p in config.plugins or [] if isinstance(p, CLIPlugin)]
         self.experimental_features = frozenset(config.experimental_features or [])
-        if ExperimentalFeatures.DTO_CODEGEN in self.experimental_features:
-            warnings.warn(
-                "Use of redundant experimental feature flag DTO_CODEGEN. "
-                "DTO codegen backend is enabled by default since Litestar 2.8. The "
-                "DTO_CODEGEN feature flag can be safely removed from the configuration "
-                "and will be removed in version 3.0.",
-                category=LitestarWarning,
-                stacklevel=2,
-            )
 
         self.after_exception = [ensure_async_callable(h) for h in config.after_exception]
         self.allowed_hosts = cast("AllowedHostsConfig | None", config.allowed_hosts)
@@ -505,8 +471,10 @@ class Litestar(Router):
             signature_types=config.signature_types,
             tags=config.tags,
             type_encoders=config.type_encoders,
+            plugin_configs=config.plugin_configs,
             type_decoders=config.type_decoders,
             include_in_schema=config.include_in_schema,
+            upload_file_class=config.upload_file_class,
             websocket_class=self.websocket_class,
         )
 
@@ -536,7 +504,7 @@ class Litestar(Router):
 
         if config.di_check_graph_divergence:
             check_divergence(
-                (h._injection_setup.registry for h in all_handlers if hasattr(h, "_injection_setup")),
+                (h._injection_setup.registry for h in all_handlers),
                 raise_on_divergence=config.di_check_graph_divergence == "raise",
                 ignore=config.di_check_graph_divergence_ignore,
             )
@@ -566,6 +534,27 @@ class Litestar(Router):
         except ImportError:
             pass
         return config
+
+    def _apply_type_plugins(self, config: AppConfig) -> None:
+        """Add the type_decoders and type_encoders corresponding to ``TypePlugin`` instances
+        that have a config on the app
+        """
+        # the type decoder and the type encoder of a type plugin are partials of its 'decode' and 'encode'. A route
+        # handler replaces them for the configurations of its layers
+        configs: dict[TypePlugin[Any], PluginConfig] = {}
+        for declared in config.plugin_configs or ():
+            for plugin in self.plugins.get_configurable(declared.plugin_class):
+                if isinstance(plugin, TypePlugin):
+                    configs[plugin] = declared
+        type_plugins: tuple[TypePlugin[Any], ...] = self.plugins.get_configurable(TypePlugin)
+        for plugin in type_plugins:
+            merged = configs.get(plugin)
+            if type(plugin).decode is not TypePlugin.decode:
+                decoder = (plugin.is_supported_type, partial(plugin.decode, config=merged))
+                config.type_decoders = [*(config.type_decoders or ()), decoder]
+            if type(plugin).encode is not TypePlugin.encode:
+                encoder = {plugin.supported_type: partial(plugin.encode, config=merged)}
+                config.type_encoders = {**encoder, **(config.type_encoders or {})}
 
     @staticmethod
     def _get_default_plugins(plugins: list[PluginProtocol]) -> list[PluginProtocol]:
