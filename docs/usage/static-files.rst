@@ -40,7 +40,7 @@ to ``True``.
 
 This will:
 
-- Serve and ``/index.html`` when the path ``/`` is requested
+- Serve ``/index.html`` when the path ``/`` is requested
 - Attempt to serve ``/404.html`` when a requested file is not found
 
 .. literalinclude:: /examples/static_files/html_mode.py
@@ -52,7 +52,7 @@ This will:
 Passing options to the generated router
 ---------------------------------------
 
-Options available on :class:`~litestar.router.Router` can be passed to directly
+Options available on :class:`~litestar.router.Router` can be passed directly to
 :func:`~litestar.static_files.create_static_files_router`:
 
 .. literalinclude:: /examples/static_files/passing_options.py

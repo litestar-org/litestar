@@ -31,7 +31,8 @@ an :class:`~.middleware.authentication.AuthenticationResult` instance, which is 
 
 1. ``user``: a non-optional value representing a user. It is typed as ``Any`` so it receives any value,
    including ``None``.
-2. ``auth``: an optional value representing the authentication scheme. Defaults to ``None``.
+2. ``auth``: a required value holding the data used to authenticate, such as a token or session. It is typed as ``Any``
+   and can be ``None``.
 
 These values are then set as part of the ``scope`` dictionary, and they are made available as
 :attr:`Request.user <.connection.ASGIConnection.user>`

@@ -1,4 +1,5 @@
 import pytest
+from docs.examples.templating.custom_engine import app as custom_engine_app
 from docs.examples.templating.returning_templates_jinja import app as jinja_app
 from docs.examples.templating.returning_templates_mako import app as mako_app
 from docs.examples.templating.returning_templates_minijinja import app as minijinja_app
@@ -21,3 +22,9 @@ def test_returning_templates(app, app_name, file_response, string_response, temp
             assert response.text.strip() == file_response
         elif template_type == "string":
             assert response.text.strip() == string_response
+
+
+def test_custom_engine():
+    with TestClient(custom_engine_app) as client:
+        response = client.get("/", params={"name": "<b>Custom</b>"})
+        assert response.text.strip() == "Hello <strong>&lt;b&gt;Custom&lt;/b&gt;</strong>"

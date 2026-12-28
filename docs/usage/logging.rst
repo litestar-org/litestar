@@ -13,6 +13,19 @@ logger.
     :language: python
 
 
+Configuring loggers
++++++++++++++++++++
+
+Litestar does not configure any loggers. Use the configuration of your logging library, such as
+:func:`logging.basicConfig` in the example above, or :func:`logging.config.dictConfig`.
+
+The middleware logs requests and responses, not exceptions. To log those with your own logger, use the
+:ref:`after_exception <usage/applications:After Exception>` hook. Unless debug mode is enabled, unhandled exceptions are
+also raised to the ASGI server, which logs them.
+
+Litestar itself uses the loggers ``litestar.events.listener``, ``litestar.channels.plugin`` and
+``litestar.channels.subscriber`` to report errors that occur outside of a request.
+
 Default request log properties
 ++++++++++++++++++++++++++++++
 

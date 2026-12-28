@@ -14,6 +14,7 @@ app = Litestar(
     middleware=[
         LoggingMiddleware(
             structlog.get_logger("my.app"),
+            log_structured=True,
             request_log_fields=("query", "body"),  # only log query and body fields
         )
     ],

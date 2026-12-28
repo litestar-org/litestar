@@ -27,7 +27,7 @@ class CustomOperation(Operation):
             },
             description="OK is the only accepted value",
         )
-        self.x_codeSamples = [
+        self.x_code_samples = [
             {"lang": "Python", "source": "import requests; requests.get('localhost/example')", "label": "Python"},
             {"lang": "cURL", "source": "curl -XGET localhost/example", "label": "curl"},
         ]

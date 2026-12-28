@@ -33,7 +33,8 @@ def retrieve_resource() -> Response[Resource]:
 
 
 def after_request_handler(response: Response) -> Response:
-    response.headers.update({"Random-Header": str(randint(1, 100))})
+    if "Random-Header" not in response.headers:
+        response.headers["Random-Header"] = str(randint(1, 100))
     return response
 
 
