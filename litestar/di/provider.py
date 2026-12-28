@@ -818,6 +818,7 @@ class InjectionTarget:
         self.dependencies, _, self.request_parameters, parsed = _injection_parameters_from_fn(
             fn, strict=False, signature=signature
         )
+        self._signature = parsed
         parameters = parsed.original_signature.parameters.values()
         # TODO: Move this to ParsedSignature
         self._positional_names = tuple(

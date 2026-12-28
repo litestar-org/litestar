@@ -234,7 +234,7 @@ class BaseLocalFileSystem(LinkableFileSystem):
 
                 yield chunk
 
-                current_pos = await fh.tell()
+                current_pos += len(chunk)
 
     async def resolve_symlinks(self, path: PathType) -> str:
         return os.path.realpath(path)
