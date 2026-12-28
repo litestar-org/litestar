@@ -1,4 +1,4 @@
-"""Changelog fragments: ``docs/release-notes/fragments/<pull request>.rst``.
+"""Changelog fragments: ``docs/release-notes/fragments/<pull request>.rst``, or any name if the fragment has a ``:pr:``.
 
 python tools/changelog_fragments.py build <version>
     Write the fragments as a section of the changelog and delete them.
@@ -34,23 +34,29 @@ class Fragment(NamedTuple):
     pull_request: int
     name: str
     change: str
+    pr_from_name: bool
 
 
 def read_fragment(path: Path) -> Fragment:
-    """Return the fragment with the ``:pr:`` of its file name in its directive."""
-    match = _NAME.fullmatch(path.name)
-    if not match:
-        raise FragmentError(f"{path}: the name is not <pull request>.rst or <pull request>.<n>.rst")
+    """Return the fragment. Without a ``:pr:``, its directive gets the number in the file name."""
     directive, _, rest = path.read_text(encoding="utf-8").strip().partition("\n")
     if not directive.startswith(".. change:: "):
         raise FragmentError(f"{path}: the first line is not '.. change:: <title>'")
     options = rest.partition("\n\n")[0]
-    if re.search(r"^\s*:pr:", options, re.MULTILINE):
-        raise FragmentError(f"{path}: has :pr:, which is taken from the file name")
     if (given := re.search(r"^\s*:type:(.*)$", options, re.MULTILINE)) and given[1].strip() not in TYPES:
         raise FragmentError(f"{path}: :type: is not one of {', '.join(TYPES)}")
+    if pr := re.search(r"^\s*:pr:(.*)$", options, re.MULTILINE):
+        number = re.match(r"\d+", pr[1].strip())
+        if not number:
+            raise FragmentError(f"{path}: :pr: is not a number")
+        return Fragment(int(number[0]), path.name, f"{directive}\n{rest}", pr_from_name=False)
+    match = _NAME.fullmatch(path.name)
+    if not match:
+        raise FragmentError(
+            f"{path}: the name is not <pull request>.rst or <pull request>.<n>.rst, and the fragment has no :pr:"
+        )
     pull_request = f"    :pr: {match['pr']}\n" if match["pr"] else ""
-    return Fragment(int(match["pr"] or 0), path.name, f"{directive}\n{pull_request}{rest}")
+    return Fragment(int(match["pr"] or 0), path.name, f"{directive}\n{pull_request}{rest}", pr_from_name=True)
 
 
 def render_section(version: str, paths: list[Path]) -> str:
@@ -85,14 +91,15 @@ def check(base: str, pull_request: str) -> bool:
     errors = []
     for path in paths:
         try:
-            read_fragment(path)
+            fragment = read_fragment(path)
         except FragmentError as exc:
             errors.append((path, str(exc)))
-        if not path.name.startswith(f"{pull_request}."):
+            continue
+        if fragment.pr_from_name and not path.name.startswith(f"{pull_request}."):
             message = f"{path}: the name does not start with '{pull_request}.', the number of this pull request"
             errors.append((path, message))
     for path, message in errors:
-        print(f"::error file={path},title=Changelog fragment::{message}", file=sys.stderr)
+        print(f"::error file={path.as_posix()},title=Changelog fragment::{message}", file=sys.stderr)
     print(len(paths))
     return not errors
 

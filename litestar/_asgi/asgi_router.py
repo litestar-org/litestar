@@ -105,8 +105,8 @@ class ASGIRouter:
             except KeyError:
                 pass
 
-            asgi_app, route_handler, scope["path"], scope["path_params"], path_template, is_asgi_route = (
-                self.handle_routing(normalized_path, scope.get("method"))
+            asgi_app, route_handler, scope["path"], scope["path_params"], path_template = self.handle_routing(
+                normalized_path, scope.get("method")
             )
         except Exception:
             ScopeState.from_scope(scope).exception_handlers = self._app_exception_handlers
@@ -116,8 +116,7 @@ class ASGIRouter:
             scope["route_handler"] = route_handler
             scope["path_template"] = path_template
 
-        if is_asgi_route and not route_handler._injection_setup.takes_dependencies:
-            # nothing is resolved in a context: none of the handler's callables takes dependencies
+        if not route_handler._injection_setup.needs_request_context:
             await asgi_app(scope, receive, send)
             return
 
@@ -131,7 +130,7 @@ class ASGIRouter:
 
     def _handle_routing(
         self, path: str, method: Method | None
-    ) -> tuple[ASGIApp, RouteHandlerType, str, dict[str, Any], str, bool]:
+    ) -> tuple[ASGIApp, RouteHandlerType, str, dict[str, Any], str]:
         """Handle routing for a given path / method combo. This method is meant to allow easy caching.
 
         The cached version of this method is available as ``self.handle_routing``,
@@ -143,7 +142,7 @@ class ASGIRouter:
 
         Returns:
             A tuple composed of the ASGIApp of the route, the route handler instance, the resolved and normalized path,
-            any parsed path params, the path template, and whether the route is an ASGI route.
+            any parsed path params, and the path template.
         """
         return parse_path_to_route(
             mount_paths_regex=self._mount_paths_regex,

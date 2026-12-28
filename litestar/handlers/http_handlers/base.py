@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from enum import Enum
-from typing import TYPE_CHECKING, AnyStr, TypedDict, cast
+from typing import TYPE_CHECKING, AnyStr, cast
 
 from msgspec.msgpack import decode as _decode_msgpack_plain
 
 from litestar._layers.utils import narrow_response_cookies, narrow_response_headers
 from litestar.connection import Request
-from litestar.datastructures import CacheControlHeader, ETag, FormMultiDict, Header
+from litestar.datastructures import CacheControlHeader, ETag, FormMultiDict, Header, UploadFile
 from litestar.datastructures.response_header import ResponseHeader
 from litestar.enums import HttpMethod, MediaType
 from litestar.exceptions import (
@@ -71,6 +71,7 @@ if TYPE_CHECKING:
     from litestar.dto import AbstractDTO
     from litestar.openapi.datastructures import ResponseSpec
     from litestar.openapi.spec import SecurityRequirement
+    from litestar.plugins import PluginConfig
     from litestar.routes import BaseRoute
     from litestar.types.callable_types import (
         AsyncAfterRequestHookHandler,
@@ -85,11 +86,6 @@ if TYPE_CHECKING:
 __all__ = ("HTTPRouteHandler",)
 
 
-class ResponseHandlerMap(TypedDict):
-    default_handler: Callable[[Any], Awaitable[ASGIApp]] | EmptyType
-    response_type_handler: Callable[[Any], Awaitable[ASGIApp]] | EmptyType
-
-
 class HTTPRouteHandler(BaseRouteHandler):
     __slots__ = (
         "_default_response_handler",
@@ -101,7 +97,7 @@ class HTTPRouteHandler(BaseRouteHandler):
         "_resolved_before_request",
         "_response_class",
         "_response_type_handler",
-        "_sync_to_thread",
+        "_upload_file_class",
         "after_request",
         "after_response",
         "background",
@@ -186,6 +182,8 @@ class HTTPRouteHandler(BaseRouteHandler):
         tags: Sequence[str] | None = None,
         type_decoders: TypeDecodersSequence | None = None,
         type_encoders: TypeEncodersMap | None = None,
+        plugin_configs: Sequence[PluginConfig] | None = None,
+        upload_file_class: type[UploadFile] | None = None,
         parameters: Parameters | None = None,
         **kwargs: Any,
     ) -> None:
@@ -264,6 +262,8 @@ class HTTPRouteHandler(BaseRouteHandler):
             tags: A sequence of string tags that will be appended to the OpenAPI schema.
             type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec hook for deserialization.
             type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+            plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
+            upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart form uploads
             parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
                 A mapping of them is deprecated.
             **kwargs: Any additional kwarg - will be set in the opt dictionary.
@@ -273,7 +273,6 @@ class HTTPRouteHandler(BaseRouteHandler):
 
         self.http_methods = normalize_http_method(http_methods=http_method)
         self.status_code = status_code or get_default_status_code(http_methods=self.http_methods)
-        self._sync_to_thread = sync_to_thread
 
         if not is_async_callable(fn):
             if sync_to_thread is None:
@@ -302,6 +301,7 @@ class HTTPRouteHandler(BaseRouteHandler):
             signature_namespace=signature_namespace,
             type_decoders=type_decoders,
             type_encoders=type_encoders,
+            plugin_configs=plugin_configs,
             parameters=parameters,
             **kwargs,
         )
@@ -324,6 +324,7 @@ class HTTPRouteHandler(BaseRouteHandler):
         self.media_type: MediaType | str = media_type or ""
         self._request_class = request_class
         self._response_class = response_class
+        self._upload_file_class = upload_file_class
         self.response_cookies = frozenset(narrow_response_cookies(response_cookies if response_cookies else ()))
         self.response_headers: frozenset[ResponseHeader] = self._resolve_response_headers(
             response_headers,
@@ -396,12 +397,14 @@ class HTTPRouteHandler(BaseRouteHandler):
             if other is not self:
                 merge_opts["request_class"] = merge_opts.get("request_class") or other.request_class
                 merge_opts["response_class"] = merge_opts.get("response_class") or other.response_class
+                merge_opts["upload_file_class"] = merge_opts.get("upload_file_class") or other.upload_file_class
                 merge_opts["include_in_schema"] = value_or_default(
                     merge_opts.get("include_in_schema", Empty), other.include_in_schema
                 )
 
         merge_opts["request_class"] = self._request_class or merge_opts.get("request_class")
         merge_opts["response_class"] = self._response_class or merge_opts.get("response_class")
+        merge_opts["upload_file_class"] = self._upload_file_class or merge_opts.get("upload_file_class")
         merge_opts["request_max_body_size"] = value_or_default(
             self._request_max_body_size,
             next((o.request_max_body_size for o in others if o.request_max_body_size is not Empty), Empty),
@@ -441,6 +444,10 @@ class HTTPRouteHandler(BaseRouteHandler):
     @property
     def response_class(self) -> type[Response]:
         return self._response_class or Response
+
+    @property
+    def upload_file_class(self) -> type[UploadFile]:
+        return self._upload_file_class or UploadFile
 
     @litestar_deprecated("3.0", removal_in="4.0", alternative=".response_headers attribute")
     def resolve_response_headers(self) -> frozenset[ResponseHeader]:

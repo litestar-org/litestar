@@ -57,6 +57,7 @@ Code contributions
 ------------------
 
 .. important::
+    * Pull request creation is limited to repository collaborators. Before contributing code as an outside contributor, discuss your change with maintainers on `Discord <https://discord.gg/litestar>`_, in an issue, or in `GitHub Discussions <https://github.com/litestar-org/litestar/discussions>`_ so a maintainer can add a temporary vouch for your GitHub account.
     * Documentation PRs are always welcome; it's often a very good entry point to get familiar with the project.
     * Bug fixes and small improvements are also a good way to get started. There is no shortage of small things that can be improved.
     * We're all humans (hopefully) and may forget about your particular PR. If you feel your PR has stalled, feel free to gently nudge us.
@@ -78,9 +79,7 @@ Workflow
 #. Commit your changes to git. We follow `conventional commits <https://www.conventionalcommits.org/>`_
    which are enforced using a ``pre-commit`` hook.
 #. Push the changes to your fork
-#. Open a `pull request <https://docs.github.com/en/pull-requests>`_. Give the pull request a descriptive title
-   indicating what it changes. The style of the PR title should also follow
-   `conventional commits <https://www.conventionalcommits.org/>`_, and this is enforced using a GitHub action.
+#. Open a `pull request <https://docs.github.com/en/pull-requests>`_. Collaborators can open a pull request directly on GitHub. Vouched outside contributors can open a draft pull request from their fork by commenting ``!open-pr <branch> <conventional title>`` on the relevant issue (any lines below the command become the pull request description). Give the pull request a descriptive title indicating what it changes. The style of the PR title should also follow `conventional commits <https://www.conventionalcommits.org/>`_, and this is enforced using a GitHub action.
 #. Add yourself as a contributor using the `all-contributors bot <https://allcontributors.org/docs/en/bot/usage>`_
 
 Changelog fragments
@@ -102,10 +101,10 @@ directive:
         A longer description in reStructuredText.
 
 ``:type:`` is one of ``feature``, ``bugfix`` or ``misc``. The entry's ``:pr:`` is taken from
-the file name, so the directive has none. CI fails if it has one, or if the number in the
-name of a fragment the PR adds is not the PR's number. ``:issue:`` is optional and takes
-several numbers separated by spaces. For a breaking change, add a ``:breaking:`` line under
-``:type:`` and explain how to migrate.
+the file name, and CI fails if that is not the number of the PR that adds the fragment. To
+give the number in the fragment instead, add a ``:pr:`` line under ``:type:``; the file can
+then have any name. ``:issue:`` is optional and takes several numbers separated by spaces.
+For a breaking change, add a ``:breaking:`` line under ``:type:`` and explain how to migrate.
 
 If a single PR introduces several entries, add ``<PR_NUMBER>.1.rst``, ``<PR_NUMBER>.2.rst``,
 and so on.

@@ -1,0 +1,10 @@
+.. change:: Fix ``PydanticDTO`` ignoring marks on ``EmailStr`` and similar types
+    :type: bugfix
+
+    The mark of a :class:`~litestar.dto.DTOField` was ignored on fields typed as
+    ``EmailStr``, ``AwareDatetime``, ``IPvAnyAddress``, ``IPvAnyInterface``,
+    ``IPvAnyNetwork`` or ``JsonValue``. Private and write-only fields of these types were
+    included in responses, and private and read-only fields could be set by the client.
+
+    A private or read-only field of these types now needs a default if the DTO is used for
+    request data, as is already the case for fields of other types.
