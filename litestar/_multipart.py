@@ -19,7 +19,7 @@ from litestar.datastructures.upload_file import UploadFile
 from litestar.exceptions import ClientException
 from litestar.exceptions.http_exceptions import RequestEntityTooLarge
 
-__all__ = ("get_charset_table", "parse_content_header", "parse_multipart_form")
+__all__ = ("get_charset_table", "get_file", "get_files", "parse_content_header", "parse_multipart_form")
 
 
 if TYPE_CHECKING:
@@ -93,12 +93,45 @@ async def _close_upload_files(fields: dict[str, list[Any]]) -> None:
                 await value.close()
 
 
+def get_file(form: dict[str, Any]) -> Any:
+    """Return the first file of a form.
+
+    Args:
+        form: The parsed form, as returned by :func:`parse_multipart_form`.
+
+    Returns:
+        The file, or ``None`` if the form is empty or has a file input that was left empty. The
+        first value of the form if it has no file input.
+    """
+    values = list(form.values())
+    if file := next((v for v in values if isinstance(v, UploadFile)), None):
+        return file
+    return None if not values or None in values else values[0]
+
+
+def get_files(form: dict[str, Any]) -> list[Any] | None:
+    """Return all files of a form.
+
+    Args:
+        form: The parsed form, as returned by :func:`parse_multipart_form`.
+
+    Returns:
+        The files, or ``None`` if the form is empty or all its file inputs were left empty. All
+        values of the form if it has no file input.
+    """
+    values = [v for value in form.values() for v in (value if isinstance(value, list) else [value])]
+    if files := [v for v in values if isinstance(v, UploadFile)]:
+        return files
+    return None if not values or None in values else values
+
+
 async def parse_multipart_form(  # noqa: C901
     stream: AsyncGenerator[bytes, None],
     boundary: bytes,
     charsets: Mapping[str, str],
     multipart_form_part_limit: int = 1000,
     type_decoders: TypeDecodersSequence | None = None,
+    upload_file_class: type[UploadFile] = UploadFile,
 ) -> dict[str, Any]:
     """Parse multipart form data.
 
@@ -108,9 +141,10 @@ async def parse_multipart_form(  # noqa: C901
         charsets: Accepted charsets for text fields, as returned by :func:`get_charset_table`.
         multipart_form_part_limit: Limit of the number of parts allowed.
         type_decoders: A sequence of type decoders to use.
+        upload_file_class: The class of a file in the result.
 
     Returns:
-        A dictionary of parsed results.
+        A dictionary of parsed results. The value of a file input that was left empty is ``None``.
     """
     fields: defaultdict[str, list[Any]] = defaultdict(list)
 
@@ -128,7 +162,7 @@ async def parse_multipart_form(  # noqa: C901
                     if isinstance(form_part, MultipartSegment):
                         segment = form_part
                         if segment.filename:
-                            data = UploadFile(
+                            data = upload_file_class(
                                 content_type=segment.content_type or "text/plain",
                                 filename=segment.filename,
                                 headers=dict(segment.headerlist),
@@ -148,6 +182,9 @@ async def parse_multipart_form(  # noqa: C901
                         if isinstance(data, UploadFile):
                             await data.seek(0)
                             fields[segment.name].append(data)
+                        elif segment.filename is not None and not data:
+                            # a file input that was left empty is sent with an empty filename
+                            fields[segment.name].append(None)
                         else:
                             # Always decode as string, even for empty data
                             fields[segment.name].append(

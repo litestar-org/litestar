@@ -1,0 +1,8 @@
+.. change:: Remove deprecated module ``litestar/contrib/minijnja``
+    :type: feature
+    :breaking:
+    :pr: 4357
+    :issue: 4357
+
+    Remove the deprecated module ``litestar.contrib.minijnja``. This module was created with a typo in its name
+    (`minijnja` instead of `minijinja`). Instead ``litestar.contrib.minijinja`` should be used.

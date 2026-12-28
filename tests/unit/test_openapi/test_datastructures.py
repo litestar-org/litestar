@@ -140,3 +140,19 @@ def test_raise_on_override_for_same_field_definition() -> None:
         registry.get_schema_for_field_definition(
             FieldDefinition.from_annotation(int, kwarg_definition=KwargDefinition(schema_component_key="foo"))
         )
+
+
+def test_same_named_types_are_numbered(schema_registry: SchemaRegistry) -> None:
+    def make_type() -> type:
+        class Model(msgspec.Struct):
+            id: str
+
+        return Model
+
+    first, second = (FieldDefinition.from_annotation(make_type()) for _ in range(2))
+    schemas = [schema_registry.get_schema_for_field_definition(field) for field in (first, second, first, second)]
+    name = "test_same_named_types_are_numbered.make_type.Model"
+
+    assert schemas[0] is schemas[2] is not schemas[1]
+    assert schemas[1] is schemas[3]
+    assert list(schema_registry.generate_components_schemas()) == [name, f"{name}_2"]
