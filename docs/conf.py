@@ -228,6 +228,7 @@ nitpick_ignore_regex = [
     # type vars
     (PY_RE, r"litestar.middleware.session.base.ConfigT"),
     (PY_RE, r"litestar\.plugins\.base\.ConfigT"),
+    (PY_RE, r"litestar\.plugins\.base\.PluginT"),
     (PY_RE, r"litestar\.connection\.base\.AuthT"),
     (PY_RE, r"litestar\.connection\.base\.HandlerT"),
     (PY_RE, r"litestar\.connection\.base\.StateT"),

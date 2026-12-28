@@ -420,6 +420,12 @@ class PluginRegistry:
         """Return the registered plugin of ``type_``.
 
         This should be used with subclasses of the plugin protocols.
+
+        Args:
+            type_: A plugin class, or the name of one.
+
+        Raises:
+            KeyError: If no such plugin is registered.
         """
         if isinstance(type_, str):
             for plugin in self._plugins:

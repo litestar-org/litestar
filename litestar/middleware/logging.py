@@ -81,14 +81,14 @@ class LoggingMiddleware(ASGIMiddleware):
                 handler path at startup. See :attr:`~litestar.middleware.ASGIMiddleware.exclude_path_pattern`.
             exclude_opt_key: An identifier to use on routes to disable logging for a particular route.
             include_compressed_body: Whether to log the body of a compressed response.
-            request_cookies_to_obfuscate: Request cookies whose values are obfuscated. Replaces the default,
-                ``session``.
-            request_headers_to_obfuscate: Request headers whose values are obfuscated. Replaces the default,
-                ``Authorization`` and ``X-API-KEY``.
-            response_cookies_to_obfuscate: Response cookies whose values are obfuscated. Replaces the default,
-                ``session``.
-            response_headers_to_obfuscate: Response headers whose values are obfuscated. Replaces the default,
-                ``Authorization`` and ``X-API-KEY``.
+            request_cookies_to_obfuscate: Request cookies whose values are obfuscated. Replaces the default
+                values.
+            request_headers_to_obfuscate: Request headers whose values are obfuscated. Replaces the default
+                values.
+            response_cookies_to_obfuscate: Response cookies whose values are obfuscated. Replaces the default
+                values.
+            response_headers_to_obfuscate: Response headers whose values are obfuscated. Replaces the default
+                values.
             request_log_message: The message of the request log entry.
             response_log_message: The message of the response log entry.
             request_log_fields: The values of the request to log. If empty, requests are not logged. See
