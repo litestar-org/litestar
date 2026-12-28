@@ -680,8 +680,8 @@ def _derived_constraint_kwargs(field_definition: FieldDefinition) -> dict[str, A
         "gt": kwarg_definition.gt,
         "le": kwarg_definition.le,
         "lt": kwarg_definition.lt,
-        "max_length": kwarg_definition.max_length,
-        "min_length": kwarg_definition.min_length,
+        "max_length": kwarg_definition.max_items or kwarg_definition.max_length,
+        "min_length": kwarg_definition.min_items or kwarg_definition.min_length,
         "multiple_of": kwarg_definition.multiple_of,
         "pattern": kwarg_definition.pattern,
         "title": kwarg_definition.title,
@@ -809,6 +809,8 @@ def _supports_constraint(field_definition: FieldDefinition, name: str) -> bool:
     annotation = field_definition.annotation
     if name in _SCHEMA_META_ATTRIBUTES:
         return True
+    if aliased := getattr(annotation, "__supertype__", None) or getattr(annotation, "__value__", None):
+        return _supports_constraint(FieldDefinition.from_annotation(aliased), name)
     if name in _NUMERIC_CONSTRAINTS:
         return annotation in (int, float)
     if name == "pattern":
@@ -816,8 +818,7 @@ def _supports_constraint(field_definition: FieldDefinition, name: str) -> bool:
     if name == "tz":
         return annotation in (datetime, time)
     return annotation in (str, bytes, bytearray, memoryview) or (
-        field_definition.is_non_string_collection
-        and not field_definition.is_union
+        field_definition.instantiable_origin in (list, set, frozenset, tuple, dict)
         and not (field_definition.is_tuple and Ellipsis not in field_definition.args)
     )
 
@@ -825,13 +826,18 @@ def _supports_constraint(field_definition: FieldDefinition, name: str) -> bool:
 def _constraints_for_field_definition(
     field_definition: FieldDefinition, is_data_field: bool
 ) -> tuple[msgspec.Meta, ...]:
-    if own := tuple(m for m in field_definition.metadata if isinstance(m, msgspec.Meta)):
-        if is_data_field:
-            return own
-        constraints = {name: value for m in own for name in _META_ATTRIBUTES if (value := getattr(m, name)) is not None}
-    else:
-        constraints = _derived_constraint_kwargs(field_definition)
-    supported = {name: value for name, value in constraints.items() if _supports_constraint(field_definition, name)}
+    own = {
+        name: value
+        for m in field_definition.metadata
+        if isinstance(m, msgspec.Meta)
+        for name in _META_ATTRIBUTES
+        if (value := getattr(m, name)) is not None
+    }
+    supported = {
+        name: value
+        for name, value in (_derived_constraint_kwargs(field_definition) | own).items()
+        if (is_data_field and name in own) or _supports_constraint(field_definition, name)
+    }
     return (msgspec.Meta(**supported),) if supported else ()
 
 

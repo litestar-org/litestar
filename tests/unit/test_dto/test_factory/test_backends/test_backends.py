@@ -9,7 +9,7 @@ from dataclasses import dataclass, field, make_dataclass
 from datetime import date
 from decimal import Decimal
 from types import ModuleType
-from typing import TYPE_CHECKING, Annotated, Optional, Union
+from typing import TYPE_CHECKING, Annotated, NewType, Optional, Union
 from unittest.mock import MagicMock
 
 import annotated_types
@@ -791,7 +791,8 @@ def test_backend_type_decoders_given_at_construction(populate: Callable[[DTOBack
     "annotation, expected",
     [
         pytest.param(Annotated[int, annotated_types.Ge(1)], (Meta(ge=1),), id="derived"),
-        pytest.param(Annotated[int, Meta(ge=1), annotated_types.Le(5)], (Meta(ge=1),), id="own_meta_wins"),
+        pytest.param(Annotated[int, Meta(ge=1), annotated_types.Le(5)], (Meta(ge=1, le=5),), id="own_meta_combined"),
+        pytest.param(Annotated[NewType("UserId", int), annotated_types.Ge(1)], (Meta(ge=1),), id="derived_new_type"),
         pytest.param(Annotated[Decimal, annotated_types.Gt(0)], (), id="derived_unsupported_type"),
         pytest.param(Annotated[date, annotated_types.Ge(date(2020, 1, 1))], (), id="derived_not_numeric"),
         pytest.param(Annotated[Optional[str], annotated_types.MinLen(1)], (), id="derived_on_union"),
