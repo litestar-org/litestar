@@ -557,7 +557,7 @@ class FieldDefinition:
         Args:
             parameter: inspect.Parameter
             fn_type_hints: mapping of names to types. Should be result of ``get_type_hints()``, preferably via the
-                ``litestar.utils.signature.get_fn_type_hints()`` helper.
+                :attr:``get_fn_type_hints() <.utils.signature_parsing.get_fn_type_hints>`` helper.
 
         Returns:
             ParsedSignatureParameter.

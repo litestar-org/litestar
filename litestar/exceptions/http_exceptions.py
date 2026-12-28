@@ -126,8 +126,6 @@ class MethodNotAllowedException(ClientException):
 
 
 class RequestEntityTooLarge(ClientException):
-    """Request body exceeds the maximum allowed size."""
-
     status_code = HTTP_413_REQUEST_ENTITY_TOO_LARGE
     detail = "Request Entity Too Large"
 

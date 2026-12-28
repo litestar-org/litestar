@@ -68,23 +68,8 @@ def flash(
     message: Any,
     category: str,
 ) -> None:
-    """Add a flash message to the session.
-
-    Args:
-        request: The connection whose session stores the message.
-        message: The message to display.
-        category: The category of the message, e.g. ``"success"``.
-    """
     request.session.setdefault("_messages", []).append({"message": message, "category": category})
 
 
 def get_flashes(context: Mapping[str, Any]) -> Any:
-    """Return the flash messages of the session and remove them from it. Available in templates as ``get_flashes``.
-
-    Args:
-        context: The template context.
-
-    Returns:
-        A list of dictionaries with the keys ``message`` and ``category``.
-    """
     return _get_request_from_context(context).session.pop("_messages", [])

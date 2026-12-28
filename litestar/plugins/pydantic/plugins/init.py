@@ -66,8 +66,8 @@ class PydanticInitPlugin(InitPlugin):
         :param exclude: Fields to exclude during serialization
         :param exclude_defaults: Fields to exclude during serialization when they are set to their default value
         :param exclude_none: Fields to exclude during serialization when they are set to ``None``
-        :param exclude_unset: Fields to exclude during serialization when they are not set
-        :param include: Fields to include during serialization
+        :param exclude_unset: Fields to exclude during serialization when they arenot set
+        :param include: Fields to exclude during serialization
         :param prefer_alias: Use the ``by_alias=True`` flag when dumping models
         :param validate_strict: Use ``strict=True`` when calling ``.model_validate`` on Pydantic 2.x models
         :param round_trip: use ``round_trip=True`` when calling ``.model_dump``

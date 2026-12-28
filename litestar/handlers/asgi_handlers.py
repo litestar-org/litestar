@@ -153,7 +153,7 @@ class ASGIRouteHandler(BaseRouteHandler):
     async def handle(self, connection: ASGIConnection[ASGIRouteHandler, Any, Any, Any]) -> None:
         """ASGI app that authorizes the connection and then awaits the handler function.
 
-        .. versionadded:: 3.0
+        .. versionadded: 3.0
 
         Args:
                 connection: The ASGI connection
@@ -223,13 +223,9 @@ def asgi(
             accepts its own path and any sub path under it. For example, a mount with the path ``/some-path/`` will
             accept requests for ``/some-path/`` and any sub path under this, e.g. ``/some-path/sub-path/`` etc., but
             not ``/some-path-other/``.
-        type_encoders: A mapping of types to callables that transform them into types supported for serialization.
-        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
         copy_scope: Copy the ASGI 'scope' before calling the wrapped ASGI application. The copy is shallow, so
             nested values such as 'scope["state"]' remain shared, unless 'copy_state' is set. Set to 'False' if the
             wrapped application is meant to communicate with the outer application through the scope
-        parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
-            A mapping of them is deprecated.
         handler_class: Route handler class instantiated by the decorator
         lifespan: Run the ASGI lifespan of the wrapped ASGI application during the lifespan of the Litestar
             application the handler is registered on

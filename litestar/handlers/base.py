@@ -175,28 +175,21 @@ class BaseRouteHandler:
         self._dto_return_backend = None
 
         self.dependencies = narrow_dependencies(dependencies)
-        """The dependencies of the handler, including those of its controller, routers and app once registered"""
         self._dto = dto
         self._return_dto = return_dto
         self.exception_handlers = exception_handlers or {}
-        """The exception handlers of the handler, including those of its controller, routers and app once registered"""
         self.guards: tuple[AsyncGuard | ComposableGuard, ...] = (
             tuple(ensure_async_callable(guard) for guard in guards) if guards else ()
         )  # pyright: ignore[reportAttributeAccessIssue]
-        """The guards of the handler, including those of its controller, routers and app once registered"""
         self.middleware = tuple(middleware) if middleware else ()
-        """The middleware of the handler, including those of its controller, routers and app once registered"""
         self.name = name
         self.opt = dict(opt or {})
         self.opt.update(**kwargs)
         self.signature_namespace = add_types_to_signature_namespace(
             signature_types or [], dict(signature_namespace or {})
         )
-        """The signature namespace of the handler, including those of its controller, routers and app once registered"""
         self.type_decoders = type_decoders or ()
-        """The type decoders of the handler, including those of its controller, routers and app once registered"""
         self.type_encoders = type_encoders or {}
-        """The type encoders of the handler, including those of its controller, routers and app once registered"""
         self.plugin_configs = tuple(plugin_configs or ())
         self.paths = (
             {normalize_path(p) for p in path} if path and isinstance(path, list) else {normalize_path(path or "/")}  # type: ignore[arg-type]
@@ -364,9 +357,6 @@ class BaseRouteHandler:
     def resolve_type_encoders(self) -> TypeEncodersMap:
         """Return a merged type_encoders mapping.
 
-        .. deprecated:: 3.0
-            Use :attr:`type_encoders` instead
-
         Returns:
             A dict of type encoders
         """
@@ -375,13 +365,10 @@ class BaseRouteHandler:
 
     @deprecated("3.0", removal_in="4.0", alternative=".type_decoders attribute")
     def resolve_type_decoders(self) -> TypeDecodersSequence:
-        """Return the merged type_decoders.
-
-        .. deprecated:: 3.0
-            Use :attr:`type_decoders` instead
+        """Return a merged type_encoders mapping.
 
         Returns:
-            A sequence of type decoders
+            A dict of type encoders
         """
 
         return self.type_decoders
@@ -404,40 +391,25 @@ class BaseRouteHandler:
 
     @deprecated("3.0", removal_in="4.0", alternative=".guards attribute")
     def resolve_guards(self) -> tuple[Guard, ...]:
-        """Return all guards in the handlers scope, starting from highest to current layer.
-
-        .. deprecated:: 3.0
-            Use :attr:`guards` instead
-        """
+        """Return all guards in the handlers scope, starting from highest to current layer."""
 
         return self.guards
 
     @deprecated("3.0", removal_in="4.0", alternative=".dependencies attribute")
     def resolve_dependencies(self) -> dict[DependencyKey, Provider | Provide | AnyCallable]:
-        """Return all dependencies correlating to handler function's kwargs that exist in the handler's scope.
-
-        .. deprecated:: 3.0
-            Use :attr:`dependencies` instead
-        """
+        """Return all dependencies correlating to handler function's kwargs that exist in the handler's scope."""
 
         return self.dependencies
 
     @deprecated("3.0", removal_in="4.0", alternative=".middleware attribute")
     def resolve_middleware(self) -> tuple[Middleware, ...]:
-        """Return registered middlewares
-
-        .. deprecated:: 3.0
-            Use :attr:`middleware` instead
-        """
+        """Return registered middlewares"""
 
         return self.middleware
 
     @deprecated("3.0", removal_in="4.0", alternative=".exception_handlers attribute")
     def resolve_exception_handlers(self) -> ExceptionHandlersMap:
         """Resolve the exception_handlers by starting from the route handler and moving up.
-
-        .. deprecated:: 3.0
-            Use :attr:`exception_handlers` instead
 
         This method is memoized so the computation occurs only once.
         """
@@ -446,17 +418,12 @@ class BaseRouteHandler:
 
     @deprecated("3.0", removal_in="4.0", alternative=".signature_namespace attribute")
     def resolve_signature_namespace(self) -> dict[str, Any]:
-        """Build the route handler signature namespace dictionary by going from top to bottom
-
-        .. deprecated:: 3.0
-            Use :attr:`signature_namespace` instead
-        """
+        """Build the route handler signature namespace dictionary by going from top to bottom"""
 
         return self.signature_namespace
 
     @property
     def data_dto(self) -> type[AbstractDTO] | None:
-        """The :class:`DTO <.dto.base_dto.AbstractDTO>` for the request data. Set on registration"""
         if self._dto is Empty:
             self._raise_not_registered()
         return self._dto
@@ -498,7 +465,6 @@ class BaseRouteHandler:
 
     @property
     def return_dto(self) -> type[AbstractDTO] | None:
-        """The :class:`DTO <.dto.base_dto.AbstractDTO>` for the response data. Set on registration"""
         if self._return_dto is Empty:
             self._raise_not_registered()
         return self._return_dto

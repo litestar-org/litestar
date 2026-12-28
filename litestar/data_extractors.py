@@ -44,10 +44,8 @@ def _obfuscate(values: dict[str, Any], fields_to_obfuscate: set[str]) -> dict[st
 RequestExtractorField = Literal[
     "path", "method", "content_type", "headers", "cookies", "query", "path_params", "body", "scheme", "client"
 ]
-"""The values that can be extracted from a request."""
 
 ResponseExtractorField = Literal["status_code", "headers", "body", "cookies"]
-"""The values that can be extracted from a response."""
 
 
 class ExtractedRequestData(TypedDict, total=False):

@@ -47,15 +47,15 @@ class ImmutableState(Mapping[str, Any]):
                 state = ImmutableState(state_dict)
 
                 # state implements the Mapping type:
-                assert len(state) == 4
+                assert len(state) == 3
                 assert "first" in state
-                assert "fifth" not in state
+                assert not "fourth" in state
                 assert state["first"] == 1
-                assert dict(state.items()) == state_dict
+                assert [(k, v) for k, v in state.items()] == [("first", 1), ("second", 2), ("third", 3)]
 
                 # state implements __bool__
                 assert state  # state is true when it has values.
-                assert not ImmutableState({})  # state is empty when it has no values.
+                assert not State()  # state is empty when it has no values.
 
                 # it has a 'dict' method to retrieve a shallow copy of the underlying dict
                 inner_dict = state.dict()
@@ -63,8 +63,8 @@ class ImmutableState(Mapping[str, Any]):
 
                 # you can also retrieve a mutable State by calling 'mutable_copy'
                 mutable_state = state.mutable_copy()
-                del mutable_state["first"]
-                assert "first" not in mutable_state
+                del state["first"]
+                assert "first" not in state
 
         """
         if isinstance(state, ImmutableState):

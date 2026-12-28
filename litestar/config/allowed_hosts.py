@@ -23,7 +23,7 @@ class AllowedHostsConfig:
     allowed_hosts: list[str] = field(default_factory=lambda: ["*"])
     """A list of trusted hosts.
 
-    Use ``*`` to allow all hosts, or prefix domains with ``*.`` to allow all sub domains.
+    Use ``*.`` to allow all hosts, or prefix domains with ``*.`` to allow all sub domains.
     """
     exclude: str | list[str] | None = field(default=None)
     """A pattern or list of patterns to skip in the Allowed Hosts middleware, matched against the request path."""

@@ -38,10 +38,6 @@ T = TypeVar("T", bound=ASGIApp)
 
 
 class TestClient(Client, Generic[T]):
-    """Synchronous client to test an application. Use it as a context manager, so that the lifespan of the application
-    runs.
-    """
-
     __test__ = False
 
     def __init__(
@@ -59,9 +55,9 @@ class TestClient(Client, Generic[T]):
 
         Args:
             app: The instance of :class:`Litestar <litestar.app.Litestar>` under test.
-            base_url: URL scheme and domain for test request paths, e.g. ``http://testserver.local``.
+            base_url: URL scheme and domain for test request paths, e.g. ``http://testserver``.
             raise_server_exceptions: Flag for the underlying test client to raise server exceptions instead of
-                wrapping them in an HTTP response. Defaults to ``False``.
+                wrapping them in an HTTP response.
             root_path: Path prefix for requests.
             timeout: Request timeout
             cookies: Cookies to set on the client.
@@ -150,7 +146,7 @@ class TestClient(Client, Generic[T]):
             extensions: Dictionary of ASGI extensions.
 
         Returns:
-            A :class:`WebSocketTestSession <litestar.testing.WebSocketTestSession>` instance.
+            A `WebSocketTestSession <litestar.testing.WebSocketTestSession>` instance.
         """
         try:
             self.send(
@@ -186,25 +182,24 @@ class TestClient(Client, Generic[T]):
         Examples:
             .. code-block:: python
 
-                from litestar import Litestar, Request, post
-                from litestar.middleware.session.server_side import ServerSideSessionConfig
-                from litestar.testing import TestClient
+                from litestar import Litestar, post
+                from litestar.middleware.session.memory_backend import MemoryBackendConfig
 
-                session_config = ServerSideSessionConfig()
+                session_config = MemoryBackendConfig()
 
 
                 @post(path="/test")
                 def set_session_data(request: Request) -> None:
-                    request.session["foo"] = "bar"
+                    request.session["foo"] == "bar"
 
 
                 app = Litestar(
                     route_handlers=[set_session_data], middleware=[session_config.middleware]
                 )
 
-                with TestClient(app=app, session_config=session_config) as client:
-                    client.post("/test")
-                    assert client.get_session_data() == {"foo": "bar"}
+                async with AsyncTestClient(app=app, session_config=session_config) as client:
+                    await client.post("/test")
+                    assert await client.get_session_data() == {"foo": "bar"}
 
         """
         return self.blocking_portal.call(_get_session_data, self)
@@ -221,17 +216,14 @@ class TestClient(Client, Generic[T]):
         Examples:
             .. code-block:: python
 
-                from typing import Any
+                from litestar import Litestar, get
+                from litestar.middleware.session.memory_backend import MemoryBackendConfig
 
-                from litestar import Litestar, Request, get
-                from litestar.middleware.session.server_side import ServerSideSessionConfig
-                from litestar.testing import TestClient
-
-                session_config = ServerSideSessionConfig()
+                session_config = MemoryBackendConfig()
 
 
                 @get(path="/test")
-                def get_session_data(request: Request) -> dict[str, Any]:
+                def get_session_data(request: Request) -> Dict[str, Any]:
                     return request.session
 
 
@@ -239,10 +231,9 @@ class TestClient(Client, Generic[T]):
                     route_handlers=[get_session_data], middleware=[session_config.middleware]
                 )
 
-                with TestClient(app=app, session_config=session_config) as client:
-                    client.set_session_data({"foo": "bar"})
-                    response = client.get("/test")
-                    assert response.json() == {"foo": "bar"}
+                async with AsyncTestClient(app=app, session_config=session_config) as client:
+                    await client.set_session_data({"foo": "bar"})
+                    assert await client.get("/test").json() == {"foo": "bar"}
 
         """
         self.blocking_portal.call(_set_session_data, self, data)

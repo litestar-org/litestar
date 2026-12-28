@@ -25,7 +25,7 @@ class PathItem(BaseSchemaObject):
 
     ref: str | None = None
     """Allows for an external definition of this path item. The referenced structure MUST be in the format of a
-    `Path Item Object <https://spec.openapis.org/oas/v3.1.0#pathItemObject>`__.
+    `Path Item Object <https://spec.openapis.org/oas/v3.1.0#pathItemObject>`.
 
     In case a Path Item Object field appears both in the defined object and the referenced object, the behavior is
     undefined. See the rules for resolving

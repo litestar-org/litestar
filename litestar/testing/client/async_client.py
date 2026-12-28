@@ -46,10 +46,6 @@ T = TypeVar("T", bound=ASGIApp)
 
 
 class AsyncTestClient(AsyncClient, Generic[T]):
-    """Asynchronous client to test an application. Use it as a context manager, so that the lifespan of the application
-    runs.
-    """
-
     def __init__(
         self,
         app: T,
@@ -64,9 +60,9 @@ class AsyncTestClient(AsyncClient, Generic[T]):
 
         Args:
             app: The instance of :class:`Litestar <litestar.app.Litestar>` under test.
-            base_url: URL scheme and domain for test request paths, e.g. ``http://testserver.local``.
+            base_url: URL scheme and domain for test request paths, e.g. ``http://testserver``.
             raise_server_exceptions: Flag for the underlying test client to raise server exceptions instead of
-                wrapping them in an HTTP response. Defaults to ``False``.
+                wrapping them in an HTTP response.
             root_path: Path prefix for requests.
             timeout: Request timeout
             cookies: Cookies to set on the client.
@@ -151,7 +147,7 @@ class AsyncTestClient(AsyncClient, Generic[T]):
             extensions: Dictionary of ASGI extensions.
 
         Returns:
-            A :class:`WebSocketTestSession <litestar.testing.WebSocketTestSession>` instance.
+            A `WebSocketTestSession <litestar.testing.WebSocketTestSession>` instance.
         """
         try:
             await self.send(
@@ -187,16 +183,15 @@ class AsyncTestClient(AsyncClient, Generic[T]):
         Examples:
             .. code-block:: python
 
-                from litestar import Litestar, Request, post
-                from litestar.middleware.session.server_side import ServerSideSessionConfig
-                from litestar.testing import AsyncTestClient
+                from litestar import Litestar, post
+                from litestar.middleware.session.memory_backend import MemoryBackendConfig
 
-                session_config = ServerSideSessionConfig()
+                session_config = MemoryBackendConfig()
 
 
                 @post(path="/test")
                 def set_session_data(request: Request) -> None:
-                    request.session["foo"] = "bar"
+                    request.session["foo"] == "bar"
 
 
                 app = Litestar(
@@ -222,17 +217,14 @@ class AsyncTestClient(AsyncClient, Generic[T]):
         Examples:
             .. code-block:: python
 
-                from typing import Any
+                from litestar import Litestar, get
+                from litestar.middleware.session.memory_backend import MemoryBackendConfig
 
-                from litestar import Litestar, Request, get
-                from litestar.middleware.session.server_side import ServerSideSessionConfig
-                from litestar.testing import AsyncTestClient
-
-                session_config = ServerSideSessionConfig()
+                session_config = MemoryBackendConfig()
 
 
                 @get(path="/test")
-                def get_session_data(request: Request) -> dict[str, Any]:
+                def get_session_data(request: Request) -> Dict[str, Any]:
                     return request.session
 
 
@@ -242,8 +234,7 @@ class AsyncTestClient(AsyncClient, Generic[T]):
 
                 async with AsyncTestClient(app=app, session_config=session_config) as client:
                     await client.set_session_data({"foo": "bar"})
-                    response = await client.get("/test")
-                    assert response.json() == {"foo": "bar"}
+                    assert await client.get("/test").json() == {"foo": "bar"}
 
         """
         return await _set_session_data(self, data)
