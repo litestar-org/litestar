@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, TypeGuard, cast
 import pydantic
 
 from litestar._request_parameters.validation import ExtendedMsgSpecValidationError
-from litestar.plugins import InitPlugin
+from litestar.plugins import InitPlugin, TypePlugin
 from litestar.utils import is_class_and_subclass
 
 if TYPE_CHECKING:
@@ -27,26 +27,27 @@ def _dec_pydantic_v2(model_type: type[pydantic.BaseModel], value: Any, strict: b
         ) from e
 
 
-def _create_pydantic_custom_type_decoder() -> Callable[[Any, Any], Any]:
-    type_adapters: dict[Any, pydantic.TypeAdapter[Any]] = {}
+class _PydanticTypePlugin(TypePlugin[Any]):
+    supported_type = pydantic.AnyUrl
 
-    def decoder(target_type: Any, value: Any) -> Any:
-        if (type_adapter := type_adapters.get(target_type)) is None:
-            type_adapter = type_adapters[target_type] = pydantic.TypeAdapter(target_type)
+    def __init__(self) -> None:
+        self._type_adapters: dict[Any, pydantic.TypeAdapter[Any]] = {}
+
+    def is_supported_type(self, type_: Any) -> bool:
+        return (
+            isinstance(type_, type)
+            and hasattr(type_, "__get_pydantic_core_schema__")
+            and not issubclass(type_, pydantic.BaseModel)
+            and not getattr(type_, "__parameters__", ())
+        )
+
+    def decode(self, type_: Any, value: Any, config: Any) -> Any:
+        if (type_adapter := self._type_adapters.get(type_)) is None:
+            type_adapter = self._type_adapters[type_] = pydantic.TypeAdapter(type_)
         try:
             return type_adapter.validate_python(value)
         except pydantic.ValidationError as e:
             raise ValueError("; ".join(error["msg"] for error in e.errors(include_input=False))) from e
-
-    return decoder
-
-
-def _is_pydantic_custom_type(annotation: Any) -> bool:
-    return (
-        isinstance(annotation, type)
-        and hasattr(annotation, "__get_pydantic_core_schema__")
-        and not issubclass(annotation, pydantic.BaseModel)
-    )
 
 
 _base_encoders: dict[Any, Callable[[Any], Any]] = {
@@ -130,10 +131,7 @@ class PydanticInitPlugin(InitPlugin):
 
     @classmethod
     def decoders(cls, validate_strict: bool = False) -> list[tuple[Callable[[Any], bool], Callable[[Any, Any], Any]]]:
-        return [
-            (is_pydantic_v2_model_class, partial(_dec_pydantic_v2, strict=validate_strict)),
-            (_is_pydantic_custom_type, _create_pydantic_custom_type_decoder()),
-        ]
+        return [(is_pydantic_v2_model_class, partial(_dec_pydantic_v2, strict=validate_strict))]
 
     @staticmethod
     def _create_pydantic_v2_encoders(
@@ -181,7 +179,10 @@ class PydanticInitPlugin(InitPlugin):
             ),
             **(app_config.type_encoders or {}),
         }
-        model_decoder, custom_type_decoder = self.decoders(validate_strict=self.validate_strict)
-        app_config.type_decoders = [model_decoder, *(app_config.type_decoders or []), custom_type_decoder]
+        app_config.type_decoders = [
+            *self.decoders(validate_strict=self.validate_strict),
+            *(app_config.type_decoders or []),
+        ]
+        app_config.plugins.append(_PydanticTypePlugin())
 
         return app_config
