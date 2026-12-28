@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING, Any, TypeGuard
 
 from litestar.exceptions import MissingDependencyException
@@ -17,7 +18,7 @@ except ImportError as e:
 
 if TYPE_CHECKING:
     from litestar._openapi.schema_generation import SchemaCreator
-    from litestar.openapi.spec import Schema
+    from litestar.openapi.spec import Reference, Schema
 
 __all__ = ("AttrsSchemaPlugin", "is_attrs_class")
 
@@ -27,17 +28,12 @@ class AttrsSchemaPlugin(OpenAPISchemaPlugin):
     def is_plugin_supported_type(value: Any) -> bool:
         return is_attrs_class(value) or is_attrs_class(type(value))
 
-    def to_openapi_schema(self, field_definition: FieldDefinition, schema_creator: SchemaCreator) -> Schema:
-        """Given a type annotation, transform it into an OpenAPI schema class.
+    def to_openapi_schema(self, field_definition: FieldDefinition, schema_creator: SchemaCreator) -> Schema | Reference:
+        return schema_creator.for_msgspec_class(
+            field_definition, partial(self._own_schema, field_definition, schema_creator)
+        )
 
-        Args:
-            field_definition: FieldDefinition instance.
-            schema_creator: An instance of the schema creator class
-
-        Returns:
-            An :class:`OpenAPI <litestar.openapi.spec.schema.Schema>` instance.
-        """
-
+    def _own_schema(self, field_definition: FieldDefinition, schema_creator: SchemaCreator) -> Schema:
         type_hints = field_definition.get_type_hints(
             include_extras=True, resolve_generics=True, namespace=schema_creator.signature_namespace
         )

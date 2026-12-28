@@ -1,41 +1,26 @@
-from docs.examples.openapi import customize_openapi_types, customize_pydantic_model_name
+from docs.examples.openapi import (
+    customize_model_name,
+    customize_msgspec_model_schema,
+    customize_openapi_types,
+    customize_operation_class,
+)
 
 from litestar.testing import TestClient
 
 
-def test_schema_generation() -> None:
-    with TestClient(app=customize_pydantic_model_name.app) as client:
-        assert client.app.openapi_schema.to_schema() == {
-            "info": {"title": "Litestar API", "version": "1.0.0"},
-            "openapi": "3.1.0",
-            "servers": [{"url": "/"}],
-            "paths": {
-                "/id": {
-                    "get": {
-                        "summary": "RetrieveIdHandler",
-                        "operationId": "IdRetrieveIdHandler",
-                        "responses": {
-                            "200": {
-                                "description": "Request fulfilled, document follows",
-                                "headers": {},
-                                "content": {"application/json": {"schema": {"$ref": "#/components/schemas/IdModel"}}},
-                            }
-                        },
-                        "deprecated": False,
-                    }
-                }
-            },
-            "components": {
-                "schemas": {
-                    "IdModel": {
-                        "properties": {"id": {"type": "string", "format": "uuid"}},
-                        "type": "object",
-                        "required": ["id"],
-                        "title": "IdContainer",
-                    }
-                }
-            },
-        }
+def test_customize_operation_class() -> None:
+    schema = customize_operation_class.app.openapi_schema.to_schema()
+    assert [sample["lang"] for sample in schema["paths"]["/"]["post"]["x-codeSamples"]] == ["Python", "cURL"]
+
+
+def test_restrict_access() -> None:
+    from docs.examples.openapi.restrict_access import app
+
+    with TestClient(app=app) as client:
+        for path in ("/schema", "/schema/scalar", "/schema/openapi.json"):
+            assert client.get(path).status_code == 401
+        client.cookies.set("docs-token", "super-secret")
+        assert client.get("/schema").status_code == 200
 
 
 def test_customize_path() -> None:
@@ -69,3 +54,40 @@ def test_schema_types_sorted() -> None:
 
         # Types should be sorted alphabetically.
         assert nested_query_type == ["null", "string"]
+
+
+def test_customize_model_name() -> None:
+    schema = customize_model_name.app.openapi_schema.to_schema()
+
+    assert schema["paths"]["/id"]["get"]["responses"]["200"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/IdContainer"
+    }
+    assert schema["components"]["schemas"] == {
+        "IdContainer": {
+            "properties": {"id": {"type": "string", "format": "uuid"}},
+            "type": "object",
+            "required": ["id"],
+            "title": "IdContainer",
+        }
+    }
+
+
+def test_customize_msgspec_model_schema() -> None:
+    schema = customize_msgspec_model_schema.app.openapi_schema.to_schema()
+
+    assert schema["paths"]["/stock"]["get"]["responses"]["200"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/Stock"
+    }
+    assert schema["components"]["schemas"] == {
+        "Stock": {
+            "properties": {
+                "sku": {"type": "string", "pattern": "^[A-Z]{3}-[0-9]{4}$", "examples": ["CHR-0001"]},
+                "quantity": {"type": "integer", "minimum": 0, "description": "Units in the warehouse"},
+                "warehouse": {"anyOf": [{"type": "string"}, {"type": "null"}], "deprecated": True},
+            },
+            "type": "object",
+            "required": ["sku", "quantity"],
+            "title": "Stock",
+            "description": "Stock level of a product.",
+        }
+    }

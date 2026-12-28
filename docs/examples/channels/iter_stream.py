@@ -1,10 +1,11 @@
 from litestar import Litestar, WebSocket, websocket
 from litestar.channels import ChannelsPlugin
 from litestar.channels.backends.memory import MemoryChannelsBackend
+from litestar.di import NamedDependency
 
 
 @websocket("/ws")
-async def handler(socket: WebSocket, channels: ChannelsPlugin) -> None:
+async def handler(socket: WebSocket, channels: NamedDependency[ChannelsPlugin]) -> None:
     await socket.accept()
 
     async with channels.start_subscription(["some_channel"]) as subscriber:
@@ -14,5 +15,5 @@ async def handler(socket: WebSocket, channels: ChannelsPlugin) -> None:
 
 app = Litestar(
     [handler],
-    plugins=[ChannelsPlugin(backend=MemoryChannelsBackend())],
+    plugins=[ChannelsPlugin(backend=MemoryChannelsBackend(), channels=["some_channel"])],
 )

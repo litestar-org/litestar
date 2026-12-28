@@ -11,6 +11,8 @@ import pytest
 
 from litestar.testing import subprocess_async_client
 
+pytestmark = pytest.mark.anyio
+
 ROOT = pathlib.Path(__file__).parent
 
 

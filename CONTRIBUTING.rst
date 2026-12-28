@@ -205,9 +205,10 @@ The documentation is located in the ``/docs`` directory and is written in
 Docs theme and appearance
 +++++++++++++++++++++++++
 
-We welcome contributions that enhance / improve the appearance and usability of the docs. We use the excellent
-`PyData Sphinx Theme <https://pydata-sphinx-theme.readthedocs.io/>`_ theme, which comes with a lot of options out of the box.
-If you wish to contribute to the docs style / setup, or static site generation, you should consult the theme docs
+We welcome contributions that enhance / improve the appearance and usability of the docs. We use our
+`litestar-sphinx-theme <https://github.com/litestar-org/litestar-sphinx-theme>`_, which is based on the excellent
+`Shibuya <https://shibuya.lepture.com/>`_ theme. Shibuya comes with a lot of options out of the box.
+If you wish to contribute to the docs style / setup, or static site generation, you should consult the Shibuya docs
 as a first step.
 
 Running the docs locally
@@ -364,8 +365,7 @@ the command's output; add its sponsors to the draft by hand.
 
 While a pre-release is pending, a bump may only continue that line (``alpha`` / ``beta`` /
 ``rc``) or finish it (``stable``). Pass an explicit ``version`` to override. Versions follow
-`semantic versioning <https://semver.org/>`_, `PEP 440 <https://peps.python.org/pep-0440/>`_
-and the `versioning scheme <https://litestar.dev/about/litestar-releases#version-numbering>`_.
+`semantic versioning <https://semver.org/>`_ and `PEP 440 <https://peps.python.org/pep-0440/>`_.
 
 Locally
 +++++++

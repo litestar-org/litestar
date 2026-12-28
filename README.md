@@ -95,11 +95,11 @@ litestar run
 - [OpenAPI 3.1 schema generation](#openapi)
 - [Life Cycle Hooks](#request-life-cycle-hooks)
 - [Route Guards based Authorization](#route-guards)
-- Support for `dataclasses`, `TypedDict`, [`msgspec`](https://msgspec.dev), [pydantic version 1 and version 2 (even within the same application)](https://docs.pydantic.dev/latest/) and [(c)attrs](https://catt.rs/en/stable/)
+- Support for `dataclasses`, `TypedDict`, [`msgspec`](https://msgspec.dev), [pydantic](https://docs.pydantic.dev/latest/) and [(c)attrs](https://catt.rs/en/stable/)
 - Layered parameter declaration
 - Support for [RFC 9457](https://datatracker.ietf.org/doc/html/rfc9457) standardized "Problem Detail" error responses
-- [Automatic API documentation with](#redoc-swagger-ui-and-stoplight-elements-api-documentation):
-  - [Scalar](https://github.com/scalar/scalar/)
+- [Automatic API documentation with](#api-documentation):
+  - [Scalar](https://github.com/scalar/scalar/) (enabled by default)
   - [Redoc](https://github.com/Redocly/redoc)
   - [Stoplight Elements](https://github.com/stoplightio/elements)
   - [Swagger-UI](https://swagger.io/tools/swagger-ui/)
@@ -153,12 +153,11 @@ controllers:
 <summary>Example for class-based controllers</summary>
 
 ```python title="my_app/controllers/user.py"
-from typing import List, Optional
-from datetime import datetime
+from uuid import UUID
 
 from litestar import Controller, get, post, put, patch, delete
 from litestar.dto import DTOData
-from pydantic import UUID4
+from litestar.params import FromPath, JSONBody
 
 from my_app.models import User, PartialUserDTO
 
@@ -167,30 +166,26 @@ class UserController(Controller):
     path = "/users"
 
     @post()
-    async def create_user(self, data: User) -> User: ...
+    async def create_user(self, data: JSONBody[User]) -> User: ...
 
     @get()
-    async def list_users(self) -> List[User]: ...
-
-    @get(path="/{date:int}")
-    async def list_new_users(self, date: datetime) -> List[User]: ...
+    async def list_users(self) -> list[User]: ...
 
     @patch(path="/{user_id:uuid}", dto=PartialUserDTO)
     async def partial_update_user(
-        self, user_id: UUID4, data: DTOData[PartialUserDTO]
+        self, user_id: FromPath[UUID], data: JSONBody[DTOData[User]]
     ) -> User: ...
 
     @put(path="/{user_id:uuid}")
-    async def update_user(self, user_id: UUID4, data: User) -> User: ...
-
-    @get(path="/{user_name:str}")
-    async def get_user_by_name(self, user_name: str) -> Optional[User]: ...
+    async def update_user(
+        self, user_id: FromPath[UUID], data: JSONBody[User]
+    ) -> User: ...
 
     @get(path="/{user_id:uuid}")
-    async def get_user(self, user_id: UUID4) -> User: ...
+    async def get_user(self, user_id: FromPath[UUID]) -> User: ...
 
     @delete(path="/{user_id:uuid}")
-    async def delete_user(self, user_id: UUID4) -> None: ...
+    async def delete_user(self, user_id: FromPath[UUID]) -> None: ...
 ```
 
 </details>
@@ -208,27 +203,27 @@ Furthermore, Litestar allows extending its support using plugins.
 Litestar has a plugin system that allows the user to extend serialization/deserialization, OpenAPI generation, and other
 features.
 
-It ships with a builtin plugin for SQL Alchemy, which allows the user to use SQLAlchemy declarative classes "natively"
+SQLAlchemy is supported through the plugin of
+[Advanced Alchemy](https://advanced-alchemy.litestar.dev/latest/), which allows the user to use
+SQLAlchemy declarative classes "natively"
 i.e., as type parameters that will be serialized/deserialized and to return them as values from route
 handlers.
 
-Litestar also supports the programmatic creation of DTOs with a `DTOFactory` class, which also supports the use of
-plugins.
+Litestar can also create DTOs from your data models, for example with `DataclassDTO` and `MsgspecDTO`.
 
 ### OpenAPI
 
 Litestar has custom logic to generate OpenAPI 3.1.0 schema, include optional generation of examples using the
 [`polyfactory`](https://pypi.org/project/polyfactory/) library.
 
-#### ReDoc, Swagger-UI and Stoplight Elements API Documentation
+#### API Documentation
 
-Litestar serves the documentation from the generated OpenAPI schema with:
+Litestar serves the documentation from the generated OpenAPI schema with
+[Scalar](https://github.com/scalar/scalar/) under `/schema` by default. Plugins for these UIs are included as well:
 
 - [ReDoc](https://redoc.ly/)
 - [Swagger-UI](https://swagger.io/tools/swagger-ui/)
 - [Stoplight Elements](https://github.com/stoplightio/elements)
-
-All these are available and enabled by default.
 
 ### Dependency Injection
 
