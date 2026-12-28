@@ -1,0 +1,6 @@
+.. change:: Fix an empty ``exclude_path_pattern`` disabling the middleware
+    :type: bugfix
+
+    An empty string, list or tuple given as ``exclude_path_pattern`` was compiled to a
+    pattern matching every path, which removed the middleware from all routes. It now
+    excludes nothing.

@@ -27,7 +27,7 @@ class _State:
     EXECUTOR: ThreadPoolExecutor | None = None
 
 
-async def sync_to_thread(fn: Callable[P, T], *args: P.args, **kwargs: P.kwargs) -> T:
+async def sync_to_thread(fn: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> T:
     """Run the synchronous callable ``fn`` asynchronously in a worker thread.
 
     Uses :meth:`asyncio.loop.run_in_executor` to run the callable. No executor is

@@ -34,11 +34,12 @@ if TYPE_CHECKING:
     from litestar.background_tasks import BackgroundTask, BackgroundTasks
     from litestar.config.response_cache import CACHE_FOREVER
     from litestar.connection import Request
-    from litestar.datastructures import CacheControlHeader, ETag
+    from litestar.datastructures import CacheControlHeader, ETag, UploadFile
     from litestar.dto import AbstractDTO
     from litestar.exceptions import HTTPException
     from litestar.openapi.datastructures import ResponseSpec
     from litestar.openapi.spec import SecurityRequirement
+    from litestar.plugins import PluginConfig
     from litestar.response import Response
     from litestar.types import (
         AfterRequestHookHandler,
@@ -103,6 +104,8 @@ def route(
     tags: Sequence[str] | None = None,
     type_decoders: TypeDecodersSequence | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
+    upload_file_class: type[UploadFile] | None = None,
     handler_class: type[HTTPRouteHandler] = HTTPRouteHandler,
     **kwargs: Any,
 ) -> Callable[[AnyCallable], HTTPRouteHandler]:
@@ -128,7 +131,7 @@ def route(
             :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
         cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
             of the cache key if caching is configured on the application level.
-        dependencies: A string keyed mapping of dependency :class:`Provider <.di.Provide>` instances.
+        dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
         dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for (de)serializing and
             validation of request data.
         etag: An ``etag`` header of type :class:`ETag <.datastructures.ETag>` that will be added to the response.
@@ -176,6 +179,9 @@ def route(
         type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec
             hook for deserialization.
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances, each for the plugins of its
+            ``plugin_class``.
+        upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart form uploads
         handler_class: Route handler class instantiated by the decorator
 
         **kwargs: Any additional kwarg - will be set in the opt dictionary.
@@ -225,6 +231,8 @@ def route(
             tags=tags,
             type_decoders=type_decoders,
             type_encoders=type_encoders,
+            plugin_configs=plugin_configs,
+            upload_file_class=upload_file_class,
             **kwargs,
         )
 
@@ -274,6 +282,8 @@ def get(
     tags: Sequence[str] | None = None,
     type_decoders: TypeDecodersSequence | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
+    upload_file_class: type[UploadFile] | None = None,
     handler_class: type[HTTPRouteHandler] = HTTPRouteHandler,
     **kwargs: Any,
 ) -> Callable[[AnyCallable], HTTPRouteHandler]:
@@ -299,7 +309,7 @@ def get(
             :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
         cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
             of the cache key if caching is configured on the application level.
-        dependencies: A string keyed mapping of dependency :class:`Provider <.di.Provide>` instances.
+        dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
         dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for (de)serializing and
             validation of request data.
         etag: An ``etag`` header of type :class:`ETag <.datastructures.ETag>` that will be added to the response.
@@ -344,6 +354,9 @@ def get(
         type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec
             hook for deserialization.
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
+        upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
+            form uploads
         handler_class: Route handler class instantiated by the decorator
 
         **kwargs: Any additional kwarg - will be set in the opt dictionary.
@@ -393,6 +406,8 @@ def get(
             tags=tags,
             type_decoders=type_decoders,
             type_encoders=type_encoders,
+            plugin_configs=plugin_configs,
+            upload_file_class=upload_file_class,
             **kwargs,
         )
 
@@ -442,6 +457,8 @@ def head(
     tags: Sequence[str] | None = None,
     type_decoders: TypeDecodersSequence | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
+    upload_file_class: type[UploadFile] | None = None,
     handler_class: type[HTTPRouteHandler] = HTTPRouteHandler,
     **kwargs: Any,
 ) -> Callable[[AnyCallable], HTTPRouteHandler]:
@@ -471,7 +488,7 @@ def head(
             :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
         cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
             of the cache key if caching is configured on the application level.
-        dependencies: A string keyed mapping of dependency :class:`Provider <.di.Provide>` instances.
+        dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
         dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for (de)serializing and
             validation of request data.
         etag: An ``etag`` header of type :class:`ETag <.datastructures.ETag>` that will be added to the response.
@@ -516,6 +533,9 @@ def head(
         type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec
             hook for deserialization.
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
+        upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
+            form uploads
         handler_class: Route handler class instantiated by the decorator
 
         **kwargs: Any additional kwarg - will be set in the opt dictionary.
@@ -565,6 +585,8 @@ def head(
             tags=tags,
             type_decoders=type_decoders,
             type_encoders=type_encoders,
+            plugin_configs=plugin_configs,
+            upload_file_class=upload_file_class,
             **kwargs,
         )
 
@@ -615,6 +637,8 @@ def patch(
     tags: Sequence[str] | None = None,
     type_decoders: TypeDecodersSequence | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
+    upload_file_class: type[UploadFile] | None = None,
     handler_class: type[HTTPRouteHandler] = HTTPRouteHandler,
     **kwargs: Any,
 ) -> Callable[[AnyCallable], HTTPRouteHandler]:
@@ -640,7 +664,7 @@ def patch(
             :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
         cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
             of the cache key if caching is configured on the application level.
-        dependencies: A string keyed mapping of dependency :class:`Provider <.di.Provide>` instances.
+        dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
         dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for (de)serializing and
             validation of request data.
         etag: An ``etag`` header of type :class:`ETag <.datastructures.ETag>` that will be added to the response.
@@ -687,6 +711,9 @@ def patch(
         type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec
             hook for deserialization.
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
+        upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
+            form uploads
         handler_class: Route handler class instantiated by the decorator
 
         **kwargs: Any additional kwarg - will be set in the opt dictionary.
@@ -737,6 +764,8 @@ def patch(
             tags=tags,
             type_decoders=type_decoders,
             type_encoders=type_encoders,
+            plugin_configs=plugin_configs,
+            upload_file_class=upload_file_class,
             **kwargs,
         )
 
@@ -787,6 +816,8 @@ def post(
     tags: Sequence[str] | None = None,
     type_decoders: TypeDecodersSequence | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
+    upload_file_class: type[UploadFile] | None = None,
     handler_class: type[HTTPRouteHandler] = HTTPRouteHandler,
     **kwargs: Any,
 ) -> Callable[[AnyCallable], HTTPRouteHandler]:
@@ -812,7 +843,7 @@ def post(
             :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
         cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
             of the cache key if caching is configured on the application level.
-        dependencies: A string keyed mapping of dependency :class:`Provider <.di.Provide>` instances.
+        dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
         dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for (de)serializing and
             validation of request data.
         etag: An ``etag`` header of type :class:`ETag <.datastructures.ETag>` that will be added to the response.
@@ -859,6 +890,9 @@ def post(
         type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec
             hook for deserialization.
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
+        upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
+            form uploads
         handler_class: Route handler class instantiated by the decorator
 
         **kwargs: Any additional kwarg - will be set in the opt dictionary.
@@ -909,6 +943,8 @@ def post(
             tags=tags,
             type_decoders=type_decoders,
             type_encoders=type_encoders,
+            plugin_configs=plugin_configs,
+            upload_file_class=upload_file_class,
             **kwargs,
         )
 
@@ -959,6 +995,8 @@ def put(
     tags: Sequence[str] | None = None,
     type_decoders: TypeDecodersSequence | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
+    upload_file_class: type[UploadFile] | None = None,
     handler_class: type[HTTPRouteHandler] = HTTPRouteHandler,
     **kwargs: Any,
 ) -> Callable[[AnyCallable], HTTPRouteHandler]:
@@ -984,7 +1022,7 @@ def put(
             :class:`CacheControlHeader <.datastructures.CacheControlHeader>` that will be added to the response.
         cache_key_builder: A :class:`cache-key builder function <.types.CacheKeyBuilder>`. Allows for customization
             of the cache key if caching is configured on the application level.
-        dependencies: A string keyed mapping of dependency :class:`Provider <.di.Provide>` instances.
+        dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
         dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for (de)serializing and
             validation of request data.
         etag: An ``etag`` header of type :class:`ETag <.datastructures.ETag>` that will be added to the response.
@@ -1031,6 +1069,9 @@ def put(
         type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec
             hook for deserialization.
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
+        upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
+            form uploads
         handler_class: Route handler class instantiated by the decorator
         **kwargs: Any additional kwarg - will be set in the opt dictionary.
     """
@@ -1080,6 +1121,8 @@ def put(
             tags=tags,
             type_decoders=type_decoders,
             type_encoders=type_encoders,
+            plugin_configs=plugin_configs,
+            upload_file_class=upload_file_class,
             **kwargs,
         )
 
@@ -1129,6 +1172,8 @@ def delete(
     tags: Sequence[str] | None = None,
     type_decoders: TypeDecodersSequence | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
+    upload_file_class: type[UploadFile] | None = None,
     handler_class: type[HTTPRouteHandler] = HTTPRouteHandler,
     **kwargs: Any,
 ) -> Callable[[AnyCallable], HTTPRouteHandler]:
@@ -1156,7 +1201,7 @@ def delete(
             of the cache key if caching is configured on the application level.
         dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for (de)serializing and
             validation of request data.
-        dependencies: A string keyed mapping of dependency :class:`Provider <.di.Provide>` instances.
+        dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
         etag: An ``etag`` header of type :class:`ETag <.datastructures.ETag>` that will be added to the response.
         exception_handlers: A mapping of status codes and/or exception types to handler functions.
         guards: A sequence of :class:`Guard <.types.Guard>` callables.
@@ -1199,6 +1244,9 @@ def delete(
         type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec
             hook for deserialization.
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
+        upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
+            form uploads
         handler_class: Route handler class instantiated by the decorator
         **kwargs: Any additional kwarg - will be set in the opt dictionary.
     """
@@ -1247,6 +1295,8 @@ def delete(
             tags=tags,
             type_decoders=type_decoders,
             type_encoders=type_encoders,
+            plugin_configs=plugin_configs,
+            upload_file_class=upload_file_class,
             **kwargs,
         )
 

@@ -1,0 +1,7 @@
+.. change:: Remove deprecated ``litestar.middleware.cors`` module
+    :type: feature
+    :breaking:
+    :pr: 4309
+
+    Remove the deprecated ``litestar.middleware.cors`` module and ``litestar.middleware.cors.CORSMiddleware``. To
+    configure the CORS middleware, use :class:`~litestar.config.cors.CORSConfig`.

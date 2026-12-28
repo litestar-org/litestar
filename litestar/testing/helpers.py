@@ -21,13 +21,13 @@ if TYPE_CHECKING:
     from litestar.config.cors import CORSConfig
     from litestar.config.csrf import CSRFConfig
     from litestar.config.response_cache import ResponseCacheConfig
-    from litestar.datastructures import CacheControlHeader, ETag, State
+    from litestar.datastructures import CacheControlHeader, ETag, State, UploadFile
     from litestar.dto import AbstractDTO
     from litestar.events import BaseEventEmitterBackend, EventListener
     from litestar.middleware.session.base import BaseBackendConfig
     from litestar.openapi.config import OpenAPIConfig
     from litestar.openapi.spec import SecurityRequirement
-    from litestar.plugins import PluginProtocol
+    from litestar.plugins import PluginConfig, PluginProtocol
     from litestar.stores.base import Store
     from litestar.stores.registry import StoreRegistry
     from litestar.template.config import TemplateConfig
@@ -45,7 +45,7 @@ if TYPE_CHECKING:
         LifespanHook,
         Middleware,
         OnAppInitHandler,
-        ParametersMap,
+        Parameters,
         ResponseCookies,
         ResponseHeaders,
         TypeEncodersMap,
@@ -84,7 +84,7 @@ def create_test_client(
     on_startup: Sequence[LifespanHook] | None = None,
     openapi_config: OpenAPIConfig | None = DEFAULT_OPENAPI_CONFIG,
     opt: Mapping[str, Any] | None = None,
-    parameters: ParametersMap | None = None,
+    parameters: Parameters | None = None,
     path: str | None = None,
     plugins: Sequence[PluginProtocol] | None = None,
     lifespan: list[Callable[[Litestar], AbstractAsyncContextManager] | AbstractAsyncContextManager] | None = None,
@@ -107,6 +107,8 @@ def create_test_client(
     template_config: TemplateConfig | None = None,
     timeout: float | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
+    upload_file_class: type[UploadFile] | None = None,
     websocket_class: type[WebSocket] | None = None,
     experimental_features: list[ExperimentalFeatures] | None = None,
 ) -> TestClient[Litestar]:
@@ -169,7 +171,7 @@ def create_test_client(
         cors_config: If set, configures CORS handling for the application.
         csrf_config: If set, enables CSRF protection.
         debug: If ``True``, app errors rendered as HTML with a stack trace.
-        dependencies: A string keyed mapping of dependency :class:`Providers <.di.Provide>`.
+        dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
         dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for (de)serializing and
             validation of request data.
         etag: An ``etag`` header of type :class:`ETag <.datastructures.ETag>` to add to route handlers of this app.
@@ -198,8 +200,8 @@ def create_test_client(
         opt: A string keyed mapping of arbitrary values that can be accessed in :class:`Guards <.types.Guard>` or
             wherever you have access to :class:`Request <litestar.connection.request.Request>` or
             :class:`ASGI Scope <.types.Scope>`.
-        parameters: A mapping of :class:`Parameter <.params.ParameterKwarg>` definitions available to all application
-            paths.
+        parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``, available to all
+            application paths. A mapping of them is deprecated.
         path: A path fragment that is prefixed to all route handlers, controllers and routers associated
             with the application instance.
 
@@ -233,6 +235,9 @@ def create_test_client(
         template_config: An instance of :class:`TemplateConfig <.template.TemplateConfig>`
         timeout: Request timeout
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
+        upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
+            form uploads
         websocket_class: An optional subclass of :class:`WebSocket <.connection.WebSocket>` to use for websocket
             connections.
         experimental_features: An iterable of experimental features to enable
@@ -293,6 +298,8 @@ def create_test_client(
         tags=tags,
         template_config=template_config,
         type_encoders=type_encoders,
+        plugin_configs=plugin_configs,
+        upload_file_class=upload_file_class,
         websocket_class=websocket_class,
         experimental_features=experimental_features,
     )
@@ -340,7 +347,7 @@ def create_async_test_client(
     on_startup: Sequence[LifespanHook] | None = None,
     openapi_config: OpenAPIConfig | None = DEFAULT_OPENAPI_CONFIG,
     opt: Mapping[str, Any] | None = None,
-    parameters: ParametersMap | None = None,
+    parameters: Parameters | None = None,
     pdb_on_exception: bool | None = None,
     path: str | None = None,
     plugins: Sequence[PluginProtocol] | None = None,
@@ -362,6 +369,8 @@ def create_async_test_client(
     template_config: TemplateConfig | None = None,
     timeout: float | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
+    upload_file_class: type[UploadFile] | None = None,
     websocket_class: type[WebSocket] | None = None,
     experimental_features: list[ExperimentalFeatures] | None = None,
 ) -> AsyncTestClient[Litestar]:
@@ -423,7 +432,7 @@ def create_async_test_client(
         cors_config: If set, configures CORS handling for the application.
         csrf_config: If set, enables CSRF protection.
         debug: If ``True``, app errors rendered as HTML with a stack trace.
-        dependencies: A string keyed mapping of dependency :class:`Providers <.di.Provide>`.
+        dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
         dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for (de)serializing and
             validation of request data.
         etag: An ``etag`` header of type :class:`ETag <.datastructures.ETag>` to add to route handlers of this app.
@@ -452,8 +461,8 @@ def create_async_test_client(
         opt: A string keyed mapping of arbitrary values that can be accessed in :class:`Guards <.types.Guard>` or
             wherever you have access to :class:`Request <litestar.connection.request.Request>` or
             :class:`ASGI Scope <.types.Scope>`.
-        parameters: A mapping of :class:`Parameter <.params.ParameterKwarg>` definitions available to all application
-            paths.
+        parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``, available to all
+            application paths. A mapping of them is deprecated.
         path: A path fragment that is prefixed to all route handlers, controllers and routers associated
             with the application instance.
 
@@ -487,6 +496,9 @@ def create_async_test_client(
         template_config: An instance of :class:`TemplateConfig <.template.TemplateConfig>`
         timeout: Request timeout
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
+        upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
+            form uploads
         websocket_class: An optional subclass of :class:`WebSocket <.connection.WebSocket>` to use for websocket
             connections.
         experimental_features: An iterable of experimental features to enable
@@ -546,6 +558,8 @@ def create_async_test_client(
         tags=tags,
         template_config=template_config,
         type_encoders=type_encoders,
+        plugin_configs=plugin_configs,
+        upload_file_class=upload_file_class,
         websocket_class=websocket_class,
         experimental_features=experimental_features,
     )

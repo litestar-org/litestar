@@ -5,7 +5,7 @@ import uuid
 from dataclasses import dataclass, field
 from functools import cached_property
 from re import Pattern
-from typing import TYPE_CHECKING, Final, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal
 
 from litestar.constants import DEFAULT_ALLOWED_CORS_HEADERS
 
@@ -13,6 +13,8 @@ __all__ = ("CORSConfig",)
 
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from litestar.types import Method
 
 
@@ -21,7 +23,11 @@ if TYPE_CHECKING:
 _RE_ESCAPE_PLACEHOLDER: Final = uuid.uuid4().hex
 
 
-def _build_allowed_origins_regex(*, allow_origins: list[str], allow_origin_regex: str | None) -> Pattern[str]:
+def _wrap_string(value: Any) -> Any:
+    return [value] if isinstance(value, str) else value
+
+
+def _build_allowed_origins_regex(*, allow_origins: Sequence[str], allow_origin_regex: str | None) -> Pattern[str]:
     """Compile a regex matching ``allow_origins``, treating ``*`` as a wildcard."""
     # escape the allowed origins, while turning '*' into wildcard '.*' matches
     origins = [
@@ -34,9 +40,9 @@ def _build_allowed_origins_regex(*, allow_origins: list[str], allow_origin_regex
 
 def _build_preflight_headers(
     *,
-    allow_origins: list[str],
-    allow_methods: list[Literal["*"] | Method],
-    allow_headers: list[str],
+    allow_origins: Sequence[str],
+    allow_methods: Literal["*"] | Sequence[Literal["*"] | Method],
+    allow_headers: Sequence[str],
     allow_credentials: bool,
     max_age: int,
 ) -> dict[str, str]:
@@ -62,7 +68,7 @@ def _build_preflight_headers(
 
 
 def _build_simple_headers(
-    *, allow_origins: list[str], allow_credentials: bool, expose_headers: list[str]
+    *, allow_origins: Sequence[str], allow_credentials: bool, expose_headers: Sequence[str]
 ) -> dict[str, str]:
     """Build the headers set on a non-pre-flight ("simple") response."""
     simple_headers = {}
@@ -83,18 +89,18 @@ class CORSConfig:
     'cors_config' key.
     """
 
-    allow_origins: list[str] = field(default_factory=lambda: ["*"])
-    """List of origins that are allowed.
+    allow_origins: Sequence[str] = field(default_factory=lambda: ["*"])
+    """Origins that are allowed. A single string is treated as one origin.
 
     Can use '*' in any component of the path, e.g. 'domain.*'. Sets the 'Access-Control-Allow-Origin' header.
     """
-    allow_methods: list[Literal["*"] | Method] = field(default_factory=lambda: ["*"])
-    """List of allowed HTTP methods.
+    allow_methods: Literal["*"] | Sequence[Literal["*"] | Method] = field(default_factory=lambda: ["*"])
+    """Allowed HTTP methods, or ``"*"`` to allow all of them.
 
     Sets the 'Access-Control-Allow-Methods' header.
     """
-    allow_headers: list[str] = field(default_factory=lambda: ["*"])
-    """List of allowed headers.
+    allow_headers: Sequence[str] = field(default_factory=lambda: ["*"])
+    """Allowed headers. A single string is treated as one header.
 
     Sets the 'Access-Control-Allow-Headers' header.
     """
@@ -102,8 +108,8 @@ class CORSConfig:
     """Boolean dictating whether or not to set the 'Access-Control-Allow-Credentials' header."""
     allow_origin_regex: str | None = field(default=None)
     """Regex to match origins against."""
-    expose_headers: list[str] = field(default_factory=list)
-    """List of headers that are exposed via the 'Access-Control-Expose-Headers' header."""
+    expose_headers: Sequence[str] = field(default_factory=list)
+    """Headers that are exposed via the 'Access-Control-Expose-Headers' header. A single string is treated as one header."""
     max_age: int = field(default=600)
     """Response caching TTL in seconds, defaults to 600.
 
@@ -111,7 +117,10 @@ class CORSConfig:
     """
 
     def __post_init__(self) -> None:
-        self.allow_headers = [v.lower() for v in self.allow_headers]
+        self.allow_origins = _wrap_string(self.allow_origins)
+        self.allow_methods = _wrap_string(self.allow_methods)
+        self.allow_headers = [v.lower() for v in _wrap_string(self.allow_headers)]
+        self.expose_headers = _wrap_string(self.expose_headers)
 
     @cached_property
     def allowed_origins_regex(self) -> Pattern[str]:

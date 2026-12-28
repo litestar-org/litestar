@@ -1,0 +1,7 @@
+.. change:: OpenAPI: Exclude a layer parameter with ``include_in_schema=False`` from the schema
+    :type: bugfix
+    :pr: 5227
+
+    Fix a bug that would cause a layer parameter declared with
+    ``include_in_schema=False`` to still be included in the OpenAPI schema, if it
+    was also consumed by a handler of a dependency of that handler.

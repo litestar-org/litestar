@@ -244,3 +244,22 @@ async def test_store_in_message_clears_cookies_when_session_grows_gt_chunk_size(
     header_name, header_content = headers.headers[-1]
     assert header_name == b"set-cookie"
     assert header_content.startswith(b"session=null;")
+
+
+@pytest.mark.parametrize(
+    ("key", "non_matching_cookie"),
+    [
+        ("app.session", "appXsession"),
+        ("session+id", "sessionnnid"),
+        ("session[0]", "session0"),
+    ],
+)
+def test_cookie_key_regex_escapes_special_characters(key: str, non_matching_cookie: str) -> None:
+    backend = ClientSideSessionBackend(CookieBackendConfig(secret=os.urandom(16), key=key))
+    connection = RequestFactory().get(
+        "/",
+        headers={"Cookie": f"{key}=val0; {key}-0=val1; {non_matching_cookie}=other; {non_matching_cookie}-0=other2"},
+    )
+
+    assert backend.get_cookie_keys(connection) == [key, f"{key}-0"]
+    assert backend.get_cookie_key_set(connection) == {key, f"{key}-0"}
