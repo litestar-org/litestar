@@ -73,7 +73,9 @@ needed:
 
 The two forms are equivalent: ``FromQuery[T]`` is just an alias for
 ``Annotated[T, QueryParameter()]``. Prefer the marker form when no extra configuration
-is needed.
+is needed. Use one form or the other: combining the marker with further configuration,
+as in ``Annotated[FromQuery[T], QueryParameter(gt=0)]``, raises an
+:exc:`~litestar.exceptions.ImproperlyConfiguredException`.
 
 .. admonition:: Technical details
     :class: info
