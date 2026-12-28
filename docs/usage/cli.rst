@@ -73,6 +73,48 @@ the environment variable.
 
 
 
+Loading environment variables from a file
+-----------------------------------------
+
+If `python-dotenv <https://pypi.org/project/python-dotenv/>`_ is installed, the CLI loads
+environment variables from a ``.env`` file before the application is loaded. Variables
+that are already set in the environment are not overridden.
+
+Use ``--env-file`` to load one or more specific files instead of the default ``.env``
+file. If several files define the same variable, the file given last wins.
+``--no-env-file`` disables loading of the default ``.env`` file.
+
+.. code-block:: bash
+    :caption: Using 'litestar run' with specific env files
+
+    litestar --env-file=.env --env-file=.env.local run
+
+
+.. code-block:: bash
+    :caption: Using 'litestar run' without loading the default '.env' file
+
+    litestar --no-env-file run
+
+
+Configuring uvicorn with environment variables
+----------------------------------------------
+
+``litestar run`` honours the ``UVICORN_*`` environment variables read by
+`uvicorn's own CLI <https://www.uvicorn.org/settings/>`_, for example ``UVICORN_LOOP``
+or ``UVICORN_LOG_LEVEL``.
+
+The application, the host and port, reloading and the number of workers are always
+controlled by the options of ``litestar run`` and their ``LITESTAR_*`` variables, so
+``UVICORN_APP_DIR``, ``UVICORN_HOST``, ``UVICORN_PORT``, ``UVICORN_RELOAD*`` and
+``UVICORN_WORKERS`` are ignored. Other options given to ``litestar run``, such as
+``--uds`` or ``--ssl-certfile``, take precedence over the corresponding variable.
+
+.. code-block:: bash
+    :caption: Using 'litestar run' with the asyncio event loop
+
+    UVICORN_LOOP=asyncio litestar run
+
+
 Extending the CLI
 -----------------
 

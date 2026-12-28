@@ -15,11 +15,14 @@ from pytest_codspeed import BenchmarkFixture
 
 from litestar import Litestar, MediaType, get, post
 from litestar.config.cors import CORSConfig
+from litestar.connection import ASGIConnection
 from litestar.di import NamedDependency, Provide
 from litestar.exceptions import NotFoundException
+from litestar.handlers import BaseRouteHandler
 from litestar.middleware import ASGIMiddleware
 from litestar.params import CookieParameter, FromPath, FromQuery, HeaderParameter, JSONBody
-from litestar.response import Stream
+from litestar.response import File, ServerSentEvent, Stream
+from litestar.security.guards import guard
 from litestar.types import ASGIApp, Receive, Scope, Send
 from tests.benchmarks.helpers import ASGIRunner, make_scope, response_body, response_status
 
@@ -98,6 +101,10 @@ async def async_dep_c(b: NamedDependency[int]) -> int:
     return b + 1
 
 
+async def async_dep_independent() -> int:
+    return 2
+
+
 def sync_dep_a() -> int:
     return 1
 
@@ -122,6 +129,11 @@ async def di_async(c: NamedDependency[int]) -> dict[str, int]:
     return {"c": c}
 
 
+@get("/di/independent", dependencies={"a": Provide(async_dep_a), "b": Provide(async_dep_independent)})
+async def di_independent(a: NamedDependency[int], b: NamedDependency[int]) -> dict[str, int]:
+    return {"a": a, "b": b}
+
+
 @get(
     "/di/sync",
     dependencies={
@@ -139,12 +151,51 @@ async def di_generator(value: NamedDependency[int]) -> dict[str, int]:
     return {"value": value}
 
 
+async def query_dep(limit: FromQuery[int]) -> int:
+    return limit
+
+
+@get("/di/query", dependencies={"limit": query_dep})
+async def di_query(limit: NamedDependency[int]) -> dict[str, int]:
+    return {"limit": limit}
+
+
+async def plain_guard(connection: ASGIConnection, handler: BaseRouteHandler) -> None:
+    return None
+
+
+@guard()
+async def header_guard(connection: ASGIConnection, token: Annotated[str, HeaderParameter(name="x-token")]) -> None:
+    return None
+
+
+@guard()
+async def dependency_guard(connection: ASGIConnection, a: NamedDependency[int]) -> None:
+    return None
+
+
+@get("/guard", guards=[plain_guard])
+async def guarded() -> dict[str, int]:
+    return {"a": 1}
+
+
+@get("/guard/header", guards=[header_guard])
+async def guarded_by_header() -> dict[str, int]:
+    return {"a": 1}
+
+
+@get("/guard/dependency", guards=[dependency_guard], dependencies={"a": async_dep_a})
+async def guarded_by_dependency(a: NamedDependency[int]) -> dict[str, int]:
+    return {"a": a}
+
+
 @get("/raise")
 async def raise_not_found() -> None:
     raise NotFoundException("missing")
 
 
 STREAM_CHUNKS = [f"chunk-{index}".encode() for index in range(10)]
+FILE_CONTENT = b"x" * 65536
 
 
 @get("/stream", media_type=MediaType.TEXT)
@@ -154,6 +205,15 @@ async def stream_chunks() -> Stream:
             yield chunk
 
     return Stream(produce())
+
+
+@get("/sse")
+async def sse_events() -> ServerSentEvent:
+    async def produce() -> AsyncGenerator[bytes, None]:
+        for chunk in STREAM_CHUNKS:
+            yield chunk
+
+    return ServerSentEvent(produce(), event_type="update", event_id=1, retry_duration=1000)
 
 
 class NoopMiddleware(ASGIMiddleware):
@@ -173,10 +233,16 @@ def app(runner: ASGIRunner) -> Iterator[Litestar]:
             header_and_cookie,
             post_dataclass,
             di_async,
+            di_independent,
             di_sync,
             di_generator,
+            di_query,
+            guarded,
+            guarded_by_header,
+            guarded_by_dependency,
             raise_not_found,
             stream_chunks,
+            sse_events,
         ],
         openapi_config=None,
     )
@@ -202,6 +268,20 @@ def middleware_app(runner: ASGIRunner) -> Iterator[Litestar]:
         middleware=[NoopMiddleware(), NoopMiddleware(), NoopMiddleware()],
         openapi_config=None,
     )
+    with runner.lifespan(litestar_app):
+        yield litestar_app
+
+
+@pytest.fixture(scope="module")
+def file_app(runner: ASGIRunner, tmp_path_factory: pytest.TempPathFactory) -> Iterator[Litestar]:
+    path = tmp_path_factory.mktemp("files") / "file.bin"
+    path.write_bytes(FILE_CONTENT)
+
+    @get("/file")
+    async def file_chunks() -> File:
+        return File(path, chunk_size=4096)
+
+    litestar_app = Litestar(route_handlers=[file_chunks], openapi_config=None)
     with runner.lifespan(litestar_app):
         yield litestar_app
 
@@ -262,6 +342,13 @@ def test_di_nested_async_3(app: Litestar, runner: ASGIRunner, benchmark: Benchma
     assert response_body(messages) == b'{"c":3}'
 
 
+def test_di_independent_async_2(app: Litestar, runner: ASGIRunner, benchmark: BenchmarkFixture) -> None:
+    scope = make_scope("/di/independent")
+    messages = benchmark(runner.request_many, app, scope)
+    assert response_status(messages) == 200
+    assert response_body(messages) == b'{"a":1,"b":2}'
+
+
 def test_di_nested_sync_3(app: Litestar, runner: ASGIRunner, benchmark: BenchmarkFixture) -> None:
     scope = make_scope("/di/sync")
     messages = benchmark(runner.request_many, app, scope)
@@ -276,11 +363,53 @@ def test_di_generator_cleanup(app: Litestar, runner: ASGIRunner, benchmark: Benc
     assert response_body(messages) == b'{"value":1}'
 
 
+def test_di_dependency_with_query_param(app: Litestar, runner: ASGIRunner, benchmark: BenchmarkFixture) -> None:
+    scope = make_scope("/di/query", query_string=b"limit=5")
+    messages = benchmark(runner.request_many, app, scope)
+    assert response_status(messages) == 200
+    assert response_body(messages) == b'{"limit":5}'
+
+
+def test_guard(app: Litestar, runner: ASGIRunner, benchmark: BenchmarkFixture) -> None:
+    scope = make_scope("/guard")
+    messages = benchmark(runner.request_many, app, scope)
+    assert response_status(messages) == 200
+    assert response_body(messages) == b'{"a":1}'
+
+
+def test_guard_with_header_param(app: Litestar, runner: ASGIRunner, benchmark: BenchmarkFixture) -> None:
+    scope = make_scope("/guard/header", headers=[(b"x-token", b"secret")])
+    messages = benchmark(runner.request_many, app, scope)
+    assert response_status(messages) == 200
+    assert response_body(messages) == b'{"a":1}'
+
+
+def test_guard_with_dependency(app: Litestar, runner: ASGIRunner, benchmark: BenchmarkFixture) -> None:
+    scope = make_scope("/guard/dependency")
+    messages = benchmark(runner.request_many, app, scope)
+    assert response_status(messages) == 200
+    assert response_body(messages) == b'{"a":1}'
+
+
 def test_stream_response(app: Litestar, runner: ASGIRunner, benchmark: BenchmarkFixture) -> None:
     scope = make_scope("/stream")
     messages = benchmark(runner.request_many, app, scope)
     assert response_status(messages) == 200
     assert response_body(messages) == b"".join(STREAM_CHUNKS)
+
+
+def test_file_response_chunked(file_app: Litestar, runner: ASGIRunner, benchmark: BenchmarkFixture) -> None:
+    scope = make_scope("/file")
+    messages = benchmark(runner.request_many, file_app, scope)
+    assert response_status(messages) == 200
+    assert response_body(messages) == FILE_CONTENT
+
+
+def test_sse_response(app: Litestar, runner: ASGIRunner, benchmark: BenchmarkFixture) -> None:
+    scope = make_scope("/sse")
+    messages = benchmark(runner.request_many, app, scope)
+    assert response_status(messages) == 200
+    assert response_body(messages).count(b"data: chunk-") == len(STREAM_CHUNKS)
 
 
 def test_cors_simple_request(cors_app: Litestar, runner: ASGIRunner, benchmark: BenchmarkFixture) -> None:

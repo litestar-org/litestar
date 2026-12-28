@@ -134,15 +134,22 @@ def test_signature_model_invalid_input(base_model: BaseModelType, pydantic_versi
             {
                 "message": "Input should be a valid integer, unable to parse string as an integer",
                 "key": "child.val",
+                "source": "body",
             },
             {
                 "message": "Input should be a valid integer, unable to parse string as an integer",
                 "key": "child.other_val",
+                "source": "body",
             },
             {
                 "message": "Input should be a valid integer, unable to parse string as an integer",
-                "key": "other_child.val.1",
+                "key": "other_child.val[1]",
+                "source": "body",
             },
+            {"message": "Expected `int`, got `str`", "key": "int_param", "source": "query"},
+            {"message": "Expected `str` of length >= 2", "key": "length_param", "source": "query"},
+            {"message": "Expected `int`, got `str`", "key": "X-SOME-INT", "source": "header"},
+            {"message": "Expected `int`, got `str`", "key": "int-cookie", "source": "cookie"},
         ]
 
 
@@ -319,7 +326,7 @@ def test_v2_computed_fields(with_dto: bool) -> None:
     async def handler() -> Model:
         return Model()
 
-    component_name = "HandlerModelResponseBody" if with_dto else "test_v2_computed_fields.Model"
+    component_name = "ModelResponseBody" if with_dto else "test_v2_computed_fields.Model"
 
     with create_test_client([handler]) as client:
         schema = client.app.openapi_schema.components.schemas[component_name]

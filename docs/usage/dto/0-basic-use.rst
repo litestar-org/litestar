@@ -1,9 +1,25 @@
 Basic Use
 =========
 
-Here we demonstrate how to declare DTO types to your route handlers. For demonstration purposes, we assume that we
-are working with a data model ``User``, and already have two DTO types created in our application, ``UserDTO``, and
-``UserReturnDTO``.
+A DTO controls how the data of a request becomes the model that a route handler receives, and how the model that the
+handler returns becomes the response: which fields are accepted from and sent to the client, and under which names. A
+DTO type is attached to a route handler with the ``dto`` parameter, for the data it receives, and the ``return_dto``
+parameter, for the data it returns.
+
+This page shows how existing DTO types are attached to route handlers and layers. Creating and configuring them is
+covered in
+:doc:`/usage/dto/1-abstract-dto`, and the :doc:`/tutorials/dto-tutorial/index` introduces DTOs step by step.
+
+The first two examples on this page import from the following ``models.py`` module, which defines a ``User`` data model
+and two DTO types for it, ``UserDTO`` and ``UserReturnDTO``:
+
+.. literalinclude:: /examples/data_transfer_objects/models.py
+    :caption: ``models.py``
+    :language: python
+    :lines: 3-
+
+Both are created by narrowing :class:`DataclassDTO <litestar.dto.dataclass_dto.DataclassDTO>` with the ``User`` model.
+Neither is configured, so they transfer the data the same way as a handler without a DTO does.
 
 DTO layer parameters
 ~~~~~~~~~~~~~~~~~~~~
@@ -82,8 +98,7 @@ Improving performance with the codegen backend
 
     This feature was introduced in ``2.2.0`` and was hidden behind the ``DTO_CODEGEN``
     feature flag. As of ``2.8.0`` it is considered stable and is enabled by default.
-    It can still be disabled selectively by using the
-    ``DTOConfig(experimental_codegen_backend=False)`` override.
+    As of ``3.0.0`` it is the only DTO backend.
 
 The DTO backend is the part that does the heavy lifting for all the DTO features. It
 is responsible for the transforming, validation and parsing. Because of this,
@@ -91,81 +106,6 @@ it is also the part with the most significant performance impact. To reduce the 
 introduced by the DTOs, the DTO codegen backend was introduced; A DTO backend that
 increases efficiency by generating optimized Python code at runtime to perform all the
 necessary operations.
-
-Disabling the backend
----------------------
-
-You can use ``experimental_codegen_backend=False``
-to disable the codegen backend selectively:
-
-.. code-block:: python
-
-    from dataclasses import dataclass
-    from litestar.dto import DTOConfig, DataclassDTO
-
-
-    @dataclass
-    class Foo:
-        name: str
-
-
-    class FooDTO(DataclassDTO[Foo]):
-        config = DTOConfig(experimental_codegen_backend=False)
-
-Enabling the backend
---------------------
-
-.. note:: This is a historical document meant for Litestar versions prior to 2.8.0
-    This backend was enabled by default since 2.8.0
-
-.. warning:: ``ExperimentalFeatures.DTO_CODEGEN`` is deprecated and will be removed in 3.0.0
-
-.. dropdown:: Enabling DTO codegen backend
-    :icon: git-pull-request-closed
-
-    You can enable this backend globally for all DTOs by passing the appropriate feature
-    flag to your Litestar application:
-
-    .. code-block:: python
-
-        from litestar import Litestar
-        from litestar.config.app import ExperimentalFeatures
-
-        app = Litestar(experimental_features=[ExperimentalFeatures.DTO_CODEGEN])
-
-
-    or selectively for individual DTOs:
-
-    .. code-block:: python
-
-        from dataclasses import dataclass
-        from litestar.dto import DTOConfig, DataclassDTO
-
-
-        @dataclass
-        class Foo:
-            name: str
-
-
-        class FooDTO(DataclassDTO[Foo]):
-            config = DTOConfig(experimental_codegen_backend=True)
-
-    The same flag can be used to disable the backend selectively:
-
-    .. code-block:: python
-
-        from dataclasses import dataclass
-        from litestar.dto import DTOConfig, DataclassDTO
-
-
-        @dataclass
-        class Foo:
-            name: str
-
-
-        class FooDTO(DataclassDTO[Foo]):
-            config = DTOConfig(experimental_codegen_backend=False)
-
 
 Performance improvements
 ------------------------

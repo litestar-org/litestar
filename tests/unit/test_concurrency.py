@@ -41,6 +41,13 @@ def test_sync_to_thread_asyncio(loop: AbstractEventLoop) -> None:
     assert loop.run_until_complete(sync_to_thread(func)) == 1
 
 
+def test_sync_to_thread_passes_fn_keyword_argument(loop: AbstractEventLoop) -> None:
+    def func_with_fn_parameter(fn: int) -> int:
+        return fn
+
+    assert loop.run_until_complete(sync_to_thread(func_with_fn_parameter, fn=1)) == 1
+
+
 def test_get_set_asyncio_executor() -> None:
     assert get_asyncio_executor() is None
     executor = ThreadPoolExecutor()

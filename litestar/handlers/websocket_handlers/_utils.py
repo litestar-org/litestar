@@ -1,21 +1,20 @@
 from __future__ import annotations
 
-from functools import wraps
 from inspect import Parameter, Signature
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from msgspec.json import Encoder as JsonEncoder
 
-from litestar.di import NamedDependency, Provide
 from litestar.serialization import decode_json
 from litestar.types.builtin_types import NoneType
 from litestar.utils import ensure_async_callable
-from litestar.utils.helpers import unwrap_partial
+from litestar.utils.scope.state import ScopeState
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Coroutine
 
     from litestar import WebSocket
+    from litestar.di import DIContext
     from litestar.handlers.websocket_handlers.listener import WebsocketListenerRouteHandler
     from litestar.types import AnyCallable
     from litestar.utils.signature import ParsedSignature
@@ -82,7 +81,7 @@ def create_handle_send(
 
 
 class ListenerHandler:
-    __slots__ = ("_can_send_data", "_fn", "_listener", "_pass_socket", "_wrapped_fn")
+    __slots__ = ("_can_send_data", "_fn", "_listener", "_pass_socket")
 
     def __init__(
         self,
@@ -92,26 +91,21 @@ class ListenerHandler:
         namespace: dict[str, Any],
     ) -> None:
         self._can_send_data = not parsed_signature.return_type.is_subclass_of(NoneType)
-        self._wrapped_fn = fn
         self._fn = ensure_async_callable(fn)
         self._listener = listener
         self._pass_socket = "socket" in parsed_signature.parameters
 
-    async def __call__(
-        self,
-        *args: Any,
-        socket: WebSocket,
-        connection_lifespan_dependencies: NamedDependency[dict[str, Any]],
-        **kwargs: Any,
-    ) -> None:
-        lifespan_manager = self._listener._connection_lifespan or self._listener.default_connection_lifespan
-        handle_send = self._listener.resolve_send_handler() if self._can_send_data else None
-        handle_receive = self._listener.resolve_receive_handler()
+    async def __call__(self, *args: Any, socket: WebSocket, **kwargs: Any) -> None:
+        listener = self._listener
+        lifespan_manager = listener._connection_lifespan or listener.default_connection_lifespan
+        handle_send = listener.resolve_send_handler() if self._can_send_data else None
+        handle_receive = listener.resolve_receive_handler()
 
         if self._pass_socket:
             kwargs["socket"] = socket
 
-        async with lifespan_manager(**connection_lifespan_dependencies):
+        handler_context = cast("DIContext", ScopeState.from_scope(socket.scope).handler_dependency_context)
+        async with lifespan_manager(**await listener._solve_connection_lifespan_arguments(handler_context)):
             while True:
                 received_data = await handle_receive(socket)
                 data = await self._fn(*args, data=received_data, **kwargs)
@@ -120,51 +114,17 @@ class ListenerHandler:
 
 
 def create_handler_signature(callback_signature: Signature) -> Signature:
-    """Creates a :class:`Signature` for the handler function for signature modelling.
-
-    This is required for two reasons:
-
-        1. the :class:`.handlers.WebsocketHandler` signature model cannot contain the ``data`` parameter, which is
-            required for :class:`.handlers.websocket_listener` handlers.
-        2. the :class;`.handlers.WebsocketHandler` signature model must include the ``socket`` parameter, which is
-            optional for :class:`.handlers.websocket_listener` handlers.
+    """Create the :class:`Signature` a listener's dependencies are read from: the callback's without
+    ``data``, and with ``socket`` if the callback does not declare it.
 
     Args:
         callback_signature: The :class:`Signature` of the listener callback.
 
     Returns:
-        The :class:`Signature` for the listener callback as required for signature modelling.
+        The :class:`Signature` of the listener's handler.
     """
     new_params = [p for p in callback_signature.parameters.values() if p.name != "data"]
     if "socket" not in callback_signature.parameters:
         new_params.append(Parameter(name="socket", kind=Parameter.KEYWORD_ONLY, annotation="WebSocket"))
 
-    new_params.append(
-        Parameter(
-            name="connection_lifespan_dependencies",
-            kind=Parameter.KEYWORD_ONLY,
-            annotation="NamedDependency[Dict[str, Any]]",
-        )
-    )
-
     return callback_signature.replace(parameters=new_params)
-
-
-def create_stub_dependency(src: AnyCallable | None) -> Provide:
-    """Create a stub dependency, accepting any kwargs defined in ``src``, and
-    wrap it in ``Provide``
-    """
-    if src is None:
-
-        async def empty_stub() -> None:
-            return None
-
-        return Provide(empty_stub)
-
-    src = unwrap_partial(src)
-
-    @wraps(src)
-    async def stub(**kwargs: Any) -> dict[str, Any]:
-        return kwargs
-
-    return Provide(stub)

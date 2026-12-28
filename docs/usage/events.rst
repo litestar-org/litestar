@@ -49,6 +49,10 @@ Litestar supports a simple implementation of the event emitter / listener patter
 The above example illustrates the power of this pattern - it allows us to perform async operations without blocking,
 and without slowing down the response cycle.
 
+Emitting an event that no listener is registered for does nothing, so the code emitting an event does not need to know
+whether anything listens to it. As a consequence, a misspelled event ID is not reported; defining event IDs once, for
+example as constants, catches such typos before runtime.
+
 Listening to Multiple Events
 ++++++++++++++++++++++++++++
 

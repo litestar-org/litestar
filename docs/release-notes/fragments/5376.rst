@@ -1,0 +1,4 @@
+.. change:: Reduce ``PrometheusMiddleware`` overhead
+    :type: misc
+
+    Skip building the request URL when ``group_path`` is set and look up the in-progress gauge once per request.
