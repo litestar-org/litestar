@@ -81,8 +81,7 @@ class Request(Generic[UserT, AuthT, StateT], ASGIConnection["HTTPRouteHandler", 
             send: The ASGI send function.
         """
         super().__init__(scope, receive, send)
-        self.is_connected: bool = True
-        """``False`` once the request body has been streamed."""
+        self.is_connected: bool = True  # False once the request body has been streamed
         self._body: bytes | EmptyType = self._connection_state.body
         self._form: FormMultiDict | EmptyType = Empty
         self._json: Any = Empty
@@ -90,8 +89,7 @@ class Request(Generic[UserT, AuthT, StateT], ASGIConnection["HTTPRouteHandler", 
         self._content_type: tuple[str, dict[str, str]] | EmptyType = Empty
         self._accept: Accept | EmptyType = Empty
         self._content_length: int | None | EmptyType = Empty
-        self.supports_push_promise = ASGIExtension.SERVER_PUSH in self._server_extensions
-        """Whether the ASGI server supports :meth:`send_push_promise`."""
+        self.supports_push_promise = ASGIExtension.SERVER_PUSH in self._server_extensions  # used by send_push_promise
 
     @property
     def method(self) -> Method:
