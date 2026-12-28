@@ -59,6 +59,9 @@ async def make_database() -> Database:
     return Database()
 
 
+DatabaseAlias = TypeAliasType("DatabaseAlias", Database)
+
+
 class DatabaseFactory:
     async def __call__(self) -> Database:
         return Database()
@@ -117,12 +120,10 @@ def test_class_is_own_type_key() -> None:
 
 
 def test_type_alias_return_annotation_is_type_key() -> None:
-    alias = TypeAliasType("alias", Database)
-
-    async def factory() -> alias:
+    async def factory() -> DatabaseAlias:
         return Database()
 
-    assert Provider(factory, kind="type").key is alias  # type: ignore[comparison-overlap]
+    assert Provider(factory, kind="type").key is DatabaseAlias  # type: ignore[comparison-overlap]
 
 
 async def test_async_generator_callable_instance_provider() -> None:
