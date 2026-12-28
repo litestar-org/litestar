@@ -106,8 +106,8 @@ The Application State is an instance of the :class:`.datastructures.state.State`
 accessible via the :paramref:`~.app.Litestar.state` attribute. As such it can be accessed wherever the app instance
 is accessible.
 
-:paramref:`~.app.Litestar.state` is one of the
-:ref:`reserved keyword arguments <usage/routing/handlers:"reserved" keyword arguments>`.
+:paramref:`~.app.Litestar.state` can also be
+:ref:`injected into route handlers and dependencies <handler-function-kwargs>`.
 
 It is important to understand in this context that the application instance is injected into the ASGI ``scope`` mapping
 for each connection (i.e. request or websocket connection) as ``scope["litestar_app"]``, and can be retrieved using
@@ -148,7 +148,7 @@ Injecting Application State into Route Handlers and Dependencies
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 As seen in the above example, Litestar offers an easy way to inject state into route handlers and dependencies - simply
-by specifying ``state`` as a kwarg to the handler or dependency function. For example:
+by annotating a parameter of the handler or dependency function with ``State``. For example:
 
 .. code-block:: python
     :caption: Accessing application :class:`~.datastructures.state.State` in a handler function

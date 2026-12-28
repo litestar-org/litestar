@@ -14,7 +14,7 @@ def generator_function() -> Generator[dict[str, bool], None, None]:
 
 
 @get("/", dependencies={"conn": generator_function})
-def index(conn: NamedDependency[dict[str, bool]]) -> dict[str, bool]:
+async def index(conn: NamedDependency[dict[str, bool]]) -> dict[str, bool]:
     """Return the current connection state."""
     return conn
 

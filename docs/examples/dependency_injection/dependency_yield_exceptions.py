@@ -23,7 +23,7 @@ def generator_function() -> Generator[str, None, None]:
 
 
 @get("/{name:str}", dependencies={"message": generator_function})
-def index(name: FromPath[str], message: NamedDependency[str]) -> dict[str, str]:
+async def index(name: FromPath[str], message: NamedDependency[str]) -> dict[str, str]:
     """If `name` is "John", return a message, otherwise raise an error."""
     if name == "John":
         return {name: message}

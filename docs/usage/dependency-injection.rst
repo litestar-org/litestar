@@ -29,7 +29,7 @@ the application:
 
        # on the route handler
        @get(path="/handler", dependencies={"local_dependency": int_fn})
-       def my_route_handler(
+       async def my_route_handler(
            self,
            app_dependency: NamedDependency[bool],
            router_dependency: NamedDependency[dict],
@@ -66,20 +66,43 @@ dependency, such as ``sync_to_thread`` for a sync function.
 .. include:: /admonitions/sync-to-thread-info.rst
 
 
-Pre-requisites and scope
-------------------------
+Where a dependency runs, and whether it accepts ``sync_to_thread``, depends on what it is:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Dependency
+     - Runs in
+     - ``sync_to_thread``
+   * - Async function or async generator
+     - The event loop
+     - Not accepted
+   * - Sync function
+     - The event loop, or a thread with ``sync_to_thread=True``
+     - Required by ``provide``, which raises an exception without it
+   * - Sync generator
+     - A thread
+     - Not accepted
+   * - Class
+     - The event loop, or a thread with ``sync_to_thread=True``
+     - Optional. Without it, ``__init__`` must not block
+
+
+Pre-requisites and availability
+-------------------------------
 
 The pre-requisites for dependency injection are these:
 
 #. dependencies must be callables.
 #. dependencies can receive kwargs and a ``self`` arg but not positional args.
 #. the parameter receiving the dependency must be marked with
-   :data:`~litestar.di.NamedDependency`, and its name must match the dependency key.
+   :data:`~litestar.di.NamedDependency`, and its name must match the dependency key. Dependencies can also be
+   `resolved by type <Resolving dependencies by type_>`_.
 #. the dependency must be declared in ``dependencies``, as a callable under its key or with the ``provide``
    decorator.
-#. the dependency must be in the *scope* of the handler function.
+#. the dependency must be available to the handler function.
 
-What is *scope* in this context? Dependencies are **isolated** to the context in which they are declared. Thus, in the
+Dependencies are **isolated** to the layer on which they are declared. Thus, in the
 above example, the ``local_dependency`` can only be accessed within the specific route handler on which it was declared;
 The ``controller_dependency`` is available only for route handlers on that specific controller; And the ``router
 dependency`` is available only to the route handlers registered on that particular router. Only the ``app_dependency``
@@ -87,6 +110,47 @@ is available to all route handlers.
 
 .. seealso::
     :doc:`/topics/explicit_declarations`
+
+.. _dependency_scopes:
+
+Dependency scopes
+-----------------
+
+The scope of a dependency defines how long its value is kept. It is set with ``provide(scope=...)``:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Scope
+     - Created
+     - Cleaned up
+     - Use it for
+   * - ``handler`` (default)
+     - Once per request or websocket connection
+     - After the handler function returns, **before** the response is sent
+     - Database sessions and transactions
+   * - ``request``
+     - Once per request or websocket connection
+     - After the response is sent
+     - Values a streaming response or a background task still needs
+   * - ``app``
+     - Once per application
+     - When the application shuts down
+     - Connection pools, HTTP clients
+
+A value is created when it is first needed, not at startup.
+
+In this example, the connection is used while the response is being sent. In the default scope, it would already be
+closed at that point:
+
+.. literalinclude:: /examples/dependency_injection/dependency_scopes.py
+    :caption: Keeping a dependency open for a streaming response
+    :language: python
+
+A dependency can only depend on values of its own or a longer-lived scope. An ``app`` dependency that depends on a
+``handler`` one raises a :exc:`~litestar.di.exceptions.CaptiveDependencyError` at startup. The request, its
+parameters and its body belong to the ``handler`` scope, so only dependencies of this scope can receive them.
+
 
 .. _yield_dependencies:
 
@@ -100,8 +164,9 @@ has returned.
 .. admonition:: Technical details
     :class: info
 
-    The cleanup stage is executed **after** the handler function returns, but **before** the
-    response is sent (in case of HTTP requests)
+    In the default scope, the cleanup stage is executed **after** the handler function returns,
+    but **before** the response is sent (in case of HTTP requests). To use the value while the
+    response is sent, see :ref:`dependency scopes <dependency_scopes>`.
 
 
 A basic example
@@ -130,7 +195,7 @@ Handling exceptions
 If an exception occurs within the handler function, it will be raised **within** the
 generator, at the point where it first ``yield`` ed. This makes it possible to adapt behaviour
 of the dependency based on exceptions, for example rolling back a database session on error
-and committing otherwise.
+and committing otherwise. Dependencies with the ``app`` scope outlive the handler and do not receive its exceptions.
 
 .. literalinclude:: /examples/dependency_injection/dependency_yield_exceptions.py
     :caption: ``dependencies.py``
@@ -177,11 +242,11 @@ and committing otherwise.
 
 .. important::
 
-    Exceptions raised during the cleanup step of a dependency will be re-raised in an
-    :exc:`ExceptionGroup` (for Python versions < 3.11, the
-    `exceptiongroup <https://github.com/agronholm/exceptiongroup>`_ will be used). This
-    happens after all dependencies have been cleaned up, so exceptions raised during
-    cleanup of one dependencies do not affect the cleanup of other dependencies.
+    An exception raised during the cleanup step of a dependency will be re-raised after all
+    dependencies have been cleaned up, so it does not affect the cleanup of other dependencies.
+    If more than one cleanup step raises, the exceptions are raised together in an
+    :exc:`ExceptionGroup`. An exception raised by the handler function
+    is replaced.
 
 
 
@@ -193,7 +258,7 @@ the same mechanism that parses route handler functions, and they too - like rout
 injected into them.
 
 In fact, you can inject the same data that you
-can :ref:`inject into route handlers <usage/routing/handlers:"reserved" keyword arguments>`.
+can :ref:`inject into route handlers <handler-function-kwargs>`.
 
 .. code-block:: python
 
@@ -251,13 +316,13 @@ very simple:
 
        # on the route handler
        @get(path="/handler", dependencies={"some_dependency": bool_fn})
-       def my_route_handler(
+       async def my_route_handler(
            self,
            some_dependency: NamedDependency[bool],
        ) -> None: ...
 
-The lower scoped route handler function declares a dependency with the same key as the one declared on the higher scoped
-controller. The lower scoped dependency therefore overrides the higher scoped one.
+The route handler function declares a dependency with the same key as the one declared on the controller. The dependency
+declared closest to the handler overrides the other one.
 
 
 The ``provide`` decorator
@@ -279,16 +344,12 @@ function:
 
 
    @get("/some-path", dependencies=[my_dependency])
-   def my_handler(my_dep: NamedDependency[int]) -> None: ...
+   async def my_handler(my_dep: NamedDependency[int]) -> None: ...
 
 ``dependencies`` takes decorated functions as a list. ``key`` is the key the dependency is declared under; without it,
 the key is the name of the function.
 
-.. attention::
-
-    ``provide(scope="app")`` keeps the return value of the function for as long as the application runs. Without it, a
-    dependency is called once per request.
-
+``provide`` also sets the :ref:`scope <dependency_scopes>` of a dependency.
 
 
 Dependencies within dependencies
@@ -313,7 +374,7 @@ functions:
 
 
    @get("/true-or-false")
-   def true_or_false_handler(injected_bool: NamedDependency[bool]) -> str:
+   async def true_or_false_handler(injected_bool: NamedDependency[bool]) -> str:
        return "it's true!" if injected_bool else "nope, it's false..."
 
 
@@ -335,8 +396,8 @@ Marking dependencies
 
 A parameter that should receive an injected dependency is marked with the
 :data:`~litestar.di.NamedDependency` generic. The parameter name is matched against the
-dependency keys in scope, and the type wrapped by ``NamedDependency`` is used to validate
-the injected value:
+keys of the available dependencies. The wrapped type is for type checkers, see
+`Dependency values are not validated`_:
 
 .. code-block:: python
 
@@ -348,7 +409,22 @@ the injected value:
 
 
    @get("/", dependencies={"my_dep": my_dependency})
-   def handler(my_dep: NamedDependency[int]) -> None: ...
+   async def handler(my_dep: NamedDependency[int]) -> None: ...
+
+Resolving dependencies by type
+++++++++++++++++++++++++++++++
+
+A parameter marked with :data:`~litestar.di.TypeDependency` is resolved by its type instead of its name, and
+the type is the key in ``dependencies``. Use ``NamedDependency`` by default. ``TypeDependency`` suits classes of which
+the application has only one, such as its settings or a repository:
+
+.. literalinclude:: /examples/dependency_injection/dependency_by_type.py
+    :caption: Dependencies resolved by type
+    :language: python
+
+The type of the parameter must be the exact type used as the key, not a base class of it. With ``provide(kind="type")``,
+the key is the return type of the function.
+
 
 Exclude dependencies with default values from OpenAPI docs
 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -385,3 +461,28 @@ against the parameter's annotation. This handler receives a string:
 .. literalinclude:: /examples/dependency_injection/dependency_validation_error.py
     :caption: A dependency value of another type than annotated
     :language: python
+
+
+Errors at startup
+-----------------
+
+Litestar checks the dependencies of all handlers when the application is created.
+
+``Missing declaration for parameter 'q'``
+    The parameter does not declare where its value comes from. Mark it as a dependency with
+    :data:`~litestar.di.NamedDependency`, or as request data, for example with :data:`~litestar.params.FromQuery`,
+    :data:`~litestar.params.FromPath` or :data:`~litestar.params.JSONBody`.
+
+``Registry ... has no provider for dependency 'name'``
+    The dependency is not declared on the handler or a layer above it, or its key differs from the parameter name. See
+    `Early detection if a dependency isn't provided`_.
+
+``Provider 'name' with scope 'app' depends on 'other' with scope 'handler'``
+    The dependency would outlive a value it depends on. Give the first one a shorter-lived
+    :ref:`scope <dependency_scopes>`, or the second one a longer-lived one.
+
+``Provider 'name' has different predecessors in registry ...``
+    This is a warning. An ``app`` dependency depends on another one which is overridden for some of the handlers, so
+    more than one value is created for it. Declare the overriding dependency under a different key, or, if this is
+    intended, add the key named in the warning to ``di_check_graph_divergence_ignore`` of
+    :class:`~litestar.app.Litestar`.

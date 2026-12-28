@@ -75,10 +75,11 @@ This is particularly useful when you want to have optional
     )
     async def my_route_handler(some_id: FromPath[int] = 1) -> None: ...
 
+.. _reserved-keyword-arguments:
 .. _handler-function-kwargs:
 
-"reserved" keyword arguments
-----------------------------
+Handler function keyword arguments
+----------------------------------
 
 Route handler functions or methods access various data by declaring these as annotated function :term:`kwargs <argument>`. The annotated
 :term:`kwargs <argument>` are inspected by Litestar and then injected into the request handler.
@@ -91,8 +92,8 @@ The following sources can be accessed using annotated function :term:`kwargs <ar
 - :doc:`requests </usage/requests>`
 - :doc:`injected dependencies </usage/dependency-injection>`
 
-Additionally, you can specify the following special :term:`kwargs <argument>`,
-(known as "reserved keywords arguments"), each declared with its type:
+Additionally, you can specify the following special :term:`kwargs <argument>`. What is injected depends on the
+annotation only, so the parameters can have any name:
 
 * ``request: Request``: injects the :class:`Request <.connection.Request>` instance. Available only for
   `HTTP route handlers`_. With a custom request class, use that class or one it inherits from.
@@ -103,6 +104,8 @@ Additionally, you can specify the following special :term:`kwargs <argument>`,
 * ``data``: the parsed request body, declared with a body marker such as :data:`~.params.JSONBody`. See
   :doc:`requests </usage/requests>`.
 
+Handlers for ``GET`` requests and websocket handlers, as well as their dependencies, cannot declare the request body.
+Doing so raises an exception at startup.
 
 .. warning::
 
@@ -110,15 +113,10 @@ Additionally, you can specify the following special :term:`kwargs <argument>`,
     Use the :class:`~litestar.connection.ASGIConnection`\ 's ``headers``, ``query_params``,
     ``cookies``, or ``scope`` attributes instead.
 
-.. tip::
-    Note that if your parameters collide with any of the reserved
-    :term:`keyword arguments <argument>` above, you can
-    :ref:`provide an alternative name <usage/routing/parameters:Aliasing>`.
-
 For example:
 
 .. code-block:: python
-    :caption: Providing an alternative name for a reserved keyword argument
+    :caption: Injecting the application state and the request
 
     from litestar import Request, get
     from litestar.datastructures import State
