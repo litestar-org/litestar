@@ -45,7 +45,7 @@ This allows users to include these names within an `if TYPE_CHECKING:` block in 
 
 
 def get_fn_type_hints(fn: Any, namespace: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Resolve type hints for ``fn``, with any PEP 695 type alias resolved to the type it aliases.
+    """Resolve type hints for ``fn``, with a parameter's PEP 695 type alias resolved to the type it aliases.
 
     Args:
         fn: Callable that is being inspected
@@ -78,7 +78,7 @@ def get_fn_type_hints(fn: Any, namespace: dict[str, Any] | None = None) -> dict[
     }
     hints = get_type_hints(fn_to_inspect, globalns=namespace, include_extras=True)
 
-    return {name: unwrap_type_alias_type(hint) for name, hint in hints.items()}
+    return {name: hint if name == "return" else unwrap_type_alias_type(hint) for name, hint in hints.items()}
 
 
 @dataclass(frozen=True)
@@ -113,6 +113,8 @@ class ParsedSignature:
         """
         signature = Signature.from_callable(fn)
         fn_type_hints = get_fn_type_hints(fn, namespace=signature_namespace)
+        if "return" in fn_type_hints:
+            fn_type_hints["return"] = unwrap_type_alias_type(fn_type_hints["return"])
         expanded_type_hints = expand_type_var_in_type_hint(fn_type_hints, signature_namespace)
 
         return cls.from_signature(signature, expanded_type_hints)

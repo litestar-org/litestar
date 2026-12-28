@@ -10,6 +10,7 @@ from contextvars import ContextVar
 from typing import Annotated, Any, Optional, get_args
 
 import pytest
+from typing_extensions import TypeAliasType
 
 from litestar import Litestar, Request, WebSocket
 from litestar.connection import ASGIConnection
@@ -113,6 +114,15 @@ async def test_async_generator_provider_cleanup_runs_on_stack_close() -> None:
 def test_class_is_own_type_key() -> None:
     # not its ``__init__``'s return annotation, which is None
     assert Provider(Database, kind="type").key is Database
+
+
+def test_type_alias_return_annotation_is_type_key() -> None:
+    alias = TypeAliasType("alias", Database)
+
+    async def factory() -> alias:
+        return Database()
+
+    assert Provider(factory, kind="type").key is alias  # type: ignore[comparison-overlap]
 
 
 async def test_async_generator_callable_instance_provider() -> None:

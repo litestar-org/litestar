@@ -71,7 +71,7 @@ def test_get_fn_type_hints_resolves_type_alias() -> None:
     def fn(a: NestedIntAlias, b: BodyAlias) -> IntAlias:
         return a
 
-    assert get_fn_type_hints(fn) == {"a": int, "b": JSONBody[int], "return": int}
+    assert get_fn_type_hints(fn) == {"a": int, "b": JSONBody[int], "return": IntAlias}
 
 
 @pytest.mark.parametrize(
