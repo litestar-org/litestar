@@ -71,33 +71,14 @@ Occasionally there is a need for dynamic route registration. Litestar supports t
 
     app.register(sub_path_handler)
 
-Since the app instance is attached to all instances of :class:`~.connection.base.ASGIConnection`,
-:class:`~.connection.request.Request`, and :class:`~.connection.websocket.WebSocket` objects, you can in
-effect call the :meth:`~.router.Router.register` method inside route handler functions, middlewares, and even
-injected dependencies. For example:
-
-.. code-block:: python
-    :caption: Call the :meth:`~.router.Router.register` method from inside a route handler function
-
-    from typing import Any
-    from litestar import Litestar, Request, get
-
-
-    @get("/some-path")
-    def route_handler(request: Request[Any, Any]) -> None:
-       @get("/sub-path")
-       def sub_path_handler() -> None: ...
-
-       request.app.register(sub_path_handler)
-
-
-    app = Litestar(route_handlers=[route_handler])
-
-In the above we dynamically created the ``sub_path_handler`` and registered it inside the ``route_handler`` function.
-
 .. caution:: Although Litestar exposes the :meth:`register <.router.Router.register>` method, it should not be abused.
     Dynamic route registration increases the application complexity and makes it harder to reason about the code.
     It should therefore be used only when absolutely required.
+
+    Routes can only be registered before the application has started. Calling :meth:`register <.router.Router.register>`
+    while the application is running, e.g. inside a route handler, raises an
+    :exc:`~.exceptions.ImproperlyConfiguredException`. Prefer a :doc:`plugin </usage/plugins/index>` that adds the
+    routes to :attr:`AppConfig.route_handlers <litestar.config.app.AppConfig.route_handlers>`.
 
 :class:`Routers <.router.Router>`
 ---------------------------------
@@ -166,7 +147,7 @@ Their purpose is to allow users to utilize Python OOP for better code organizati
 
            @patch(path="/{order_id:uuid}", dto=PartialUserOrderDTO)
            async def update_user_order(
-               self, order_id: FromPath[UUID4], data: JSONBody[DTOData[PartialUserOrderDTO]]
+               self, order_id: FromPath[UUID4], data: JSONBody[DTOData[UserOrder]]
            ) -> UserOrder: ...
 
            @delete(path="/{order_id:uuid}")

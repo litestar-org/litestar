@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from _pytest.fixtures import FixtureRequest
 from pytest_mock import MockerFixture
-from redis.asyncio.client import Pipeline, Redis
+from redis.asyncio.client import Pipeline, PubSub, Redis
 from redis.exceptions import ResponseError
 
 from litestar.channels import ChannelsBackend
@@ -39,6 +39,11 @@ def channels_backend_instance(request: FixtureRequest) -> ChannelsBackend:
     params=[
         pytest.param(
             "redis_stream_backend_with_history", id="redis:stream+history", marks=pytest.mark.xdist_group("redis")
+        ),
+        pytest.param(
+            "redis_stream_backend_with_approximate_history",
+            id="redis:stream+approximate-history",
+            marks=pytest.mark.xdist_group("redis"),
         ),
         pytest.param("memory_backend_with_history", id="memory+history"),
     ]
@@ -83,7 +88,7 @@ async def test_pub_sub_unsubscribe(channels_backend: ChannelsBackend) -> None:
     await channels_backend.unsubscribe(["foo"])
     await channels_backend.publish(b"something", ["bar"])
 
-    assert await asyncio.wait_for(anext(event_generator), timeout=0.01) == ("bar", b"something")
+    assert await asyncio.wait_for(anext(event_generator), timeout=1) == ("bar", b"something")
 
 
 async def test_pub_sub_no_subscriptions(channels_backend: ChannelsBackend) -> None:
@@ -94,13 +99,12 @@ async def test_pub_sub_no_subscriptions(channels_backend: ChannelsBackend) -> No
         await asyncio.wait_for(anext(event_generator), timeout=0.01)
 
 
-@pytest.mark.flaky(reruns=5)  # this should not really happen but just in case, we retry
 async def test_pub_sub_no_subscriptions_by_unsubscribes(channels_backend: ChannelsBackend) -> None:
     await channels_backend.subscribe(["foo", "bar"])
     await channels_backend.publish(b"something", ["foo"])
 
     event_generator = channels_backend.stream_events()
-    await asyncio.wait_for(anext(event_generator), timeout=0.01)
+    await asyncio.wait_for(anext(event_generator), timeout=1)
     await channels_backend.unsubscribe(["foo"])
     await channels_backend.publish(b"something", ["foo"])
 
@@ -153,7 +157,7 @@ async def test_redis_streams_backend_flushall(redis_stream_backend: RedisChannel
 
 @pytest.mark.xdist_group("redis")
 async def test_redis_pubsub_backend_reusable_across_plugin_lifecycles(
-    redis_pub_sub_backend: RedisChannelsPubSubBackend,
+    redis_pub_sub_backend: RedisChannelsPubSubBackend, redis_client: Redis
 ) -> None:
     """A pubsub backend instance must be reusable across multiple ``ChannelsPlugin`` lifecycles.
 
@@ -163,10 +167,14 @@ async def test_redis_pubsub_backend_reusable_across_plugin_lifecycles(
     """
     from litestar.channels import ChannelsPlugin
 
-    for _ in range(2):
-        async with ChannelsPlugin(backend=redis_pub_sub_backend, channels=["c"]) as plugin:
-            subscriber = await plugin.subscribe("c")
-            await plugin.wait_published(b"x", "c")
+    for channel in ("first", "second"):
+        async with ChannelsPlugin(backend=redis_pub_sub_backend, channels=[channel]) as plugin:
+            subscriber = await plugin.subscribe(channel)
+            # an event published before Redis has processed the subscription is lost
+            async with asyncio.timeout(1):
+                while (await redis_client.pubsub_numsub(channel))[0][1] == 0:
+                    await asyncio.sleep(0.001)
+            await plugin.wait_published(b"x", channel)
 
             async def _consume() -> list[bytes]:
                 items: list[bytes] = []
@@ -219,17 +227,28 @@ def test_redis_stream_backend_rejects_non_positive_ttl(stream_ttl: int | timedel
         RedisChannelsStreamBackend(redis=MagicMock(spec=Redis), stream_ttl=stream_ttl, history=2)
 
 
-@pytest.mark.flaky(reruns=5)  # this should not really happen but just in case, we retry
 @pytest.mark.xdist_group("redis")
 async def test_redis_stream_backend_expires(redis_client: Redis) -> None:
-    backend = RedisChannelsStreamBackend(redis=redis_client, stream_ttl=timedelta(milliseconds=10), history=2)
+    short_lived = RedisChannelsStreamBackend(redis=redis_client, stream_ttl=timedelta(milliseconds=10), history=2)
+    long_lived = RedisChannelsStreamBackend(redis=redis_client, stream_ttl=timedelta(seconds=60), history=2)
 
-    await backend.publish(b"something", ["foo"])
+    await short_lived.publish(b"something", ["foo"])
+    await long_lived.publish(b"something", ["bar"])
     await asyncio.sleep(0.1)
-    await backend.publish(b"something", ["bar"])
 
-    assert not await backend._redis.xrange(backend._make_key("foo"))
-    assert await backend._redis.xrange(backend._make_key("bar"))
+    assert await short_lived.get_history("foo") == []
+    assert await long_lived.get_history("bar") == [b"something"]
+
+
+@pytest.mark.xdist_group("redis")
+@pytest.mark.parametrize("approximate, expected_length", [(True, 20), (False, 1)])
+async def test_redis_stream_backend_trims_stream(redis_client: Redis, approximate: bool, expected_length: int) -> None:
+    backend = RedisChannelsStreamBackend(redis=redis_client, history=1, cap_streams_approximate=approximate)
+
+    for _ in range(20):
+        await backend.publish(b"something", ["foo"])
+
+    assert await redis_client.xlen(backend._make_key("foo")) == expected_length
 
 
 @pytest.mark.xdist_group("redis")
@@ -489,6 +508,39 @@ async def test_redis_pubsub_backend_uses_channel_name_without_key_prefix(redis_c
         assert await asyncio.wait_for(anext(backend.stream_events()), timeout=1) == ("foo", b"bar")
     finally:
         await backend.on_shutdown()
+
+
+@pytest.mark.xdist_group("redis")
+async def test_redis_pubsub_backend_concurrent_first_subscribe(
+    redis_pub_sub_backend: RedisChannelsPubSubBackend, redis_client: Redis
+) -> None:
+    await asyncio.gather(redis_pub_sub_backend.subscribe(["foo"]), redis_pub_sub_backend.subscribe(["bar"]))
+    # an event published before Redis has processed the subscription is lost
+    async with asyncio.timeout(1):
+        while not all(count for _, count in await redis_client.pubsub_numsub("foo", "bar")):
+            await asyncio.sleep(0.001)
+    await redis_pub_sub_backend.publish(b"something", ["foo", "bar"])
+
+    event_generator = redis_pub_sub_backend.stream_events()
+    events = {await asyncio.wait_for(anext(event_generator), timeout=1) for _ in range(2)}
+    assert events == {("foo", b"something"), ("bar", b"something")}
+    await redis_pub_sub_backend.on_shutdown()
+
+
+@pytest.mark.xdist_group("redis")
+@pytest.mark.parametrize("kwargs, expected_timeout", [({}, 1.0), ({"stream_sleep_no_subscriptions": 1500}, 1.5)])
+async def test_redis_pubsub_backend_stream_sleep_in_milliseconds(
+    redis_client: Redis, mocker: MockerFixture, kwargs: dict[str, Any], expected_timeout: float
+) -> None:
+    backend = RedisChannelsPubSubBackend(redis=redis_client, **kwargs)
+    get_message = mocker.spy(PubSub, "get_message")
+    await backend.subscribe(["foo"])
+
+    with pytest.raises((asyncio.TimeoutError, TimeoutError)):
+        await asyncio.wait_for(anext(backend.stream_events()), timeout=0.01)
+
+    assert get_message.call_args.kwargs["timeout"] == expected_timeout
+    await backend.on_shutdown()
 
 
 async def test_memory_publish_not_initialized_raises() -> None:

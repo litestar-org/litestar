@@ -74,7 +74,8 @@ class InitPluginProtocol(Protocol):
             .. code-block:: python
 
                 from litestar import Litestar, get
-                from litestar.di import Provider
+                from litestar.config.app import AppConfig
+                from litestar.di import NamedDependency, Provider
                 from litestar.plugins import InitPluginProtocol
 
 
@@ -83,7 +84,7 @@ class InitPluginProtocol(Protocol):
 
 
                 @get("/my-path")
-                def my_route_handler(name: str) -> dict[str, str]:
+                def my_route_handler(name: NamedDependency[str]) -> dict[str, str]:
                     return {"hello": name}
 
 
@@ -119,8 +120,9 @@ class InitPlugin(InitPluginProtocol):
             .. code-block:: python
 
                 from litestar import Litestar, get
-                from litestar.di import Provider
-                from litestar.plugins import InitPluginProtocol
+                from litestar.config.app import AppConfig
+                from litestar.di import NamedDependency, Provider
+                from litestar.plugins import InitPlugin
 
 
                 def get_name() -> str:
@@ -128,11 +130,11 @@ class InitPlugin(InitPluginProtocol):
 
 
                 @get("/my-path")
-                def my_route_handler(name: str) -> dict[str, str]:
+                def my_route_handler(name: NamedDependency[str]) -> dict[str, str]:
                     return {"hello": name}
 
 
-                class MyPlugin(InitPluginProtocol):
+                class MyPlugin(InitPlugin):
                     def on_app_init(self, app_config: AppConfig) -> AppConfig:
                         app_config.dependencies["name"] = Provider(
                             get_name, key="name", sync_to_thread=False
@@ -445,6 +447,8 @@ ConfigurablePluginT = TypeVar("ConfigurablePluginT", bound="ConfigurablePlugin[A
 
 
 class PluginRegistry:
+    """The plugins of an application, available as ``app.plugins``."""
+
     __slots__ = {  # noqa: RUF023
         "init": "Plugins that implement InitPlugin",
         "openapi": "Plugins that implement OpenAPISchemaPlugin",
@@ -483,6 +487,12 @@ class PluginRegistry:
         """Return the registered plugin of ``type_``.
 
         This should be used with subclasses of the plugin protocols.
+
+        Args:
+            type_: A plugin class, or the name of one.
+
+        Raises:
+            KeyError: If no such plugin is registered.
         """
         if isinstance(type_, str):
             for plugin in self._plugins:

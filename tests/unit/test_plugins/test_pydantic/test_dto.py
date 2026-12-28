@@ -10,7 +10,7 @@ import pytest
 from pydantic import AwareDatetime
 
 from litestar import Litestar, Request, post
-from litestar.dto import DTOConfig
+from litestar.dto import DTOConfig, DTOField, Mark
 from litestar.params import JSONBody
 from litestar.plugins.pydantic import PydanticDTO
 from litestar.status_codes import HTTP_201_CREATED
@@ -58,6 +58,23 @@ def test_aware_datetime_serialization_v2() -> None:
         )
         assert response.status_code == HTTP_201_CREATED
         assert response.json() == dict_payload
+
+
+def test_marks_are_applied_to_downtyped_fields() -> None:
+    class Model(pydantic_v2.BaseModel):
+        name: str
+        email: Annotated[pydantic_v2.EmailStr, DTOField(mark=Mark.PRIVATE)] = "private@example.com"
+        created_at: Annotated[AwareDatetime, DTOField(mark=Mark.READ_ONLY)] = datetime(2020, 1, 1, tzinfo=UTC)
+
+    @post(dto=PydanticDTO[Model], signature_types=[Model])
+    def handler(data: JSONBody[Model]) -> Model:
+        return data
+
+    with create_test_client(handler) as client:
+        response = client.post("/", json={"name": "a", "created_at": "1999-01-01T00:00:00Z"})
+
+    assert response.status_code == HTTP_201_CREATED
+    assert response.json() == {"name": "a", "created_at": "2020-01-01T00:00:00Z"}
 
 
 def test_schema_required_fields_with_pydantic_dto(base_model: type[BaseModel]) -> None:

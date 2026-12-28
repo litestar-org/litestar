@@ -1,6 +1,19 @@
 Built-in middleware
 ===================
 
+Middleware enabled through the options of :class:`~litestar.app.Litestar` runs in a fixed position. An incoming request passes
+through, in this order:
+
+1. CORS
+2. The middleware passed to ``middleware``, from the application to the route handler
+3. Allowed hosts
+4. :doc:`Response cache </usage/caching>`
+5. Compression
+6. CSRF
+
+Only CORS runs for requests that result in a ``404 Not Found`` or ``405 Method Not Allowed`` response because no route
+matches them.
+
 CORS
 ----
 
@@ -13,9 +26,15 @@ of :class:`~litestar.config.cors.CORSConfig` to :class:`~litestar.app.Litestar`:
    from litestar import Litestar
    from litestar.config.cors import CORSConfig
 
-   cors_config = CORSConfig(allow_origins=["https://www.example.com"])
+   cors_config = CORSConfig(
+       allow_origins=["https://www.example.com"], allow_credentials=True
+   )
 
    app = Litestar(route_handlers=[...], cors_config=cors_config)
+
+CORS is configured for the whole application. By default, all origins are allowed. ``allow_credentials`` is only needed if
+the browser should send cookies or other credentials with the request.
+The allowed methods and headers, among others, can be configured as well, see :class:`~litestar.config.cors.CORSConfig`.
 
 
 CSRF
@@ -51,6 +70,7 @@ To enable CSRF protection in a Litestar application simply pass an instance of
 
     from litestar import Litestar, get, post
     from litestar.config.csrf import CSRFConfig
+    from litestar.params import FromPath
 
 
     @get()
@@ -59,7 +79,7 @@ To enable CSRF protection in a Litestar application simply pass an instance of
         return "some_resource"
 
     @post("{id:int}")
-    async def create_resource(id: int) -> bool:
+    async def create_resource(id: FromPath[int]) -> bool:
         # POST is one of the unsafe methods
         return True
 
@@ -134,7 +154,7 @@ patterns to skip in the middleware.
 Allowed Hosts
 -------------
 
-Another common security mechanism is to require that each incoming request has a ``"Host"`` or ``"X-Forwarded-Host"`` header,
+Another common security mechanism is to require that each incoming request has a ``"Host"`` header,
 and then to restrict hosts to a specific set of domains - what's called "allowed hosts".
 
 Litestar includes an :class:`~litestar.middleware.allowed_hosts.AllowedHostsMiddleware` class that can be
@@ -160,6 +180,13 @@ list of domains to :class:`~litestar.app.Litestar`:
     in trusted hosts, which means allow all. This is akin to turning the middleware off, so in this case it may be
     better to not enable it in the first place. You should note that a wildcard can only be used in the prefix of a
     domain name, not in the middle or end. Doing so will result in a validation exception being raised.
+
+    ``*.example.com`` does not match ``example.com`` itself, which has to be added separately.
+
+.. note::
+
+    The ``"X-Forwarded-Host"`` header is not taken into account. When running behind a proxy, configure it to forward the
+    original ``"Host"`` header.
 
 
 Compression
@@ -232,7 +259,7 @@ You can configure the following additional brotli-specific values:
 Zstd
 ^^^^^^
 
-The `backports.zstd <https://pypi.org/project/backports.zstd/>`_ package is required to run this middleware. It is available as an extra for Litestar via the ``zstd`` extra: (``pip install 'litestar[zstd]'``).
+The `backports.zstd <https://pypi.org/project/backports.zstd/>`_ package is required to run this middleware on Python versions before 3.14. It is available as an extra for Litestar via the ``zstd`` extra: (``pip install 'litestar[zstd]'``). From Python 3.14 on, the standard library is used.
 
 You can enable zstd compression of responses by passing an instance of
 :class:`~litestar.config.compression.CompressionConfig` with the ``backend`` parameter set to ``"zstd"``.
@@ -268,6 +295,10 @@ To use the rate limit middleware, add a configured
 The only required kwarg is ``rate_limit``, which expects a tuple containing a time-unit (``"second"``,
 ``"minute"``, ``"hour"``, ``"day"``\ ) and a value for the request quota (integer).
 
+By default, clients are identified by their address, and requests are counted in memory, separately for each worker process.
+Use ``identifier_for_request`` to identify clients in another way, and register a :doc:`store </usage/stores>` that is shared
+between the processes under the name ``rate_limit``.
+
 
 Using behind a proxy
 ^^^^^^^^^^^^^^^^^^^^
@@ -284,8 +315,8 @@ request.
 
 The best way to handle applications running behind a proxy is to use a middleware that
 updates the client's address in a secure way, such as uvicorn's
-`ProxyHeaderMiddleware <https://github.com/encode/uvicorn/blob/master/uvicorn/middleware/proxy_headers.py>`_
-or hypercon's `ProxyFixMiddleware <https://hypercorn.readthedocs.io/en/latest/how_to_guides/proxy_fix.html>`_ .
+`ProxyHeadersMiddleware <https://github.com/Kludex/uvicorn/blob/main/uvicorn/middleware/proxy_headers.py>`_
+or hypercorn's `ProxyFixMiddleware <https://hypercorn.readthedocs.io/en/latest/how_to_guides/proxy_fix.html>`_ .
 
 Logging Middleware
 ------------------
@@ -327,7 +358,7 @@ Client-side sessions
 ^^^^^^^^^^^^^^^^^^^^
 
 Client side sessions are available through the :class:`~litestar.middleware.session.client_side.ClientSideSessionBackend`,
-which offers strong AES-CGM encryption security best practices while support cookie splitting.
+which offers strong AES-GCM encryption security best practices while supporting cookie splitting.
 
 .. important::
 

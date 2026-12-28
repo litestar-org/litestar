@@ -32,7 +32,7 @@ def build_exclude_path_pattern(
     Returns:
         An optional pattern to match against scope["path"] to opt-out from middleware processing.
     """
-    if exclude is None:
+    if not exclude:
         return None
 
     try:

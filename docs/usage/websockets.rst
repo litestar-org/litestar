@@ -380,7 +380,7 @@ To stream and receive data concurrently, the stream can be set up manually using
 
                 .. literalinclude:: ../../tests/examples/test_websockets.py
                     :language: python
-                    :lines: 18-25
+                    :pyobject: test_websocket_listener
 
 
     .. tab-item:: websocket handler
@@ -396,7 +396,7 @@ To stream and receive data concurrently, the stream can be set up manually using
 
                 .. literalinclude:: ../../tests/examples/test_websockets.py
                     :language: python
-                    :lines: 26-33
+                    :pyobject: test_websocket_handler
 
 Transport modes
 ---------------

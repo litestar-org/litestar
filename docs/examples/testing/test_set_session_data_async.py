@@ -1,8 +1,12 @@
 from typing import Any
 
+import pytest
+
 from litestar import Litestar, Request, get
 from litestar.middleware.session.server_side import ServerSideSessionConfig
 from litestar.testing import AsyncTestClient
+
+pytestmark = pytest.mark.anyio
 
 session_config = ServerSideSessionConfig()
 
