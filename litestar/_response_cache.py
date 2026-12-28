@@ -64,7 +64,7 @@ def create_cache_entry(response: Response, asgi_response: "ASGIApp") -> CacheEnt
 
     own_header_names = {name.lower(): name for name in response.headers}
     headers = {
-        own_header_names.get(name, name): value
+        own_header_names.get(name) or name: value
         for name, value in asgi_response.headers.items()
         if name in own_header_names or name not in ("content-type", "content-length")
     }
