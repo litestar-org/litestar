@@ -233,6 +233,33 @@ async def test_cleared_session_with_session_cookie_deleted(path: str, memory_sto
         assert not await memory_store.exists(session_id)
 
 
+def test_clear_session_expires_cookie(memory_store: MemoryStore) -> None:
+    # https://github.com/litestar-org/litestar/issues/5171
+    @post("/login")
+    def login_handler(request: Request) -> None:
+        request.set_session({"user_id": "123"})
+
+    @post("/logout")
+    def logout_handler(request: Request) -> None:
+        request.clear_session()
+
+    app = Litestar(
+        [login_handler, logout_handler],
+        middleware=[ServerSideSessionConfig().middleware],
+        stores={"sessions": memory_store},
+    )
+
+    with TestClient(app) as client:
+        res = client.post("/login")
+        assert "Max-Age=1209600" in res.headers["set-cookie"]
+
+        res = client.post("/logout")
+        attributes = res.headers["set-cookie"].split("; ")
+        assert attributes[0] == "session=null"
+        assert "Max-Age=0" in attributes
+        assert "session" not in client.cookies
+
+
 async def test_empty_session_with_unknown_session_cookie_not_stored(memory_store: MemoryStore) -> None:
     # https://github.com/litestar-org/litestar/issues/5172
     @get("/")

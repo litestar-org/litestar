@@ -1,0 +1,10 @@
+.. change:: Drop support for Pydantic 1
+    :type: feature
+    :pr: 4645
+    :breaking:
+
+    Drop support for Pydantic 1.
+
+    Pydantic 1 is no longer supported or tested against. No changes required for
+    applications already using Pydantic 2. Applications using Pydantic 1 or a mix
+    between 1 and 2 should upgrade to Pydantic 2.

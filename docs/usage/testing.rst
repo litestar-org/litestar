@@ -58,8 +58,6 @@ We would then test it using the test client like so:
 
             from my_app.main import app
 
-            app.debug = True
-
 
             def test_health_check():
                 with TestClient(app=app) as client:
@@ -77,8 +75,6 @@ We would then test it using the test client like so:
             from litestar.testing import AsyncTestClient
 
             from my_app.main import app
-
-            app.debug = True
 
 
             async def test_health_check():
@@ -110,8 +106,6 @@ Since we would probably need to use the client in multiple places, it's better t
             if TYPE_CHECKING:
                 from litestar import Litestar
 
-            app.debug = True
-
 
             @pytest.fixture(scope="function")
             def test_client() -> Iterator[TestClient[Litestar]]:
@@ -135,8 +129,6 @@ Since we would probably need to use the client in multiple places, it's better t
 
             if TYPE_CHECKING:
                 from litestar import Litestar
-
-            app.debug = True
 
 
             @pytest.fixture(scope="function")
@@ -280,7 +272,7 @@ Running async functions on TestClient
 +++++++++++++++++++++++++++++++++++++
 
 When using the synchronous :class:`TestClient <.testing.TestClient>`, it runs the application in a separate thread,
-which provides the event loop. For this, it makes use of :class:`anyio.BlockingPortal <anyio.abc.BlockingPortal>`.
+which provides the event loop. For this, it makes use of :class:`anyio.BlockingPortal <anyio.from_thread.BlockingPortal>`.
 
 ``TestClient`` makes this portal public, so it can be used to run arbitrary asynchronous code in the same event loop as
 the application:

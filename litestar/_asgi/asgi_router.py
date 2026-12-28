@@ -90,8 +90,9 @@ class ASGIRouter:
         scope.setdefault("path_params", {})
 
         path = scope["path"]
-        if root_path := scope.get("root_path", ""):
-            path = path.split(root_path, maxsplit=1)[-1]
+        root_path = scope.get("root_path", "").rstrip("/")
+        if root_path and (path == root_path or path.startswith(f"{root_path}/")):
+            path = path[len(root_path) :]
         normalized_path = normalize_path(path)
 
         try:
@@ -112,7 +113,18 @@ class ASGIRouter:
             ScopeState.from_scope(scope).exception_handlers = route_handler.exception_handlers
             scope["route_handler"] = route_handler
             scope["path_template"] = path_template
-        await asgi_app(scope, receive, send)
+
+        if not route_handler._injection_setup.needs_request_context:
+            await asgi_app(scope, receive, send)
+            return
+
+        app_context = self.app.dependency_context
+        if app_context is None and self.app.dependency_registry is not None:
+            raise RuntimeError(
+                f"Cannot handle the request to {scope['path']!r}: the lifespan of the app is not running"
+            )
+        async with route_handler._create_di_request_context(app_context, scope):
+            await asgi_app(scope, receive, send)
 
     def _handle_routing(
         self, path: str, method: Method | None
@@ -127,7 +139,8 @@ class ASGIRouter:
             method: The scope's method, if any.
 
         Returns:
-            A tuple composed of the ASGIApp of the route, the route handler instance, the resolved and normalized path and any parsed path params.
+            A tuple composed of the ASGIApp of the route, the route handler instance, the resolved and normalized path,
+            any parsed path params, and the path template.
         """
         return parse_path_to_route(
             mount_paths_regex=self._mount_paths_regex,

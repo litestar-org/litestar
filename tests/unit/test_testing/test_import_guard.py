@@ -21,5 +21,5 @@ def test_testing_requires_httpx(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "httpx", None)
     monkeypatch.delitem(sys.modules, "litestar.testing", raising=False)
 
-    with pytest.raises(MissingDependencyException, match=r"litestar\[testing\]"):
+    with pytest.raises(MissingDependencyException, match=r"'httpx'.*litestar\[testing\]"):
         importlib.import_module("litestar.testing")

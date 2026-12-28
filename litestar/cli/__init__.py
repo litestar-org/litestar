@@ -15,7 +15,7 @@ if find_spec("rich_click") is not None:  # pragma: no cover
     rich_click.rich_click.ERRORS_SUGGESTION = ""
     rich_click.rich_click.ERRORS_EPILOGUE = ""
     rich_click.rich_click.MAX_WIDTH = 120
-    rich_click.rich_click.OPTIONS_TABLE_COLUMN_TYPES = ["required", "opt_long", "opt_short", "metavar", "help"]
+    rich_click.rich_click.OPTIONS_TABLE_COLUMN_TYPES = ["required", "opt_long", "opt_short", "help"]
     rich_click.rich_click.OPTIONS_TABLE_HELP_SECTIONS = [
         "help",
         "metavar",

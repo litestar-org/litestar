@@ -18,8 +18,11 @@ from litestar.typing import FieldDefinition
 from litestar.utils.signature import ParsedSignature
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from litestar import Litestar, WebSocket
     from litestar.dto import AbstractDTO
+    from litestar.plugins import PluginConfig
     from litestar.routes import BaseRoute
     from litestar.types import Dependencies, EmptyType, ExceptionHandler, Guard, Middleware, TypeEncodersMap
     from litestar.types.asgi_types import WebSocketMode
@@ -139,6 +142,7 @@ def websocket_stream(
     mode: WebSocketMode = "text",
     return_dto: type[AbstractDTO] | None | EmptyType = Empty,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
     listen_for_disconnect: bool = True,
     warn_on_data_discard: bool = True,
     **kwargs: Any,
@@ -160,7 +164,7 @@ def websocket_stream(
     Args:
         path: A path fragment for the route handler function or a sequence of path fragments. If not given defaults
             to ``/``
-        dependencies: A string keyed mapping of dependency :class:`Provider <.di.Provide>` instances.
+        dependencies: A sequence of :class:`Provider <.di.Provider>` instances, or a mapping of names or types to providers, :class:`Provide <.di.Provide>` instances or callables.
         exception_handlers: A mapping of status codes and/or exception types to handler functions.
         guards: A sequence of :class:`Guard <.types.Guard>` callables.
         middleware: A sequence of :class:`Middleware <.types.Middleware>`.
@@ -174,6 +178,7 @@ def websocket_stream(
         mode: WebSocket mode used for sending
         return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing outbound response data.
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
         listen_for_disconnect: If ``True``, listen for client disconnects in the background. If a client disconnects,
             stop the generator and cancel sending data. Should always be ``True`` unless disconnects are handled
             elsewhere, for example by reading data from the socket concurrently. Should never be set to ``True`` when
@@ -197,8 +202,8 @@ def websocket_stream(
             websocket_class=websocket_class,
             return_dto=return_dto,
             type_encoders=type_encoders,
+            plugin_configs=plugin_configs,
             stream_options=_WebSocketStreamOptions(
-                generator_fn=fn,
                 send_mode=mode,
                 listen_for_disconnect=listen_for_disconnect,
                 warn_on_data_discard=warn_on_data_discard,
@@ -214,6 +219,8 @@ class WebSocketStreamHandler(WebsocketRouteHandler):
     _ws_stream_options: _WebSocketStreamOptions
 
     def on_registration(self, route: BaseRoute, app: Litestar) -> None:
+        # the serializer is created below, before the registration of the base class
+        self._apply_plugin_configs(app)
         self._ws_stream_options = self.opt["stream_options"]
 
         parsed_handler_signature = parsed_stream_fn_signature = ParsedSignature.from_fn(
@@ -226,41 +233,39 @@ class WebSocketStreamHandler(WebsocketRouteHandler):
                 f"'AsyncGenerator', not {type(parsed_stream_fn_signature.return_type.raw)!r}"
             )
 
-        # important not to use 'self._ws_stream_options.generator_fn' here; This would
+        # important to use 'self.fn' and not the decorated function here; This would
         # break in cases the decorator has been used inside a controller, as it would
         # be a reference to the unbound method. The bound method is patched in later
         # after the controller has been initialized. This is a workaround that should
         # go away with v3.0's static handlers
         stream_fn = cast("Callable[..., AsyncGenerator[Any, Any]]", self.fn)
 
-        # construct a fake signature for the kwargs modelling, using the generator
-        # function passed to the handler as a base, to include all the dependencies,
-        # params, injection kwargs, etc. + 'socket', so DI works properly, but the
-        # signature looks to kwargs/signature modelling like a plain '@websocket'
-        # handler that returns 'None'
-        parsed_handler_signature = dataclasses.replace(
-            parsed_handler_signature, return_type=FieldDefinition.from_annotation(NoneType)
+        # the signature the handler's dependencies are read from: the generator function's, returning 'None' like
+        # a plain '@websocket' handler, with a parameter of its own for the socket the stream is sent to. the
+        # function's parameters, a socket among them, are its dependencies
+        original_parameters = list(parsed_handler_signature.original_signature.parameters.values())
+        # a keyword-only parameter must come before '**kwargs'
+        insert_at = next(
+            (i for i, p in enumerate(original_parameters) if p.kind is inspect.Parameter.VAR_KEYWORD),
+            len(original_parameters),
         )
-        receives_socket_parameter = "socket" in parsed_stream_fn_signature.parameters
-
-        if not receives_socket_parameter:
-            original_parameters = list(parsed_handler_signature.original_signature.parameters.values())
-            # a keyword-only parameter must come before '**kwargs'
-            insert_at = next(
-                (i for i, p in enumerate(original_parameters) if p.kind is inspect.Parameter.VAR_KEYWORD),
-                len(original_parameters),
-            )
-            original_parameters.insert(
-                insert_at, inspect.Parameter("socket", inspect.Parameter.KEYWORD_ONLY, annotation=self.websocket_class)
-            )
-            parsed_handler_signature = dataclasses.replace(
-                parsed_handler_signature,
-                parameters={
-                    **parsed_handler_signature.parameters,
-                    "socket": FieldDefinition.from_annotation(self.websocket_class, name="socket"),
-                },
-                original_signature=parsed_handler_signature.original_signature.replace(parameters=original_parameters),
-            )
+        original_parameters.insert(
+            insert_at,
+            inspect.Parameter(
+                "__litestar_stream_socket__", inspect.Parameter.KEYWORD_ONLY, annotation=self.websocket_class
+            ),
+        )
+        parsed_handler_signature = dataclasses.replace(
+            parsed_handler_signature,
+            return_type=FieldDefinition.from_annotation(NoneType),
+            parameters={
+                **parsed_handler_signature.parameters,
+                "__litestar_stream_socket__": FieldDefinition.from_annotation(
+                    self.websocket_class, name="__litestar_stream_socket__"
+                ),
+            },
+            original_signature=parsed_handler_signature.original_signature.replace(parameters=original_parameters),
+        )
 
         self._parsed_fn_signature = parsed_handler_signature
         self._parsed_return_field = parsed_stream_fn_signature.return_type.inner_types[0]
@@ -289,12 +294,9 @@ class WebSocketStreamHandler(WebsocketRouteHandler):
             await socket.send_data(data=data, mode=send_mode)
 
         @functools.wraps(stream_fn)
-        async def handler_fn(*args: Any, socket: WebSocket, **kw: Any) -> None:
-            if receives_socket_parameter:
-                kw["socket"] = socket
-
+        async def handler_fn(*args: Any, __litestar_stream_socket__: WebSocket, **kw: Any) -> None:
             await send_websocket_stream(
-                socket=socket,
+                socket=__litestar_stream_socket__,
                 stream=stream_fn(*args, **kw),
                 mode=send_mode,
                 close=True,
@@ -310,12 +312,10 @@ class WebSocketStreamHandler(WebsocketRouteHandler):
 class _WebSocketStreamOptions:
     def __init__(
         self,
-        generator_fn: Callable[..., AsyncGenerator[Any, Any]],
         listen_for_disconnect: bool,
         warn_on_data_discard: bool,
         send_mode: WebSocketMode,
     ) -> None:
-        self.generator_fn = generator_fn
         self.listen_for_disconnect = listen_for_disconnect
         self.warn_on_data_discard = warn_on_data_discard
         self.send_mode = send_mode
