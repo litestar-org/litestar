@@ -174,7 +174,7 @@ async def parse_multipart_form(  # noqa: C901
                             data.extend(form_part)
                     else:
                         # end of part
-                        if segment is None:
+                        if segment is None or segment.name is None:
                             # we have reached the end of a segment before we have
                             # received a complete header segment
                             raise ClientException("Unexpected eof in multipart/form-data")
