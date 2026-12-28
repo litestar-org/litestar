@@ -23,7 +23,7 @@ following output:
 
 
 Because the ``get_list`` function has been annotated  with
-``List[Dict[str, Union[str, bool]]]``, Litestar infers that you want the data returned
+``list[dict[str, Union[str, bool]]]``, Litestar infers that you want the data returned
 from it to be serialized as JSON:
 
 .. literalinclude:: /examples/todo_app/get_list/dict.py
@@ -105,10 +105,10 @@ If the query parameter equals ``1``, return all items that have ``done=True``:
 .. literalinclude:: /examples/todo_app/get_list/query_param_validate_manually.py
     :language: python
     :caption: ``app.py``
-    :lines: 24-25
+    :lines: 23-24
     :dedent:
     :linenos:
-    :lineno-start: 24
+    :lineno-start: 23
 
 
 If the query parameter equals ``0``, return all items that have ``done=False``:
@@ -116,10 +116,10 @@ If the query parameter equals ``0``, return all items that have ``done=False``:
 .. literalinclude:: /examples/todo_app/get_list/query_param_validate_manually.py
     :language: python
     :caption: ``app.py``
-    :lines: 26-27
+    :lines: 25-26
     :dedent:
     :linenos:
-    :lineno-start: 26
+    :lineno-start: 25
 
 Finally, if the query parameter has any other value, an :exc:`HTTPException` will be raised.
 Raising an ``HTTPException`` tells Litestar that something went wrong, and instead of
@@ -129,10 +129,10 @@ returning a normal response, it will send a response with the HTTP status code g
 .. literalinclude:: /examples/todo_app/get_list/query_param_validate_manually.py
     :language: python
     :caption: ``app.py``
-    :lines: 28
+    :lines: 27
     :dedent:
     :linenos:
-    :lineno-start: 28
+    :lineno-start: 27
 
 
 .. figure:: images/done-john.png
@@ -178,9 +178,9 @@ boolean value, it will return an error response instead.
 .. literalinclude:: /examples/todo_app/get_list/query_param_validate.py
     :language: python
     :caption: ``app.py``
-    :lines: 22
+    :lines: 21
     :linenos:
-    :lineno-start: 22
+    :lineno-start: 21
 
 .. tip::
     It is important to note that this conversion is not the result of calling
@@ -198,10 +198,10 @@ declaration), which can then be compared against the ``TodoItem.done`` attribute
 .. literalinclude:: /examples/todo_app/get_list/query_param_validate.py
     :language: python
     :caption: ``app.py``
-    :lines: 23
+    :lines: 22
     :dedent:
     :linenos:
-    :lineno-start: 23
+    :lineno-start: 22
 
 
 .. seealso::
@@ -222,7 +222,7 @@ get **all** items, done or not, and omit the query parameter?
 Because the query parameter has been defined as ``done: FromQuery[bool]`` without giving
 it a default value, it will be treated as a required parameter - just like a regular
 function parameter. If instead you want this to be optional, a default value needs to
-be supplied (e.g. ``done: FromQuery[Optional[bool]] = None``).
+be supplied (e.g. ``done: FromQuery[bool | None] = None``).
 
 
 .. literalinclude:: /examples/todo_app/get_list/query_param_default.py
@@ -254,30 +254,19 @@ Interactive documentation
 So far we have explored our TODO application by navigating to it manually, but there is
 another way: Litestar comes with interactive API documentation, which is generated for
 you automatically. All you need to do is run your app (``litestar run``) and visit
-http://127.0.0.1:8000/schema/swagger
-
-.. figure:: images/swagger-get.png
-
-    The route handler set up earlier will show up in the interactive documentation
-
+http://127.0.0.1:8000/schema. The route handler set up earlier will show up there.
 
 This documentation not only gives an overview of the API you have constructed, but also
-allows you to send requests to it.
-
-.. figure:: images/swagger-get-example-request.png
-
-    Executing the same requests we did earlier
+allows you to send requests to it: Click *Test Request*, set the ``done`` parameter and
+send the same requests we did earlier.
 
 
 .. note::
-    This is made possible by `Swagger <https://swagger.io/>`_ and
+    This is made possible by `Scalar <https://github.com/scalar/scalar>`_ and
     `OpenAPI <https://www.openapis.org/>`_. Litestar generates an OpenAPI schema based
-    on the route handlers, which can then be used by Swagger to set up the interactive
+    on the route handlers, which can then be used by Scalar to set up the interactive
     documentation.
 
 .. tip::
-    In addition to Swagger, Litestar serves the documentation from the generated
-    OpenAPI schema with `ReDoc <https://redocly.com/>`_ and
-    `Stoplight Elements <https://stoplight.io/open-source/elements/>`_. You can browse
-    to http://127.0.0.1:8000/schema/redoc and http://127.0.0.1:8000/schema/elements to
-    view each, respectively.
+    Litestar supports other UIs as well, such as Swagger UI and ReDoc. See
+    :doc:`/usage/openapi/ui_plugins` for how to enable them.
