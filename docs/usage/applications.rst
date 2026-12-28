@@ -269,4 +269,5 @@ Parameters that support layering are:
 * ``tags``
 * :doc:`type_decoders </usage/custom-types>`
 * :doc:`type_encoders </usage/custom-types>`
+* :ref:`upload_file_class <usage/requests:Customising UploadFile>`
 * :ref:`websocket_class <usage/websockets:custom websocket>`

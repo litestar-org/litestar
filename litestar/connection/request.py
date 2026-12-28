@@ -267,6 +267,7 @@ class Request(Generic[UserT, AuthT, StateT], ASGIConnection["HTTPRouteHandler", 
                         boundary=boundary_bytes,
                         multipart_form_part_limit=self.app.multipart_form_part_limit,
                         charsets=get_charset_table(self.app.multipart_form_allowed_charsets),
+                        upload_file_class=self.route_handler.upload_file_class,
                     )
                 elif content_type == RequestEncodingType.URL_ENCODED:
                     form_data = parse_url_encoded_form_data(  # type: ignore[assignment]

@@ -18,8 +18,11 @@ from litestar.typing import FieldDefinition
 from litestar.utils.signature import ParsedSignature
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from litestar import Litestar, WebSocket
     from litestar.dto import AbstractDTO
+    from litestar.plugins import PluginConfig
     from litestar.routes import BaseRoute
     from litestar.types import Dependencies, EmptyType, ExceptionHandler, Guard, Middleware, TypeEncodersMap
     from litestar.types.asgi_types import WebSocketMode
@@ -139,6 +142,7 @@ def websocket_stream(
     mode: WebSocketMode = "text",
     return_dto: type[AbstractDTO] | None | EmptyType = Empty,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
     listen_for_disconnect: bool = True,
     warn_on_data_discard: bool = True,
     **kwargs: Any,
@@ -174,6 +178,7 @@ def websocket_stream(
         mode: WebSocket mode used for sending
         return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing outbound response data.
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
         listen_for_disconnect: If ``True``, listen for client disconnects in the background. If a client disconnects,
             stop the generator and cancel sending data. Should always be ``True`` unless disconnects are handled
             elsewhere, for example by reading data from the socket concurrently. Should never be set to ``True`` when
@@ -197,8 +202,8 @@ def websocket_stream(
             websocket_class=websocket_class,
             return_dto=return_dto,
             type_encoders=type_encoders,
+            plugin_configs=plugin_configs,
             stream_options=_WebSocketStreamOptions(
-                generator_fn=fn,
                 send_mode=mode,
                 listen_for_disconnect=listen_for_disconnect,
                 warn_on_data_discard=warn_on_data_discard,
@@ -214,6 +219,8 @@ class WebSocketStreamHandler(WebsocketRouteHandler):
     _ws_stream_options: _WebSocketStreamOptions
 
     def on_registration(self, route: BaseRoute, app: Litestar) -> None:
+        # the serializer is created below, before the registration of the base class
+        self._apply_plugin_configs(app)
         self._ws_stream_options = self.opt["stream_options"]
 
         parsed_handler_signature = parsed_stream_fn_signature = ParsedSignature.from_fn(
@@ -226,7 +233,7 @@ class WebSocketStreamHandler(WebsocketRouteHandler):
                 f"'AsyncGenerator', not {type(parsed_stream_fn_signature.return_type.raw)!r}"
             )
 
-        # important not to use 'self._ws_stream_options.generator_fn' here; This would
+        # important to use 'self.fn' and not the decorated function here; This would
         # break in cases the decorator has been used inside a controller, as it would
         # be a reference to the unbound method. The bound method is patched in later
         # after the controller has been initialized. This is a workaround that should
@@ -305,12 +312,10 @@ class WebSocketStreamHandler(WebsocketRouteHandler):
 class _WebSocketStreamOptions:
     def __init__(
         self,
-        generator_fn: Callable[..., AsyncGenerator[Any, Any]],
         listen_for_disconnect: bool,
         warn_on_data_discard: bool,
         send_mode: WebSocketMode,
     ) -> None:
-        self.generator_fn = generator_fn
         self.listen_for_disconnect = listen_for_disconnect
         self.warn_on_data_discard = warn_on_data_discard
         self.send_mode = send_mode
