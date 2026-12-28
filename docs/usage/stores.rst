@@ -36,6 +36,9 @@ Built-in stores
 :class:`RedisStore <litestar.stores.redis.RedisStore>`
     A store backend by `redis <https://redis.io/>`_. It offers all the guarantees and features of Redis, making it
     suitable for almost all applications. Offers `namespacing`_.
+    When passing in your own Redis instance instead of using
+    :meth:`RedisStore.with_client <.redis.RedisStore.with_client>`, closing the store does not close the Redis instance.
+    You're responsible to do so yourself, or can set ``handle_client_shutdown=True`` to have the store close it.
 
 :class:`ValkeyStore <litestar.stores.valkey.ValkeyStore>`
     A store backed by `valkey <https://valkey.io>`_, a fork of Redis created as the result of Redis' license changes.
@@ -294,6 +297,3 @@ Store lifetime
 Only stores passed to the application via ``stores`` are opened when it starts and closed when it is shut down. Stores
 created by a default factory, or outside of the registry, are not. To have the application manage such a store, or the
 root store its namespaces are created from, pass it to ``lifespan``, as shown in the example above.
-
-If you are not using the class method :meth:`RedisStore.with_client <.redis.RedisStore.with_client>` and passing in your own Redis instance,
-closing the store does not close the Redis instance, and you're responsible to do so yourself.
