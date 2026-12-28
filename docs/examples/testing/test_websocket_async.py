@@ -1,7 +1,11 @@
 from typing import Any
 
+import pytest
+
 from litestar import WebSocket, websocket
 from litestar.testing import create_async_test_client
+
+pytestmark = pytest.mark.anyio
 
 
 async def test_websocket() -> None:
