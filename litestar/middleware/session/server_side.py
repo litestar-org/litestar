@@ -138,8 +138,9 @@ class ServerSideSessionBackend(BaseSessionBackend["ServerSideSessionConfig"]):
             )
         else:
             if not connection.get_session_id():
-                await self.delete(session_id, store=store)
-                session_id = self.generate_session_id()
+                if session_id == connection.cookies.get(self.config.key):
+                    await self.delete(session_id, store=store)
+                session_id = connection._connection_state.session_id = self.generate_session_id()
             serialised_data = self.serialize_data(scope_session, scope)
             await self.set(session_id=session_id, data=serialised_data, store=store)
             headers.add(
