@@ -690,31 +690,75 @@ can not be used in conjunction with the <code class="docutils literal notranslat
 <section id="defining-a-custom-template-engine">
 <h3>Defining a custom template engine<a class="headerlink" href="#defining-a-custom-template-engine" title="Link to this heading">¶</a></h3>
 <p>If you wish to use another templating engine, you can easily do so by implementing
-<a class="reference internal" href="../reference/template.html#litestar.template.TemplateEngineProtocol" title="litestar.template.TemplateEngineProtocol"><code class="xref py py-class docutils literal notranslate"><span class="pre">TemplateEngineProtocol</span></code></a>. This class accepts a generic
-argument which should be the template class, and it specifies two methods:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Protocol</span>
-</span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">DirectoryPath</span>
-</span><span data-line="3">
-</span><span data-line="4"><span class="c1"># the template class of the respective library</span>
-</span><span data-line="5"><span class="kn">from</span><span class="w"> </span><span class="nn">some_lib</span><span class="w"> </span><span class="kn">import</span> <span class="n">SomeTemplate</span>
+<a class="reference internal" href="../reference/template.html#litestar.template.TemplateEngineProtocol" title="litestar.template.TemplateEngineProtocol"><code class="xref py py-class docutils literal notranslate"><span class="pre">TemplateEngineProtocol</span></code></a>. This class accepts generic
+arguments for the template class and the context passed to template callables. The following example implements it for
+<a class="reference external" href="https://docs.python.org/3/library/string.html#string.Template" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">string.Template</span></code></a> from the standard library:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span>
+</span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">html</span><span class="w"> </span><span class="kn">import</span> <span class="n">escape</span>
+</span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span data-line="4"><span class="kn">from</span><span class="w"> </span><span class="nn">string</span><span class="w"> </span><span class="kn">import</span> <span class="n">Template</span> <span class="k">as</span> <span class="n">StringTemplate</span>
+</span><span data-line="5"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 </span><span data-line="6">
-</span><span data-line="7">
-</span><span data-line="8"><span class="k">class</span><span class="w"> </span><span class="nc">TemplateEngineProtocol</span><span class="p">(</span><span class="n">Protocol</span><span class="p">[</span><span class="n">SomeTemplate</span><span class="p">]):</span>
-</span><span data-line="9">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">directory</span><span class="p">:</span> <span class="n">DirectoryPath</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="n">DirectoryPath</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="10"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Builds a template engine.&quot;&quot;&quot;</span>
-</span><span data-line="11">        <span class="o">...</span>
+</span><span data-line="7"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span><span class="p">,</span> <span class="n">get</span>
+</span><span data-line="8"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">TemplateNotFoundException</span>
+</span><span data-line="9"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.params</span><span class="w"> </span><span class="kn">import</span> <span class="n">FromQuery</span>
+</span><span data-line="10"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.response</span><span class="w"> </span><span class="kn">import</span> <span class="n">Template</span>
+</span><span data-line="11"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.template</span><span class="w"> </span><span class="kn">import</span> <span class="n">TemplateConfig</span><span class="p">,</span> <span class="n">TemplateEngineProtocol</span><span class="p">,</span> <span class="n">TemplateProtocol</span>
 </span><span data-line="12">
-</span><span data-line="13">    <span class="k">def</span><span class="w"> </span><span class="nf">get_template</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">template_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SomeTemplate</span><span class="p">:</span>
-</span><span data-line="14"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Loads the template with template_name and returns it.&quot;&quot;&quot;</span>
-</span><span data-line="15">        <span class="o">...</span>
+</span><span data-line="13">
+</span><span data-line="14"><span class="k">class</span><span class="w"> </span><span class="nc">CustomTemplate</span><span class="p">(</span><span class="n">TemplateProtocol</span><span class="p">):</span>
+</span><span data-line="15">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">template_string</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="16">        <span class="bp">self</span><span class="o">.</span><span class="n">template</span> <span class="o">=</span> <span class="n">StringTemplate</span><span class="p">(</span><span class="n">template_string</span><span class="p">)</span>
+</span><span data-line="17">
+</span><span data-line="18">    <span class="k">def</span><span class="w"> </span><span class="nf">render</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="19">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">template</span><span class="o">.</span><span class="n">substitute</span><span class="p">({</span><span class="n">key</span><span class="p">:</span> <span class="n">escape</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">))</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">items</span><span class="p">()})</span>
+</span><span data-line="20">
+</span><span data-line="21">
+</span><span data-line="22"><span class="k">class</span><span class="w"> </span><span class="nc">CustomTemplateEngine</span><span class="p">(</span><span class="n">TemplateEngineProtocol</span><span class="p">[</span><span class="n">CustomTemplate</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]):</span>
+</span><span data-line="23">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">directory</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">],</span> <span class="n">engine_instance</span><span class="p">:</span> <span class="n">Any</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="24">        <span class="bp">self</span><span class="o">.</span><span class="n">directories</span> <span class="o">=</span> <span class="n">directory</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">directory</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="k">else</span> <span class="p">[</span><span class="n">directory</span><span class="p">]</span>
+</span><span data-line="25">
+</span><span data-line="26">    <span class="k">def</span><span class="w"> </span><span class="nf">get_template</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">template_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CustomTemplate</span><span class="p">:</span>
+</span><span data-line="27">        <span class="k">for</span> <span class="n">directory</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">directories</span><span class="p">:</span>
+</span><span data-line="28">            <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">directory</span><span class="o">.</span><span class="n">iterdir</span><span class="p">():</span>
+</span><span data-line="29">                <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">template_name</span><span class="p">:</span>
+</span><span data-line="30">                    <span class="k">return</span> <span class="n">CustomTemplate</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
+</span><span data-line="31">        <span class="k">raise</span> <span class="n">TemplateNotFoundException</span><span class="p">(</span><span class="n">template_name</span><span class="o">=</span><span class="n">template_name</span><span class="p">)</span>
+</span><span data-line="32">
+</span><span data-line="33">    <span class="k">def</span><span class="w"> </span><span class="nf">render_string</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">template_string</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">context</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="34">        <span class="k">return</span> <span class="n">CustomTemplate</span><span class="p">(</span><span class="n">template_string</span><span class="p">)</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="o">**</span><span class="n">context</span><span class="p">)</span>
+</span><span data-line="35">
+</span><span data-line="36">    <span class="k">def</span><span class="w"> </span><span class="nf">register_template_callable</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">template_callable</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="37">        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">&quot;string.Template does not support callables&quot;</span><span class="p">)</span>
+</span><span data-line="38">
+</span><span data-line="39">
+</span><span data-line="40"><span class="nd">@get</span><span class="p">(</span><span class="s2">&quot;/&quot;</span><span class="p">,</span> <span class="n">sync_to_thread</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span data-line="41"><span class="k">def</span><span class="w"> </span><span class="nf">index</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="n">FromQuery</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Template</span><span class="p">:</span>
+</span><span data-line="42">    <span class="k">return</span> <span class="n">Template</span><span class="p">(</span><span class="n">template_name</span><span class="o">=</span><span class="s2">&quot;custom_engine.html&quot;</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">name</span><span class="p">})</span>
+</span><span data-line="43">
+</span><span data-line="44">
+</span><span data-line="45"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span>
+</span><span data-line="46">    <span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="n">index</span><span class="p">],</span>
+</span><span data-line="47">    <span class="n">template_config</span><span class="o">=</span><span class="n">TemplateConfig</span><span class="p">(</span>
+</span><span data-line="48">        <span class="n">directory</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">parent</span> <span class="o">/</span> <span class="s2">&quot;templates&quot;</span><span class="p">,</span>
+</span><span data-line="49">        <span class="n">engine</span><span class="o">=</span><span class="n">CustomTemplateEngine</span><span class="p">,</span>
+</span><span data-line="50">    <span class="p">),</span>
+</span><span data-line="51"><span class="p">)</span>
 </span></pre></div>
+</div>
+<div class="literal-block-wrapper docutils container" id="id2">
+<div class="code-block-caption"><span class="caption-text"><code class="docutils literal notranslate"><span class="pre">templates/custom_engine.html</span></code></span><a class="headerlink" href="#id2" title="Link to this code">¶</a></div>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1">Hello <span class="p">&lt;</span><span class="nt">strong</span><span class="p">&gt;</span>$name<span class="p">&lt;/</span><span class="nt">strong</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
 </div>
 <p>Once you have your custom engine you can register it as you would the built-in engines.</p>
 </section>
 <section id="accessing-the-template-engine-instance">
 <h3>Accessing the template engine instance<a class="headerlink" href="#accessing-the-template-engine-instance" title="Link to this heading">¶</a></h3>
 <p>If you need to access the template engine instance, you can do so via the
-<a class="reference internal" href="../reference/template.html#litestar.template.TemplateConfig" title="litestar.template.TemplateConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">TemplateConfig.engine</span></code></a> attribute:</p>
+<a class="reference internal" href="../reference/template.html#litestar.template.TemplateConfig.engine_instance" title="litestar.template.TemplateConfig.engine_instance"><code class="xref py py-attr docutils literal notranslate"><span class="pre">TemplateConfig.engine_instance</span></code></a> attribute. Inside a route
+handler, the same instance is available as <code class="docutils literal notranslate"><span class="pre">request.app.template_engine</span></code>:</p>
 <div class="sd-tab-set docutils">
 <input checked="checked" id="sd-tab-item-6" name="sd-tab-set-2" type="radio">
 <label class="sd-tab-label" data-sync-group="tab" data-sync-id="jinja" for="sd-tab-item-6">
@@ -723,6 +767,7 @@ Jinja</label><div class="sd-tab-content docutils">
 </span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.template.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">TemplateConfig</span>
 </span><span data-line="3">
 </span><span data-line="4"><span class="n">template_config</span> <span class="o">=</span> <span class="n">TemplateConfig</span><span class="p">(</span><span class="n">engine</span><span class="o">=</span><span class="n">JinjaTemplateEngine</span><span class="p">,</span> <span class="n">directory</span><span class="o">=</span><span class="s2">&quot;templates&quot;</span><span class="p">)</span>
+</span><span data-line="5"><span class="n">template_engine</span> <span class="o">=</span> <span class="n">template_config</span><span class="o">.</span><span class="n">engine_instance</span>
 </span></pre></div>
 </div>
 </div>
@@ -733,6 +778,7 @@ Mako</label><div class="sd-tab-content docutils">
 </span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.template.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">TemplateConfig</span>
 </span><span data-line="3">
 </span><span data-line="4"><span class="n">template_config</span> <span class="o">=</span> <span class="n">TemplateConfig</span><span class="p">(</span><span class="n">engine</span><span class="o">=</span><span class="n">MakoTemplateEngine</span><span class="p">,</span> <span class="n">directory</span><span class="o">=</span><span class="s2">&quot;templates&quot;</span><span class="p">)</span>
+</span><span data-line="5"><span class="n">template_engine</span> <span class="o">=</span> <span class="n">template_config</span><span class="o">.</span><span class="n">engine_instance</span>
 </span></pre></div>
 </div>
 </div>
@@ -743,6 +789,7 @@ MiniJinja</label><div class="sd-tab-content docutils">
 </span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.template.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">TemplateConfig</span>
 </span><span data-line="3">
 </span><span data-line="4"><span class="n">template_config</span> <span class="o">=</span> <span class="n">TemplateConfig</span><span class="p">(</span><span class="n">engine</span><span class="o">=</span><span class="n">MiniJinjaTemplateEngine</span><span class="p">,</span> <span class="n">directory</span><span class="o">=</span><span class="s2">&quot;templates&quot;</span><span class="p">)</span>
+</span><span data-line="5"><span class="n">template_engine</span> <span class="o">=</span> <span class="n">template_config</span><span class="o">.</span><span class="n">engine_instance</span>
 </span></pre></div>
 </div>
 </div>
@@ -851,11 +898,11 @@ MiniJinja</label><div class="sd-tab-content docutils">
 </div>
 </div>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">name</span></code> is the name of the template file within on of the specified directories. If
+<li><p><code class="docutils literal notranslate"><span class="pre">template_name</span></code> is the name of the template file within one of the specified directories. If
 no file with that name is found, a <a class="reference internal" href="../reference/exceptions.html#litestar.exceptions.TemplateNotFoundException" title="litestar.exceptions.TemplateNotFoundException"><code class="xref py py-class docutils literal notranslate"><span class="pre">TemplateNotFoundException</span></code></a>
 exception will be raised.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">context</span></code> is a dictionary containing arbitrary data that will be passed to the template
-engine’s <code class="docutils literal notranslate"><span class="pre">render</span></code> method. For Jinja and Mako, this data will be available in the <a class="reference external" href="#template-context">template context</a></p></li>
+engine’s <code class="docutils literal notranslate"><span class="pre">render</span></code> method. This data will be available in the <a class="reference external" href="#template-context">template context</a></p></li>
 </ul>
 </section>
 <section id="template-files-vs-strings">
@@ -867,8 +914,8 @@ for small templates or <a class="reference internal" href="htmx.html"><span clas
 <input checked="checked" id="sd-tab-item-12" name="sd-tab-set-4" type="radio">
 <label class="sd-tab-label" for="sd-tab-item-12">
 File name</label><div class="sd-tab-content docutils">
-<div class="literal-block-wrapper docutils container" id="id6">
-<div class="code-block-caption"><span class="caption-text">Template via file</span><a class="headerlink" href="#id6" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id3">
+<div class="code-block-caption"><span class="caption-text">Template via file</span><a class="headerlink" href="#id3" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nd">@get</span><span class="p">()</span>
 </span><span data-line="2"><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">example</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Template</span><span class="p">:</span>
 </span><span data-line="3">    <span class="k">return</span> <span class="n">Template</span><span class="p">(</span><span class="n">template_name</span><span class="o">=</span><span class="s2">&quot;test.html&quot;</span><span class="p">,</span> <span class="n">context</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;hello&quot;</span><span class="p">:</span> <span class="s2">&quot;world&quot;</span><span class="p">})</span>
@@ -879,8 +926,8 @@ File name</label><div class="sd-tab-content docutils">
 <input id="sd-tab-item-13" name="sd-tab-set-4" type="radio">
 <label class="sd-tab-label" for="sd-tab-item-13">
 String</label><div class="sd-tab-content docutils">
-<div class="literal-block-wrapper docutils container" id="id7">
-<div class="code-block-caption"><span class="caption-text">Template via string</span><a class="headerlink" href="#id7" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id4">
+<div class="code-block-caption"><span class="caption-text">Template via string</span><a class="headerlink" href="#id4" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nd">@get</span><span class="p">()</span>
 </span><span data-line="2"><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">example</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Template</span><span class="p">:</span>
 </span><span data-line="3">    <span class="n">template_string</span> <span class="o">=</span> <span class="s2">&quot;{{ hello }}&quot;</span>
@@ -893,14 +940,13 @@ String</label><div class="sd-tab-content docutils">
 </section>
 <section id="id1">
 <h2>Template context<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h2>
-<p>Both <a class="reference external" href="https://jinja.palletsprojects.com/en/3.0.x/">Jinja2</a> and <a class="reference external" href="https://www.makotemplates.org/">Mako</a> support passing a context
+<p>All built-in template engines support passing a context
 object to the template as well as defining callables that will be available inside the template.</p>
 <section id="accessing-the-request-instance">
 <h3>Accessing the request instance<a class="headerlink" href="#accessing-the-request-instance" title="Link to this heading">¶</a></h3>
 <p>The current <a class="reference internal" href="../reference/connection.html#litestar.connection.Request" title="litestar.connection.request.Request"><code class="xref py py-class docutils literal notranslate"><span class="pre">Request</span></code></a> is available within the
 template context under <code class="docutils literal notranslate"><span class="pre">request</span></code>, which also provides access to the <a class="reference internal" href="applications.html"><span class="doc">app instance</span></a>.</p>
-<p>Accessing <code class="docutils literal notranslate"><span class="pre">app.state.key</span></code> for example would look like this:
-&lt;strong&gt;check_context_key: &lt;/strong&gt;{{ check_context_key() }}</p>
+<p>Accessing <code class="docutils literal notranslate"><span class="pre">app.state.key</span></code> for example would look like this:</p>
 <div class="sd-tab-set docutils">
 <input checked="checked" id="sd-tab-item-14" name="sd-tab-set-5" type="radio">
 <label class="sd-tab-label" data-sync-group="tab" data-sync-id="jinja" for="sd-tab-item-14">
@@ -918,14 +964,13 @@ Jinja</label><div class="sd-tab-content docutils">
 <input id="sd-tab-item-15" name="sd-tab-set-5" type="radio">
 <label class="sd-tab-label" data-sync-group="tab" data-sync-id="mako" for="sd-tab-item-15">
 Mako</label><div class="sd-tab-content docutils">
-<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1">html
-</span><span data-line="2"><span class="p">&lt;</span><span class="nt">html</span><span class="p">&gt;</span>
-</span><span data-line="3">    <span class="p">&lt;</span><span class="nt">body</span><span class="p">&gt;</span>
-</span><span data-line="4">        <span class="p">&lt;</span><span class="nt">div</span><span class="p">&gt;</span>
-</span><span data-line="5">            <span class="p">&lt;</span><span class="nt">span</span><span class="p">&gt;</span>My state value: ${request.app.state.some_key}<span class="p">&lt;/</span><span class="nt">span</span><span class="p">&gt;</span>
-</span><span data-line="6">        <span class="p">&lt;/</span><span class="nt">div</span><span class="p">&gt;</span>
-</span><span data-line="7">    <span class="p">&lt;/</span><span class="nt">body</span><span class="p">&gt;</span>
-</span><span data-line="8"><span class="p">&lt;/</span><span class="nt">html</span><span class="p">&gt;</span>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">html</span><span class="p">&gt;</span>
+</span><span data-line="2">    <span class="p">&lt;</span><span class="nt">body</span><span class="p">&gt;</span>
+</span><span data-line="3">        <span class="p">&lt;</span><span class="nt">div</span><span class="p">&gt;</span>
+</span><span data-line="4">            <span class="p">&lt;</span><span class="nt">span</span><span class="p">&gt;</span>My state value: ${request.app.state.some_key}<span class="p">&lt;/</span><span class="nt">span</span><span class="p">&gt;</span>
+</span><span data-line="5">        <span class="p">&lt;/</span><span class="nt">div</span><span class="p">&gt;</span>
+</span><span data-line="6">    <span class="p">&lt;/</span><span class="nt">body</span><span class="p">&gt;</span>
+</span><span data-line="7"><span class="p">&lt;/</span><span class="nt">html</span><span class="p">&gt;</span>
 </span></pre></div>
 </div>
 </div>
@@ -1033,7 +1078,7 @@ container, so simply pass a string keyed dictionary of values:</p>
 </section>
 <section id="template-callables">
 <h2>Template callables<a class="headerlink" href="#template-callables" title="Link to this heading">¶</a></h2>
-<p>Both <a class="reference external" href="https://jinja.palletsprojects.com/en/3.0.x/">Jinja2</a> and <a class="reference external" href="https://www.makotemplates.org/">Mako</a> allow users to define custom
+<p>All built-in template engines allow users to define custom
 callables that are ran inside the template. Litestar builds on this and offers some functions out of the box.</p>
 <section id="built-in-callables">
 <h3>Built-in callables<a class="headerlink" href="#built-in-callables" title="Link to this heading">¶</a></h3>
@@ -1047,7 +1092,7 @@ if you wish to insert the <code class="docutils literal notranslate"><span class
 by some other means, for example inside a special <code class="docutils literal notranslate"><span class="pre">&lt;meta&gt;</span></code> tag.</p>
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">url_for</span></code> for static files</dt><dd><p>For static file serving as provided by <a class="reference internal" href="../reference/static_files.html#litestar.static_files.create_static_files_router" title="litestar.static_files.create_static_files_router"><code class="xref py py-func docutils literal notranslate"><span class="pre">create_static_files_router()</span></code></a>,
-<code class="docutils literal notranslate"><span class="pre">url_for</span></code> can be used with the <code class="docutils literal notranslate"><span class="pre">static</span></code> handler name: <code class="docutils literal notranslate"><span class="pre">url_for(&quot;static&quot;,</span> <span class="pre">file_name=&quot;style.css&quot;)</span></code></p>
+<code class="docutils literal notranslate"><span class="pre">url_for</span></code> can be used with the <code class="docutils literal notranslate"><span class="pre">static</span></code> handler name: <code class="docutils literal notranslate"><span class="pre">url_for(&quot;static&quot;,</span> <span class="pre">file_path=&quot;style.css&quot;)</span></code></p>
 </dd>
 </dl>
 </section>
@@ -1055,15 +1100,15 @@ by some other means, for example inside a special <code class="docutils literal 
 <h3>Registering template callables<a class="headerlink" href="#registering-template-callables" title="Link to this heading">¶</a></h3>
 <p>The  <a class="reference internal" href="../reference/template.html#litestar.template.TemplateEngineProtocol" title="litestar.template.base.TemplateEngineProtocol"><code class="xref py py-class docutils literal notranslate"><span class="pre">TemplateEngineProtocol</span></code></a> specifies the method
 <code class="docutils literal notranslate"><span class="pre">register_template_callable</span></code> that allows defining a custom callable on a template engine. This method is implemented
-for the two built in engines, and it can be used to register callables that will be injected into the template. The callable
+for the three built-in engines, and it can be used to register callables that will be injected into the template. The callable
 should expect one argument - the context dictionary. It can be any callable - a function, method, or class that defines
 the call method. For example:</p>
 <div class="sd-tab-set docutils">
 <input checked="checked" id="sd-tab-item-20" name="sd-tab-set-7" type="radio">
 <label class="sd-tab-label" data-sync-group="tab" data-sync-id="jinja" for="sd-tab-item-20">
 Jinja</label><div class="sd-tab-content docutils">
-<div class="literal-block-wrapper docutils container" id="id8">
-<div class="code-block-caption"><span class="caption-text"><code class="docutils literal notranslate"><span class="pre">template_functions.py</span></code></span><a class="headerlink" href="#id8" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id5">
+<div class="code-block-caption"><span class="caption-text"><code class="docutils literal notranslate"><span class="pre">template_functions.py</span></code></span><a class="headerlink" href="#id5" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span>
 </span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 </span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
@@ -1104,8 +1149,8 @@ Jinja</label><div class="sd-tab-content docutils">
 </span></pre></div>
 </div>
 </div>
-<div class="literal-block-wrapper docutils container" id="id9">
-<div class="code-block-caption"><span class="caption-text"><code class="docutils literal notranslate"><span class="pre">templates/index.html.jinja2</span></code></span><a class="headerlink" href="#id9" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id6">
+<div class="code-block-caption"><span class="caption-text"><code class="docutils literal notranslate"><span class="pre">templates/index.html.jinja2</span></code></span><a class="headerlink" href="#id6" title="Link to this code">¶</a></div>
 <div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">strong</span><span class="p">&gt;</span>check_context_key: <span class="p">&lt;/</span><span class="nt">strong</span><span class="p">&gt;</span>{{ check_context_key() }}
 </span></pre></div>
 </div>
@@ -1114,8 +1159,8 @@ Jinja</label><div class="sd-tab-content docutils">
 <input id="sd-tab-item-21" name="sd-tab-set-7" type="radio">
 <label class="sd-tab-label" data-sync-group="tab" data-sync-id="mako" for="sd-tab-item-21">
 Mako</label><div class="sd-tab-content docutils">
-<div class="literal-block-wrapper docutils container" id="id10">
-<div class="code-block-caption"><span class="caption-text"><code class="docutils literal notranslate"><span class="pre">template_functions.py</span></code></span><a class="headerlink" href="#id10" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id7">
+<div class="code-block-caption"><span class="caption-text"><code class="docutils literal notranslate"><span class="pre">template_functions.py</span></code></span><a class="headerlink" href="#id7" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span>
 </span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 </span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
@@ -1156,8 +1201,8 @@ Mako</label><div class="sd-tab-content docutils">
 </span></pre></div>
 </div>
 </div>
-<div class="literal-block-wrapper docutils container" id="id11">
-<div class="code-block-caption"><span class="caption-text"><code class="docutils literal notranslate"><span class="pre">templates/index.html.mako</span></code></span><a class="headerlink" href="#id11" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id8">
+<div class="code-block-caption"><span class="caption-text"><code class="docutils literal notranslate"><span class="pre">templates/index.html.mako</span></code></span><a class="headerlink" href="#id8" title="Link to this code">¶</a></div>
 <div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">strong</span><span class="p">&gt;</span>check_context_key: <span class="p">&lt;/</span><span class="nt">strong</span><span class="p">&gt;</span>${ check_context_key() }
 </span></pre></div>
 </div>
@@ -1166,8 +1211,8 @@ Mako</label><div class="sd-tab-content docutils">
 <input id="sd-tab-item-22" name="sd-tab-set-7" type="radio">
 <label class="sd-tab-label" data-sync-group="tab" data-sync-id="minijinja" for="sd-tab-item-22">
 Minijinja</label><div class="sd-tab-content docutils">
-<div class="literal-block-wrapper docutils container" id="id12">
-<div class="code-block-caption"><span class="caption-text"><code class="docutils literal notranslate"><span class="pre">template_functions.py</span></code></span><a class="headerlink" href="#id12" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id9">
+<div class="code-block-caption"><span class="caption-text"><code class="docutils literal notranslate"><span class="pre">template_functions.py</span></code></span><a class="headerlink" href="#id9" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 </span><span data-line="2">
 </span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span><span class="p">,</span> <span class="n">get</span>
@@ -1200,8 +1245,8 @@ Minijinja</label><div class="sd-tab-content docutils">
 </span></pre></div>
 </div>
 </div>
-<div class="literal-block-wrapper docutils container" id="id13">
-<div class="code-block-caption"><span class="caption-text"><code class="docutils literal notranslate"><span class="pre">templates/index.html.minijinja</span></code></span><a class="headerlink" href="#id13" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id10">
+<div class="code-block-caption"><span class="caption-text"><code class="docutils literal notranslate"><span class="pre">templates/index.html.minijinja</span></code></span><a class="headerlink" href="#id10" title="Link to this code">¶</a></div>
 <div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">strong</span><span class="p">&gt;</span>check_context_key: <span class="p">&lt;/</span><span class="nt">strong</span><span class="p">&gt;</span>{{ check_context_key() }}
 </span></pre></div>
 </div>

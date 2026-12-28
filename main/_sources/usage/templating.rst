@@ -100,26 +100,16 @@ Defining a custom template engine
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 If you wish to use another templating engine, you can easily do so by implementing
-:class:`TemplateEngineProtocol <litestar.template.TemplateEngineProtocol>`. This class accepts a generic
-argument which should be the template class, and it specifies two methods:
+:class:`TemplateEngineProtocol <litestar.template.TemplateEngineProtocol>`. This class accepts generic
+arguments for the template class and the context passed to template callables. The following example implements it for
+:class:`string.Template` from the standard library:
 
-.. code-block:: python
+.. literalinclude:: /examples/templating/custom_engine.py
+    :language: python
 
-   from typing import Protocol, Union, List
-   from pydantic import DirectoryPath
-
-   # the template class of the respective library
-   from some_lib import SomeTemplate
-
-
-   class TemplateEngineProtocol(Protocol[SomeTemplate]):
-       def __init__(self, directory: Union[DirectoryPath, List[DirectoryPath]]) -> None:
-           """Builds a template engine."""
-           ...
-
-       def get_template(self, template_name: str) -> SomeTemplate:
-           """Loads the template with template_name and returns it."""
-           ...
+.. literalinclude:: /examples/templating/templates/custom_engine.html
+    :language: html
+    :caption: ``templates/custom_engine.html``
 
 Once you have your custom engine you can register it as you would the built-in engines.
 
@@ -127,7 +117,8 @@ Accessing the template engine instance
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 If you need to access the template engine instance, you can do so via the
-:class:`TemplateConfig.engine <litestar.template.TemplateConfig>` attribute:
+:attr:`TemplateConfig.engine_instance <litestar.template.TemplateConfig.engine_instance>` attribute. Inside a route
+handler, the same instance is available as ``request.app.template_engine``:
 
 .. tab-set::
 
@@ -175,11 +166,11 @@ your route handlers:
         .. literalinclude:: /examples/templating/returning_templates_minijinja.py
             :language: python
 
-* ``name`` is the name of the template file within on of the specified directories. If
+* ``template_name`` is the name of the template file within one of the specified directories. If
   no file with that name is found, a :class:`TemplateNotFoundException <.exceptions.TemplateNotFoundException>`
   exception will be raised.
 * ``context`` is a dictionary containing arbitrary data that will be passed to the template
-  engine's ``render`` method. For Jinja and Mako, this data will be available in the `template context <#template-context>`_
+  engine's ``render`` method. This data will be available in the `template context <#template-context>`_
 
 Template Files vs. Strings
 --------------------------
@@ -212,7 +203,7 @@ for small templates or :doc:`HTMX </usage/htmx>` responses for example.
 Template context
 ----------------
 
-Both `Jinja2 <https://jinja.palletsprojects.com/en/3.0.x/>`_ and `Mako <https://www.makotemplates.org/>`_ support passing a context
+All built-in template engines support passing a context
 object to the template as well as defining callables that will be available inside the template.
 
 Accessing the request instance
@@ -222,7 +213,6 @@ The current :class:`Request <litestar.connection.request.Request>` is available 
 template context under ``request``, which also provides access to the :doc:`app instance </usage/applications>`.
 
 Accessing ``app.state.key`` for example would look like this:
-<strong>check_context_key: </strong>{{ check_context_key() }}
 
 .. tab-set::
 
@@ -245,7 +235,6 @@ Accessing ``app.state.key`` for example would look like this:
 
         .. code-block:: html
 
-           html
            <html>
                <body>
                    <div>
@@ -364,7 +353,7 @@ container, so simply pass a string keyed dictionary of values:
 Template callables
 ------------------
 
-Both `Jinja2 <https://jinja.palletsprojects.com/en/3.0.x/>`_ and `Mako <https://www.makotemplates.org/>`_ allow users to define custom
+All built-in template engines allow users to define custom
 callables that are ran inside the template. Litestar builds on this and offers some functions out of the box.
 
 Built-in callables
@@ -382,7 +371,7 @@ Built-in callables
 
 ``url_for`` for static files
     For static file serving as provided by :func:`~litestar.static_files.create_static_files_router`,
-    ``url_for`` can be used with the ``static`` handler name: ``url_for("static", file_name="style.css")``
+    ``url_for`` can be used with the ``static`` handler name: ``url_for("static", file_path="style.css")``
 
 
 
@@ -391,7 +380,7 @@ Registering template callables
 
 The  :class:`TemplateEngineProtocol <litestar.template.base.TemplateEngineProtocol>` specifies the method
 ``register_template_callable`` that allows defining a custom callable on a template engine. This method is implemented
-for the two built in engines, and it can be used to register callables that will be injected into the template. The callable
+for the three built-in engines, and it can be used to register callables that will be injected into the template. The callable
 should expect one argument - the context dictionary. It can be any callable - a function, method, or class that defines
 the call method. For example:
 
