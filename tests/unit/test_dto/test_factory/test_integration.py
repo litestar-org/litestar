@@ -1037,9 +1037,9 @@ app = Litestar(route_handlers=[create_item, create_item_with_dto])
 
     openapi_schema = module.app.openapi_schema
     item_body_schema = openapi_schema.paths["/"].post.request_body.content["application/json"].schema
-    item_with_dto_schema = openapi_schema.components.schemas["ItemRequestBody"]
+    item_with_dto_body_schema = openapi_schema.paths["/dto"].post.request_body.content["application/json"].schema
     assert item_body_schema.examples
-    assert item_body_schema.examples == item_with_dto_schema.examples
+    assert item_body_schema.examples == item_with_dto_body_schema.examples
 
 
 @pytest.mark.parametrize("forbid_unknown_fields, expected_status_code", [(False, 201), (True, 400)])

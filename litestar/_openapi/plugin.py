@@ -9,7 +9,7 @@ from litestar.enums import MediaType
 from litestar.exceptions import ImproperlyConfiguredException, NotFoundException
 from litestar.handlers import get
 from litestar.openapi.plugins import JsonRenderPlugin
-from litestar.plugins import InitPlugin
+from litestar.plugins import InitPlugin, TypePlugin
 from litestar.plugins.base import ReceiveRoutePlugin
 from litestar.response import Response
 from litestar.router import Router
@@ -80,8 +80,7 @@ class OpenAPIPlugin(InitPlugin, ReceiveRoutePlugin):
         context = OpenAPIContext(
             openapi_config=openapi_config,
             plugins=self.app.plugins.openapi,
-            type_encoders=self.app.type_encoders,
-            init_plugins=self.app.plugins.init,
+            type_plugins=self.app.plugins.get_configurable(TypePlugin),
         )
         path_items: dict[str, PathItem] = {}
         for route in self.included_routes.values():
@@ -92,7 +91,7 @@ class OpenAPIPlugin(InitPlugin, ReceiveRoutePlugin):
             path_items[path] = path_item
 
         openapi.paths = path_items
-        openapi.components.schemas = context.generate_components_schemas(openapi)
+        openapi.components.schemas = context.generate_components_schemas()
         return openapi
 
     def invalidate_schema_cache(self) -> None:
