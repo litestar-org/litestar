@@ -257,6 +257,12 @@ def test_mutable_scope_headers_setdefault() -> None:
     assert headers.getall("foo") == ["bar"]
 
 
+def test_mutable_scope_headers_setdefaults() -> None:
+    headers = MutableScopeHeaders({"headers": [(b"Content-Type", b"text/plain")]})
+    headers.setdefaults({"content-type": "application/json", "Content-Length": "3"})
+    assert headers.headers == [(b"Content-Type", b"text/plain"), (b"content-length", b"3")]
+
+
 def test_mutable_scope_header_len(mutable_headers: MutableScopeHeaders) -> None:
     assert len(mutable_headers) == 1
     mutable_headers.add("foo", "bar")

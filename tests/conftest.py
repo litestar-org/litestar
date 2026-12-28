@@ -277,8 +277,8 @@ def request_factory() -> RequestFactory:
 
 @pytest.fixture()
 def reset_httpx_logging() -> Generator[None, None, None]:
-    # ensure that httpx2 logging is not interfering with our test client
-    httpx_logger = logging.getLogger("httpx2")
+    # ensure that httpx logging is not interfering with our test client
+    httpx_logger = logging.getLogger("httpx")
     initial_level = httpx_logger.level
     httpx_logger.setLevel(logging.WARNING)
     yield

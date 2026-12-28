@@ -4,6 +4,7 @@ plugins
 
 .. automodule:: litestar.plugins
     :members:
+    :exclude-members: TypePlugin
 
 .. toctree::
     :maxdepth: 1

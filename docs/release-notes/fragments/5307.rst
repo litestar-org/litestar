@@ -1,0 +1,8 @@
+.. change:: Escape cookie key in ``ClientSideSessionBackend`` regex
+    :type: bugfix
+    :pr: 5307
+
+    Escape the configured session cookie ``key`` with ``re.escape()`` when
+    compiling ``ClientSideSessionBackend.cookie_re`` so regex metacharacters
+    in cookie names match literally instead of acting as wildcards or raising
+    ``re.error``.
