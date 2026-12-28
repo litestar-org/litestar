@@ -30,13 +30,22 @@ def test_allowed_hosts_middleware_hosts_regex() -> None:
 
 def test_allowed_hosts_middleware_redirect_regex() -> None:
     middleware = AllowedHostsMiddleware(
-        allowed_hosts=["*.example.com", "www.moishe.zuchmir.com", "www.yada.bada.bing.io", "example.com"]
+        allowed_hosts=[
+            "*.example.com",
+            "www.moishe.zuchmir.com",
+            "www.yada.bada.bing.io",
+            "www.mywww.com",
+            "example.com",
+        ]
     )
     assert middleware.redirect_domains is not None
-    assert middleware.redirect_domains.pattern == "moishe.zuchmir.com|yada.bada.bing.io"
+    assert middleware.redirect_domains.pattern == r"moishe\.zuchmir\.com|mywww\.com|yada\.bada\.bing\.io"
 
     assert middleware.redirect_domains.fullmatch("moishe.zuchmir.com")
     assert middleware.redirect_domains.fullmatch("yada.bada.bing.io")
+    assert middleware.redirect_domains.fullmatch("mywww.com")
+    assert not middleware.redirect_domains.fullmatch("moisheAzuchmir.com")
+    assert not middleware.redirect_domains.fullmatch("my.com")
 
 
 @pytest.mark.parametrize(
@@ -98,6 +107,19 @@ def test_middleware_redirect_on_www_by_default() -> None:
         response = client.get("/")
         assert response.status_code == HTTP_200_OK
         assert str(response.url) == "http://www.moishe.zuchmir.com/"
+
+
+def test_middleware_redirect_does_not_match_spoofed_dot_host() -> None:
+    @get("/")
+    def handler() -> dict[str, str]:
+        return {"hello": "world"}
+
+    config = AllowedHostsConfig(allowed_hosts=["www.moishe.zuchmir.com"])
+
+    with create_test_client(handler, allowed_hosts=config) as client:
+        client.base_url = "http://moisheAzuchmir.com"
+        response = client.get("/", follow_redirects=False)
+        assert response.status_code == HTTP_400_BAD_REQUEST
 
 
 def test_middleware_does_not_redirect_when_off() -> None:
