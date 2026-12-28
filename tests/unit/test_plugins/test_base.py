@@ -14,7 +14,7 @@ from litestar.file_system import FileSystemRegistry
 from litestar.plugins import CLIPlugin, InitPlugin, OpenAPISchemaPlugin, PluginRegistry, SerializationPlugin
 from litestar.plugins.attrs import AttrsSchemaPlugin
 from litestar.plugins.core import MsgspecDIPlugin
-from litestar.plugins.pydantic import PydanticDIPlugin, PydanticInitPlugin, PydanticPlugin, PydanticSchemaPlugin
+from litestar.plugins.pydantic import PydanticPlugin
 from litestar.testing import create_test_client
 from litestar.typing import FieldDefinition
 
@@ -61,8 +61,8 @@ def test_plugin_registry() -> None:
 
     cli_plugin = MyCLIPlugin()
     serialization_plugin = MySerializationPlugin()
-    openapi_plugin = PydanticSchemaPlugin()
-    init_plugin = PydanticInitPlugin()
+    openapi_plugin = AttrsSchemaPlugin()
+    init_plugin = PydanticPlugin()
 
     registry = PluginRegistry([cli_plugin, serialization_plugin, openapi_plugin, init_plugin])
 
@@ -122,29 +122,17 @@ def test_openapi_schema_plugin_is_undefined_sentinel() -> None:
         assert OpenAPISchemaPlugin.is_undefined_sentinel(value) is False
 
 
-@pytest.mark.parametrize(("init_plugin",), [(PydanticInitPlugin(),), (None,)])
-@pytest.mark.parametrize(("schema_plugin",), [(PydanticSchemaPlugin(),), (None,)])
+@pytest.mark.parametrize(("pydantic_plugin",), [(PydanticPlugin(),), (None,)])
 @pytest.mark.parametrize(("attrs_plugin",), [(AttrsSchemaPlugin(),), (None,)])
 def test_app_get_default_plugins(
-    init_plugin: PydanticInitPlugin, schema_plugin: PydanticSchemaPlugin, attrs_plugin: AttrsSchemaPlugin
+    pydantic_plugin: PydanticPlugin | None, attrs_plugin: AttrsSchemaPlugin | None
 ) -> None:
-    plugins = [p for p in (init_plugin, schema_plugin, attrs_plugin) if p is not None]
-    any_pydantic = bool(init_plugin) or bool(schema_plugin)
+    plugins = [p for p in (pydantic_plugin, attrs_plugin) if p is not None]
     default_plugins = Litestar._get_default_plugins(plugins)  # type: ignore[arg-type]
-    if not any_pydantic:
-        assert {type(p) for p in default_plugins} == {
-            PydanticPlugin,
-            AttrsSchemaPlugin,
-            PydanticDIPlugin,
-            MsgspecDIPlugin,
-            FileSystemRegistry,
-        }
-    else:
-        assert {type(p) for p in default_plugins} == {
-            PydanticInitPlugin,
-            PydanticSchemaPlugin,
-            AttrsSchemaPlugin,
-            PydanticDIPlugin,
-            MsgspecDIPlugin,
-            FileSystemRegistry,
-        }
+    assert {type(p) for p in default_plugins} == {
+        PydanticPlugin,
+        AttrsSchemaPlugin,
+        MsgspecDIPlugin,
+        FileSystemRegistry,
+    }
+    assert pydantic_plugin is None or pydantic_plugin in default_plugins
