@@ -321,6 +321,9 @@ class RateLimitConfig:
     def middleware(self) -> RateLimitMiddleware:
         """Create an instance of :attr:`middleware_class`, configured from this config instance.
 
+        .. deprecated:: 3.0
+            Construct a :class:`RateLimitMiddleware` instead
+
         Returns:
             An instance of :attr:`middleware_class`, configured from this config instance.
         """

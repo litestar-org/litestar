@@ -167,7 +167,7 @@ class LifeSpanScope(TypedDict):
 
 
 class HTTPRequestEvent(TypedDict):
-    """ASGI `http.request` event."""
+    """ASGI ``http.request`` event."""
 
     type: Literal["http.request"]
     body: bytes
@@ -175,14 +175,14 @@ class HTTPRequestEvent(TypedDict):
 
 
 class HTTPResponseStartEvent(HeaderScope):
-    """ASGI `http.response.start` event."""
+    """ASGI ``http.response.start`` event."""
 
     type: Literal["http.response.start"]
     status: int
 
 
 class HTTPResponseBodyEvent(TypedDict):
-    """ASGI `http.response.body` event."""
+    """ASGI ``http.response.body`` event."""
 
     type: Literal["http.response.body"]
     body: bytes
@@ -190,33 +190,33 @@ class HTTPResponseBodyEvent(TypedDict):
 
 
 class HTTPServerPushEvent(HeaderScope):
-    """ASGI `http.response.push` event."""
+    """ASGI ``http.response.push`` event."""
 
     type: Literal["http.response.push"]
     path: str
 
 
 class HTTPDisconnectEvent(TypedDict):
-    """ASGI `http.disconnect` event."""
+    """ASGI ``http.disconnect`` event."""
 
     type: Literal["http.disconnect"]
 
 
 class WebSocketConnectEvent(TypedDict):
-    """ASGI `websocket.connect` event."""
+    """ASGI ``websocket.connect`` event."""
 
     type: Literal["websocket.connect"]
 
 
 class WebSocketAcceptEvent(HeaderScope):
-    """ASGI `websocket.accept` event."""
+    """ASGI ``websocket.accept`` event."""
 
     type: Literal["websocket.accept"]
     subprotocol: str | None
 
 
 class WebSocketReceiveEvent(TypedDict):
-    """ASGI `websocket.receive` event."""
+    """ASGI ``websocket.receive`` event."""
 
     type: Literal["websocket.receive"]
     bytes: bytes | None
@@ -224,7 +224,7 @@ class WebSocketReceiveEvent(TypedDict):
 
 
 class WebSocketSendEvent(TypedDict):
-    """ASGI `websocket.send` event."""
+    """ASGI ``websocket.send`` event."""
 
     type: Literal["websocket.send"]
     bytes: bytes | None
@@ -232,14 +232,14 @@ class WebSocketSendEvent(TypedDict):
 
 
 class WebSocketResponseStartEvent(HeaderScope):
-    """ASGI `websocket.http.response.start` event."""
+    """ASGI ``websocket.http.response.start`` event."""
 
     type: Literal["websocket.http.response.start"]
     status: int
 
 
 class WebSocketResponseBodyEvent(TypedDict):
-    """ASGI `websocket.http.response.body` event."""
+    """ASGI ``websocket.http.response.body`` event."""
 
     type: Literal["websocket.http.response.body"]
     body: bytes
@@ -247,7 +247,7 @@ class WebSocketResponseBodyEvent(TypedDict):
 
 
 class WebSocketDisconnectEvent(TypedDict):
-    """ASGI `websocket.disconnect` event."""
+    """ASGI ``websocket.disconnect`` event."""
 
     type: Literal["websocket.disconnect"]
     code: int
@@ -255,7 +255,7 @@ class WebSocketDisconnectEvent(TypedDict):
 
 
 class WebSocketCloseEvent(TypedDict):
-    """ASGI `websocket.close` event."""
+    """ASGI ``websocket.close`` event."""
 
     type: Literal["websocket.close"]
     code: int
@@ -263,38 +263,38 @@ class WebSocketCloseEvent(TypedDict):
 
 
 class LifeSpanStartupEvent(TypedDict):
-    """ASGI `lifespan.startup` event."""
+    """ASGI ``lifespan.startup`` event."""
 
     type: Literal["lifespan.startup"]
 
 
 class LifeSpanShutdownEvent(TypedDict):
-    """ASGI `lifespan.shutdown` event."""
+    """ASGI ``lifespan.shutdown`` event."""
 
     type: Literal["lifespan.shutdown"]
 
 
 class LifeSpanStartupCompleteEvent(TypedDict):
-    """ASGI `lifespan.startup.complete` event."""
+    """ASGI ``lifespan.startup.complete`` event."""
 
     type: Literal["lifespan.startup.complete"]
 
 
 class LifeSpanStartupFailedEvent(TypedDict):
-    """ASGI `lifespan.startup.failed` event."""
+    """ASGI ``lifespan.startup.failed`` event."""
 
     type: Literal["lifespan.startup.failed"]
     message: str
 
 
 class LifeSpanShutdownCompleteEvent(TypedDict):
-    """ASGI `lifespan.shutdown.complete` event."""
+    """ASGI ``lifespan.shutdown.complete`` event."""
 
     type: Literal["lifespan.shutdown.complete"]
 
 
 class LifeSpanShutdownFailedEvent(TypedDict):
-    """ASGI `lifespan.shutdown.failed` event."""
+    """ASGI ``lifespan.shutdown.failed`` event."""
 
     type: Literal["lifespan.shutdown.failed"]
     message: str
