@@ -7,9 +7,10 @@ Installation
 
 .. code-block:: shell
 
-   pip install litestar
+   pip install 'litestar[standard]'
 
 .. tip:: ``litestar[standard]`` includes commonly used extras like CLI, ``uvicorn`` and ``jinja2`` (for templating).
+    To install Litestar without them, use ``pip install litestar``.
 
 .. dropdown:: Extras
     :icon: star
@@ -20,10 +21,16 @@ Installation
     `Attrs <https://www.attrs.org>`_
         :code:`pip install 'litestar[attrs]'`
 
+    `annotated-types <https://github.com/annotated-types/annotated-types>`_
+        :code:`pip install 'litestar[annotated-types]'`
+
+    :doc:`Testing </usage/testing>`
+        :code:`pip install 'litestar[testing]'`
+
     :ref:`Brotli Compression Middleware <usage/middleware/builtin-middleware:brotli>`
         :code:`pip install 'litestar[brotli]'`
 
-   :ref:`Zstd Compression Middleware <usage/middleware/builtin-middleware:zstd>`
+    :ref:`Zstd Compression Middleware <usage/middleware/builtin-middleware:zstd>`
         :code:`pip install 'litestar[zstd]'`
 
     :ref:`Cookie Based Sessions <usage/middleware/builtin-middleware:client-side sessions>`
@@ -35,6 +42,9 @@ Installation
     :doc:`RedisStore </usage/stores>`
         :code:`pip install 'litestar[redis]'`
 
+    :doc:`ValkeyStore </usage/stores>`
+        :code:`pip install 'litestar[valkey]'`
+
     :doc:`Prometheus Instrumentation </usage/metrics/prometheus>`
         :code:`pip install 'litestar[prometheus]'`
 
@@ -44,11 +54,17 @@ Installation
     :doc:`SQLAlchemy </usage/databases/sqlalchemy/index>` (via `Advanced-Alchemy <https://advanced-alchemy.litestar.dev/latest/>`_)
         :code:`pip install 'litestar[sqlalchemy]'`
 
+    :doc:`Piccolo </usage/databases/piccolo>`
+        :code:`pip install 'litestar[piccolo]'`
+
     :doc:`Jinja Templating </usage/templating>`
         :code:`pip install 'litestar[jinja]'`
 
     :doc:`Mako Templating </usage/templating>`
         :code:`pip install 'litestar[mako]'`
+
+    :doc:`MiniJinja Templating </usage/templating>`
+        :code:`pip install 'litestar[minijinja]'`
 
     :ref:`Better OpenAPI examples generation <usage/openapi/schema_generation:Generating examples>` with `Polyfactory <https://github.com/litestar-org/polyfactory>`_
         :code:`pip install 'litestar[polyfactory]'`
@@ -76,23 +92,9 @@ At a minimum, make sure you have installed ``litestar[standard]``, which include
 
 First, create a file named ``app.py`` with the following contents:
 
-.. code-block:: python
+.. literalinclude:: /examples/getting_started/minimal.py
+   :language: python
    :caption: app.py
-
-   from litestar import Litestar, get
-
-
-   @get("/")
-   async def index() -> str:
-       return "Hello, world!"
-
-
-   @get("/books/{book_id:int}")
-   async def get_book(book_id: int) -> dict[str, int]:
-       return {"book_id": book_id}
-
-
-   app = Litestar([index, get_book])
 
 Then, run the following command:
 
@@ -107,7 +109,7 @@ you should see the responses of your two endpoints:
 
 .. code-block:: text
 
-   "Hello, world!"
+   Hello, world!
 
 and
 
@@ -115,107 +117,37 @@ and
 
    {"book_id": 1}
 
-.. tip:: You can also check out the automatically generated OpenAPI-based documentation at:
-
-    * ``http://localhost:8000/schema`` (for `ReDoc <https://redocly.com/redoc>`_),
-    * ``http://localhost:8000/schema/swagger`` (for `Swagger UI <https://swagger.io/>`_),
-    * ``http://localhost:8000/schema/elements`` (for `Stoplight Elements <https://stoplight.io/open-source/elements/>`_)
+.. tip:: You can also check out the automatically generated OpenAPI-based documentation at
+    ``http://localhost:8000/schema``. It is rendered with `Scalar <https://github.com/scalar/scalar>`_ by default;
+    see :doc:`/usage/openapi/ui_plugins` for the other supported UIs.
 
 You can check out a more in-depth tutorial in the :doc:`/tutorials/todo-app/index` section!
 
 Expanded Example
 ----------------
 
-**Define your data model** using pydantic or any library based on it (for example ormar, beanie, SQLModel):
+The following application defines a data model, a :class:`Controller <litestar.controller.Controller>` that groups the
+route handlers for it, and registers the controller on the application. Replace the contents of ``app.py`` with:
 
-.. code-block:: python
+.. literalinclude:: /examples/getting_started/expanded.py
+   :language: python
+   :caption: app.py
 
-    from pydantic import BaseModel, UUID4
-
-
-    class User(BaseModel):
-        first_name: str
-        last_name: str
-        id: UUID4
-
-
-
-
-You can also use dataclasses (standard library and Pydantic),
-:class:`typing.TypedDict`, or :class:`msgspec.Struct`.
-
-.. code-block:: python
-
-   from uuid import UUID
-
-   from dataclasses import dataclass
-   from litestar.dto import DTOConfig, DataclassDTO
-
-
-   @dataclass
-   class User:
-       first_name: str
-       last_name: str
-       id: UUID
-
-
-   class PartialUserDTO(DataclassDTO[User]):
-       config = DTOConfig(exclude={"id"}, partial=True)
-
-**Define a Controller for your data model:**
-
-.. code-block:: python
-
-    from typing import List
-
-    from litestar import Controller, get, post, put, patch, delete
-    from litestar.dto import DTOData
-    from litestar.params import FromPath, JSONBody
-    from pydantic import UUID4
-
-    from my_app.models import User, PartialUserDTO
-
-
-    class UserController(Controller):
-        path = "/users"
-
-        @post()
-        async def create_user(self, data: JSONBody[User]) -> User: ...
-
-        @get()
-        async def list_users(self) -> List[User]: ...
-
-        @patch(path="/{user_id:uuid}", dto=PartialUserDTO)
-        async def partial_update_user(
-            self, user_id: FromPath[UUID4], data: JSONBody[DTOData[User]]
-        ) -> User: ...
-
-        @put(path="/{user_id:uuid}")
-        async def update_user(self, user_id: FromPath[UUID4], data: JSONBody[User]) -> User: ...
-
-        @get(path="/{user_id:uuid}")
-        async def get_user(self, user_id: FromPath[UUID4]) -> User: ...
-
-        @delete(path="/{user_id:uuid}")
-        async def delete_user(self, user_id: FromPath[UUID4]) -> None: ...
-
-
-When instantiating your app, import your *controller* into your application's
-entry-point and pass it to Litestar:
-
-.. code-block:: python
-
-   from litestar import Litestar
-
-   from my_app.controllers.user import UserController
-
-   app = Litestar(route_handlers=[UserController])
-
-To **run your application**, use an ASGI server such as `uvicorn <https://uvicorn.dev/>`_ :
+Run it with ``litestar run``, and create a user:
 
 .. code-block:: shell
 
-   uvicorn my_app.main:app --reload
+   curl http://localhost:8000/users --json '{"first_name": "Ada", "last_name": "Lovelace"}'
+
+The response contains the new user, with a generated ``id``:
+
+.. code-block:: json
+
+   {"first_name": "Ada", "last_name": "Lovelace", "id": "9d3c1e9b-5c0e-4b7a-8a2e-6f1f0d7c2b54"}
+
+The data model is a dataclass here, but you can also use :class:`typing.TypedDict`, :class:`msgspec.Struct`,
+`Pydantic <https://docs.pydantic.dev/latest/>`_ models or `attrs <https://www.attrs.org>`_ classes. To control which
+fields are received and returned, see the :doc:`/tutorials/dto-tutorial/index`.
 
 
 Philosophy
