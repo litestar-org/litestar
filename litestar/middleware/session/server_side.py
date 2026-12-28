@@ -99,7 +99,7 @@ class ServerSideSessionBackend(BaseSessionBackend["ServerSideSessionConfig"]):
 
     def generate_session_id(self) -> str:
         """Generate a new session-ID, with
-        n=:attr:`session_id_bytes <ServerSideSessionConfig.session_id_bytes>` random bytes.
+        :attr:`session_id_bytes <ServerSideSessionConfig.session_id_bytes>` random bytes.
 
         Returns:
             A session-ID

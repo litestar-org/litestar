@@ -11,7 +11,7 @@ handlers.
 .. literalinclude:: /examples/plugins/sqlalchemy_init_plugin/full_app_with_session_di.py
     :language: python
     :linenos:
-    :emphasize-lines: 50-60,85-88,92-94,99-102,110
+    :emphasize-lines: 50-59,85-88,92-94,99-102,110
 
 In the previous example, the database session is created within each HTTP route handler function. In this script we use
 dependency injection to decouple creation of the session from the route handlers.
@@ -22,7 +22,7 @@ session, begins a transaction, and handles any integrity errors that might raise
 .. literalinclude:: /examples/plugins/sqlalchemy_init_plugin/full_app_with_session_di.py
     :language: python
     :linenos:
-    :lines: 51-60
+    :pyobject: provide_transaction
 
 That function is declared as a dependency to the Litestar application, using the name ``transaction``.
 
@@ -77,7 +77,7 @@ session object:
         .. literalinclude:: /examples/plugins/sqlalchemy_init_plugin/full_app_no_plugins.py
             :language: python
             :linenos:
-            :lines: 70-101
+            :lines: 71-102
 
 Much better!
 

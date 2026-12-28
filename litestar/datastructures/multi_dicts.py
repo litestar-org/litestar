@@ -45,7 +45,7 @@ class MultiDict(BaseMultiDict[T], MultiMixin[T], Generic[T]):  # pyright: ignore
     """MultiDict, using :class:`MultiDict <multidict.MultiDictProxy>`."""
 
     def __init__(self, args: MultiMapping | Mapping[str, T] | Iterable[tuple[str, T]] | None = None) -> None:
-        """Initialize ``MultiDict`` from a`MultiMapping``,
+        """Initialize ``MultiDict`` from a ``MultiMapping``,
         :class:`Mapping <typing.Mapping>` or an iterable of tuples.
 
         Args:
@@ -69,10 +69,10 @@ class MultiDict(BaseMultiDict[T], MultiMixin[T], Generic[T]):  # pyright: ignore
 
 
 class ImmutableMultiDict(MultiDictProxy[T], MultiMixin[T], Generic[T]):  # pyright: ignore[reportIncompatibleMethodOverride]
-    """Immutable MultiDict, using class:`MultiDictProxy <multidict.MultiDictProxy>`."""
+    """Immutable MultiDict, using :class:`MultiDictProxy <multidict.MultiDictProxy>`."""
 
     def __init__(self, args: MultiMapping | Mapping[str, Any] | Iterable[tuple[str, Any]] | None = None) -> None:
-        """Initialize ``ImmutableMultiDict`` from a `MultiMapping``,
+        """Initialize ``ImmutableMultiDict`` from a ``MultiMapping``,
         :class:`Mapping <typing.Mapping>` or an iterable of tuples.
 
         Args:
@@ -97,7 +97,7 @@ class FormMultiDict(ImmutableMultiDict[Any]):
     """MultiDict for form data."""
 
     @classmethod
-    def from_form_data(cls, form_data: dict[str, list[str] | str | UploadFile]) -> FormMultiDict:
+    def from_form_data(cls, form_data: dict[str, list[str] | str | UploadFile | None]) -> FormMultiDict:
         """Create a FormMultiDict from form data.
 
         Args:

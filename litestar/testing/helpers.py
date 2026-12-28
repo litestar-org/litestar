@@ -21,13 +21,13 @@ if TYPE_CHECKING:
     from litestar.config.cors import CORSConfig
     from litestar.config.csrf import CSRFConfig
     from litestar.config.response_cache import ResponseCacheConfig
-    from litestar.datastructures import CacheControlHeader, ETag, State
+    from litestar.datastructures import CacheControlHeader, ETag, State, UploadFile
     from litestar.dto import AbstractDTO
     from litestar.events import BaseEventEmitterBackend, EventListener
     from litestar.middleware.session.base import BaseBackendConfig
     from litestar.openapi.config import OpenAPIConfig
     from litestar.openapi.spec import SecurityRequirement
-    from litestar.plugins import PluginProtocol
+    from litestar.plugins import PluginConfig, PluginProtocol
     from litestar.stores.base import Store
     from litestar.stores.registry import StoreRegistry
     from litestar.template.config import TemplateConfig
@@ -107,6 +107,8 @@ def create_test_client(
     template_config: TemplateConfig | None = None,
     timeout: float | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
+    upload_file_class: type[UploadFile] | None = None,
     websocket_class: type[WebSocket] | None = None,
     experimental_features: list[ExperimentalFeatures] | None = None,
 ) -> TestClient[Litestar]:
@@ -140,9 +142,9 @@ def create_test_client(
             :class:`Router <litestar.router.Router>`, subclasses of :class:`Controller <.controller.Controller>` or
             any function decorated by the route handler decorators.
         backend_options: ``anyio`` options of the asyncio backend.
-        base_url: URL scheme and domain for test request paths, e.g. ``http://testserver``.
+        base_url: URL scheme and domain for test request paths, e.g. ``http://testserver.local``.
         raise_server_exceptions: Flag for underlying the test client to raise server exceptions instead of wrapping them
-            in an HTTP response.
+            in an HTTP response. Defaults to ``False``.
         root_path: Path prefix for requests.
         session_config: Configuration for Session Middleware class to create raw session cookies for request to the
             route handlers.
@@ -209,8 +211,9 @@ def create_test_client(
         request_class: An optional subclass of :class:`Request <.connection.Request>` to use for http connections.
         response_class: A custom subclass of :class:`Response <.response.Response>` to be used as the app's default
             response.
-        response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>`.
-        response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
+        response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>`, or a mapping of cookie names to values.
+        response_headers: A sequence of :class:`ResponseHeader <.datastructures.ResponseHeader>`, or a mapping of
+            header names to values.
         response_cache_config: Configures caching behavior of the application.
         return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
             outbound response data.
@@ -233,6 +236,9 @@ def create_test_client(
         template_config: An instance of :class:`TemplateConfig <.template.TemplateConfig>`
         timeout: Request timeout
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
+        upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
+            form uploads
         websocket_class: An optional subclass of :class:`WebSocket <.connection.WebSocket>` to use for websocket
             connections.
         experimental_features: An iterable of experimental features to enable
@@ -293,6 +299,8 @@ def create_test_client(
         tags=tags,
         template_config=template_config,
         type_encoders=type_encoders,
+        plugin_configs=plugin_configs,
+        upload_file_class=upload_file_class,
         websocket_class=websocket_class,
         experimental_features=experimental_features,
     )
@@ -362,6 +370,8 @@ def create_async_test_client(
     template_config: TemplateConfig | None = None,
     timeout: float | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
+    upload_file_class: type[UploadFile] | None = None,
     websocket_class: type[WebSocket] | None = None,
     experimental_features: list[ExperimentalFeatures] | None = None,
 ) -> AsyncTestClient[Litestar]:
@@ -394,9 +404,9 @@ def create_async_test_client(
         route_handlers: A single handler or a sequence of route handlers, which can include instances of
             :class:`Router <litestar.router.Router>`, subclasses of :class:`Controller <.controller.Controller>` or
             any function decorated by the route handler decorators.
-        base_url: URL scheme and domain for test request paths, e.g. ``http://testserver``.
+        base_url: URL scheme and domain for test request paths, e.g. ``http://testserver.local``.
         raise_server_exceptions: Flag for underlying the test client to raise server exceptions instead of wrapping them
-            in an HTTP response.
+            in an HTTP response. Defaults to ``False``.
         root_path: Path prefix for requests.
         session_config: Configuration for Session Middleware class to create raw session cookies for request to the
             route handlers.
@@ -463,8 +473,9 @@ def create_async_test_client(
         request_class: An optional subclass of :class:`Request <.connection.Request>` to use for http connections.
         response_class: A custom subclass of :class:`Response <.response.Response>` to be used as the app's default
             response.
-        response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>`.
-        response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
+        response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>`, or a mapping of cookie names to values.
+        response_headers: A sequence of :class:`ResponseHeader <.datastructures.ResponseHeader>`, or a mapping of
+            header names to values.
         response_cache_config: Configures caching behavior of the application.
         return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
             outbound response data.
@@ -487,6 +498,9 @@ def create_async_test_client(
         template_config: An instance of :class:`TemplateConfig <.template.TemplateConfig>`
         timeout: Request timeout
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
+        upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
+            form uploads
         websocket_class: An optional subclass of :class:`WebSocket <.connection.WebSocket>` to use for websocket
             connections.
         experimental_features: An iterable of experimental features to enable
@@ -546,6 +560,8 @@ def create_async_test_client(
         tags=tags,
         template_config=template_config,
         type_encoders=type_encoders,
+        plugin_configs=plugin_configs,
+        upload_file_class=upload_file_class,
         websocket_class=websocket_class,
         experimental_features=experimental_features,
     )

@@ -42,3 +42,4 @@ def test_response_headers_4() -> None:
         assert res.status_code == 200
         assert res.headers["Random-Header"] == "42"
         assert res.json() == {"id": 1, "name": "my resource"}
+        mock_randint.assert_called_once_with(100, 1000)

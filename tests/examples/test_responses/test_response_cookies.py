@@ -54,3 +54,4 @@ def test_response_cookies_5() -> None:
 
         assert res.status_code == 200
         assert res.cookies["Random-Cookie"] == "42"
+        mock_randint.assert_called_once_with(100, 1000)

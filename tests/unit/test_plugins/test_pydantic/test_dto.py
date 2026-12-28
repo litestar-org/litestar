@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Annotated, Literal, Optional, cast
+from typing import TYPE_CHECKING, Annotated, Generic, Literal, Optional, TypeVar, cast
 
 import pydantic as pydantic_v2
 import pytest
 from pydantic import AwareDatetime
 
 from litestar import Litestar, Request, post
-from litestar.dto import DTOConfig
+from litestar.dto import DTOConfig, DTOField, Mark
 from litestar.params import JSONBody
-from litestar.plugins.pydantic import PydanticDTO, _model_dump, _model_dump_json
+from litestar.plugins.pydantic import PydanticDTO
 from litestar.status_codes import HTTP_201_CREATED
 from litestar.testing import create_test_client
 
@@ -21,6 +21,17 @@ if TYPE_CHECKING:
     from types import ModuleType
 
     from pydantic import BaseModel
+
+T = TypeVar("T")
+
+
+class Page(pydantic_v2.BaseModel, Generic[T]):
+    items: list[T]
+    total: int = 0
+
+
+class Described(pydantic_v2.BaseModel):
+    name: str = pydantic_v2.Field(title="Full name", examples=["Ada"])
 
 
 def test_aware_datetime_serialization_v2() -> None:
@@ -36,8 +47,8 @@ def test_aware_datetime_serialization_v2() -> None:
 
     with create_test_client(handler) as client:
         data = PydanticAwareDatetimeModel(tz_aware_datetime=datetime.now(tz=UTC))
-        dict_payload = _model_dump(data)
-        json_payload = _model_dump_json(data)
+        dict_payload = data.model_dump(mode="json")
+        json_payload = data.model_dump_json()
 
         headers = {"Content-Type": "application/json; charset=utf-8"}
         response = client.post(
@@ -47,6 +58,23 @@ def test_aware_datetime_serialization_v2() -> None:
         )
         assert response.status_code == HTTP_201_CREATED
         assert response.json() == dict_payload
+
+
+def test_marks_are_applied_to_downtyped_fields() -> None:
+    class Model(pydantic_v2.BaseModel):
+        name: str
+        email: Annotated[pydantic_v2.EmailStr, DTOField(mark=Mark.PRIVATE)] = "private@example.com"
+        created_at: Annotated[AwareDatetime, DTOField(mark=Mark.READ_ONLY)] = datetime(2020, 1, 1, tzinfo=UTC)
+
+    @post(dto=PydanticDTO[Model], signature_types=[Model])
+    def handler(data: JSONBody[Model]) -> Model:
+        return data
+
+    with create_test_client(handler) as client:
+        response = client.post("/", json={"name": "a", "created_at": "1999-01-01T00:00:00Z"})
+
+    assert response.status_code == HTTP_201_CREATED
+    assert response.json() == {"name": "a", "created_at": "2020-01-01T00:00:00Z"}
 
 
 def test_schema_required_fields_with_pydantic_dto(base_model: type[BaseModel]) -> None:
@@ -67,7 +95,7 @@ def test_schema_required_fields_with_pydantic_dto(base_model: type[BaseModel]) -
         headers = {"Content-Type": "application/json; charset=utf-8"}
         received = client.post(
             "/",
-            content=_model_dump_json(data),
+            content=data.model_dump_json(),
             headers=headers,
         )
         required = next(iter(received.json()["components"]["schemas"].values()))["required"]
@@ -112,7 +140,7 @@ app = Litestar(route_handlers=[get_user])
     app = cast(Litestar, module.app)
     schema = app.openapi_schema
     assert schema.components.schemas is not None
-    component_schema = schema.components.schemas["GetUserUserResponseBody"]
+    component_schema = schema.components.schemas["DataCollectionDTOResponseBody"]
     assert component_schema.properties is not None
     assert component_schema.properties["id"].description == "This is a test (id description)."
     assert component_schema.properties["id"].exclusive_minimum == 1  # type: ignore[union-attr]
@@ -148,3 +176,44 @@ def test_forbid_unknown_fields_if_forbid_extra_is_set_v2(
     assert dto.config.forbid_unknown_fields is expected_dto_config_option
     # ensure the config is merged
     assert dto.config.max_nested_depth == 2
+
+
+def test_generic_model_resolves_its_type_parameters() -> None:
+    @post(dto=PydanticDTO[Page[int]], signature_types=[Page])
+    def handler(data: JSONBody[Page[int]]) -> Page[int]:
+        return data
+
+    with create_test_client(handler) as client:
+        assert client.post("/", json={"items": [1, 2]}).json() == {"items": [1, 2], "total": 0}
+        assert client.post("/", json={"items": ["a"]}).status_code == 400
+        schemas = client.app.openapi_schema.to_schema()["components"]["schemas"]
+
+    (request,) = (schema for name, schema in schemas.items() if name.endswith("RequestBody"))
+    assert request["properties"]["items"] == {"type": "array", "items": {"type": "integer"}}
+
+
+def test_field_title_and_examples_are_documented() -> None:
+    @post(dto=PydanticDTO[Described], return_dto=None, signature_types=[Described])
+    def handler(data: JSONBody[Described]) -> None:
+        return None
+
+    schemas = Litestar([handler]).openapi_schema.to_schema()["components"]["schemas"]
+
+    (request,) = schemas.values()
+    assert request["properties"]["name"] == {"type": "string", "title": "Full name", "examples": ["Ada"]}
+
+
+def test_dtos_over_a_model_forbidding_extra_share_one_transfer_model() -> None:
+    class Model(pydantic_v2.BaseModel):
+        model_config = pydantic_v2.ConfigDict(extra="forbid")
+        a: int = 0
+
+    @post("/a", dto=PydanticDTO[Model], return_dto=None, signature_namespace={"Model": Model})
+    async def create(data: JSONBody[Model]) -> None:
+        return None
+
+    @post("/b", dto=PydanticDTO[Model], return_dto=None, signature_namespace={"Model": Model})
+    async def replace(data: JSONBody[Model]) -> None:
+        return None
+
+    assert list(Litestar([create, replace]).openapi_schema.components.schemas) == ["ModelRequestBody"]

@@ -2,10 +2,10 @@ Testing
 =======
 
 Testing a Litestar application is made simple by the testing utilities provided out of the box.
-Based on `httpx2 <https://github.com/pydantic/httpx2>`_, they come with a familiar interface and integrate seamlessly into
+Based on `httpx <https://www.python-httpx.org/>`_, they come with a familiar interface and integrate seamlessly into
 synchronous or asynchronous tests.
 
-``httpx2`` is not installed by default. It is bundled in the ``testing`` extra, which you will need to
+``httpx`` is not installed by default. It is bundled in the ``testing`` extra, which you will need to
 install to use anything from :mod:`litestar.testing`:
 
 .. code-block:: shell
@@ -71,10 +71,14 @@ We would then test it using the test client like so:
         .. code-block:: python
             :caption: ``tests/test_health_check.py``
 
+            import pytest
+
             from litestar.status_codes import HTTP_200_OK
             from litestar.testing import AsyncTestClient
 
             from my_app.main import app
+
+            pytestmark = pytest.mark.anyio
 
 
             async def test_health_check():
@@ -82,6 +86,17 @@ We would then test it using the test client like so:
                     response = await client.get("/health-check")
                     assert response.status_code == HTTP_200_OK
                     assert response.text == "healthy"
+
+Always use the client as a context manager, since this is what runs the startup and shutdown hooks of the application.
+Without it, requests fail with a ``500`` response.
+
+.. note::
+
+    Except for those that import ``pytest_asyncio``, the async examples use
+    `anyio's pytest plugin <https://anyio.readthedocs.io/en/stable/testing.html>`_, which is installed together with
+    Litestar. It runs the tests marked with ``pytest.mark.anyio``. Define an ``anyio_backend`` fixture that returns
+    ``"asyncio"`` in your ``conftest.py``, as shown below; otherwise the tests may also run on trio.
+    With ``pytest-asyncio``, sharing the async client through a fixture, as shown below, fails during teardown.
 
 
 Since we would probably need to use the client in multiple places, it's better to make it into a pytest fixture:
@@ -95,16 +110,14 @@ Since we would probably need to use the client in multiple places, it's better t
         .. code-block:: python
             :caption: ``tests/conftest.py``
 
-            from typing import TYPE_CHECKING, Iterator
+            from collections.abc import Iterator
 
             import pytest
 
+            from litestar import Litestar
             from litestar.testing import TestClient
 
             from my_app.main import app
-
-            if TYPE_CHECKING:
-                from litestar import Litestar
 
 
             @pytest.fixture(scope="function")
@@ -119,16 +132,19 @@ Since we would probably need to use the client in multiple places, it's better t
         .. code-block:: python
             :caption: ``tests/conftest.py``
 
-            from typing import TYPE_CHECKING, AsyncIterator
+            from collections.abc import AsyncIterator
 
             import pytest
 
+            from litestar import Litestar
             from litestar.testing import AsyncTestClient
 
             from my_app.main import app
 
-            if TYPE_CHECKING:
-                from litestar import Litestar
+
+            @pytest.fixture
+            def anyio_backend() -> str:
+                return "asyncio"
 
 
             @pytest.fixture(scope="function")
@@ -157,6 +173,18 @@ We would then be able to rewrite our test like so:
             :language: python
 
 
+Exceptions raised by the application
+++++++++++++++++++++++++++++++++++++
+
+If the application does not handle an exception, the test client returns a ``500`` response. To have the original
+exception raised in the test instead, set ``raise_server_exceptions=True``:
+
+.. code-block:: python
+
+    with TestClient(app=app, raise_server_exceptions=True) as client:
+        ...
+
+
 Deciding which test client to use
 +++++++++++++++++++++++++++++++++
 
@@ -170,7 +198,7 @@ synchronous :class:`~litestar.testing.TestClient` means that the application wil
 the test or fixture. In practice, this can result in some difficult to debug and solve situations, especially when
 setting up async resources outside the application, for example when using the factory pattern.
 
-The following example uses a shared instance of an ``httpx2.AsyncClient``. It uses the common factory function, which
+The following example uses a shared instance of an ``httpx.AsyncClient``. It uses the common factory function, which
 allows to customise the client for tests, for example to add authentication headers.
 
 .. literalinclude:: /examples/testing/async_resource_test_issue.py
@@ -182,10 +210,10 @@ instance. This is happening because:
 - The ``http_test_client`` fixture sets up the client in *event loop A*
 - The ``TestClient`` instance created within the ``test_handler`` test sets up *event loop B* and runs the application
   in it
-- A call to ``http_client.get``, the ``httpx2.AsyncClient`` instance creates a new connection within *loop B* and
+- A call to ``http_client.get``, the ``httpx.AsyncClient`` instance creates a new connection within *loop B* and
   attaches it to the client instance
 - The ``TestClient`` instance closes *event loop B*
-- The cleanup step of the ``http_test_client`` fixture calls ``httpx2.AsyncClient.aclose()`` instance within *loop A*,
+- The cleanup step of the ``http_test_client`` fixture calls ``httpx.AsyncClient.aclose()`` instance within *loop A*,
   which internally tries to close the connection made in the previous step. That connection however is still attached
   to *loop B* that was owned by the ``TestClient`` instance, and is now closed
 
@@ -207,8 +235,7 @@ be cleaned up properly without issues.
 Testing websockets
 ++++++++++++++++++
 
-Litestar's test client adds websocket support that routes through the ASGI app rather than over a real connection, so
-``httpx2``'s own ``websocket()`` method does not apply. To test a websocket endpoint, use the
+Litestar's test client enhances the httpx client to support websockets. To test a websocket endpoint, you can use the
 :meth:`websocket_connect <litestar.testing.TestClient.websocket_connect>` method on the test client. The method returns
 a websocket connection object that you can use to send and receive messages, see an example below for json:
 
@@ -273,7 +300,7 @@ Running async functions on TestClient
 +++++++++++++++++++++++++++++++++++++
 
 When using the synchronous :class:`TestClient <.testing.TestClient>`, it runs the application in a separate thread,
-which provides the event loop. For this, it makes use of :class:`anyio.BlockingPortal <anyio.abc.BlockingPortal>`.
+which provides the event loop. For this, it makes use of :class:`anyio.BlockingPortal <anyio.from_thread.BlockingPortal>`.
 
 ``TestClient`` makes this portal public, so it can be used to run arbitrary asynchronous code in the same event loop as
 the application:
@@ -289,7 +316,8 @@ Creating a test app
 Litestar also offers a helper function called :func:`create_test_client <litestar.testing.create_test_client>` which
 first creates an instance of Litestar and then a test client using it. There are multiple use cases for this helper -
 when you need to check generic logic that is decoupled from a specific Litestar app, or when you want to test endpoints
-in isolation.
+in isolation. For asynchronous tests, use
+:func:`create_async_test_client <litestar.testing.create_async_test_client>`.
 
 .. code-block:: python
     :caption: ``my_app/tests/test_health_check.py``
@@ -306,22 +334,44 @@ in isolation.
             assert response.text == "healthy"
 
 
+Replacing dependencies
+----------------------
+
+To replace a :doc:`dependency </usage/dependency-injection>` in tests, for example a service that accesses a database,
+create the application in a factory function that accepts the dependency. To test a handler in isolation, pass the
+replacement to :func:`create_test_client <litestar.testing.create_test_client>`:
+
+.. literalinclude:: /examples/testing/test_replace_dependencies.py
+    :caption: ``tests/test_user.py``
+    :language: python
+
+.. important::
+
+    The dependency declared closest to the handler takes precedence. A replacement passed to the application has no
+    effect if a router, a controller or the handler itself declares a dependency with the same key.
+    Declare the dependencies you want to replace in tests on the application.
+
+The same pattern works for a database: let the factory accept the database configuration, and pass one that points to
+a test database. `pytest-databases <https://github.com/litestar-org/pytest-databases>`_ provides fixtures that start
+databases for tests.
+
+
 Running a live server
 ---------------------
 
-The test clients make use of ``httpx2``'s ability to directly call into an ASGI app, without
+The test clients make use of HTTPX's ability to directly call into an ASGI app, without
 having to run an actual server. In most cases this is sufficient but there are some
 exceptions where this won't work, due to the limitations of the emulated client-server
 communication.
 
 For example, when using server-sent events with an infinite generator, it will lock up
-the test client, since ``httpx2`` tries to consume the full response before returning a
+the test client, since HTTPX tries to consume the full response before returning a
 request.
 
 Litestar offers two helper functions,
 :func:`litestar.testing.subprocess_sync_client` and
 :func:`litestar.testing.subprocess_async_client` that will
-launch a Litestar instance with in a subprocess and set up an ``httpx2`` client for running
+launch a Litestar instance with in a subprocess and set up an httpx client for running
 tests. You can either load your actual app file or create subsets from it as you would
 with the regular test client setup:
 
@@ -336,7 +386,7 @@ By default, the subprocess client will capture all output from the litestar inst
 .. code-block:: python
 
     @pytest.fixture(name="async_client")
-    async def fx_async_client() -> AsyncIterator[httpx2.AsyncClient]:
+    async def fx_async_client() -> AsyncIterator[httpx.AsyncClient]:
         async with subprocess_async_client(workdir=ROOT, app="subprocess_sse_app:app", capture_output=False) as client:
             yield client
 
@@ -351,61 +401,6 @@ you need to test logic that expects to receive a request object.
 For example, lets say we wanted to unit test a *guard* function in isolation, to which end we'll reuse the examples
 from the :doc:`route guards </usage/security/guards>` documentation:
 
-
-.. code-block:: python
-    :caption: ``my_app/guards.py``
-
-    from litestar import Request
-    from litestar.exceptions import NotAuthorizedException
-    from litestar.handlers.base import BaseRouteHandler
-
-
-    def secret_token_guard(request: Request, route_handler: BaseRouteHandler) -> None:
-        if (
-            route_handler.opt.get("secret")
-            and not request.headers.get("Secret-Header", "") == route_handler.opt["secret"]
-        ):
-            raise NotAuthorizedException()
-
-We already have our route handler in place:
-
-.. code-block:: python
-    :caption: ``my_app/secret.py``
-
-    from os import environ
-
-    from litestar import get
-
-    from my_app.guards import secret_token_guard
-
-
-    @get(path="/secret", guards=[secret_token_guard], opt={"secret": environ.get("SECRET")})
-    def secret_endpoint() -> None: ...
-
-We could thus test the guard function like so:
-
-.. code-block:: python
+.. literalinclude:: /examples/testing/test_guard.py
     :caption: ``tests/guards/test_secret_token_guard.py``
-
-    import pytest
-
-    from litestar.exceptions import NotAuthorizedException
-    from litestar.testing import RequestFactory
-
-    from my_app.guards import secret_token_guard
-    from my_app.secret import secret_endpoint
-
-    request = RequestFactory().get("/")
-
-
-    def test_secret_token_guard_failure_scenario():
-        copied_endpoint_handler = secret_endpoint.copy()
-        copied_endpoint_handler.opt["secret"] = None
-        with pytest.raises(NotAuthorizedException):
-            secret_token_guard(request=request, route_handler=copied_endpoint_handler)
-
-
-    def test_secret_token_guard_success_scenario():
-        copied_endpoint_handler = secret_endpoint.copy()
-        copied_endpoint_handler.opt["secret"] = "super-secret"
-        secret_token_guard(request=request, route_handler=copied_endpoint_handler)
+    :language: python

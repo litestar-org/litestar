@@ -38,7 +38,7 @@ def _normalize_datetime(value: datetime) -> datetime:
 
 
 class JWTDecodeOptions(TypedDict, total=False):
-    """``options`` for PyJWTs :func:`jwt.decode`"""
+    """``options`` for PyJWTs ``jwt.decode``"""
 
     verify_aud: bool
     verify_iss: bool

@@ -1,0 +1,13 @@
+.. change:: pydantic: Deprecate ``PydanticInitPlugin``, ``PydanticSchemaPlugin``, and ``PydanticDIPlugin``
+    :type: misc
+    :breaking:
+
+    Deprecate :class:`~litestar.plugins.pydantic.PydanticInitPlugin`,
+    :class:`~litestar.plugins.pydantic.PydanticSchemaPlugin` and
+    :class:`~litestar.plugins.pydantic.PydanticDIPlugin`. They are replaced by a
+    unified :class:`~litestar.plugins.pydantic.PydanticPlugin`, a
+    :class:`~litestar.plugins.base.TypePlugin`, taking care of validation, serialization
+    and OpenAPI schema generation.
+
+    As a side-effect, ``type_decoders`` of the application are now declared before the
+    decoder of the plugin for a pydantic model.

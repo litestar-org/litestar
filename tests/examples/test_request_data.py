@@ -2,6 +2,7 @@ import io
 from io import BytesIO
 
 from docs.examples.request_data.custom_request import app as custom_request_class_app
+from docs.examples.request_data.custom_upload_file import app as custom_upload_file_app
 from docs.examples.request_data.msgpack_request import app as msgpack_app
 from docs.examples.request_data.request_data_1 import app
 from docs.examples.request_data.request_data_2 import app as app_2
@@ -38,7 +39,8 @@ def test_request_data_3() -> None:
         assert response.status_code == 201
         assert response.json() == {"id": 1, "name": "John"}
         schema = client.get("/schema/openapi.json")
-        assert "Create a new user." in schema.json()["components"]["schemas"]["User"]["description"]
+        body = schema.json()["paths"]["/"]["post"]["requestBody"]["content"]["application/json"]["schema"]
+        assert "Create a new user." in body["description"]
 
 
 def test_request_data_4() -> None:
@@ -149,3 +151,9 @@ def test_custom_request_app() -> None:
     with TestClient(app=custom_request_class_app) as client:
         response = client.get("/kitten-name")
         assert response.content == b"Whiskers"
+
+
+def test_custom_upload_file_app() -> None:
+    with TestClient(app=custom_upload_file_app) as client:
+        response = client.post("/", files={"upload": ("notes.txt", b"hello")})
+        assert response.text == "hello"

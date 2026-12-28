@@ -1,0 +1,6 @@
+.. change:: Channels: Fix unit of ``stream_sleep_no_subscriptions`` in the Redis Pub/Sub backend
+    :type: bugfix
+
+    Fix :class:`~litestar.channels.backends.redis.RedisChannelsPubSubBackend` using
+    ``stream_sleep_no_subscriptions`` as seconds. It is now in milliseconds, as
+    documented

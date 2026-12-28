@@ -69,7 +69,9 @@ class RedisChannelsBackend(ChannelsBackend, ABC):
 
 
 class RedisChannelsPubSubBackend(RedisChannelsBackend):
-    def __init__(self, *, redis: Redis, stream_sleep_no_subscriptions: int = 1, key_prefix: str | None = None) -> None:
+    def __init__(
+        self, *, redis: Redis, stream_sleep_no_subscriptions: int = 1000, key_prefix: str | None = None
+    ) -> None:
         """Redis channels backend, `Pub/Sub <https://redis.io/docs/manual/pubsub/>`_.
 
         This backend provides low overhead and resource usage but no support for history.
@@ -88,6 +90,7 @@ class RedisChannelsPubSubBackend(RedisChannelsBackend):
         self.__pub_sub: PubSub | None = None
         self._publish_script = self._redis.register_script(_PUBSUB_PUBLISH_SCRIPT)
         self._has_subscribed = _LazyEvent()
+        self._subscribe_lock = asyncio.Lock()
 
     def _make_key(self, channel: str) -> str:
         return super()._make_key(channel) if self._key_prefix else channel
@@ -115,10 +118,13 @@ class RedisChannelsPubSubBackend(RedisChannelsBackend):
         # the backend can be reused across multiple plugin lifecycles
         self.__pub_sub = None
         self._has_subscribed = _LazyEvent()
+        self._subscribe_lock = asyncio.Lock()
 
     async def subscribe(self, channels: Iterable[str]) -> None:
         """Subscribe to ``channels``, and enable publishing to them"""
-        await self._pub_sub.subscribe(*(self._make_key(channel) for channel in channels))
+        # the PubSub connects on its first use, and concurrent calls would each open a connection
+        async with self._subscribe_lock:
+            await self._pub_sub.subscribe(*(self._make_key(channel) for channel in channels))
         self._has_subscribed.set()
 
     async def unsubscribe(self, channels: Iterable[str]) -> None:
@@ -145,10 +151,11 @@ class RedisChannelsPubSubBackend(RedisChannelsBackend):
         milliseconds.
         """
 
+        prefix = self._make_key("")
         while True:
             await self._has_subscribed.wait()
             message = await self._pub_sub.get_message(
-                ignore_subscribe_messages=True, timeout=self._stream_sleep_no_subscriptions
+                ignore_subscribe_messages=True, timeout=self._stream_sleep_no_subscriptions / 1000
             )
             if message is None:
                 continue
@@ -159,8 +166,8 @@ class RedisChannelsPubSubBackend(RedisChannelsBackend):
             # the unsubscribe will happen immediately after requesting it, so we could
             # receive a message on a channel that, from a client's perspective, it's not
             # subscribed to anymore
-            if key in self._pub_sub.channels.keys() - self._pub_sub.pending_unsubscribe_channels:
-                yield key.decode().removeprefix(self._make_key("")), data
+            if key in self._pub_sub.channels and key not in self._pub_sub.pending_unsubscribe_channels:
+                yield key.decode().removeprefix(prefix), data
 
     async def get_history(self, channel: str, limit: int | None = None) -> list[bytes]:
         """Not implemented"""
@@ -187,7 +194,7 @@ class RedisChannelsStreamBackend(RedisChannelsBackend):
             stream_sleep_no_subscriptions: Amount of time in milliseconds to pause the
                 :meth:`stream_events` generator, should no subscribers exist
             cap_streams_approximate: Set the streams ``MAXLEN`` using the ``~`` approximation
-                operator for improved performance
+                operator for improved performance. A stream can then hold more than ``history`` messages
             stream_ttl: TTL of a stream in milliseconds or as a timedelta. A streams TTL will be set on each publishing
                 operation using ``PEXPIRE``. Must be greater than 0. If ``None``, no TTL is set and streams are
                 kept until they are deleted, for example with :meth:`flush_all`; a TTL already set on an
@@ -292,13 +299,10 @@ class RedisChannelsStreamBackend(RedisChannelsBackend):
 
     async def get_history(self, channel: str, limit: int | None = None) -> list[bytes]:
         """Return the history of ``channels``, returning at most ``limit`` messages"""
-        data: Iterable[tuple[bytes, dict[bytes, bytes]]]
-        if limit:
-            data = reversed(await self._redis.xrevrange(self._make_key(channel), count=limit))
-        else:
-            data = await self._redis.xrange(self._make_key(channel))
-
-        return [event[b"data"] for _, event in data]
+        # approximately capped streams can hold more than 'history' messages
+        count = min(limit or self._history_limit, self._history_limit)
+        data = await self._redis.xrevrange(self._make_key(channel), count=count)
+        return [event[b"data"] for _, event in reversed(data)]
 
     async def flush_all(self) -> int:
         """Delete all stream keys with the ``key_prefix``.

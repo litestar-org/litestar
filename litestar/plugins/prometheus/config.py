@@ -65,6 +65,9 @@ class PrometheusConfig:
         """Create an instance of :class:`PrometheusMiddleware <litestar.plugins.prometheus.PrometheusMiddleware>`,
         or a subclass of this middleware, configured from this config instance.
 
+        .. deprecated:: 3.0
+            Construct a :class:`PrometheusMiddleware <litestar.plugins.prometheus.PrometheusMiddleware>` instead
+
         Returns:
             An instance of :attr:`middleware_class`.
         """

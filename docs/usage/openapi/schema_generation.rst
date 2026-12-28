@@ -29,6 +29,29 @@ value for ``openapi_config``:
    app = Litestar(route_handlers=[...], openapi_config=None)
 
 
+Serving behind a path prefix
+++++++++++++++++++++++++++++
+
+The schema's ``servers`` default to ``[{"url": "/"}]`` and do not follow the ASGI ``root_path``.
+If the application is served under a path prefix, for example behind a reverse proxy or with
+``uvicorn --root-path /api``, set the prefix in
+:attr:`OpenAPIConfig.servers <litestar.openapi.OpenAPIConfig.servers>` so that the UIs send requests to the right URL:
+
+.. code-block:: python
+
+   from litestar import Litestar
+   from litestar.openapi import OpenAPIConfig
+   from litestar.openapi.spec import Server
+
+   app = Litestar(
+       route_handlers=[...],
+       openapi_config=OpenAPIConfig(title="My API", version="1.0.0", servers=[Server(url="/api")]),
+   )
+
+This value is used everywhere the schema is produced, including :attr:`Litestar.openapi_schema <litestar.app.Litestar.openapi_schema>` and
+``litestar schema openapi``.
+
+
 
 Configuring schema generation on a route handler
 -------------------------------------------------
@@ -186,67 +209,190 @@ access the request instance:
        return schema.to_schema()
 
 
-Customizing Pydantic model schemas
-----------------------------------
+Model schemas
+-------------
 
-You can customize the OpenAPI schemas generated for pydantic models by following the guidelines in
-the `Pydantic docs <https://docs.pydantic.dev/latest/usage/json_schema/>`_.
+A model is documented with the schema of the library that validates it, so the document
+describes the data the server accepts and returns:
 
-Additionally, you can affect how pydantic models are translated into OpenAPI ``components`` by settings a special dunder
-attribute on the model called ``__schema_name__``:
+- Dataclasses, ``msgspec.Struct`` subclasses, ``TypedDict``\ s and attrs classes are
+  documented with the schema that msgspec generates with
+  ``msgspec.json.schema_components()``.
+- The models of another library are documented by the plugin of that library. The pydantic
+  plugin documents pydantic models with the schema that pydantic generates: see
+  :doc:`/usage/plugins/pydantic`.
+- A schema plugin you register generates the schema of the types it supports, in place of
+  both, where a route handler declares the type and where a class that msgspec documents
+  has it.
 
-.. literalinclude:: /examples/openapi/customize_pydantic_model_name.py
-    :caption: Customize Components Example
+To change the schema of a model, use the options of its library, as described in
+`Customizing msgspec model schemas`_.
+
+In a class that msgspec documents, enums and classes that msgspec does not describe itself,
+such as :class:`~litestar.datastructures.UploadFile`, a model of another library or a class
+with a schema plugin, are documented as on their own. An enum therefore has one component
+there and as a parameter. What is in a model of another library is documented by that
+library.
+
+Litestar generates the schema itself for:
+
+- DTO transfer models, i.e. handlers with a ``dto`` or ``return_dto``.
+- Classes msgspec has no schema for: a class with a default that msgspec cannot encode to
+  JSON, such as a ``Path``, and a class with a collection that msgspec does not know, such
+  as ``deque[Item]``.
+- Dataclasses, ``TypedDict``\ s and attrs classes that msgspec cannot decode, such as one
+  with a field that is a union of two dataclasses.
+
+A :class:`~litestar.params.KwargDefinition` on a field of a model that a library documents
+is not read. Use the metadata of the library, such as ``msgspec.Meta``, which the library
+also enforces.
+
+``to_openapi_schema`` of the schema plugins for dataclasses, ``Struct``\ s and
+``TypedDict``\ s and of :class:`~litestar.plugins.attrs.AttrsSchemaPlugin` returns a reference
+to the component of the class. A schema plugin that calls one of these plugins, or a
+subclass of one that calls ``super().to_openapi_schema()``, can return the reference, wrap
+it, e.g. in a ``oneOf``, or read the schema it refers to with
+``schema_creator.schema_registry.from_reference()``.
+
+
+Request and response schemas
+++++++++++++++++++++++++++++
+
+A model can have one schema in a request and another in a response. A pydantic model with a
+``computed_field``, for example, only has that field in a response. When the two schemas
+differ, the model gets two components: ``<Name>-Input``, used by request bodies and
+parameters, and ``<Name>-Output``, used by responses. A model with the same schema in both
+directions, or used in one direction only, has a single ``<Name>`` component. A model that
+contains a split model is split as well, also if another library documents it.
+
+
+Customizing msgspec model schemas
++++++++++++++++++++++++++++++++++
+
+Use the options described in the
+`msgspec JSON schema docs <https://jcristharif.com/msgspec/jsonschema.html>`_: the class
+docstring becomes the description, ``msgspec.Meta`` sets constraints, ``title``,
+``description`` and ``examples``, and ``Meta(extra_json_schema=...)`` adds keys to the
+schema.
+
+.. literalinclude:: /examples/openapi/customize_msgspec_model_schema.py
+    :caption: Customizing a msgspec model schema
     :language: python
 
-
-The above will result in an OpenAPI schema object that looks like this:
+``Stock`` is only returned, so the document has a single ``Stock`` component:
 
 .. code-block:: json
 
    {
-       "openapi": "3.1.0",
-       "info": {"title": "Litestar API", "version": "1.0.0"},
-       "servers": [{"url": "/"}],
-       "paths": {
-           "/id": {
-               "get": {
-                   "operationId": "Retrieve Id Handler",
-                   "responses": {
-                       "200": {
-                           "description": "Request fulfilled, document follows",
-                           "headers": {},
-                           "content": {
-                               "application/json": {
-                                   "schema": {
-                                       "$ref": "#/components/schemas/IdContainer"
-                                   }
-                               }
-                           }
-                       }
-                   },
-                   "deprecated": false
-               }
+       "properties": {
+           "sku": {
+               "type": "string",
+               "pattern": "^[A-Z]{3}-[0-9]{4}$",
+               "examples": ["CHR-0001"]
+           },
+           "quantity": {
+               "type": "integer",
+               "minimum": 0,
+               "description": "Units in the warehouse"
+           },
+           "warehouse": {
+               "anyOf": [{"type": "string"}, {"type": "null"}],
+               "deprecated": true
            }
        },
-       "components": {
-           "schemas": {
-               "IdContainer": {
-                   "properties": {
-                       "id": {"type": "string", "format": "uuid", "title": "Id"}
-                   },
-                   "type": "object",
-                   "required": ["id"],
-                   "title": "IdContainer"
-               }
-           }
+       "type": "object",
+       "required": ["sku", "quantity"],
+       "title": "Stock",
+       "description": "Stock level of a product."
+   }
+
+msgspec's schema differs from the schema Litestar generates for other types in these ways:
+
+- ``Decimal`` is a string with ``format: decimal``.
+- ``datetime`` and ``time`` have no format. A ``datetime`` with ``Meta(tz=True)`` has
+  ``format: date-time``, and a request has to give its offset.
+- ``set`` and ``frozenset`` are arrays, with ``uniqueItems`` since msgspec 0.22.
+- ``bytes`` is a string with ``contentEncoding: base64``.
+
+In a class that Litestar documents because of a default that msgspec cannot encode, the
+defaults are encoded with the ``type_encoders`` of the route handler. A default that
+they cannot encode is left out. A class that route handlers with different
+``type_encoders`` share has the defaults of the handler that generated the component.
+
+A schema plugin you register is used for the classes that msgspec does not describe itself,
+not for the types it does describe, such as a ``datetime`` or ``UUID`` field.
+
+
+Naming components
++++++++++++++++++
+
+A component is named after its class, and after the class or function the class is defined
+in: ``Outer.Nested`` or ``create_app.Item``. If two classes have the same name, both names
+get the modules that differ: two models named ``Item`` in the modules ``app.a`` and
+``app.b`` become ``a_Item`` and ``b_Item``. Classes with the same module and name, such as
+classes built by a factory function, cannot be told apart by name, so the second one gets a
+``_2`` suffix.
+
+Set ``__schema_name__`` on a class to choose the name of its component. It also sets the
+component's title. Litestar reads it from the class itself, so subclasses do not inherit it.
+A split model keeps the suffixes, e.g. ``IdContainer-Input``.
+
+.. literalinclude:: /examples/openapi/customize_model_name.py
+    :caption: Naming a component
+    :language: python
+
+The above results in this component:
+
+.. code-block:: json
+
+   {
+       "IdContainer": {
+           "properties": {
+               "id": {"type": "string", "format": "uuid"}
+           },
+           "type": "object",
+           "required": ["id"],
+           "title": "IdContainer"
        }
    }
 
-.. attention::
 
-   If you use multiple pydantic models that use the same name in the schema, you will need to use the `__schema_name__`
-   dunder to ensure each has a unique name in the schema, otherwise the schema components will be ambivalent.
+.. important::
+
+    This only applies to schemas Litestar generates itself. If a type is documented
+    via a plugin, the naming is left to that plugin.
+
+:attr:`~.params.KwargDefinition.schema_component_key` on a request body or parameter gives
+that use site its own copy of the component, under the given key. The key gets the
+``-Input`` and ``-Output`` suffixes only when it is used in both directions on a split model:
+
+.. code-block:: python
+
+   from typing import Annotated
+
+   from litestar import post
+   from litestar.params import Body
+
+
+   @post("/ids")
+   async def create_id(data: Annotated[IdModel, Body(schema_component_key="NewId")]) -> None: ...
+
+Two classes or use sites with the same explicit name, from ``__schema_name__`` or
+``schema_component_key``, raise :class:`~litestar.exceptions.ImproperlyConfiguredException`.
+A class whose automatic name is the explicit name of another one gets its module in its
+name.
+
+
+Unsupported keys
+++++++++++++++++
+
+In a schema that a library generates, keys that a model adds, such as those of msgspec's
+``Meta(extra_json_schema=...)`` on a field, are kept only if they are JSON schema keywords
+Litestar can convert. Other keys, such as specification extensions (``x-*``), ``$comment``,
+``nullable``, ``externalDocs`` or ``xml``, are left out of the document, with one
+:class:`~litestar.exceptions.LitestarWarning` per model and key. In a schema Litestar
+generates itself, such as that of a DTO transfer model, msgspec's ``extra_json_schema`` is
+ignored.
 
 
 
@@ -331,5 +477,16 @@ as a package extra under ``litestar[polyfactory`` and ``litestar[full]``.
 
 Once installed, you can turn on example generation via the OpenAPI config:
 
-.. literalinclude:: /examples/openapi/customize_pydantic_model_name.py
+.. literalinclude:: /examples/openapi/generating_examples.py
     :language: python
+
+Examples are generated for request bodies, responses and parameters. The example of a
+model, an enum or a DTO is added where the type is used, next to the reference to its
+component, and not to the component:
+
+.. code-block:: json
+
+   {"allOf": [{"$ref": "#/components/schemas/Pet"}], "examples": [{"name": "Rex"}]}
+
+The fields of a component have no generated examples. The component of a model that a library
+documents has the examples declared through the model's library.

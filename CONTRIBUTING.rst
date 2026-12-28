@@ -57,6 +57,7 @@ Code contributions
 ------------------
 
 .. important::
+    * Pull request creation is limited to repository collaborators. Before contributing code as an outside contributor, discuss your change with maintainers on `Discord <https://discord.gg/litestar>`_, in an issue, or in `GitHub Discussions <https://github.com/litestar-org/litestar/discussions>`_ so a maintainer can add a temporary vouch for your GitHub account.
     * Documentation PRs are always welcome; it's often a very good entry point to get familiar with the project.
     * Bug fixes and small improvements are also a good way to get started. There is no shortage of small things that can be improved.
     * We're all humans (hopefully) and may forget about your particular PR. If you feel your PR has stalled, feel free to gently nudge us.
@@ -78,9 +79,7 @@ Workflow
 #. Commit your changes to git. We follow `conventional commits <https://www.conventionalcommits.org/>`_
    which are enforced using a ``pre-commit`` hook.
 #. Push the changes to your fork
-#. Open a `pull request <https://docs.github.com/en/pull-requests>`_. Give the pull request a descriptive title
-   indicating what it changes. The style of the PR title should also follow
-   `conventional commits <https://www.conventionalcommits.org/>`_, and this is enforced using a GitHub action.
+#. Open a `pull request <https://docs.github.com/en/pull-requests>`_. Collaborators can open a pull request directly on GitHub. Vouched outside contributors can open a draft pull request from their fork by commenting ``!open-pr <branch> <conventional title>`` on the relevant issue (any lines below the command become the pull request description). Give the pull request a descriptive title indicating what it changes. The style of the PR title should also follow `conventional commits <https://www.conventionalcommits.org/>`_, and this is enforced using a GitHub action.
 #. Add yourself as a contributor using the `all-contributors bot <https://allcontributors.org/docs/en/bot/usage>`_
 
 Changelog fragments
@@ -206,9 +205,10 @@ The documentation is located in the ``/docs`` directory and is written in
 Docs theme and appearance
 +++++++++++++++++++++++++
 
-We welcome contributions that enhance / improve the appearance and usability of the docs. We use the excellent
-`PyData Sphinx Theme <https://pydata-sphinx-theme.readthedocs.io/>`_ theme, which comes with a lot of options out of the box.
-If you wish to contribute to the docs style / setup, or static site generation, you should consult the theme docs
+We welcome contributions that enhance / improve the appearance and usability of the docs. We use our
+`litestar-sphinx-theme <https://github.com/litestar-org/litestar-sphinx-theme>`_, which is based on the excellent
+`Shibuya <https://shibuya.lepture.com/>`_ theme. Shibuya comes with a lot of options out of the box.
+If you wish to contribute to the docs style / setup, or static site generation, you should consult the Shibuya docs
 as a first step.
 
 Running the docs locally
@@ -365,8 +365,7 @@ the command's output; add its sponsors to the draft by hand.
 
 While a pre-release is pending, a bump may only continue that line (``alpha`` / ``beta`` /
 ``rc``) or finish it (``stable``). Pass an explicit ``version`` to override. Versions follow
-`semantic versioning <https://semver.org/>`_, `PEP 440 <https://peps.python.org/pep-0440/>`_
-and the `versioning scheme <https://litestar.dev/about/litestar-releases#version-numbering>`_.
+`semantic versioning <https://semver.org/>`_ and `PEP 440 <https://peps.python.org/pep-0440/>`_.
 
 Locally
 +++++++

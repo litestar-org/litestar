@@ -4,10 +4,28 @@ from __future__ import annotations
 
 import abc
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Any, Protocol, TypeVar, Union, cast, runtime_checkable
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    ClassVar,
+    Generic,
+    Literal,
+    Protocol,
+    Self,
+    TypeAlias,
+    Union,
+    cast,
+    runtime_checkable,
+)
+
+import msgspec
+from typing_extensions import TypeVar
+
+from litestar.exceptions import ImproperlyConfiguredException
+from litestar.utils.predicates import is_class_and_subclass
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Mapping, Sequence
     from inspect import Signature
 
     from click import Group
@@ -22,15 +40,21 @@ if TYPE_CHECKING:
 
 __all__ = (
     "CLIPlugin",
+    "ConfigurablePlugin",
     "DIPlugin",
     "InitPlugin",
     "InitPluginProtocol",
     "OpenAPISchemaPlugin",
+    "PluginConfig",
     "PluginProtocol",
     "PluginRegistry",
     "ReceiveRoutePlugin",
+    "SerializationMode",
     "SerializationPlugin",
+    "TypePlugin",
 )
+
+SerializationMode: TypeAlias = Literal["encode", "decode"]
 
 
 @runtime_checkable
@@ -50,7 +74,8 @@ class InitPluginProtocol(Protocol):
             .. code-block:: python
 
                 from litestar import Litestar, get
-                from litestar.di import Provider
+                from litestar.config.app import AppConfig
+                from litestar.di import NamedDependency, Provider
                 from litestar.plugins import InitPluginProtocol
 
 
@@ -59,7 +84,7 @@ class InitPluginProtocol(Protocol):
 
 
                 @get("/my-path")
-                def my_route_handler(name: str) -> dict[str, str]:
+                def my_route_handler(name: NamedDependency[str]) -> dict[str, str]:
                     return {"hello": name}
 
 
@@ -95,8 +120,9 @@ class InitPlugin(InitPluginProtocol):
             .. code-block:: python
 
                 from litestar import Litestar, get
-                from litestar.di import Provider
-                from litestar.plugins import InitPluginProtocol
+                from litestar.config.app import AppConfig
+                from litestar.di import NamedDependency, Provider
+                from litestar.plugins import InitPlugin
 
 
                 def get_name() -> str:
@@ -104,11 +130,11 @@ class InitPlugin(InitPluginProtocol):
 
 
                 @get("/my-path")
-                def my_route_handler(name: str) -> dict[str, str]:
+                def my_route_handler(name: NamedDependency[str]) -> dict[str, str]:
                     return {"hello": name}
 
 
-                class MyPlugin(InitPluginProtocol):
+                class MyPlugin(InitPlugin):
                     def on_app_init(self, app_config: AppConfig) -> AppConfig:
                         app_config.dependencies["name"] = Provider(
                             get_name, key="name", sync_to_thread=False
@@ -280,6 +306,133 @@ class OpenAPISchemaPlugin(abc.ABC):
         return False
 
 
+class PluginConfig:
+    """The configuration for a plugin of type ``plugin_class``
+
+    .. versionadded:: 3.0
+    """
+
+    plugin_class: ClassVar[type[ConfigurablePlugin[Any]]]
+    """The class of the plugins that the configuration is for"""
+
+    def merge(self, outer: Any) -> Self:
+        """Merge the 'PluginConfig' instance of the layer above with this one. By
+        default, return the current config (i.e. closest layer wins)
+        """
+        return self
+
+    def alters_schema(self, mode: SerializationMode) -> bool:
+        """Return whether the JSON schemas that the ``plugin_class`` generates for ``mode``
+        may depend on this configuration
+
+        Args:
+            mode: ``"decode"`` for the schemas of requests, ``"encode"`` for the schemas of responses
+        """
+        return True
+
+
+ConfigT = TypeVar("ConfigT", bound="PluginConfig | None", default=None)
+
+
+class ConfigurablePlugin(Generic[ConfigT]):
+    """A plugin that can be configured on layers via their ``plugin_configs``
+
+    .. versionadded:: 3.0
+    """
+
+
+class TypePlugin(InitPlugin, ConfigurablePlugin[ConfigT]):
+    """Support a type Litestar does not know.
+
+    .. versionadded:: 3.0
+    """
+
+    supported_type: ClassVar[Any]
+    """The type to support"""
+
+    def is_supported_type(self, type_: Any) -> bool:
+        """Return whether the plugin supports ``type_``"""
+        if isinstance(type_, type):
+            return issubclass(type_, self.supported_type)
+        return is_class_and_subclass(type_, self.supported_type)
+
+    def decode(self, type_: Any, value: Any, config: ConfigT | None) -> Any:
+        """Decode the raw ``value`` into ``type_``.
+
+        Args:
+            type_: The "target type" as declared; :attr:`supported_type` or a subclass thereof
+            value: The raw value to decode
+            config: The configuration that the layers of the handler declare for the plugin
+
+        Raises:
+            ValueError: If ``value`` is invalid. The error message will be included in the response
+        """
+        raise NotImplementedError
+
+    def encode(self, value: Any, config: ConfigT | None) -> Any:
+        """Encode ``value`` into a type that's natively supported by Litestar.
+
+        Args:
+            value: An instance of :attr:`supported_type`
+            config: The configuration that the layers of the handler declare for the plugin
+        """
+        raise NotImplementedError
+
+    def encode_schema_value(self, value: Any, mode: SerializationMode, config: ConfigT | None) -> Any:
+        """Encode a ``value`` inside an OpenAPI schema, according to ``mode``, if it differs.
+        By default, return from :meth:`encode`.
+
+        Args:
+            value: An instance of :attr:`supported_type`
+            mode: ``"decode"`` for the value of a request, ``"encode"`` for the value of a response
+            config: The configuration that the layers of the handler declare for the plugin
+        """
+        return self.encode(value, config)
+
+    def get_json_schema(self, type_: Any, mode: SerializationMode, config: ConfigT | None) -> dict[str, Any] | None:
+        """Return the JSON schema of ``type_`` for ``mode``.
+
+        Args:
+            type_: The type as declared; :attr:`supported_type` or a subclass thereof
+            mode: ``"decode"`` for the value of a request, ``"encode"`` for the value of a response
+            config: The configuration that the layers of the handler declare for the plugin
+
+        Returns:
+            The JSON schema, without a ``$ref``. ``None`` if :meth:`get_json_schemas` generates the schema of ``type_``
+        """
+        return None
+
+    def get_json_schemas(
+        self,
+        types: Sequence[Any],
+        mode: SerializationMode,
+        config: ConfigT | None,
+    ) -> tuple[Sequence[dict[str, Any]], Mapping[str, dict[str, Any]]]:
+        """Return the JSON schemas of all ``types`` for ``mode``.
+
+        Args:
+            types: The types as declared that :meth:`get_json_schema` returned ``None`` for
+            mode: ``"decode"`` for the values of requests, ``"encode"`` for the values of responses
+            config: The configuration that the layers of the handlers declare for the plugin
+
+        Returns:
+            The JSON schema of each type, in the order of ``types``, and the definitions by name that they refer to as
+            ``#/$defs/<name>``. A definition is a component with its name
+        """
+        raise NotImplementedError
+
+    def on_app_init(self, app_config: AppConfig) -> AppConfig:
+        try:
+            is_custom_type = isinstance(msgspec.inspect.type_info(self.supported_type), msgspec.inspect.CustomType)
+        except TypeError:
+            is_custom_type = False
+        if not is_custom_type:
+            raise ImproperlyConfiguredException(
+                f"{type(self).__name__} supports {self.supported_type!r}, which msgspec decodes and encodes without it"
+            )
+        return app_config
+
+
 PluginProtocol = Union[
     CLIPlugin,
     InitPluginProtocol,
@@ -290,9 +443,12 @@ PluginProtocol = Union[
 ]
 
 PluginT = TypeVar("PluginT", bound=PluginProtocol)
+ConfigurablePluginT = TypeVar("ConfigurablePluginT", bound="ConfigurablePlugin[Any]")
 
 
 class PluginRegistry:
+    """The plugins of an application, available as ``app.plugins``."""
+
     __slots__ = {  # noqa: RUF023
         "init": "Plugins that implement InitPlugin",
         "openapi": "Plugins that implement OpenAPISchemaPlugin",
@@ -300,6 +456,7 @@ class PluginRegistry:
         "serialization": "Plugins that implement SerializationPlugin",
         "cli": "Plugins that implement CLIPlugin",
         "di": "DIPlugin instances",
+        "_configurable": None,
         "_plugins_by_type": None,
         "_plugins": None,
         "_get_plugins_of_type": None,
@@ -314,11 +471,28 @@ class PluginRegistry:
         self.serialization = tuple(p for p in plugins if isinstance(p, SerializationPlugin))
         self.cli = tuple(p for p in plugins if isinstance(p, CLIPlugin))
         self.di = tuple(p for p in plugins if isinstance(p, DIPlugin))
+        # performance: a configuration finds its plugins with one lookup, instead of a check of every plugin
+        self._configurable: dict[type, tuple[ConfigurablePlugin[Any], ...]] = {}
+        for plugin in plugins:
+            if isinstance(plugin, ConfigurablePlugin):
+                for cls in type(plugin).__mro__:
+                    if issubclass(cls, ConfigurablePlugin):
+                        self._configurable[cls] = (*self._configurable.get(cls, ()), plugin)
+
+    def get_configurable(self, plugin_class: type[ConfigurablePluginT]) -> tuple[ConfigurablePluginT, ...]:
+        """Return the registered plugins that are instances of ``plugin_class``, a class of configurable plugins."""
+        return cast("tuple[ConfigurablePluginT, ...]", self._configurable.get(plugin_class, ()))
 
     def get(self, type_: type[PluginT] | str) -> PluginT:
         """Return the registered plugin of ``type_``.
 
         This should be used with subclasses of the plugin protocols.
+
+        Args:
+            type_: A plugin class, or the name of one.
+
+        Raises:
+            KeyError: If no such plugin is registered.
         """
         if isinstance(type_, str):
             for plugin in self._plugins:
