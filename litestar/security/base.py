@@ -56,7 +56,7 @@ class AbstractSecurityConfig(ABC, Generic[UserType, AuthType]):
     See :attr:`~litestar.middleware.ASGIMiddleware.exclude_path_pattern`.
     """
     exclude_opt_key: str = "exclude_from_auth"
-    """An identifier to use on routes to disable authentication and authorization checks for a particular route."""
+    """An identifier to use on routes to disable authentication for a particular route."""
     exclude_http_methods: Sequence[Method] | None = field(default_factory=lambda: cast("Sequence[Method]", ["OPTIONS"]))
     """A sequence of http methods that do not require authentication. Defaults to ['OPTIONS']"""
     scopes: Scopes | None = None

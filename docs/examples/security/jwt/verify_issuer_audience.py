@@ -1,5 +1,5 @@
 import dataclasses
-import secrets
+from os import environ
 from typing import Any
 
 from litestar import Litestar, Request, get
@@ -17,7 +17,7 @@ async def retrieve_user_handler(token: Token, connection: ASGIConnection) -> Use
 
 
 jwt_auth = JWTAuth[User](
-    token_secret=secrets.token_hex(),
+    token_secret=environ["JWT_SECRET"],
     retrieve_user_handler=retrieve_user_handler,
     accepted_audiences=["https://api.testserver.local"],
     accepted_issuers=["https://auth.testserver.local"],
@@ -29,4 +29,4 @@ def handler(request: Request[User, Token, Any]) -> dict[str, Any]:
     return {"id": request.user.id}
 
 
-app = Litestar([handler], middleware=[jwt_auth.middleware])
+app = Litestar([handler], on_app_init=[jwt_auth.on_app_init])

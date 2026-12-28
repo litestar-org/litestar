@@ -1,4 +1,3 @@
-import secrets
 from os import environ
 from typing import Any
 from uuid import UUID
@@ -37,7 +36,7 @@ async def retrieve_user_handler(token: "Token", connection: "ASGIConnection[Any,
 
 oauth2_auth = OAuth2PasswordBearerAuth[User](
     retrieve_user_handler=retrieve_user_handler,
-    token_secret=environ.get("JWT_SECRET", secrets.token_hex()),
+    token_secret=environ["JWT_SECRET"],
     # we are specifying the URL for retrieving a JWT access token
     token_url="/login",
     # we are specifying which endpoints should be excluded from authentication. In this case the login endpoint
@@ -49,6 +48,8 @@ oauth2_auth = OAuth2PasswordBearerAuth[User](
 # Given an instance of 'OAuth2PasswordBearerAuth' we can create a login handler function:
 @post("/login")
 async def login_handler(request: "Request[Any, Any, Any]", data: "JSONBody[User]") -> "Response[OAuth2Login]":
+    # this example trusts the data it receives. A real login handler has to look up the user and verify
+    # their credentials, e.g. compare the password hash, and raise a 'NotAuthorizedException' if they do not match.
     MOCK_DB[str(data.id)] = data
     # if we do not define a response body, the login process will return a standard OAuth2 login response.  Note the `Response[OAuth2Login]` return type.
 
@@ -59,6 +60,7 @@ async def login_handler(request: "Request[Any, Any, Any]", data: "JSONBody[User]
 
 @post("/login_custom")
 async def login_custom_response_handler(data: "JSONBody[User]") -> "Response[User]":
+    # as above, verify the credentials here.
     MOCK_DB[str(data.id)] = data
 
     # you can do whatever you want to update the response instance here

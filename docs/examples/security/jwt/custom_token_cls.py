@@ -1,5 +1,5 @@
 import dataclasses
-import secrets
+from os import environ
 from typing import Any
 
 from litestar import Litestar, Request, get
@@ -21,10 +21,8 @@ async def retrieve_user_handler(token: CustomToken, connection: ASGIConnection) 
     return User(id=token.sub)
 
 
-TOKEN_SECRET = secrets.token_hex()
-
 jwt_auth = JWTAuth[User](
-    token_secret=TOKEN_SECRET,
+    token_secret=environ["JWT_SECRET"],
     retrieve_user_handler=retrieve_user_handler,
     token_cls=CustomToken,
 )
@@ -35,4 +33,4 @@ def handler(request: Request[User, CustomToken, Any]) -> dict[str, Any]:
     return {"id": request.user.id, "token_flag": request.auth.token_flag}
 
 
-app = Litestar(middleware=[jwt_auth.middleware])
+app = Litestar([handler], on_app_init=[jwt_auth.on_app_init])

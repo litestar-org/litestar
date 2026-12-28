@@ -1,24 +1,30 @@
 from litestar import Litestar, get
 from litestar.connection import ASGIConnection
-from litestar.exceptions import NotAuthorizedException
+from litestar.exceptions import NotAuthorizedException, PermissionDeniedException
 from litestar.handlers import BaseRouteHandler
 
+# stands in for the authentication of your application, e.g. a lookup of the user in a database
+USER_ROLES = {"alice-token": "admin", "bob-token": "user"}
 
-def secret_token_guard(
+
+def role_guard(
     connection: ASGIConnection,
     route_handler: BaseRouteHandler,
 ) -> None:
-    if connection.headers.get("Secret-Header") != route_handler.opt["secret"]:
+    role = USER_ROLES.get(connection.headers.get("X-API-Token", ""))
+    if role is None:
         raise NotAuthorizedException()
+    if role != route_handler.opt["required_role"]:
+        raise PermissionDeniedException()
 
 
 @get(
-    "/secret",
-    guards=[secret_token_guard],
-    opt={"secret": "super-secret"},
+    "/admin",
+    guards=[role_guard],
+    opt={"required_role": "admin"},
 )
-async def secret_endpoint() -> str:
-    return "secret"
+async def admin_endpoint() -> str:
+    return "admin"
 
 
-app = Litestar([secret_endpoint])
+app = Litestar([admin_endpoint])

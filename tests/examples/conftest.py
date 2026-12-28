@@ -1,7 +1,11 @@
 import logging
+import os
+import secrets
 from collections.abc import Generator
 
 import pytest
+
+os.environ.setdefault("JWT_SECRET", secrets.token_hex())
 
 
 @pytest.fixture(autouse=True)

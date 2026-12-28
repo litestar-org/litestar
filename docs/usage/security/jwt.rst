@@ -120,3 +120,13 @@ When a token is revoked, it should be added to the list, and any subsequent requ
     .. literalinclude:: /examples/security/jwt/using_token_revocation.py
         :language: python
         :caption: Implementing token revocation
+
+
+Before going to production
+--------------------------
+
+- Set the token secret from outside the application. The examples on this page read it from the ``JWT_SECRET``
+  environment variable. You can generate one with ``python -c "import secrets; print(secrets.token_hex(32))"``. All
+  workers and instances of the application need the same secret, and changing it invalidates all tokens.
+- Tokens are valid for one day by default. Set ``default_token_expiration`` on the backend to change this.
+- Serve the application over HTTPS only, since anyone who obtains a token can use it until it expires.

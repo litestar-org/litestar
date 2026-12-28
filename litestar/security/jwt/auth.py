@@ -296,7 +296,7 @@ class JWTAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, TokenT]):
     See :attr:`~litestar.middleware.ASGIMiddleware.exclude_path_pattern`.
     """
     exclude_opt_key: str = field(default="exclude_from_auth")
-    """An identifier to use on routes to disable authentication and authorization checks for a particular route."""
+    """An identifier to use on routes to disable authentication for a particular route."""
     exclude_http_methods: Sequence[Method] | None = field(default_factory=lambda: cast("Sequence[Method]", ["OPTIONS"]))
     """A sequence of http methods that do not require authentication. Defaults to ['OPTIONS']"""
     scopes: Scopes | None = field(default=None)
@@ -393,7 +393,7 @@ class JWTCookieAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, TokenT]):
     See :attr:`~litestar.middleware.ASGIMiddleware.exclude_path_pattern`.
     """
     exclude_opt_key: str = field(default="exclude_from_auth")
-    """An identifier to use on routes to disable authentication and authorization checks for a particular route."""
+    """An identifier to use on routes to disable authentication for a particular route."""
     scopes: Scopes | None = field(default=None)
     """ASGI scopes processed by the authentication middleware, if ``None``, both ``http`` and ``websocket`` will be
     processed."""
@@ -637,7 +637,7 @@ class OAuth2PasswordBearerAuth(Generic[UserType, TokenT], BaseJWTAuth[UserType, 
     See :attr:`~litestar.middleware.ASGIMiddleware.exclude_path_pattern`.
     """
     exclude_opt_key: str = field(default="exclude_from_auth")
-    """An identifier to use on routes to disable authentication and authorization checks for a particular route."""
+    """An identifier to use on routes to disable authentication for a particular route."""
     exclude_http_methods: Sequence[Method] | None = field(default_factory=lambda: cast("Sequence[Method]", ["OPTIONS"]))
     """A sequence of http methods that do not require authentication. Defaults to ['OPTIONS']"""
     scopes: Scopes | None = field(default=None)
