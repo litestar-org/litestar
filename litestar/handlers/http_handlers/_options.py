@@ -15,6 +15,9 @@ if TYPE_CHECKING:
     from litestar.router import Router
     from litestar.types import Method
 
+# the signature is the same for every OPTIONS handler, so skip resolving the closure's type hints for each route
+_OPTIONS_HANDLER_SIGNATURE = ParsedSignature.from_signature(Signature(), {"return": Response})
+
 
 def create_options_handler(path: str, allow_methods: Iterable[Method], root: Router) -> HTTPRouteHandler:
     """Args:
@@ -41,6 +44,5 @@ def create_options_handler(path: str, allow_methods: Iterable[Method], root: Rou
     handler = HTTPRouteHandler(
         path=path, http_method=[HttpMethod.OPTIONS], include_in_schema=False, sync_to_thread=False, fn=options_handler
     ).merge(root, changes={"path": path})
-    # the signature is the same for every OPTIONS handler, so skip resolving the closure's type hints for each route
-    handler._parsed_fn_signature = ParsedSignature.from_signature(Signature(), {"return": Response})
+    handler._parsed_fn_signature = _OPTIONS_HANDLER_SIGNATURE
     return handler
