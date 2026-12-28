@@ -5,11 +5,12 @@ import pytest
 import pytest_asyncio
 
 from litestar import Litestar, get
+from litestar.di import NamedDependency
 from litestar.testing import TestClient
 
 
 @get("/")
-async def handler(http_client: httpx.AsyncClient) -> dict[str, int]:
+async def handler(http_client: NamedDependency[httpx.AsyncClient]) -> dict[str, int]:
     response = await http_client.get("https://example.org")
     return {"status": response.status_code}
 

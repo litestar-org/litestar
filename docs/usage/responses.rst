@@ -868,6 +868,7 @@ whose collection field holds the current page, and compute the page in the handl
     from typing import Generic, TypeVar
 
     from litestar import get
+    from litestar.params import FromQuery
 
     T = TypeVar("T")
 
@@ -881,7 +882,7 @@ whose collection field holds the current page, and compute the page in the handl
 
 
     @get("/users")
-    async def list_users(limit: int = 10, offset: int = 0) -> Page[User]:
+    async def list_users(limit: FromQuery[int] = 10, offset: FromQuery[int] = 0) -> Page[User]:
         users, total = await fetch_users(limit=limit, offset=offset)
         return Page(items=users, limit=limit, offset=offset, total=total)
 

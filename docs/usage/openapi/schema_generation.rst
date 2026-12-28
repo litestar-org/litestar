@@ -125,6 +125,7 @@ You can also modify the generated schema for the route handler using the followi
 
    from litestar import get
    from litestar.openapi.datastructures import ResponseSpec
+   from litestar.params import FromPath
 
 
    class Item(BaseModel): ...
@@ -143,7 +144,7 @@ You can also modify the generated schema for the route handler using the followi
            )
        },
    )
-   def retrieve_item(pk: int) -> Item: ...
+   def retrieve_item(pk: FromPath[int]) -> Item: ...
 
 You can also specify ``security`` and ``tags`` on higher level of the application, e.g. on a controller, router, or the
 app instance itself. For example:
