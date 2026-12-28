@@ -41,7 +41,7 @@ PydAnnotatedTenantUser = Annotated[
     TenantUser,
     BeforeValidator(TenantUser.from_string),
     PlainSerializer(lambda x: x.to_combined_str(), return_type=str),
-    WithJsonSchema({"type": "string"}, mode="serialization"),
+    WithJsonSchema({"type": "string"}),
 ]
 
 

@@ -1,6 +1,10 @@
+import pytest
+
 from litestar import Litestar, Request, post
 from litestar.middleware.session.server_side import ServerSideSessionConfig
 from litestar.testing import AsyncTestClient
+
+pytestmark = pytest.mark.anyio
 
 session_config = ServerSideSessionConfig()
 

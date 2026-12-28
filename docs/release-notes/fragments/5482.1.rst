@@ -1,0 +1,5 @@
+.. change:: Channels: Fix ``cap_streams_approximate`` having no effect
+    :type: bugfix
+
+    Fix :class:`~litestar.channels.backends.redis.RedisChannelsStreamBackend` always
+    trimming streams to exactly ``history`` messages

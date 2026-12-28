@@ -76,9 +76,7 @@ You can also modify the generated schema for the route handler using the followi
 ``security``:
     A list of dictionaries that correlate to the
     `security requirements specification <https://spec.openapis.org/oas/latest.html#securityRequirementObject>`_. The
-    values for this key are string keyed dictionaries with the values being a list of objects. This only documents the
-    requirements and does not enforce them. To restrict access, use :doc:`guards </usage/security/guards>` or a
-    :doc:`security backend </usage/security/security-backends>`.
+    values for this key are string keyed dictionaries with the values being a list of objects.
 
 ``summary``
     Text used for the route's schema *summary* section.
@@ -95,16 +93,14 @@ You can also modify the generated schema for the route handler using the followi
 
 ``operation_id``
     A string or callable that returns a string, which servers as an identifier used for the route's schema *operationId*.
-    By default, it is generated from the path and the name of the handler, and includes the HTTP method if the handler
-    has more than one. A string is used as is and has to be unique, so pass a callable to handlers with multiple methods.
 
 ``deprecated``
     A boolean dictating whether this route should be marked as deprecated in the OpenAPI schema. Defaults
     to ``False``.
 
 ``raises``
-    A list of exception classes extending from :exc:`HTTPException <litestar.exceptions.HTTPException>`. This list
-    should describe all exceptions raised within the route handler's function/method. The Litestar ``ValidationException`` will be added
+    A list of exception classes extending from ``litestar.HttpException``. This list should describe all
+    exceptions raised within the route handler's function/method. The Litestar ``ValidationException`` will be added
     automatically for the schema if any validation is involved (e.g. there are parameters specified in the
     method/function). For custom exceptions, a `detail` class property should be defined, which will be integrated
     into the OpenAPI schema. If `detail` isn't specified and the exception's status code matches one
@@ -113,8 +109,13 @@ You can also modify the generated schema for the route handler using the followi
 
 ``responses``
     A dictionary of additional status codes and a description of their expected content.
-    The expected content should be based on a type describing its structure, for example a dataclass or a Pydantic
-    model. It can also include a description and the expected media type. For example:
+    The expected content should be based on a Pydantic model describing its structure. It can also include
+    a description and the expected media type. For example:
+
+.. note::
+
+    `operation_id` will be prefixed with the method name when function is decorated with `HTTPRouteHandler` and multiple
+    `http_method`. Will also be prefixed with path strings used in `Routers` and `Controllers` to make sure id is unique.
 
 .. code-block:: python
 
@@ -158,7 +159,7 @@ app instance itself. For example:
    @get(
        "/public",
        tags=["public"],
-       security=[{}],  # overrides the global security: this endpoint is marked as public
+       security=[{}],  # this endpoint is marked as having optional security
    )
    def public_path_handler() -> dict[str, str]:
        return {"hello": "world"}
@@ -183,12 +184,7 @@ app instance itself. For example:
                    "BearerToken": SecurityScheme(
                        type="http",
                        scheme="bearer",
-                   ),
-                   "apiKey": SecurityScheme(
-                       type="apiKey",
-                       name="X-API-KEY",
-                       security_scheme_in="header",
-                   ),
+                   )
                },
            ),
        ),
@@ -198,9 +194,9 @@ app instance itself. For example:
 Accessing the OpenAPI schema in code
 ------------------------------------
 
-The OpenAPI schema is generated when it is first accessed, not when the :class:`Litestar <litestar.app.Litestar>` app is
-created, so errors in it only occur then. It is accessible as ``app.openapi_schema``. As such
-you can always access it inside route handlers, dependencies, etc. by access the request instance:
+The OpenAPI schema is generated during the :class:`Litestar <litestar.app.Litestar>` app's init method. Once init is finished,
+its accessible as ``app.openapi_schema``. As such you can always access it inside route handlers, dependencies, etc. by
+access the request instance:
 
 .. code-block:: python
 
@@ -213,63 +209,191 @@ you can always access it inside route handlers, dependencies, etc. by access the
        return schema.to_schema()
 
 
-Customizing Pydantic model schemas
-----------------------------------
+Model schemas
+-------------
 
-You can customize the OpenAPI schemas generated for pydantic models by following the guidelines in
-the `Pydantic docs <https://docs.pydantic.dev/latest/usage/json_schema/>`_.
+A model is documented with the schema of the library that validates it, so the document
+describes the data the server accepts and returns:
 
-Additionally, you can set the ``title`` of the schema generated for a pydantic model with a special dunder attribute on the
-model called ``__schema_name__``:
+- Dataclasses, ``msgspec.Struct`` subclasses, ``TypedDict``\ s and attrs classes are
+  documented with the schema that msgspec generates with
+  ``msgspec.json.schema_components()``.
+- The models of another library are documented by the plugin of that library. The pydantic
+  plugin documents pydantic models with the schema that pydantic generates: see
+  :doc:`/usage/plugins/pydantic`.
+- A schema plugin you register generates the schema of the types it supports, in place of
+  both, where a route handler declares the type and where a class that msgspec documents
+  has it.
 
-.. literalinclude:: /examples/openapi/customize_pydantic_model_name.py
-    :caption: Customize Components Example
+To change the schema of a model, use the options of its library, as described in
+`Customizing msgspec model schemas`_.
+
+In a class that msgspec documents, enums and classes that msgspec does not describe itself,
+such as :class:`~litestar.datastructures.UploadFile`, a model of another library or a class
+with a schema plugin, are documented as on their own. An enum therefore has one component
+there and as a parameter. What is in a model of another library is documented by that
+library.
+
+Litestar generates the schema itself for:
+
+- DTO transfer models, i.e. handlers with a ``dto`` or ``return_dto``.
+- Classes msgspec has no schema for: a class with a default that msgspec cannot encode to
+  JSON, such as a ``Path``, and a class with a collection that msgspec does not know, such
+  as ``deque[Item]``.
+- Dataclasses, ``TypedDict``\ s and attrs classes that msgspec cannot decode, such as one
+  with a field that is a union of two dataclasses.
+
+A :class:`~litestar.params.KwargDefinition` on a field of a model that a library documents
+is not read. Use the metadata of the library, such as ``msgspec.Meta``, which the library
+also enforces.
+
+``to_openapi_schema`` of the schema plugins for dataclasses, ``Struct``\ s and
+``TypedDict``\ s and of :class:`~litestar.plugins.attrs.AttrsSchemaPlugin` returns a reference
+to the component of the class. A schema plugin that calls one of these plugins, or a
+subclass of one that calls ``super().to_openapi_schema()``, can return the reference, wrap
+it, e.g. in a ``oneOf``, or read the schema it refers to with
+``schema_creator.schema_registry.from_reference()``.
+
+
+Request and response schemas
+++++++++++++++++++++++++++++
+
+A model can have one schema in a request and another in a response. A pydantic model with a
+``computed_field``, for example, only has that field in a response. When the two schemas
+differ, the model gets two components: ``<Name>-Input``, used by request bodies and
+parameters, and ``<Name>-Output``, used by responses. A model with the same schema in both
+directions, or used in one direction only, has a single ``<Name>`` component. A model that
+contains a split model is split as well, also if another library documents it.
+
+
+Customizing msgspec model schemas
++++++++++++++++++++++++++++++++++
+
+Use the options described in the
+`msgspec JSON schema docs <https://jcristharif.com/msgspec/jsonschema.html>`_: the class
+docstring becomes the description, ``msgspec.Meta`` sets constraints, ``title``,
+``description`` and ``examples``, and ``Meta(extra_json_schema=...)`` adds keys to the
+schema.
+
+.. literalinclude:: /examples/openapi/customize_msgspec_model_schema.py
+    :caption: Customizing a msgspec model schema
     :language: python
 
-
-The above will result in an OpenAPI schema object that looks like this:
+``Stock`` is only returned, so the document has a single ``Stock`` component:
 
 .. code-block:: json
 
    {
-       "openapi": "3.1.0",
-       "info": {"title": "Litestar API", "version": "1.0.0"},
-       "servers": [{"url": "/"}],
-       "paths": {
-           "/id": {
-               "get": {
-                   "summary": "RetrieveIdHandler",
-                   "operationId": "IdRetrieveIdHandler",
-                   "responses": {
-                       "200": {
-                           "description": "Request fulfilled, document follows",
-                           "headers": {},
-                           "content": {
-                               "application/json": {
-                                   "schema": {
-                                       "$ref": "#/components/schemas/IdModel"
-                                   }
-                               }
-                           }
-                       }
-                   },
-                   "deprecated": false
-               }
+       "properties": {
+           "sku": {
+               "type": "string",
+               "pattern": "^[A-Z]{3}-[0-9]{4}$",
+               "examples": ["CHR-0001"]
+           },
+           "quantity": {
+               "type": "integer",
+               "minimum": 0,
+               "description": "Units in the warehouse"
+           },
+           "warehouse": {
+               "anyOf": [{"type": "string"}, {"type": "null"}],
+               "deprecated": true
            }
        },
-       "components": {
-           "schemas": {
-               "IdModel": {
-                   "properties": {
-                       "id": {"type": "string", "format": "uuid"}
-                   },
-                   "type": "object",
-                   "required": ["id"],
-                   "title": "IdContainer"
-               }
-           }
+       "type": "object",
+       "required": ["sku", "quantity"],
+       "title": "Stock",
+       "description": "Stock level of a product."
+   }
+
+msgspec's schema differs from the schema Litestar generates for other types in these ways:
+
+- ``Decimal`` is a string with ``format: decimal``.
+- ``datetime`` and ``time`` have no format. A ``datetime`` with ``Meta(tz=True)`` has
+  ``format: date-time``, and a request has to give its offset.
+- ``set`` and ``frozenset`` are arrays, with ``uniqueItems`` since msgspec 0.22.
+- ``bytes`` is a string with ``contentEncoding: base64``.
+
+In a class that Litestar documents because of a default that msgspec cannot encode, the
+defaults are encoded with the ``type_encoders`` of the route handler. A default that
+they cannot encode is left out. A class that route handlers with different
+``type_encoders`` share has the defaults of the handler that generated the component.
+
+A schema plugin you register is used for the classes that msgspec does not describe itself,
+not for the types it does describe, such as a ``datetime`` or ``UUID`` field.
+
+
+Naming components
++++++++++++++++++
+
+A component is named after its class, and after the class or function the class is defined
+in: ``Outer.Nested`` or ``create_app.Item``. If two classes have the same name, both names
+get the modules that differ: two models named ``Item`` in the modules ``app.a`` and
+``app.b`` become ``a_Item`` and ``b_Item``. Classes with the same module and name, such as
+classes built by a factory function, cannot be told apart by name, so the second one gets a
+``_2`` suffix.
+
+Set ``__schema_name__`` on a class to choose the name of its component. It also sets the
+component's title. Litestar reads it from the class itself, so subclasses do not inherit it.
+A split model keeps the suffixes, e.g. ``IdContainer-Input``.
+
+.. literalinclude:: /examples/openapi/customize_model_name.py
+    :caption: Naming a component
+    :language: python
+
+The above results in this component:
+
+.. code-block:: json
+
+   {
+       "IdContainer": {
+           "properties": {
+               "id": {"type": "string", "format": "uuid"}
+           },
+           "type": "object",
+           "required": ["id"],
+           "title": "IdContainer"
        }
    }
+
+
+.. important::
+
+    This only applies to schemas Litestar generates itself. If a type is documented
+    via a plugin, the naming is left to that plugin.
+
+:attr:`~.params.KwargDefinition.schema_component_key` on a request body or parameter gives
+that use site its own copy of the component, under the given key. The key gets the
+``-Input`` and ``-Output`` suffixes only when it is used in both directions on a split model:
+
+.. code-block:: python
+
+   from typing import Annotated
+
+   from litestar import post
+   from litestar.params import Body
+
+
+   @post("/ids")
+   async def create_id(data: Annotated[IdModel, Body(schema_component_key="NewId")]) -> None: ...
+
+Two classes or use sites with the same explicit name, from ``__schema_name__`` or
+``schema_component_key``, raise :class:`~litestar.exceptions.ImproperlyConfiguredException`.
+A class whose automatic name is the explicit name of another one gets its module in its
+name.
+
+
+Unsupported keys
+++++++++++++++++
+
+In a schema that a library generates, keys that a model adds, such as those of msgspec's
+``Meta(extra_json_schema=...)`` on a field, are kept only if they are JSON schema keywords
+Litestar can convert. Other keys, such as specification extensions (``x-*``), ``$comment``,
+``nullable``, ``externalDocs`` or ``xml``, are left out of the document, with one
+:class:`~litestar.exceptions.LitestarWarning` per model and key. In a schema Litestar
+generates itself, such as that of a DTO transfer model, msgspec's ``extra_json_schema`` is
+ignored.
+
 
 
 Customizing ``Operation`` class
@@ -292,7 +416,7 @@ The above example will result in an OpenAPI schema object that looks like this:
 
     {
         "info": { "title": "Litestar API", "version": "1.0.0" },
-        "openapi": "3.1.0",
+        "openapi": "3.0.3",
         "servers": [{ "url": "/" }],
         "paths": {
             "/": {
@@ -313,12 +437,7 @@ The above example will result in an OpenAPI schema object that looks like this:
                     "responses": {
                         "201": {
                             "description": "Document created, URL follows",
-                            "headers": {},
-                            "content": {
-                                "text/plain": {
-                                    "schema": { "type": "string" }
-                                }
-                            }
+                            "headers": {}
                         }
                     },
                     "deprecated": false,
@@ -351,12 +470,23 @@ The above example will result in an OpenAPI schema object that looks like this:
 Generating examples
 -------------------
 
-Litestar can automatically generate examples for the ``examples`` section of a schema.
+Litestar can automatically generate examples for the ``example`` section of a schema.
 To enable this feature, you'll need to have the
 `polyfactory <https://polyfactory.litestar.dev/>`_ library installed, which is included
-as a package extra under ``litestar[polyfactory]`` and ``litestar[full]``.
+as a package extra under ``litestar[polyfactory`` and ``litestar[full]``.
 
 Once installed, you can turn on example generation via the OpenAPI config:
 
 .. literalinclude:: /examples/openapi/generating_examples.py
     :language: python
+
+Examples are generated for request bodies, responses and parameters. The example of a
+model, an enum or a DTO is added where the type is used, next to the reference to its
+component, and not to the component:
+
+.. code-block:: json
+
+   {"allOf": [{"$ref": "#/components/schemas/Pet"}], "examples": [{"name": "Rex"}]}
+
+The fields of a component have no generated examples. The component of a model that a library
+documents has the examples declared through the model's library.

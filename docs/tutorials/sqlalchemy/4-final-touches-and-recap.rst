@@ -13,7 +13,7 @@ Here is our final application:
 .. literalinclude:: /examples/plugins/sqlalchemy_init_plugin/full_app_with_plugin.py
     :language: python
     :linenos:
-    :emphasize-lines: 11, 86
+    :emphasize-lines: 3, 86
 
 Recap
 =====
@@ -27,7 +27,7 @@ In the final application ``TodoItem`` is defined, representing a TODO item. It e
 .. literalinclude:: /examples/plugins/sqlalchemy_init_plugin/full_app_with_plugin.py
     :language: python
     :linenos:
-    :lines: 1-6, 14-23
+    :lines: 1-7, 14-23
 
 Next, we define a dependency that centralizes our database transaction management and error handling. This dependency
 depends on the ``db_session`` dependency, which is provided by the SQLAlchemy plugin, and is made available to our
@@ -59,7 +59,7 @@ engine and session lifecycle, and register our ``transaction`` dependency.
 .. literalinclude:: /examples/plugins/sqlalchemy_init_plugin/full_app_with_plugin.py
     :language: python
     :linenos:
-    :lines: 1-13, 82-87
+    :lines: 1-13, 74-87
 
 .. seealso::
 

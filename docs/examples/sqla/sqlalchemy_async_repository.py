@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import TYPE_CHECKING, Annotated
+from typing import Annotated
 from uuid import UUID
 
 from advanced_alchemy.extensions.litestar import (
@@ -16,6 +16,7 @@ from advanced_alchemy.service import OffsetPagination
 from pydantic import BaseModel as _BaseModel
 from pydantic import TypeAdapter
 from sqlalchemy import ForeignKey, select
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column, relationship, selectinload
 
 from litestar import Litestar, get
@@ -23,9 +24,6 @@ from litestar.controller import Controller
 from litestar.di import NamedDependency, TypeDependency, provide
 from litestar.handlers.http_handlers.decorators import delete, patch, post
 from litestar.params import JSONBody, PathParameter, QueryParameter
-
-if TYPE_CHECKING:
-    from sqlalchemy.ext.asyncio import AsyncSession
 
 
 class BaseModel(_BaseModel):

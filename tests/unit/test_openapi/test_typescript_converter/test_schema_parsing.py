@@ -4,7 +4,7 @@ from typing import Any
 import pytest
 
 from litestar._openapi.typescript_converter.schema_parsing import normalize_typescript_namespace, parse_schema
-from litestar._openapi.typescript_converter.types import TypeScriptIntersection
+from litestar._openapi.typescript_converter.types import TypeScriptIntersection, TypeScriptUnion
 from litestar.openapi.spec import Schema
 from litestar.openapi.spec.enums import OpenAPIType
 
@@ -60,6 +60,16 @@ def test_parse_schema_handle_one_of() -> None:
         "\tsecond_2?: number;\n"
         "}"
     )
+
+
+def test_parse_schema_any_of() -> None:
+    members = [Schema(type=OpenAPIType.STRING), Schema(type=OpenAPIType.NULL)]
+
+    result = parse_schema(Schema(any_of=members))
+
+    assert result == parse_schema(Schema(one_of=members))
+    assert isinstance(result, TypeScriptUnion)
+    assert result.write() == "null | string"
 
 
 def test_parse_schema_handle_array() -> None:

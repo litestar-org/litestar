@@ -18,7 +18,7 @@ SecretT = TypeVar("SecretT", bound=Union[str, bytes])
 
 
 class SecretValue(ABC, Generic[SecretT]):
-    """Represents a secret value that can be of type `str` or `bytes`."""
+    """Represents a secret value that can be of type ``str`` or ``bytes``."""
 
     def __init__(self, secret_value: SecretT) -> None:
         """Initializes a :class:`SecretValue` object with a secret value of type ``str`` or ``bytes``.

@@ -21,22 +21,18 @@ def schema_registry() -> SchemaRegistry:
 def test_get_schema_for_field_definition(schema_registry: SchemaRegistry) -> None:
     assert not schema_registry._schema_key_map
     assert not schema_registry._schema_reference_map
-    assert not schema_registry._model_name_groups
     field = FieldDefinition.from_annotation(str)
     schema = schema_registry.get_schema_for_field_definition(field)
     key = _get_normalized_schema_key(field)
     assert isinstance(schema, Schema)
-    assert key in schema_registry._schema_key_map
+    assert schema_registry._schema_key_map[key, "decode", 0].schema is schema
     assert not schema_registry._schema_reference_map
-    assert len(schema_registry._model_name_groups[key[-1]]) == 1
-    assert schema_registry._model_name_groups[key[-1]][0].schema is schema
     assert schema_registry.get_schema_for_field_definition(field) is schema
 
 
 def test_get_reference_for_field_definition(schema_registry: SchemaRegistry) -> None:
     assert not schema_registry._schema_key_map
     assert not schema_registry._schema_reference_map
-    assert not schema_registry._model_name_groups
     field = FieldDefinition.from_annotation(str)
     key = _get_normalized_schema_key(field)
 
@@ -45,7 +41,7 @@ def test_get_reference_for_field_definition(schema_registry: SchemaRegistry) -> 
     reference = schema_registry.get_reference_for_field_definition(field)
     assert isinstance(reference, Reference)
     assert id(reference) in schema_registry._schema_reference_map
-    assert reference in schema_registry._schema_key_map[key].references
+    assert reference in schema_registry._schema_key_map[key, "decode", 0].references
 
 
 def test_get_normalized_schema_key() -> None:
@@ -156,3 +152,63 @@ def test_same_named_types_are_numbered(schema_registry: SchemaRegistry) -> None:
     assert schemas[0] is schemas[2] is not schemas[1]
     assert schemas[1] is schemas[3]
     assert list(schema_registry.generate_components_schemas()) == [name, f"{name}_2"]
+
+
+def test_different_schemas_of_one_mode_are_numbered(schema_registry: SchemaRegistry) -> None:
+    field = FieldDefinition.from_annotation(DataclassPerson)
+    schema_registry.get_schema_for_field_definition(field, "encode").title = "first"
+    schema_registry.get_schema_for_field_definition(field, "encode", 1).title = "second"
+    references = [schema_registry.get_reference_for_field_definition(field, "encode", i) for i in range(2)]
+
+    components = schema_registry.generate_components_schemas()
+
+    assert components == {"DataclassPerson": Schema(title="first"), "DataclassPerson_2": Schema(title="second")}
+    assert references == [Reference(f"#/components/schemas/{name}") for name in components]
+
+
+def test_mode_suffix_only_for_schema_of_one_mode(schema_registry: SchemaRegistry) -> None:
+    field = FieldDefinition.from_annotation(DataclassPerson)
+    schema_registry.get_schema_for_field_definition(field, "decode").title = "first"
+    schema_registry.get_schema_for_field_definition(field, "encode").title = "first"
+    schema_registry.get_schema_for_field_definition(field, "encode", 1).title = "second"
+
+    assert schema_registry.generate_components_schemas() == {
+        "DataclassPerson": Schema(title="first"),
+        "DataclassPerson-Output": Schema(title="second"),
+    }
+
+
+def test_schemas_that_refer_to_different_schemas_are_different(schema_registry: SchemaRegistry) -> None:
+    class Inner: ...
+
+    class Middle: ...
+
+    class Outer: ...
+
+    inner, middle, outer = (FieldDefinition.from_annotation(cls) for cls in (Inner, Middle, Outer))
+    for number, title in enumerate(("first", "second")):
+        schema_registry.get_schema_for_field_definition(inner, "encode", number).title = title
+        schema_registry.get_schema_for_field_definition(
+            middle, "encode", number
+        ).items = schema_registry.get_reference_for_field_definition(inner, "encode", number)
+        schema_registry.get_schema_for_field_definition(
+            outer, "encode", number
+        ).items = schema_registry.get_reference_for_field_definition(middle, "encode", number)
+
+    components = schema_registry.generate_components_schemas()
+
+    prefix = "#/components/schemas/test_schemas_that_refer_to_different_schemas_are_different"
+    assert [name.rpartition(".")[2] for name in components] == [
+        "Inner",
+        "Inner_2",
+        "Middle",
+        "Middle_2",
+        "Outer",
+        "Outer_2",
+    ]
+    assert [schema.items for schema in components.values()][2:] == [
+        Reference(f"{prefix}.Inner"),
+        Reference(f"{prefix}.Inner_2"),
+        Reference(f"{prefix}.Middle"),
+        Reference(f"{prefix}.Middle_2"),
+    ]
