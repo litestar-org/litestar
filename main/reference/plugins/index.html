@@ -211,7 +211,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../usage/openapi/schema_generation.html">Configuring schema generation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../usage/openapi/schema_generation.html#configuring-schema-generation-on-a-route-handler">Configuring schema generation on a route handler</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../usage/openapi/schema_generation.html#accessing-the-openapi-schema-in-code">Accessing the OpenAPI schema in code</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../usage/openapi/schema_generation.html#customizing-pydantic-model-schemas">Customizing Pydantic model schemas</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../usage/openapi/schema_generation.html#model-schemas">Model schemas</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../usage/openapi/schema_generation.html#customizing-operation-class">Customizing <code class="docutils literal notranslate"><span class="pre">Operation</span></code> class</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../usage/openapi/schema_generation.html#generating-examples">Generating examples</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../usage/openapi/ui_plugins.html">OpenAPI UI Plugins</a></li>
@@ -228,6 +228,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l2"><a class="reference internal" href="../../usage/plugins/index.html">Plugins</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../usage/plugins/flash_messages.html">Flash Messages</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../usage/plugins/problem_details.html">Problem Details</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../usage/plugins/pydantic.html">Pydantic</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../../usage/responses.html">Responses</a></li>
@@ -481,6 +482,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#litestar.plugins.PluginConfig"><code class="docutils literal notranslate"><span class="pre">PluginConfig</span></code></a><ul>
 <li><a class="reference internal" href="#litestar.plugins.PluginConfig.plugin_class"><code class="docutils literal notranslate">plugin_class</span></code></a></li>
 <li><a class="reference internal" href="#litestar.plugins.PluginConfig.merge"><code class="docutils literal notranslate">merge()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.plugins.PluginConfig.alters_schema"><code class="docutils literal notranslate">alters_schema()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#litestar.plugins.ReceiveRoutePlugin"><code class="docutils literal notranslate"><span class="pre">ReceiveRoutePlugin</span></code></a><ul>
@@ -864,6 +866,18 @@ determine if this value is supported by the plugin</p>
 <span class="sig-name descname"><span class="pre">merge</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">outer</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Self" title="(in Python v3.15)"><span class="pre">Self</span></a></span></span><a class="reference internal" href="../../_modules/litestar/plugins/base.html#PluginConfig.merge"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.plugins.PluginConfig.merge" title="Link to this definition">¶</a></dt>
 <dd><p>Merge the ‘PluginConfig’ instance of the layer above with this one. By
 default, return the current config (i.e. closest layer wins)</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="litestar.plugins.PluginConfig.alters_schema">
+<span class="sig-name descname"><span class="pre">alters_schema</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mode</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><span class="pre">Literal</span></a><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'encode'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'decode'</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></span><a class="reference internal" href="../../_modules/litestar/plugins/base.html#PluginConfig.alters_schema"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.plugins.PluginConfig.alters_schema" title="Link to this definition">¶</a></dt>
+<dd><p>Return whether the JSON schemas that the <code class="docutils literal notranslate"><span class="pre">plugin_class</span></code> generates for <code class="docutils literal notranslate"><span class="pre">mode</span></code>
+may depend on this configuration</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="target" id="litestar.plugins.PluginConfig.alters_schema.params.mode"></span><strong>mode</strong><a class="paramlink headerlink reference internal" href="#litestar.plugins.PluginConfig.alters_schema.params.mode">¶</a> – <code class="docutils literal notranslate"><span class="pre">&quot;decode&quot;</span></code> for the schemas of requests, <code class="docutils literal notranslate"><span class="pre">&quot;encode&quot;</span></code> for the schemas of responses</p>
+</dd>
+</dl>
 </dd></dl>
 
 </dd></dl>

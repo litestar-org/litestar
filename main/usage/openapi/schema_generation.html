@@ -211,7 +211,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3 current"><a class="current reference internal" href="#">Configuring schema generation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#configuring-schema-generation-on-a-route-handler">Configuring schema generation on a route handler</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#accessing-the-openapi-schema-in-code">Accessing the OpenAPI schema in code</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#customizing-pydantic-model-schemas">Customizing Pydantic model schemas</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#model-schemas">Model schemas</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#customizing-operation-class">Customizing <code class="docutils literal notranslate"><span class="pre">Operation</span></code> class</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#generating-examples">Generating examples</a></li>
 <li class="toctree-l3"><a class="reference internal" href="ui_plugins.html">OpenAPI UI Plugins</a></li>
@@ -228,6 +228,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l2"><a class="reference internal" href="../plugins/index.html">Plugins</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../plugins/flash_messages.html">Flash Messages</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../plugins/problem_details.html">Problem Details</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../plugins/pydantic.html">Pydantic</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../responses.html">Responses</a></li>
@@ -458,7 +459,13 @@ data-aria-dark="Switch to auto color mode">
 </li>
 <li><a class="reference internal" href="#configuring-schema-generation-on-a-route-handler">Configuring schema generation on a route handler</a></li>
 <li><a class="reference internal" href="#accessing-the-openapi-schema-in-code">Accessing the OpenAPI schema in code</a></li>
-<li><a class="reference internal" href="#customizing-pydantic-model-schemas">Customizing Pydantic model schemas</a></li>
+<li><a class="reference internal" href="#model-schemas">Model schemas</a><ul>
+<li><a class="reference internal" href="#request-and-response-schemas">Request and response schemas</a></li>
+<li><a class="reference internal" href="#customizing-msgspec-model-schemas">Customizing msgspec model schemas</a></li>
+<li><a class="reference internal" href="#naming-components">Naming components</a></li>
+<li><a class="reference internal" href="#unsupported-keys">Unsupported keys</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#customizing-operation-class">Customizing <code class="docutils literal notranslate"><span class="pre">Operation</span></code> class</a></li>
 <li><a class="reference internal" href="#generating-examples">Generating examples</a></li>
 </ul>
@@ -617,9 +624,7 @@ handlers. You can omit a route handler from the schema by setting <code class="d
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">security</span></code>:</dt><dd><p>A list of dictionaries that correlate to the
 <a class="reference external" href="https://spec.openapis.org/oas/latest.html#securityRequirementObject">security requirements specification</a>. The
-values for this key are string keyed dictionaries with the values being a list of objects. This only documents the
-requirements and does not enforce them. To restrict access, use <a class="reference internal" href="../security/guards.html"><span class="doc">guards</span></a> or a
-<a class="reference internal" href="../security/security-backends.html"><span class="doc">security backend</span></a>.</p>
+values for this key are string keyed dictionaries with the values being a list of objects.</p>
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">summary</span></code></dt><dd><p>Text used for the route’s schema <em>summary</em> section.</p>
 </dd>
@@ -630,15 +635,13 @@ requirements and does not enforce them. To restrict access, use <a class="refere
 <dt><code class="docutils literal notranslate"><span class="pre">operation_class</span></code></dt><dd><p>A subclass of <a class="reference internal" href="../../reference/openapi/spec.html#litestar.openapi.spec.Operation" title="litestar.openapi.spec.operation.Operation"><code class="xref py py-class docutils literal notranslate"><span class="pre">Operation</span></code></a> which can be used to fully
 customize the <a class="reference external" href="https://spec.openapis.org/oas/v3.1.0#operation-object">operation object</a> for the handler.</p>
 </dd>
-<dt><code class="docutils literal notranslate"><span class="pre">operation_id</span></code></dt><dd><p>A string or callable that returns a string, which servers as an identifier used for the route’s schema <em>operationId</em>.
-By default, it is generated from the path and the name of the handler, and includes the HTTP method if the handler
-has more than one. A string is used as is and has to be unique, so pass a callable to handlers with multiple methods.</p>
+<dt><code class="docutils literal notranslate"><span class="pre">operation_id</span></code></dt><dd><p>A string or callable that returns a string, which servers as an identifier used for the route’s schema <em>operationId</em>.</p>
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">deprecated</span></code></dt><dd><p>A boolean dictating whether this route should be marked as deprecated in the OpenAPI schema. Defaults
 to <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p>
 </dd>
-<dt><code class="docutils literal notranslate"><span class="pre">raises</span></code></dt><dd><p>A list of exception classes extending from <a class="reference internal" href="../../reference/exceptions.html#litestar.exceptions.HTTPException" title="litestar.exceptions.HTTPException"><code class="xref py py-exc docutils literal notranslate"><span class="pre">HTTPException</span></code></a>. This list
-should describe all exceptions raised within the route handler’s function/method. The Litestar <code class="docutils literal notranslate"><span class="pre">ValidationException</span></code> will be added
+<dt><code class="docutils literal notranslate"><span class="pre">raises</span></code></dt><dd><p>A list of exception classes extending from <code class="docutils literal notranslate"><span class="pre">litestar.HttpException</span></code>. This list should describe all
+exceptions raised within the route handler’s function/method. The Litestar <code class="docutils literal notranslate"><span class="pre">ValidationException</span></code> will be added
 automatically for the schema if any validation is involved (e.g. there are parameters specified in the
 method/function). For custom exceptions, a <cite>detail</cite> class property should be defined, which will be integrated
 into the OpenAPI schema. If <cite>detail</cite> isn’t specified and the exception’s status code matches one
@@ -646,36 +649,40 @@ from <a class="reference external" href="https://docs.python.org/3/library/http.
 will be applied.</p>
 </dd>
 <dt><code class="docutils literal notranslate"><span class="pre">responses</span></code></dt><dd><p>A dictionary of additional status codes and a description of their expected content.
-The expected content should be based on a type describing its structure, for example a dataclass or a Pydantic
-model. It can also include a description and the expected media type. For example:</p>
+The expected content should be based on a Pydantic model describing its structure. It can also include
+a description and the expected media type. For example:</p>
 </dd>
 </dl>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p><cite>operation_id</cite> will be prefixed with the method name when function is decorated with <cite>HTTPRouteHandler</cite> and multiple
+<cite>http_method</cite>. Will also be prefixed with path strings used in <cite>Routers</cite> and <cite>Controllers</cite> to make sure id is unique.</p>
+</div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span>
 </span><span data-line="2">
 </span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseModel</span>
 </span><span data-line="4">
 </span><span data-line="5"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">get</span>
 </span><span data-line="6"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.openapi.datastructures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ResponseSpec</span>
-</span><span data-line="7"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.params</span><span class="w"> </span><span class="kn">import</span> <span class="n">FromPath</span>
+</span><span data-line="7">
 </span><span data-line="8">
-</span><span data-line="9">
-</span><span data-line="10"><span class="k">class</span><span class="w"> </span><span class="nc">Item</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span> <span class="o">...</span>
+</span><span data-line="9"><span class="k">class</span><span class="w"> </span><span class="nc">Item</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span> <span class="o">...</span>
+</span><span data-line="10">
 </span><span data-line="11">
-</span><span data-line="12">
-</span><span data-line="13"><span class="k">class</span><span class="w"> </span><span class="nc">ItemNotFound</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
-</span><span data-line="14">    <span class="n">was_removed</span><span class="p">:</span> <span class="nb">bool</span>
-</span><span data-line="15">    <span class="n">removed_at</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span>
+</span><span data-line="12"><span class="k">class</span><span class="w"> </span><span class="nc">ItemNotFound</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+</span><span data-line="13">    <span class="n">was_removed</span><span class="p">:</span> <span class="nb">bool</span>
+</span><span data-line="14">    <span class="n">removed_at</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span>
+</span><span data-line="15">
 </span><span data-line="16">
-</span><span data-line="17">
-</span><span data-line="18"><span class="nd">@get</span><span class="p">(</span>
-</span><span data-line="19">    <span class="n">path</span><span class="o">=</span><span class="s2">&quot;/items/{pk:int}&quot;</span><span class="p">,</span>
-</span><span data-line="20">    <span class="n">responses</span><span class="o">=</span><span class="p">{</span>
-</span><span data-line="21">        <span class="mi">404</span><span class="p">:</span> <span class="n">ResponseSpec</span><span class="p">(</span>
-</span><span data-line="22">            <span class="n">data_container</span><span class="o">=</span><span class="n">ItemNotFound</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Item was removed or not found&quot;</span>
-</span><span data-line="23">        <span class="p">)</span>
-</span><span data-line="24">    <span class="p">},</span>
-</span><span data-line="25"><span class="p">)</span>
-</span><span data-line="26"><span class="k">def</span><span class="w"> </span><span class="nf">retrieve_item</span><span class="p">(</span><span class="n">pk</span><span class="p">:</span> <span class="n">FromPath</span><span class="p">[</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Item</span><span class="p">:</span> <span class="o">...</span>
+</span><span data-line="17"><span class="nd">@get</span><span class="p">(</span>
+</span><span data-line="18">    <span class="n">path</span><span class="o">=</span><span class="s2">&quot;/items/{pk:int}&quot;</span><span class="p">,</span>
+</span><span data-line="19">    <span class="n">responses</span><span class="o">=</span><span class="p">{</span>
+</span><span data-line="20">        <span class="mi">404</span><span class="p">:</span> <span class="n">ResponseSpec</span><span class="p">(</span>
+</span><span data-line="21">            <span class="n">data_container</span><span class="o">=</span><span class="n">ItemNotFound</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Item was removed or not found&quot;</span>
+</span><span data-line="22">        <span class="p">)</span>
+</span><span data-line="23">    <span class="p">},</span>
+</span><span data-line="24"><span class="p">)</span>
+</span><span data-line="25"><span class="k">def</span><span class="w"> </span><span class="nf">retrieve_item</span><span class="p">(</span><span class="n">pk</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Item</span><span class="p">:</span> <span class="o">...</span>
 </span></pre></div>
 </div>
 <p>You can also specify <code class="docutils literal notranslate"><span class="pre">security</span></code> and <code class="docutils literal notranslate"><span class="pre">tags</span></code> on higher level of the application, e.g. on a controller, router, or the
@@ -688,7 +695,7 @@ app instance itself. For example:</p>
 </span><span data-line="6"><span class="nd">@get</span><span class="p">(</span>
 </span><span data-line="7">    <span class="s2">&quot;/public&quot;</span><span class="p">,</span>
 </span><span data-line="8">    <span class="n">tags</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;public&quot;</span><span class="p">],</span>
-</span><span data-line="9">    <span class="n">security</span><span class="o">=</span><span class="p">[{}],</span>  <span class="c1"># overrides the global security: this endpoint is marked as public</span>
+</span><span data-line="9">    <span class="n">security</span><span class="o">=</span><span class="p">[{}],</span>  <span class="c1"># this endpoint is marked as having optional security</span>
 </span><span data-line="10"><span class="p">)</span>
 </span><span data-line="11"><span class="k">def</span><span class="w"> </span><span class="nf">public_path_handler</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
 </span><span data-line="12">    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;hello&quot;</span><span class="p">:</span> <span class="s2">&quot;world&quot;</span><span class="p">}</span>
@@ -713,24 +720,19 @@ app instance itself. For example:</p>
 </span><span data-line="31">                <span class="s2">&quot;BearerToken&quot;</span><span class="p">:</span> <span class="n">SecurityScheme</span><span class="p">(</span>
 </span><span data-line="32">                    <span class="nb">type</span><span class="o">=</span><span class="s2">&quot;http&quot;</span><span class="p">,</span>
 </span><span data-line="33">                    <span class="n">scheme</span><span class="o">=</span><span class="s2">&quot;bearer&quot;</span><span class="p">,</span>
-</span><span data-line="34">                <span class="p">),</span>
-</span><span data-line="35">                <span class="s2">&quot;apiKey&quot;</span><span class="p">:</span> <span class="n">SecurityScheme</span><span class="p">(</span>
-</span><span data-line="36">                    <span class="nb">type</span><span class="o">=</span><span class="s2">&quot;apiKey&quot;</span><span class="p">,</span>
-</span><span data-line="37">                    <span class="n">name</span><span class="o">=</span><span class="s2">&quot;X-API-KEY&quot;</span><span class="p">,</span>
-</span><span data-line="38">                    <span class="n">security_scheme_in</span><span class="o">=</span><span class="s2">&quot;header&quot;</span><span class="p">,</span>
-</span><span data-line="39">                <span class="p">),</span>
-</span><span data-line="40">            <span class="p">},</span>
-</span><span data-line="41">        <span class="p">),</span>
-</span><span data-line="42">    <span class="p">),</span>
-</span><span data-line="43"><span class="p">)</span>
+</span><span data-line="34">                <span class="p">)</span>
+</span><span data-line="35">            <span class="p">},</span>
+</span><span data-line="36">        <span class="p">),</span>
+</span><span data-line="37">    <span class="p">),</span>
+</span><span data-line="38"><span class="p">)</span>
 </span></pre></div>
 </div>
 </section>
 <section id="accessing-the-openapi-schema-in-code">
 <h1>Accessing the OpenAPI schema in code<a class="headerlink" href="#accessing-the-openapi-schema-in-code" title="Link to this heading">¶</a></h1>
-<p>The OpenAPI schema is generated when it is first accessed, not when the <a class="reference internal" href="../../reference/app.html#litestar.app.Litestar" title="litestar.app.Litestar"><code class="xref py py-class docutils literal notranslate"><span class="pre">Litestar</span></code></a> app is
-created, so errors in it only occur then. It is accessible as <code class="docutils literal notranslate"><span class="pre">app.openapi_schema</span></code>. As such
-you can always access it inside route handlers, dependencies, etc. by access the request instance:</p>
+<p>The OpenAPI schema is generated during the <a class="reference internal" href="../../reference/app.html#litestar.app.Litestar" title="litestar.app.Litestar"><code class="xref py py-class docutils literal notranslate"><span class="pre">Litestar</span></code></a> app’s init method. Once init is finished,
+its accessible as <code class="docutils literal notranslate"><span class="pre">app.openapi_schema</span></code>. As such you can always access it inside route handlers, dependencies, etc. by
+access the request instance:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Request</span><span class="p">,</span> <span class="n">get</span>
 </span><span data-line="2">
 </span><span data-line="3">
@@ -741,22 +743,149 @@ you can always access it inside route handlers, dependencies, etc. by access the
 </span></pre></div>
 </div>
 </section>
-<section id="customizing-pydantic-model-schemas">
-<h1>Customizing Pydantic model schemas<a class="headerlink" href="#customizing-pydantic-model-schemas" title="Link to this heading">¶</a></h1>
-<p>You can customize the OpenAPI schemas generated for pydantic models by following the guidelines in
-the <a class="reference external" href="https://docs.pydantic.dev/latest/usage/json_schema/">Pydantic docs</a>.</p>
-<p>Additionally, you can set the <code class="docutils literal notranslate"><span class="pre">title</span></code> of the schema generated for a pydantic model with a special dunder attribute on the
-model called <code class="docutils literal notranslate"><span class="pre">__schema_name__</span></code>:</p>
+<section id="model-schemas">
+<h1>Model schemas<a class="headerlink" href="#model-schemas" title="Link to this heading">¶</a></h1>
+<p>A model is documented with the schema of the library that validates it, so the document
+describes the data the server accepts and returns:</p>
+<ul class="simple">
+<li><p>Dataclasses, <code class="docutils literal notranslate"><span class="pre">msgspec.Struct</span></code> subclasses, <code class="docutils literal notranslate"><span class="pre">TypedDict</span></code>s and attrs classes are
+documented with the schema that msgspec generates with
+<code class="docutils literal notranslate"><span class="pre">msgspec.json.schema_components()</span></code>.</p></li>
+<li><p>The models of another library are documented by the plugin of that library. The pydantic
+plugin documents pydantic models with the schema that pydantic generates: see
+<a class="reference internal" href="../plugins/pydantic.html"><span class="doc">Pydantic</span></a>.</p></li>
+<li><p>A schema plugin you register generates the schema of the types it supports, in place of
+both, where a route handler declares the type and where a class that msgspec documents
+has it.</p></li>
+</ul>
+<p>To change the schema of a model, use the options of its library, as described in
+<a class="reference internal" href="#customizing-msgspec-model-schemas">Customizing msgspec model schemas</a>.</p>
+<p>In a class that msgspec documents, enums and classes that msgspec does not describe itself,
+such as <a class="reference internal" href="../../reference/datastructures/index.html#litestar.datastructures.UploadFile" title="litestar.datastructures.UploadFile"><code class="xref py py-class docutils literal notranslate"><span class="pre">UploadFile</span></code></a>, a model of another library or a class
+with a schema plugin, are documented as on their own. An enum therefore has one component
+there and as a parameter. What is in a model of another library is documented by that
+library.</p>
+<p>Litestar generates the schema itself for:</p>
+<ul class="simple">
+<li><p>DTO transfer models, i.e. handlers with a <code class="docutils literal notranslate"><span class="pre">dto</span></code> or <code class="docutils literal notranslate"><span class="pre">return_dto</span></code>.</p></li>
+<li><p>Classes msgspec has no schema for: a class with a default that msgspec cannot encode to
+JSON, such as a <code class="docutils literal notranslate"><span class="pre">Path</span></code>, and a class with a collection that msgspec does not know, such
+as <code class="docutils literal notranslate"><span class="pre">deque[Item]</span></code>.</p></li>
+<li><p>Dataclasses, <code class="docutils literal notranslate"><span class="pre">TypedDict</span></code>s and attrs classes that msgspec cannot decode, such as one
+with a field that is a union of two dataclasses.</p></li>
+</ul>
+<p>A <a class="reference internal" href="../../reference/params.html#litestar.params.KwargDefinition" title="litestar.params.KwargDefinition"><code class="xref py py-class docutils literal notranslate"><span class="pre">KwargDefinition</span></code></a> on a field of a model that a library documents
+is not read. Use the metadata of the library, such as <code class="docutils literal notranslate"><span class="pre">msgspec.Meta</span></code>, which the library
+also enforces.</p>
+<p><code class="docutils literal notranslate"><span class="pre">to_openapi_schema</span></code> of the schema plugins for dataclasses, <code class="docutils literal notranslate"><span class="pre">Struct</span></code>s and
+<code class="docutils literal notranslate"><span class="pre">TypedDict</span></code>s and of <a class="reference internal" href="../../reference/plugins/attrs.html#litestar.plugins.attrs.AttrsSchemaPlugin" title="litestar.plugins.attrs.AttrsSchemaPlugin"><code class="xref py py-class docutils literal notranslate"><span class="pre">AttrsSchemaPlugin</span></code></a> returns a reference
+to the component of the class. A schema plugin that calls one of these plugins, or a
+subclass of one that calls <code class="docutils literal notranslate"><span class="pre">super().to_openapi_schema()</span></code>, can return the reference, wrap
+it, e.g. in a <code class="docutils literal notranslate"><span class="pre">oneOf</span></code>, or read the schema it refers to with
+<code class="docutils literal notranslate"><span class="pre">schema_creator.schema_registry.from_reference()</span></code>.</p>
+<section id="request-and-response-schemas">
+<h2>Request and response schemas<a class="headerlink" href="#request-and-response-schemas" title="Link to this heading">¶</a></h2>
+<p>A model can have one schema in a request and another in a response. A pydantic model with a
+<code class="docutils literal notranslate"><span class="pre">computed_field</span></code>, for example, only has that field in a response. When the two schemas
+differ, the model gets two components: <code class="docutils literal notranslate"><span class="pre">&lt;Name&gt;-Input</span></code>, used by request bodies and
+parameters, and <code class="docutils literal notranslate"><span class="pre">&lt;Name&gt;-Output</span></code>, used by responses. A model with the same schema in both
+directions, or used in one direction only, has a single <code class="docutils literal notranslate"><span class="pre">&lt;Name&gt;</span></code> component. A model that
+contains a split model is split as well, also if another library documents it.</p>
+</section>
+<section id="customizing-msgspec-model-schemas">
+<h2>Customizing msgspec model schemas<a class="headerlink" href="#customizing-msgspec-model-schemas" title="Link to this heading">¶</a></h2>
+<p>Use the options described in the
+<a class="reference external" href="https://jcristharif.com/msgspec/jsonschema.html">msgspec JSON schema docs</a>: the class
+docstring becomes the description, <code class="docutils literal notranslate"><span class="pre">msgspec.Meta</span></code> sets constraints, <code class="docutils literal notranslate"><span class="pre">title</span></code>,
+<code class="docutils literal notranslate"><span class="pre">description</span></code> and <code class="docutils literal notranslate"><span class="pre">examples</span></code>, and <code class="docutils literal notranslate"><span class="pre">Meta(extra_json_schema=...)</span></code> adds keys to the
+schema.</p>
 <div class="literal-block-wrapper docutils container" id="id2">
-<div class="code-block-caption"><span class="caption-text">Customize Components Example</span><a class="headerlink" href="#id2" title="Link to this code">¶</a></div>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">uuid</span><span class="w"> </span><span class="kn">import</span> <span class="n">UUID</span><span class="p">,</span> <span class="n">uuid4</span>
+<div class="code-block-caption"><span class="caption-text">Customizing a msgspec model schema</span><a class="headerlink" href="#id2" title="Link to this code">¶</a></div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Annotated</span>
 </span><span data-line="2">
-</span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseModel</span>
+</span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">msgspec</span><span class="w"> </span><span class="kn">import</span> <span class="n">Meta</span><span class="p">,</span> <span class="n">Struct</span>
 </span><span data-line="4">
 </span><span data-line="5"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span><span class="p">,</span> <span class="n">get</span>
 </span><span data-line="6">
 </span><span data-line="7">
-</span><span data-line="8"><span class="k">class</span><span class="w"> </span><span class="nc">IdModel</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+</span><span data-line="8"><span class="k">class</span><span class="w"> </span><span class="nc">Stock</span><span class="p">(</span><span class="n">Struct</span><span class="p">):</span>
+</span><span data-line="9"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Stock level of a product.&quot;&quot;&quot;</span>
+</span><span data-line="10">
+</span><span data-line="11">    <span class="n">sku</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Meta</span><span class="p">(</span><span class="n">pattern</span><span class="o">=</span><span class="s2">&quot;^[A-Z]</span><span class="si">{3}</span><span class="s2">-[0-9]</span><span class="si">{4}</span><span class="s2">$&quot;</span><span class="p">,</span> <span class="n">examples</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;CHR-0001&quot;</span><span class="p">])]</span>
+</span><span data-line="12">    <span class="n">quantity</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Meta</span><span class="p">(</span><span class="n">ge</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Units in the warehouse&quot;</span><span class="p">)]</span>
+</span><span data-line="13">    <span class="n">warehouse</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">Meta</span><span class="p">(</span><span class="n">extra_json_schema</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;deprecated&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">})]</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="14">
+</span><span data-line="15">
+</span><span data-line="16"><span class="nd">@get</span><span class="p">(</span><span class="s2">&quot;/stock&quot;</span><span class="p">,</span> <span class="n">sync_to_thread</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span data-line="17"><span class="k">def</span><span class="w"> </span><span class="nf">get_stock</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Stock</span><span class="p">:</span>
+</span><span data-line="18">    <span class="k">return</span> <span class="n">Stock</span><span class="p">(</span><span class="n">sku</span><span class="o">=</span><span class="s2">&quot;CHR-0001&quot;</span><span class="p">,</span> <span class="n">quantity</span><span class="o">=</span><span class="mi">12</span><span class="p">)</span>
+</span><span data-line="19">
+</span><span data-line="20">
+</span><span data-line="21"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span><span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="n">get_stock</span><span class="p">])</span>
+</span></pre></div>
+</div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">Stock</span></code> is only returned, so the document has a single <code class="docutils literal notranslate"><span class="pre">Stock</span></code> component:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span>
+</span><span data-line="2"><span class="w">    </span><span class="nt">&quot;properties&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="3"><span class="w">        </span><span class="nt">&quot;sku&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="4"><span class="w">            </span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;string&quot;</span><span class="p">,</span>
+</span><span data-line="5"><span class="w">            </span><span class="nt">&quot;pattern&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;^[A-Z]{3}-[0-9]{4}$&quot;</span><span class="p">,</span>
+</span><span data-line="6"><span class="w">            </span><span class="nt">&quot;examples&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;CHR-0001&quot;</span><span class="p">]</span>
+</span><span data-line="7"><span class="w">        </span><span class="p">},</span>
+</span><span data-line="8"><span class="w">        </span><span class="nt">&quot;quantity&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="9"><span class="w">            </span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;integer&quot;</span><span class="p">,</span>
+</span><span data-line="10"><span class="w">            </span><span class="nt">&quot;minimum&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+</span><span data-line="11"><span class="w">            </span><span class="nt">&quot;description&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Units in the warehouse&quot;</span>
+</span><span data-line="12"><span class="w">        </span><span class="p">},</span>
+</span><span data-line="13"><span class="w">        </span><span class="nt">&quot;warehouse&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="14"><span class="w">            </span><span class="nt">&quot;anyOf&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;string&quot;</span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;null&quot;</span><span class="p">}],</span>
+</span><span data-line="15"><span class="w">            </span><span class="nt">&quot;deprecated&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+</span><span data-line="16"><span class="w">        </span><span class="p">}</span>
+</span><span data-line="17"><span class="w">    </span><span class="p">},</span>
+</span><span data-line="18"><span class="w">    </span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;object&quot;</span><span class="p">,</span>
+</span><span data-line="19"><span class="w">    </span><span class="nt">&quot;required&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;sku&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;quantity&quot;</span><span class="p">],</span>
+</span><span data-line="20"><span class="w">    </span><span class="nt">&quot;title&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Stock&quot;</span><span class="p">,</span>
+</span><span data-line="21"><span class="w">    </span><span class="nt">&quot;description&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Stock level of a product.&quot;</span>
+</span><span data-line="22"><span class="p">}</span>
+</span></pre></div>
+</div>
+<p>msgspec’s schema differs from the schema Litestar generates for other types in these ways:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">Decimal</span></code> is a string with <code class="docutils literal notranslate"><span class="pre">format:</span> <span class="pre">decimal</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">datetime</span></code> and <code class="docutils literal notranslate"><span class="pre">time</span></code> have no format. A <code class="docutils literal notranslate"><span class="pre">datetime</span></code> with <code class="docutils literal notranslate"><span class="pre">Meta(tz=True)</span></code> has
+<code class="docutils literal notranslate"><span class="pre">format:</span> <span class="pre">date-time</span></code>, and a request has to give its offset.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">set</span></code> and <code class="docutils literal notranslate"><span class="pre">frozenset</span></code> are arrays, with <code class="docutils literal notranslate"><span class="pre">uniqueItems</span></code> since msgspec 0.22.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">bytes</span></code> is a string with <code class="docutils literal notranslate"><span class="pre">contentEncoding:</span> <span class="pre">base64</span></code>.</p></li>
+</ul>
+<p>In a class that Litestar documents because of a default that msgspec cannot encode, the
+defaults are encoded with the <code class="docutils literal notranslate"><span class="pre">type_encoders</span></code> of the route handler. A default that
+they cannot encode is left out. A class that route handlers with different
+<code class="docutils literal notranslate"><span class="pre">type_encoders</span></code> share has the defaults of the handler that generated the component.</p>
+<p>A schema plugin you register is used for the classes that msgspec does not describe itself,
+not for the types it does describe, such as a <code class="docutils literal notranslate"><span class="pre">datetime</span></code> or <code class="docutils literal notranslate"><span class="pre">UUID</span></code> field.</p>
+</section>
+<section id="naming-components">
+<h2>Naming components<a class="headerlink" href="#naming-components" title="Link to this heading">¶</a></h2>
+<p>A component is named after its class, and after the class or function the class is defined
+in: <code class="docutils literal notranslate"><span class="pre">Outer.Nested</span></code> or <code class="docutils literal notranslate"><span class="pre">create_app.Item</span></code>. If two classes have the same name, both names
+get the modules that differ: two models named <code class="docutils literal notranslate"><span class="pre">Item</span></code> in the modules <code class="docutils literal notranslate"><span class="pre">app.a</span></code> and
+<code class="docutils literal notranslate"><span class="pre">app.b</span></code> become <code class="docutils literal notranslate"><span class="pre">a_Item</span></code> and <code class="docutils literal notranslate"><span class="pre">b_Item</span></code>. Classes with the same module and name, such as
+classes built by a factory function, cannot be told apart by name, so the second one gets a
+<code class="docutils literal notranslate"><span class="pre">_2</span></code> suffix.</p>
+<p>Set <code class="docutils literal notranslate"><span class="pre">__schema_name__</span></code> on a class to choose the name of its component. It also sets the
+component’s title. Litestar reads it from the class itself, so subclasses do not inherit it.
+A split model keeps the suffixes, e.g. <code class="docutils literal notranslate"><span class="pre">IdContainer-Input</span></code>.</p>
+<div class="literal-block-wrapper docutils container" id="id3">
+<div class="code-block-caption"><span class="caption-text">Naming a component</span><a class="headerlink" href="#id3" title="Link to this code">¶</a></div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+</span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">uuid</span><span class="w"> </span><span class="kn">import</span> <span class="n">UUID</span><span class="p">,</span> <span class="n">uuid4</span>
+</span><span data-line="3">
+</span><span data-line="4"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span><span class="p">,</span> <span class="n">get</span>
+</span><span data-line="5">
+</span><span data-line="6">
+</span><span data-line="7"><span class="nd">@dataclass</span>
+</span><span data-line="8"><span class="k">class</span><span class="w"> </span><span class="nc">IdModel</span><span class="p">:</span>
 </span><span data-line="9">    <span class="n">__schema_name__</span> <span class="o">=</span> <span class="s2">&quot;IdContainer&quot;</span>
 </span><span data-line="10">
 </span><span data-line="11">    <span class="nb">id</span><span class="p">:</span> <span class="n">UUID</span>
@@ -764,60 +893,59 @@ model called <code class="docutils literal notranslate"><span class="pre">__sche
 </span><span data-line="13">
 </span><span data-line="14"><span class="nd">@get</span><span class="p">(</span><span class="s2">&quot;/id&quot;</span><span class="p">,</span> <span class="n">sync_to_thread</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </span><span data-line="15"><span class="k">def</span><span class="w"> </span><span class="nf">retrieve_id_handler</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">IdModel</span><span class="p">:</span>
-</span><span data-line="16"><span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+</span><span data-line="16">    <span class="k">return</span> <span class="n">IdModel</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="n">uuid4</span><span class="p">())</span>
 </span><span data-line="17">
-</span><span data-line="18"><span class="sd">    Returns: An IdModel</span>
-</span><span data-line="19">
-</span><span data-line="20"><span class="sd">    &quot;&quot;&quot;</span>
-</span><span data-line="21">    <span class="k">return</span> <span class="n">IdModel</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="n">uuid4</span><span class="p">())</span>
-</span><span data-line="22">
-</span><span data-line="23">
-</span><span data-line="24"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span><span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="n">retrieve_id_handler</span><span class="p">])</span>
+</span><span data-line="18">
+</span><span data-line="19"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span><span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="n">retrieve_id_handler</span><span class="p">])</span>
 </span></pre></div>
 </div>
 </div>
-<p>The above will result in an OpenAPI schema object that looks like this:</p>
+<p>The above results in this component:</p>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span>
-</span><span data-line="2"><span class="w">    </span><span class="nt">&quot;openapi&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;3.1.0&quot;</span><span class="p">,</span>
-</span><span data-line="3"><span class="w">    </span><span class="nt">&quot;info&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;title&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Litestar API&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;version&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;1.0.0&quot;</span><span class="p">},</span>
-</span><span data-line="4"><span class="w">    </span><span class="nt">&quot;servers&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">&quot;url&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;/&quot;</span><span class="p">}],</span>
-</span><span data-line="5"><span class="w">    </span><span class="nt">&quot;paths&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span data-line="6"><span class="w">        </span><span class="nt">&quot;/id&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span data-line="7"><span class="w">            </span><span class="nt">&quot;get&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span data-line="8"><span class="w">                </span><span class="nt">&quot;summary&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;RetrieveIdHandler&quot;</span><span class="p">,</span>
-</span><span data-line="9"><span class="w">                </span><span class="nt">&quot;operationId&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;IdRetrieveIdHandler&quot;</span><span class="p">,</span>
-</span><span data-line="10"><span class="w">                </span><span class="nt">&quot;responses&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span data-line="11"><span class="w">                    </span><span class="nt">&quot;200&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span data-line="12"><span class="w">                        </span><span class="nt">&quot;description&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Request fulfilled, document follows&quot;</span><span class="p">,</span>
-</span><span data-line="13"><span class="w">                        </span><span class="nt">&quot;headers&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{},</span>
-</span><span data-line="14"><span class="w">                        </span><span class="nt">&quot;content&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span data-line="15"><span class="w">                            </span><span class="nt">&quot;application/json&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span data-line="16"><span class="w">                                </span><span class="nt">&quot;schema&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span data-line="17"><span class="w">                                    </span><span class="nt">&quot;$ref&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;#/components/schemas/IdModel&quot;</span>
-</span><span data-line="18"><span class="w">                                </span><span class="p">}</span>
-</span><span data-line="19"><span class="w">                            </span><span class="p">}</span>
-</span><span data-line="20"><span class="w">                        </span><span class="p">}</span>
-</span><span data-line="21"><span class="w">                    </span><span class="p">}</span>
-</span><span data-line="22"><span class="w">                </span><span class="p">},</span>
-</span><span data-line="23"><span class="w">                </span><span class="nt">&quot;deprecated&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span>
-</span><span data-line="24"><span class="w">            </span><span class="p">}</span>
-</span><span data-line="25"><span class="w">        </span><span class="p">}</span>
-</span><span data-line="26"><span class="w">    </span><span class="p">},</span>
-</span><span data-line="27"><span class="w">    </span><span class="nt">&quot;components&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span data-line="28"><span class="w">        </span><span class="nt">&quot;schemas&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span data-line="29"><span class="w">            </span><span class="nt">&quot;IdModel&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span data-line="30"><span class="w">                </span><span class="nt">&quot;properties&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span data-line="31"><span class="w">                    </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;string&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;format&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;uuid&quot;</span><span class="p">}</span>
-</span><span data-line="32"><span class="w">                </span><span class="p">},</span>
-</span><span data-line="33"><span class="w">                </span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;object&quot;</span><span class="p">,</span>
-</span><span data-line="34"><span class="w">                </span><span class="nt">&quot;required&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">],</span>
-</span><span data-line="35"><span class="w">                </span><span class="nt">&quot;title&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;IdContainer&quot;</span>
-</span><span data-line="36"><span class="w">            </span><span class="p">}</span>
-</span><span data-line="37"><span class="w">        </span><span class="p">}</span>
-</span><span data-line="38"><span class="w">    </span><span class="p">}</span>
-</span><span data-line="39"><span class="p">}</span>
+</span><span data-line="2"><span class="w">    </span><span class="nt">&quot;IdContainer&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="3"><span class="w">        </span><span class="nt">&quot;properties&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="4"><span class="w">            </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;string&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;format&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;uuid&quot;</span><span class="p">}</span>
+</span><span data-line="5"><span class="w">        </span><span class="p">},</span>
+</span><span data-line="6"><span class="w">        </span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;object&quot;</span><span class="p">,</span>
+</span><span data-line="7"><span class="w">        </span><span class="nt">&quot;required&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">],</span>
+</span><span data-line="8"><span class="w">        </span><span class="nt">&quot;title&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;IdContainer&quot;</span>
+</span><span data-line="9"><span class="w">    </span><span class="p">}</span>
+</span><span data-line="10"><span class="p">}</span>
 </span></pre></div>
 </div>
+<div class="admonition important">
+<p class="admonition-title">Important</p>
+<p>This only applies to schemas Litestar generates itself. If a type is documented
+via a plugin, the naming is left to that plugin.</p>
+</div>
+<p><a class="reference internal" href="../../reference/params.html#litestar.params.KwargDefinition.schema_component_key" title="litestar.params.KwargDefinition.schema_component_key"><code class="xref py py-attr docutils literal notranslate"><span class="pre">schema_component_key</span></code></a> on a request body or parameter gives
+that use site its own copy of the component, under the given key. The key gets the
+<code class="docutils literal notranslate"><span class="pre">-Input</span></code> and <code class="docutils literal notranslate"><span class="pre">-Output</span></code> suffixes only when it is used in both directions on a split model:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Annotated</span>
+</span><span data-line="2">
+</span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">post</span>
+</span><span data-line="4"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.params</span><span class="w"> </span><span class="kn">import</span> <span class="n">Body</span>
+</span><span data-line="5">
+</span><span data-line="6">
+</span><span data-line="7"><span class="nd">@post</span><span class="p">(</span><span class="s2">&quot;/ids&quot;</span><span class="p">)</span>
+</span><span data-line="8"><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">create_id</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">IdModel</span><span class="p">,</span> <span class="n">Body</span><span class="p">(</span><span class="n">schema_component_key</span><span class="o">=</span><span class="s2">&quot;NewId&quot;</span><span class="p">)])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
+</span></pre></div>
+</div>
+<p>Two classes or use sites with the same explicit name, from <code class="docutils literal notranslate"><span class="pre">__schema_name__</span></code> or
+<code class="docutils literal notranslate"><span class="pre">schema_component_key</span></code>, raise <a class="reference internal" href="../../reference/exceptions.html#litestar.exceptions.ImproperlyConfiguredException" title="litestar.exceptions.ImproperlyConfiguredException"><code class="xref py py-class docutils literal notranslate"><span class="pre">ImproperlyConfiguredException</span></code></a>.
+A class whose automatic name is the explicit name of another one gets its module in its
+name.</p>
+</section>
+<section id="unsupported-keys">
+<h2>Unsupported keys<a class="headerlink" href="#unsupported-keys" title="Link to this heading">¶</a></h2>
+<p>In a schema that a library generates, keys that a model adds, such as those of msgspec’s
+<code class="docutils literal notranslate"><span class="pre">Meta(extra_json_schema=...)</span></code> on a field, are kept only if they are JSON schema keywords
+Litestar can convert. Other keys, such as specification extensions (<code class="docutils literal notranslate"><span class="pre">x-*</span></code>), <code class="docutils literal notranslate"><span class="pre">$comment</span></code>,
+<code class="docutils literal notranslate"><span class="pre">nullable</span></code>, <code class="docutils literal notranslate"><span class="pre">externalDocs</span></code> or <code class="docutils literal notranslate"><span class="pre">xml</span></code>, are left out of the document, with one
+<a class="reference internal" href="../../reference/exceptions.html#litestar.exceptions.LitestarWarning" title="litestar.exceptions.LitestarWarning"><code class="xref py py-class docutils literal notranslate"><span class="pre">LitestarWarning</span></code></a> per model and key. In a schema Litestar
+generates itself, such as that of a DTO transfer model, msgspec’s <code class="docutils literal notranslate"><span class="pre">extra_json_schema</span></code> is
+ignored.</p>
+</section>
 </section>
 <section id="customizing-operation-class">
 <h1>Customizing <code class="docutils literal notranslate"><span class="pre">Operation</span></code> class<a class="headerlink" href="#customizing-operation-class" title="Link to this heading">¶</a></h1>
@@ -825,8 +953,8 @@ model called <code class="docutils literal notranslate"><span class="pre">__sche
 the generated OpenAPI schemas by creating a subclass of <a class="reference internal" href="../../reference/openapi/spec.html#litestar.openapi.spec.Operation" title="litestar.openapi.spec.operation.Operation"><code class="xref py py-class docutils literal notranslate"><span class="pre">Operation</span></code></a>.</p>
 <p>This option can be helpful in situations where request data needs to be manually parsed as
 Litestar will not know how to create the OpenAPI operation data by default.</p>
-<div class="literal-block-wrapper docutils container" id="id3">
-<div class="code-block-caption"><span class="caption-text">Customize Components Example</span><a class="headerlink" href="#id3" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id4">
+<div class="code-block-caption"><span class="caption-text">Customize Components Example</span><a class="headerlink" href="#id4" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
 </span><span data-line="2">
 </span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span><span class="p">,</span> <span class="n">MediaType</span><span class="p">,</span> <span class="n">Request</span><span class="p">,</span> <span class="n">post</span>
@@ -882,7 +1010,7 @@ Litestar will not know how to create the OpenAPI operation data by default.</p>
 <p>The above example will result in an OpenAPI schema object that looks like this:</p>
 <div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span>
 </span><span data-line="2"><span class="w">    </span><span class="nt">&quot;info&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;title&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Litestar API&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;version&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;1.0.0&quot;</span><span class="w"> </span><span class="p">},</span>
-</span><span data-line="3"><span class="w">    </span><span class="nt">&quot;openapi&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;3.1.0&quot;</span><span class="p">,</span>
+</span><span data-line="3"><span class="w">    </span><span class="nt">&quot;openapi&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;3.0.3&quot;</span><span class="p">,</span>
 </span><span data-line="4"><span class="w">    </span><span class="nt">&quot;servers&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nt">&quot;url&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;/&quot;</span><span class="w"> </span><span class="p">}],</span>
 </span><span data-line="5"><span class="w">    </span><span class="nt">&quot;paths&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 </span><span data-line="6"><span class="w">        </span><span class="nt">&quot;/&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
@@ -903,32 +1031,27 @@ Litestar will not know how to create the OpenAPI operation data by default.</p>
 </span><span data-line="21"><span class="w">                </span><span class="nt">&quot;responses&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 </span><span data-line="22"><span class="w">                    </span><span class="nt">&quot;201&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 </span><span data-line="23"><span class="w">                        </span><span class="nt">&quot;description&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Document created, URL follows&quot;</span><span class="p">,</span>
-</span><span data-line="24"><span class="w">                        </span><span class="nt">&quot;headers&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{},</span>
-</span><span data-line="25"><span class="w">                        </span><span class="nt">&quot;content&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span data-line="26"><span class="w">                            </span><span class="nt">&quot;text/plain&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span data-line="27"><span class="w">                                </span><span class="nt">&quot;schema&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;string&quot;</span><span class="w"> </span><span class="p">}</span>
-</span><span data-line="28"><span class="w">                            </span><span class="p">}</span>
-</span><span data-line="29"><span class="w">                        </span><span class="p">}</span>
-</span><span data-line="30"><span class="w">                    </span><span class="p">}</span>
-</span><span data-line="31"><span class="w">                </span><span class="p">},</span>
-</span><span data-line="32"><span class="w">                </span><span class="nt">&quot;deprecated&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
-</span><span data-line="33"><span class="w">                </span><span class="nt">&quot;x-codeSamples&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+</span><span data-line="24"><span class="w">                        </span><span class="nt">&quot;headers&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{}</span>
+</span><span data-line="25"><span class="w">                    </span><span class="p">}</span>
+</span><span data-line="26"><span class="w">                </span><span class="p">},</span>
+</span><span data-line="27"><span class="w">                </span><span class="nt">&quot;deprecated&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+</span><span data-line="28"><span class="w">                </span><span class="nt">&quot;x-codeSamples&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+</span><span data-line="29"><span class="w">                    </span><span class="p">{</span>
+</span><span data-line="30"><span class="w">                        </span><span class="nt">&quot;lang&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Python&quot;</span><span class="p">,</span>
+</span><span data-line="31"><span class="w">                        </span><span class="nt">&quot;source&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;import requests; requests.get(&#39;localhost/example&#39;)&quot;</span><span class="p">,</span>
+</span><span data-line="32"><span class="w">                        </span><span class="nt">&quot;label&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Python&quot;</span>
+</span><span data-line="33"><span class="w">                    </span><span class="p">},</span>
 </span><span data-line="34"><span class="w">                    </span><span class="p">{</span>
-</span><span data-line="35"><span class="w">                        </span><span class="nt">&quot;lang&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Python&quot;</span><span class="p">,</span>
-</span><span data-line="36"><span class="w">                        </span><span class="nt">&quot;source&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;import requests; requests.get(&#39;localhost/example&#39;)&quot;</span><span class="p">,</span>
-</span><span data-line="37"><span class="w">                        </span><span class="nt">&quot;label&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Python&quot;</span>
-</span><span data-line="38"><span class="w">                    </span><span class="p">},</span>
-</span><span data-line="39"><span class="w">                    </span><span class="p">{</span>
-</span><span data-line="40"><span class="w">                        </span><span class="nt">&quot;lang&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;cURL&quot;</span><span class="p">,</span>
-</span><span data-line="41"><span class="w">                        </span><span class="nt">&quot;source&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;curl -XGET localhost/example&quot;</span><span class="p">,</span>
-</span><span data-line="42"><span class="w">                        </span><span class="nt">&quot;label&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;curl&quot;</span>
-</span><span data-line="43"><span class="w">                    </span><span class="p">}</span>
-</span><span data-line="44"><span class="w">                </span><span class="p">]</span>
-</span><span data-line="45"><span class="w">            </span><span class="p">}</span>
-</span><span data-line="46"><span class="w">        </span><span class="p">}</span>
-</span><span data-line="47"><span class="w">    </span><span class="p">},</span>
-</span><span data-line="48"><span class="w">    </span><span class="nt">&quot;components&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;schemas&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="p">}</span>
-</span><span data-line="49"><span class="p">}</span>
+</span><span data-line="35"><span class="w">                        </span><span class="nt">&quot;lang&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;cURL&quot;</span><span class="p">,</span>
+</span><span data-line="36"><span class="w">                        </span><span class="nt">&quot;source&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;curl -XGET localhost/example&quot;</span><span class="p">,</span>
+</span><span data-line="37"><span class="w">                        </span><span class="nt">&quot;label&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;curl&quot;</span>
+</span><span data-line="38"><span class="w">                    </span><span class="p">}</span>
+</span><span data-line="39"><span class="w">                </span><span class="p">]</span>
+</span><span data-line="40"><span class="w">            </span><span class="p">}</span>
+</span><span data-line="41"><span class="w">        </span><span class="p">}</span>
+</span><span data-line="42"><span class="w">    </span><span class="p">},</span>
+</span><span data-line="43"><span class="w">    </span><span class="nt">&quot;components&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;schemas&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="p">}</span>
+</span><span data-line="44"><span class="p">}</span>
 </span></pre></div>
 </div>
 <div class="admonition attention">
@@ -941,10 +1064,10 @@ when generating the field name in the schema.</p>
 </section>
 <section id="generating-examples">
 <h1>Generating examples<a class="headerlink" href="#generating-examples" title="Link to this heading">¶</a></h1>
-<p>Litestar can automatically generate examples for the <code class="docutils literal notranslate"><span class="pre">examples</span></code> section of a schema.
+<p>Litestar can automatically generate examples for the <code class="docutils literal notranslate"><span class="pre">example</span></code> section of a schema.
 To enable this feature, you’ll need to have the
 <a class="reference external" href="https://polyfactory.litestar.dev/">polyfactory</a> library installed, which is included
-as a package extra under <code class="docutils literal notranslate"><span class="pre">litestar[polyfactory]</span></code> and <code class="docutils literal notranslate"><span class="pre">litestar[full]</span></code>.</p>
+as a package extra under <code class="docutils literal notranslate"><span class="pre">litestar[polyfactory</span></code> and <code class="docutils literal notranslate"><span class="pre">litestar[full]</span></code>.</p>
 <p>Once installed, you can turn on example generation via the OpenAPI config:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span>
 </span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.openapi.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">OpenAPIConfig</span>
@@ -958,6 +1081,14 @@ as a package extra under <code class="docutils literal notranslate"><span class=
 </span><span data-line="10"><span class="p">)</span>
 </span></pre></div>
 </div>
+<p>Examples are generated for request bodies, responses and parameters. The example of a
+model, an enum or a DTO is added where the type is used, next to the reference to its
+component, and not to the component:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">{</span><span class="nt">&quot;allOf&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">&quot;$ref&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;#/components/schemas/Pet&quot;</span><span class="p">}],</span><span class="w"> </span><span class="nt">&quot;examples&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">&quot;name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Rex&quot;</span><span class="p">}]}</span>
+</span></pre></div>
+</div>
+<p>The fields of a component have no generated examples. The component of a model that a library
+documents has the examples declared through the model’s library.</p>
 </section>
 
         </article><button class="back-to-top" type="button">

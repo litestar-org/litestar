@@ -211,7 +211,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../../../../usage/openapi/schema_generation.html">Configuring schema generation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../../usage/openapi/schema_generation.html#configuring-schema-generation-on-a-route-handler">Configuring schema generation on a route handler</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../../usage/openapi/schema_generation.html#accessing-the-openapi-schema-in-code">Accessing the OpenAPI schema in code</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../../../../usage/openapi/schema_generation.html#customizing-pydantic-model-schemas">Customizing Pydantic model schemas</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../../usage/openapi/schema_generation.html#model-schemas">Model schemas</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../../usage/openapi/schema_generation.html#customizing-operation-class">Customizing <code class="docutils literal notranslate"><span class="pre">Operation</span></code> class</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../../usage/openapi/schema_generation.html#generating-examples">Generating examples</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../../usage/openapi/ui_plugins.html">OpenAPI UI Plugins</a></li>
@@ -228,6 +228,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/plugins/index.html">Plugins</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../../../../usage/plugins/flash_messages.html">Flash Messages</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../../usage/plugins/problem_details.html">Problem Details</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../../usage/plugins/pydantic.html">Pydantic</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/responses.html">Responses</a></li>
@@ -511,199 +512,47 @@ data-aria-dark="Switch to auto color mode">
           <h1>Source code for litestar.plugins.pydantic.plugins.schema</h1><div class="highlight"><pre>
 <span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 </span><span data-line="2">
-</span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
-</span><span data-line="4">
-</span><span data-line="5"><span class="kn">import</span><span class="w"> </span><span class="nn">pydantic</span>
-</span><span data-line="6"><span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">networks</span>
-</span><span data-line="7">
-</span><span data-line="8"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.openapi.spec</span><span class="w"> </span><span class="kn">import</span> <span class="n">OpenAPIFormat</span><span class="p">,</span> <span class="n">OpenAPIType</span><span class="p">,</span> <span class="n">Reference</span><span class="p">,</span> <span class="n">Schema</span>
-</span><span data-line="9"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.plugins</span><span class="w"> </span><span class="kn">import</span> <span class="n">OpenAPISchemaPlugin</span>
-</span><span data-line="10"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.plugins.pydantic.utils</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-</span><span data-line="11">    <span class="n">get_model_info</span><span class="p">,</span>
-</span><span data-line="12">    <span class="n">is_pydantic_model_class</span><span class="p">,</span>
-</span><span data-line="13">    <span class="n">is_pydantic_root_model</span><span class="p">,</span>
-</span><span data-line="14">    <span class="n">is_pydantic_undefined</span><span class="p">,</span>
-</span><span data-line="15"><span class="p">)</span>
-</span><span data-line="16"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">FieldDefinition</span>
-</span><span data-line="17"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_class_and_subclass</span>
-</span><span data-line="18">
-</span><span data-line="19"><span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-</span><span data-line="20">    <span class="kn">from</span><span class="w"> </span><span class="nn">litestar._openapi.schema_generation.schema</span><span class="w"> </span><span class="kn">import</span> <span class="n">SchemaCreator</span>
-</span><span data-line="21">
-</span><span data-line="22"><span class="n">PYDANTIC_TYPE_MAP</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">type</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">|</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Schema</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="23">    <span class="n">pydantic</span><span class="o">.</span><span class="n">SecretStr</span><span class="p">:</span> <span class="n">Schema</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="n">OpenAPIType</span><span class="o">.</span><span class="n">STRING</span><span class="p">),</span>
-</span><span data-line="24">    <span class="n">pydantic</span><span class="o">.</span><span class="n">SecretBytes</span><span class="p">:</span> <span class="n">Schema</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="n">OpenAPIType</span><span class="o">.</span><span class="n">STRING</span><span class="p">),</span>
-</span><span data-line="25">    <span class="n">pydantic</span><span class="o">.</span><span class="n">ByteSize</span><span class="p">:</span> <span class="n">Schema</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="n">OpenAPIType</span><span class="o">.</span><span class="n">INTEGER</span><span class="p">),</span>
-</span><span data-line="26">    <span class="n">pydantic</span><span class="o">.</span><span class="n">EmailStr</span><span class="p">:</span> <span class="n">Schema</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="n">OpenAPIType</span><span class="o">.</span><span class="n">STRING</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="n">OpenAPIFormat</span><span class="o">.</span><span class="n">EMAIL</span><span class="p">),</span>
-</span><span data-line="27">    <span class="n">pydantic</span><span class="o">.</span><span class="n">IPvAnyAddress</span><span class="p">:</span> <span class="n">Schema</span><span class="p">(</span>
-</span><span data-line="28">        <span class="n">one_of</span><span class="o">=</span><span class="p">[</span>
-</span><span data-line="29">            <span class="n">Schema</span><span class="p">(</span>
-</span><span data-line="30">                <span class="nb">type</span><span class="o">=</span><span class="n">OpenAPIType</span><span class="o">.</span><span class="n">STRING</span><span class="p">,</span>
-</span><span data-line="31">                <span class="nb">format</span><span class="o">=</span><span class="n">OpenAPIFormat</span><span class="o">.</span><span class="n">IPV4</span><span class="p">,</span>
-</span><span data-line="32">                <span class="n">description</span><span class="o">=</span><span class="s2">&quot;IPv4 address&quot;</span><span class="p">,</span>
-</span><span data-line="33">            <span class="p">),</span>
-</span><span data-line="34">            <span class="n">Schema</span><span class="p">(</span>
-</span><span data-line="35">                <span class="nb">type</span><span class="o">=</span><span class="n">OpenAPIType</span><span class="o">.</span><span class="n">STRING</span><span class="p">,</span>
-</span><span data-line="36">                <span class="nb">format</span><span class="o">=</span><span class="n">OpenAPIFormat</span><span class="o">.</span><span class="n">IPV6</span><span class="p">,</span>
-</span><span data-line="37">                <span class="n">description</span><span class="o">=</span><span class="s2">&quot;IPv6 address&quot;</span><span class="p">,</span>
-</span><span data-line="38">            <span class="p">),</span>
-</span><span data-line="39">        <span class="p">]</span>
-</span><span data-line="40">    <span class="p">),</span>
-</span><span data-line="41">    <span class="n">pydantic</span><span class="o">.</span><span class="n">IPvAnyInterface</span><span class="p">:</span> <span class="n">Schema</span><span class="p">(</span>
-</span><span data-line="42">        <span class="n">one_of</span><span class="o">=</span><span class="p">[</span>
-</span><span data-line="43">            <span class="n">Schema</span><span class="p">(</span>
-</span><span data-line="44">                <span class="nb">type</span><span class="o">=</span><span class="n">OpenAPIType</span><span class="o">.</span><span class="n">STRING</span><span class="p">,</span>
-</span><span data-line="45">                <span class="nb">format</span><span class="o">=</span><span class="n">OpenAPIFormat</span><span class="o">.</span><span class="n">IPV4</span><span class="p">,</span>
-</span><span data-line="46">                <span class="n">description</span><span class="o">=</span><span class="s2">&quot;IPv4 interface&quot;</span><span class="p">,</span>
-</span><span data-line="47">            <span class="p">),</span>
-</span><span data-line="48">            <span class="n">Schema</span><span class="p">(</span>
-</span><span data-line="49">                <span class="nb">type</span><span class="o">=</span><span class="n">OpenAPIType</span><span class="o">.</span><span class="n">STRING</span><span class="p">,</span>
-</span><span data-line="50">                <span class="nb">format</span><span class="o">=</span><span class="n">OpenAPIFormat</span><span class="o">.</span><span class="n">IPV6</span><span class="p">,</span>
-</span><span data-line="51">                <span class="n">description</span><span class="o">=</span><span class="s2">&quot;IPv6 interface&quot;</span><span class="p">,</span>
-</span><span data-line="52">            <span class="p">),</span>
-</span><span data-line="53">        <span class="p">]</span>
-</span><span data-line="54">    <span class="p">),</span>
-</span><span data-line="55">    <span class="n">pydantic</span><span class="o">.</span><span class="n">IPvAnyNetwork</span><span class="p">:</span> <span class="n">Schema</span><span class="p">(</span>
-</span><span data-line="56">        <span class="n">one_of</span><span class="o">=</span><span class="p">[</span>
-</span><span data-line="57">            <span class="n">Schema</span><span class="p">(</span>
-</span><span data-line="58">                <span class="nb">type</span><span class="o">=</span><span class="n">OpenAPIType</span><span class="o">.</span><span class="n">STRING</span><span class="p">,</span>
-</span><span data-line="59">                <span class="nb">format</span><span class="o">=</span><span class="n">OpenAPIFormat</span><span class="o">.</span><span class="n">IPV4</span><span class="p">,</span>
-</span><span data-line="60">                <span class="n">description</span><span class="o">=</span><span class="s2">&quot;IPv4 network&quot;</span><span class="p">,</span>
-</span><span data-line="61">            <span class="p">),</span>
-</span><span data-line="62">            <span class="n">Schema</span><span class="p">(</span>
-</span><span data-line="63">                <span class="nb">type</span><span class="o">=</span><span class="n">OpenAPIType</span><span class="o">.</span><span class="n">STRING</span><span class="p">,</span>
-</span><span data-line="64">                <span class="nb">format</span><span class="o">=</span><span class="n">OpenAPIFormat</span><span class="o">.</span><span class="n">IPV6</span><span class="p">,</span>
-</span><span data-line="65">                <span class="n">description</span><span class="o">=</span><span class="s2">&quot;IPv6 network&quot;</span><span class="p">,</span>
-</span><span data-line="66">            <span class="p">),</span>
-</span><span data-line="67">        <span class="p">]</span>
-</span><span data-line="68">    <span class="p">),</span>
-</span><span data-line="69">    <span class="n">pydantic</span><span class="o">.</span><span class="n">Json</span><span class="p">:</span> <span class="n">Schema</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="n">OpenAPIType</span><span class="o">.</span><span class="n">OBJECT</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="n">OpenAPIFormat</span><span class="o">.</span><span class="n">JSON_POINTER</span><span class="p">),</span>
-</span><span data-line="70">    <span class="n">pydantic</span><span class="o">.</span><span class="n">NameEmail</span><span class="p">:</span> <span class="n">Schema</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="n">OpenAPIType</span><span class="o">.</span><span class="n">STRING</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="n">OpenAPIFormat</span><span class="o">.</span><span class="n">EMAIL</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Name and email&quot;</span><span class="p">),</span>
-</span><span data-line="71">    <span class="n">pydantic</span><span class="o">.</span><span class="n">AnyUrl</span><span class="p">:</span> <span class="n">Schema</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="n">OpenAPIType</span><span class="o">.</span><span class="n">STRING</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="n">OpenAPIFormat</span><span class="o">.</span><span class="n">URL</span><span class="p">),</span>
-</span><span data-line="72">    <span class="n">pydantic</span><span class="o">.</span><span class="n">PastDate</span><span class="p">:</span> <span class="n">Schema</span><span class="p">(</span>
-</span><span data-line="73">        <span class="nb">type</span><span class="o">=</span><span class="n">OpenAPIType</span><span class="o">.</span><span class="n">STRING</span><span class="p">,</span>
-</span><span data-line="74">        <span class="nb">format</span><span class="o">=</span><span class="n">OpenAPIFormat</span><span class="o">.</span><span class="n">DATE</span><span class="p">,</span>
-</span><span data-line="75">        <span class="n">description</span><span class="o">=</span><span class="s2">&quot;date with the constraint that the value must be in the past&quot;</span><span class="p">,</span>
-</span><span data-line="76">    <span class="p">),</span>
-</span><span data-line="77">    <span class="n">pydantic</span><span class="o">.</span><span class="n">FutureDate</span><span class="p">:</span> <span class="n">Schema</span><span class="p">(</span>
-</span><span data-line="78">        <span class="nb">type</span><span class="o">=</span><span class="n">OpenAPIType</span><span class="o">.</span><span class="n">STRING</span><span class="p">,</span>
-</span><span data-line="79">        <span class="nb">format</span><span class="o">=</span><span class="n">OpenAPIFormat</span><span class="o">.</span><span class="n">DATE</span><span class="p">,</span>
-</span><span data-line="80">        <span class="n">description</span><span class="o">=</span><span class="s2">&quot;date with the constraint that the value must be in the future&quot;</span><span class="p">,</span>
-</span><span data-line="81">    <span class="p">),</span>
-</span><span data-line="82">    <span class="n">pydantic</span><span class="o">.</span><span class="n">PastDatetime</span><span class="p">:</span> <span class="n">Schema</span><span class="p">(</span>
-</span><span data-line="83">        <span class="nb">type</span><span class="o">=</span><span class="n">OpenAPIType</span><span class="o">.</span><span class="n">STRING</span><span class="p">,</span>
-</span><span data-line="84">        <span class="nb">format</span><span class="o">=</span><span class="n">OpenAPIFormat</span><span class="o">.</span><span class="n">DATE_TIME</span><span class="p">,</span>
-</span><span data-line="85">        <span class="n">description</span><span class="o">=</span><span class="s2">&quot;datetime with the constraint that the value must be in the past&quot;</span><span class="p">,</span>
-</span><span data-line="86">    <span class="p">),</span>
-</span><span data-line="87">    <span class="n">pydantic</span><span class="o">.</span><span class="n">FutureDatetime</span><span class="p">:</span> <span class="n">Schema</span><span class="p">(</span>
-</span><span data-line="88">        <span class="nb">type</span><span class="o">=</span><span class="n">OpenAPIType</span><span class="o">.</span><span class="n">STRING</span><span class="p">,</span>
-</span><span data-line="89">        <span class="nb">format</span><span class="o">=</span><span class="n">OpenAPIFormat</span><span class="o">.</span><span class="n">DATE_TIME</span><span class="p">,</span>
-</span><span data-line="90">        <span class="n">description</span><span class="o">=</span><span class="s2">&quot;datetime with the constraint that the value must be in the future&quot;</span><span class="p">,</span>
-</span><span data-line="91">    <span class="p">),</span>
-</span><span data-line="92">    <span class="n">pydantic</span><span class="o">.</span><span class="n">AwareDatetime</span><span class="p">:</span> <span class="n">Schema</span><span class="p">(</span>
-</span><span data-line="93">        <span class="nb">type</span><span class="o">=</span><span class="n">OpenAPIType</span><span class="o">.</span><span class="n">STRING</span><span class="p">,</span>
-</span><span data-line="94">        <span class="nb">format</span><span class="o">=</span><span class="n">OpenAPIFormat</span><span class="o">.</span><span class="n">DATE_TIME</span><span class="p">,</span>
-</span><span data-line="95">        <span class="n">description</span><span class="o">=</span><span class="s2">&quot;datetime with the constraint that the value must have timezone info&quot;</span><span class="p">,</span>
-</span><span data-line="96">    <span class="p">),</span>
-</span><span data-line="97">    <span class="n">pydantic</span><span class="o">.</span><span class="n">NaiveDatetime</span><span class="p">:</span> <span class="n">Schema</span><span class="p">(</span>
-</span><span data-line="98">        <span class="nb">type</span><span class="o">=</span><span class="n">OpenAPIType</span><span class="o">.</span><span class="n">STRING</span><span class="p">,</span>
-</span><span data-line="99">        <span class="nb">format</span><span class="o">=</span><span class="n">OpenAPIFormat</span><span class="o">.</span><span class="n">DATE_TIME</span><span class="p">,</span>
-</span><span data-line="100">        <span class="n">description</span><span class="o">=</span><span class="s2">&quot;datetime with the constraint that the value must lack timezone info&quot;</span><span class="p">,</span>
-</span><span data-line="101">    <span class="p">),</span>
-</span><span data-line="102"><span class="p">}</span>
-</span><span data-line="103">
-</span><span data-line="104"><span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">pydantic</span><span class="o">.</span><span class="n">version</span><span class="o">.</span><span class="n">version_short</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;.&quot;</span><span class="p">)[</span><span class="mi">1</span><span class="p">])</span> <span class="o">&gt;=</span> <span class="mi">10</span><span class="p">:</span>
-</span><span data-line="105">    <span class="c1"># These were &#39;Annotated&#39; type aliases before Pydantic 2.10, where they were</span>
-</span><span data-line="106">    <span class="c1"># changed to proper classes. Using subscripted generics type in an &#39;isinstance&#39;</span>
-</span><span data-line="107">    <span class="c1"># check would raise a &#39;TypeError&#39; on Python &lt;3.12</span>
-</span><span data-line="108">    <span class="n">PYDANTIC_TYPE_MAP</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
-</span><span data-line="109">        <span class="p">{</span>
-</span><span data-line="110">            <span class="n">networks</span><span class="o">.</span><span class="n">HttpUrl</span><span class="p">:</span> <span class="n">Schema</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="n">OpenAPIType</span><span class="o">.</span><span class="n">STRING</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="n">OpenAPIFormat</span><span class="o">.</span><span class="n">URL</span><span class="p">),</span>
-</span><span data-line="111">            <span class="n">networks</span><span class="o">.</span><span class="n">AnyHttpUrl</span><span class="p">:</span> <span class="n">Schema</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="n">OpenAPIType</span><span class="o">.</span><span class="n">STRING</span><span class="p">,</span> <span class="nb">format</span><span class="o">=</span><span class="n">OpenAPIFormat</span><span class="o">.</span><span class="n">URL</span><span class="p">),</span>
-</span><span data-line="112">        <span class="p">}</span>
-</span><span data-line="113">    <span class="p">)</span>
-</span><span data-line="114">
-</span><span data-line="115">
-</span><span data-line="116"><span class="n">_supported_types</span> <span class="o">=</span> <span class="p">(</span><span class="n">pydantic</span><span class="o">.</span><span class="n">BaseModel</span><span class="p">,</span> <span class="o">*</span><span class="n">PYDANTIC_TYPE_MAP</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
-</span><span data-line="117">
-</span><span data-line="118">
+</span><span data-line="3"><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+</span><span data-line="4"><span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+</span><span data-line="5"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+</span><span data-line="6">
+</span><span data-line="7"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">LitestarWarning</span>
+</span><span data-line="8"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.plugins.pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">PydanticPlugin</span>
+</span><span data-line="9"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.utils.deprecation</span><span class="w"> </span><span class="kn">import</span> <span class="n">warn_deprecation</span>
+</span><span data-line="10">
+</span><span data-line="11">
 <div class="viewcode-block" id="PydanticSchemaPlugin">
 <a class="viewcode-back" href="../../../../../reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin">[docs]</a>
-</span><span data-line="119"><span class="k">class</span><span class="w"> </span><span class="nc">PydanticSchemaPlugin</span><span class="p">(</span><span class="n">OpenAPISchemaPlugin</span><span class="p">):</span>
+</span><span data-line="12"><span class="k">class</span><span class="w"> </span><span class="nc">PydanticSchemaPlugin</span><span class="p">(</span><span class="n">PydanticPlugin</span><span class="p">):</span>
+</span><span data-line="13"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A :class:`PydanticPlugin &lt;litestar.plugins.pydantic.PydanticPlugin&gt;`.</span>
+</span><span data-line="14">
+</span><span data-line="15"><span class="sd">    .. deprecated:: 3.0</span>
+</span><span data-line="16"><span class="sd">        Use :class:`PydanticPlugin &lt;litestar.plugins.pydantic.PydanticPlugin&gt;` instead.</span>
+</span><span data-line="17"><span class="sd">    &quot;&quot;&quot;</span>
+</span><span data-line="18">
+</span><span data-line="19">    <span class="k">def</span><span class="w"> </span><span class="nf">__init_subclass__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="20">        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">__init_subclass__</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+</span><span data-line="21">        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;for_pydantic_model&quot;</span><span class="p">,</span> <span class="s2">&quot;to_openapi_schema&quot;</span><span class="p">):</span>
+</span><span data-line="22">            <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="bp">cls</span><span class="o">.</span><span class="vm">__dict__</span><span class="p">:</span>
+</span><span data-line="23">                <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+</span><span data-line="24">                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__qualname__</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is never called: PydanticSchemaPlugin no longer has this hook. &quot;</span>
+</span><span data-line="25">                    <span class="s2">&quot;Override get_json_schemas and return your own schemas instead&quot;</span><span class="p">,</span>
+</span><span data-line="26">                    <span class="n">category</span><span class="o">=</span><span class="n">LitestarWarning</span><span class="p">,</span>
+</span><span data-line="27">                    <span class="c1"># the class statement: above the metaclasses, of which a protocol has one more since Python 3.12</span>
+</span><span data-line="28">                    <span class="n">stacklevel</span><span class="o">=</span><span class="mi">4</span> <span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">version_info</span> <span class="o">&gt;=</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">12</span><span class="p">)</span> <span class="k">else</span> <span class="mi">3</span><span class="p">,</span>
+</span><span data-line="29">                <span class="p">)</span>
+</span><span data-line="30">
 <div class="viewcode-block" id="PydanticSchemaPlugin.__init__">
 <a class="viewcode-back" href="../../../../../reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.__init__">[docs]</a>
-</span><span data-line="120">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prefer_alias</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="121">        <span class="bp">self</span><span class="o">.</span><span class="n">prefer_alias</span> <span class="o">=</span> <span class="n">prefer_alias</span></div>
-
-</span><span data-line="122">
-<div class="viewcode-block" id="PydanticSchemaPlugin.is_plugin_supported_type">
-<a class="viewcode-back" href="../../../../../reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.is_plugin_supported_type">[docs]</a>
-</span><span data-line="123">    <span class="nd">@staticmethod</span>
-</span><span data-line="124">    <span class="k">def</span><span class="w"> </span><span class="nf">is_plugin_supported_type</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="125">        <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">_supported_types</span><span class="p">)</span> <span class="ow">or</span> <span class="n">is_class_and_subclass</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">_supported_types</span><span class="p">)</span>  <span class="c1"># type: ignore[arg-type]</span></div>
-
-</span><span data-line="126">
-<div class="viewcode-block" id="PydanticSchemaPlugin.is_undefined_sentinel">
-<a class="viewcode-back" href="../../../../../reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.is_undefined_sentinel">[docs]</a>
-</span><span data-line="127">    <span class="nd">@staticmethod</span>
-</span><span data-line="128">    <span class="k">def</span><span class="w"> </span><span class="nf">is_undefined_sentinel</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="129">        <span class="k">return</span> <span class="n">is_pydantic_undefined</span><span class="p">(</span><span class="n">value</span><span class="p">)</span></div>
-
-</span><span data-line="130">
-<div class="viewcode-block" id="PydanticSchemaPlugin.to_openapi_schema">
-<a class="viewcode-back" href="../../../../../reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.to_openapi_schema">[docs]</a>
-</span><span data-line="131">    <span class="k">def</span><span class="w"> </span><span class="nf">to_openapi_schema</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">field_definition</span><span class="p">:</span> <span class="n">FieldDefinition</span><span class="p">,</span> <span class="n">schema_creator</span><span class="p">:</span> <span class="n">SchemaCreator</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Schema</span> <span class="o">|</span> <span class="n">Reference</span><span class="p">:</span>
-</span><span data-line="132"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Given a type annotation, transform it into an OpenAPI schema class.</span>
-</span><span data-line="133">
-</span><span data-line="134"><span class="sd">        Args:</span>
-</span><span data-line="135"><span class="sd">            field_definition: FieldDefinition instance.</span>
-</span><span data-line="136"><span class="sd">            schema_creator: An instance of the schema creator class</span>
-</span><span data-line="137">
-</span><span data-line="138"><span class="sd">        Returns:</span>
-</span><span data-line="139"><span class="sd">            An :class:`OpenAPI &lt;litestar.openapi.spec.schema.Schema&gt;` instance.</span>
-</span><span data-line="140"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="141">        <span class="k">if</span> <span class="n">schema_creator</span><span class="o">.</span><span class="n">prefer_alias</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">prefer_alias</span><span class="p">:</span>
-</span><span data-line="142">            <span class="n">schema_creator</span><span class="o">.</span><span class="n">prefer_alias</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span data-line="143">        <span class="k">if</span> <span class="n">is_pydantic_model_class</span><span class="p">(</span><span class="n">field_definition</span><span class="o">.</span><span class="n">annotation</span><span class="p">):</span>
-</span><span data-line="144">            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">for_pydantic_model</span><span class="p">(</span><span class="n">field_definition</span><span class="o">=</span><span class="n">field_definition</span><span class="p">,</span> <span class="n">schema_creator</span><span class="o">=</span><span class="n">schema_creator</span><span class="p">)</span>
-</span><span data-line="145">        <span class="k">return</span> <span class="n">PYDANTIC_TYPE_MAP</span><span class="p">[</span><span class="n">field_definition</span><span class="o">.</span><span class="n">annotation</span><span class="p">]</span>  <span class="c1"># pragma: no cover</span></div>
-
-</span><span data-line="146">
-<div class="viewcode-block" id="PydanticSchemaPlugin.for_pydantic_model">
-<a class="viewcode-back" href="../../../../../reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.for_pydantic_model">[docs]</a>
-</span><span data-line="147">    <span class="nd">@classmethod</span>
-</span><span data-line="148">    <span class="k">def</span><span class="w"> </span><span class="nf">for_pydantic_model</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">field_definition</span><span class="p">:</span> <span class="n">FieldDefinition</span><span class="p">,</span> <span class="n">schema_creator</span><span class="p">:</span> <span class="n">SchemaCreator</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Schema</span> <span class="o">|</span> <span class="n">Reference</span><span class="p">:</span>
-</span><span data-line="149"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a schema object for a given pydantic model class.</span>
-</span><span data-line="150">
-</span><span data-line="151"><span class="sd">        Args:</span>
-</span><span data-line="152"><span class="sd">            field_definition: FieldDefinition instance.</span>
-</span><span data-line="153"><span class="sd">            schema_creator: An instance of the schema creator class</span>
-</span><span data-line="154">
-</span><span data-line="155"><span class="sd">        Returns:</span>
-</span><span data-line="156"><span class="sd">            A schema instance.</span>
-</span><span data-line="157"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="158">
-</span><span data-line="159">        <span class="n">model_info</span> <span class="o">=</span> <span class="n">get_model_info</span><span class="p">(</span><span class="n">field_definition</span><span class="o">.</span><span class="n">annotation</span><span class="p">,</span> <span class="n">prefer_alias</span><span class="o">=</span><span class="n">schema_creator</span><span class="o">.</span><span class="n">prefer_alias</span><span class="p">)</span>
-</span><span data-line="160">
-</span><span data-line="161">        <span class="c1"># Handle RootModel: generate schema for the root field content instead of treating it as a regular field</span>
-</span><span data-line="162">        <span class="k">if</span> <span class="n">is_pydantic_root_model</span><span class="p">(</span><span class="n">field_definition</span><span class="o">.</span><span class="n">annotation</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span>
-</span><span data-line="163">            <span class="n">root_field</span> <span class="o">:=</span> <span class="n">model_info</span><span class="o">.</span><span class="n">field_definitions</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;root&quot;</span><span class="p">)</span>
-</span><span data-line="164">        <span class="p">):</span>
-</span><span data-line="165">            <span class="n">root_field_def</span> <span class="o">=</span> <span class="n">FieldDefinition</span><span class="o">.</span><span class="n">from_annotation</span><span class="p">(</span>
-</span><span data-line="166">                <span class="n">annotation</span><span class="o">=</span><span class="n">root_field</span><span class="o">.</span><span class="n">annotation</span><span class="p">,</span>
-</span><span data-line="167">                <span class="n">name</span><span class="o">=</span><span class="n">field_definition</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
-</span><span data-line="168">                <span class="n">default</span><span class="o">=</span><span class="n">field_definition</span><span class="o">.</span><span class="n">default</span><span class="p">,</span>
-</span><span data-line="169">                <span class="n">extra</span><span class="o">=</span><span class="n">field_definition</span><span class="o">.</span><span class="n">extra</span><span class="p">,</span>
-</span><span data-line="170">            <span class="p">)</span>
-</span><span data-line="171">            <span class="k">return</span> <span class="n">schema_creator</span><span class="o">.</span><span class="n">for_field_definition</span><span class="p">(</span><span class="n">root_field_def</span><span class="p">)</span>
-</span><span data-line="172">
-</span><span data-line="173">        <span class="k">return</span> <span class="n">schema_creator</span><span class="o">.</span><span class="n">create_component_schema</span><span class="p">(</span>
-</span><span data-line="174">            <span class="n">field_definition</span><span class="p">,</span>
-</span><span data-line="175">            <span class="n">required</span><span class="o">=</span><span class="nb">sorted</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">model_info</span><span class="o">.</span><span class="n">field_definitions</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">if</span> <span class="n">f</span><span class="o">.</span><span class="n">is_required</span><span class="p">),</span>
-</span><span data-line="176">            <span class="n">property_fields</span><span class="o">=</span><span class="n">model_info</span><span class="o">.</span><span class="n">field_definitions</span><span class="p">,</span>
-</span><span data-line="177">            <span class="n">title</span><span class="o">=</span><span class="n">model_info</span><span class="o">.</span><span class="n">title</span><span class="p">,</span>
-</span><span data-line="178">            <span class="n">examples</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">model_info</span><span class="o">.</span><span class="n">example</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[</span><span class="n">model_info</span><span class="o">.</span><span class="n">example</span><span class="p">],</span>
-</span><span data-line="179">        <span class="p">)</span></div>
+</span><span data-line="31">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prefer_alias</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="32">        <span class="n">warn_deprecation</span><span class="p">(</span>
+</span><span data-line="33">            <span class="n">version</span><span class="o">=</span><span class="s2">&quot;3.0&quot;</span><span class="p">,</span>
+</span><span data-line="34">            <span class="n">deprecated_name</span><span class="o">=</span><span class="s2">&quot;PydanticSchemaPlugin&quot;</span><span class="p">,</span>
+</span><span data-line="35">            <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;class&quot;</span><span class="p">,</span>
+</span><span data-line="36">            <span class="n">removal_in</span><span class="o">=</span><span class="s2">&quot;4.0&quot;</span><span class="p">,</span>
+</span><span data-line="37">            <span class="n">alternative</span><span class="o">=</span><span class="s2">&quot;PydanticPlugin&quot;</span><span class="p">,</span>
+</span><span data-line="38">        <span class="p">)</span>
+</span><span data-line="39">        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">prefer_alias</span><span class="o">=</span><span class="n">prefer_alias</span><span class="p">)</span></div>
 </div>
 
 </span></pre></div>

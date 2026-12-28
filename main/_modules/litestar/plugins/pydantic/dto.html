@@ -211,7 +211,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../../../usage/openapi/schema_generation.html">Configuring schema generation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../usage/openapi/schema_generation.html#configuring-schema-generation-on-a-route-handler">Configuring schema generation on a route handler</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../usage/openapi/schema_generation.html#accessing-the-openapi-schema-in-code">Accessing the OpenAPI schema in code</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../../../usage/openapi/schema_generation.html#customizing-pydantic-model-schemas">Customizing Pydantic model schemas</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../usage/openapi/schema_generation.html#model-schemas">Model schemas</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../usage/openapi/schema_generation.html#customizing-operation-class">Customizing <code class="docutils literal notranslate"><span class="pre">Operation</span></code> class</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../usage/openapi/schema_generation.html#generating-examples">Generating examples</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../usage/openapi/ui_plugins.html">OpenAPI UI Plugins</a></li>
@@ -228,6 +228,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l2"><a class="reference internal" href="../../../../usage/plugins/index.html">Plugins</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../../../usage/plugins/flash_messages.html">Flash Messages</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../usage/plugins/problem_details.html">Problem Details</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../usage/plugins/pydantic.html">Pydantic</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../usage/responses.html">Responses</a></li>
@@ -519,7 +520,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="8">
 </span><span data-line="9"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.dto.base_dto</span><span class="w"> </span><span class="kn">import</span> <span class="n">AbstractDTO</span>
 </span><span data-line="10"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.dto.data_structures</span><span class="w"> </span><span class="kn">import</span> <span class="n">DTOFieldDefinition</span>
-</span><span data-line="11"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.dto.field</span><span class="w"> </span><span class="kn">import</span> <span class="n">DTO_FIELD_META_KEY</span><span class="p">,</span> <span class="n">extract_dto_field</span>
+</span><span data-line="11"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.dto.field</span><span class="w"> </span><span class="kn">import</span> <span class="n">extract_dto_field</span>
 </span><span data-line="12"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">MissingDependencyException</span><span class="p">,</span> <span class="n">ValidationException</span>
 </span><span data-line="13"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.plugins.pydantic.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_model_info</span><span class="p">,</span> <span class="n">is_pydantic_2_model</span><span class="p">,</span> <span class="n">is_pydantic_undefined</span>
 </span><span data-line="14"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.types.empty</span><span class="w"> </span><span class="kn">import</span> <span class="n">Empty</span>
@@ -618,64 +619,60 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="97">            <span class="k">if</span> <span class="n">field_info</span> <span class="o">:=</span> <span class="n">model_fields</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">field_name</span><span class="p">):</span>
 </span><span data-line="98">                <span class="c1"># field_info might not exist, since FieldInfo isn&#39;t provided by pydantic</span>
 </span><span data-line="99">                <span class="c1"># for computed fields, but we still generate a FieldDefinition for them</span>
-</span><span data-line="100">                <span class="n">extra</span> <span class="o">=</span> <span class="n">field_info</span><span class="o">.</span><span class="n">json_schema_extra</span>
-</span><span data-line="101">                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">extra</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-</span><span data-line="102">                    <span class="n">extra</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">DTO_FIELD_META_KEY</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-</span><span data-line="103">
-</span><span data-line="104">                <span class="k">if</span> <span class="ow">not</span> <span class="n">is_pydantic_undefined</span><span class="p">(</span><span class="n">field_info</span><span class="o">.</span><span class="n">default</span><span class="p">):</span>
-</span><span data-line="105">                    <span class="n">default</span> <span class="o">=</span> <span class="n">field_info</span><span class="o">.</span><span class="n">default</span>
-</span><span data-line="106">                <span class="k">elif</span> <span class="n">field_definition</span><span class="o">.</span><span class="n">is_optional</span><span class="p">:</span>
-</span><span data-line="107">                    <span class="n">default</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="108">                <span class="k">else</span><span class="p">:</span>
-</span><span data-line="109">                    <span class="n">default</span> <span class="o">=</span> <span class="n">Empty</span>
-</span><span data-line="110">
-</span><span data-line="111">                <span class="n">default_factory</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="112">                    <span class="n">field_info</span><span class="o">.</span><span class="n">default_factory</span>
-</span><span data-line="113">                    <span class="k">if</span> <span class="n">field_info</span><span class="o">.</span><span class="n">default_factory</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">is_pydantic_undefined</span><span class="p">(</span><span class="n">field_info</span><span class="o">.</span><span class="n">default_factory</span><span class="p">)</span>
-</span><span data-line="114">                    <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="115">                <span class="p">)</span>
-</span><span data-line="116">            <span class="k">else</span><span class="p">:</span>
-</span><span data-line="117">                <span class="c1"># Computed fields don&#39;t expose FieldInfo; mark Optional[...] as default=None so</span>
-</span><span data-line="118">                <span class="c1"># the transfer struct treats them as optional when the computed value is None.</span>
-</span><span data-line="119">                <span class="k">if</span> <span class="n">field_definition</span><span class="o">.</span><span class="n">is_optional</span><span class="p">:</span>
-</span><span data-line="120">                    <span class="n">default</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="121">                <span class="k">else</span><span class="p">:</span>
-</span><span data-line="122">                    <span class="n">default</span> <span class="o">=</span> <span class="n">Empty</span>
-</span><span data-line="123">
-</span><span data-line="124">            <span class="k">yield</span> <span class="n">replace</span><span class="p">(</span>
-</span><span data-line="125">                <span class="n">DTOFieldDefinition</span><span class="o">.</span><span class="n">from_field_definition</span><span class="p">(</span>
-</span><span data-line="126">                    <span class="n">field_definition</span><span class="o">=</span><span class="n">field_definition</span><span class="p">,</span>
-</span><span data-line="127">                    <span class="n">dto_field</span><span class="o">=</span><span class="n">dto_field</span><span class="p">,</span>
-</span><span data-line="128">                    <span class="n">model_name</span><span class="o">=</span><span class="n">model_type</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span>
-</span><span data-line="129">                    <span class="n">default_factory</span><span class="o">=</span><span class="n">default_factory</span><span class="p">,</span>
-</span><span data-line="130">                    <span class="c1"># we don&#39;t want the constraints to be set on the DTO struct as</span>
-</span><span data-line="131">                    <span class="c1"># constraints, but as schema metadata only, so we can let pydantic</span>
-</span><span data-line="132">                    <span class="c1"># handle all the constraining</span>
-</span><span data-line="133">                    <span class="n">passthrough_constraints</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-</span><span data-line="134">                <span class="p">),</span>
-</span><span data-line="135">                <span class="n">default</span><span class="o">=</span><span class="n">default</span><span class="p">,</span>
-</span><span data-line="136">                <span class="n">name</span><span class="o">=</span><span class="n">field_name</span><span class="p">,</span>
-</span><span data-line="137">            <span class="p">)</span></div>
+</span><span data-line="100">                <span class="k">if</span> <span class="ow">not</span> <span class="n">is_pydantic_undefined</span><span class="p">(</span><span class="n">field_info</span><span class="o">.</span><span class="n">default</span><span class="p">):</span>
+</span><span data-line="101">                    <span class="n">default</span> <span class="o">=</span> <span class="n">field_info</span><span class="o">.</span><span class="n">default</span>
+</span><span data-line="102">                <span class="k">elif</span> <span class="n">field_definition</span><span class="o">.</span><span class="n">is_optional</span><span class="p">:</span>
+</span><span data-line="103">                    <span class="n">default</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="104">                <span class="k">else</span><span class="p">:</span>
+</span><span data-line="105">                    <span class="n">default</span> <span class="o">=</span> <span class="n">Empty</span>
+</span><span data-line="106">
+</span><span data-line="107">                <span class="n">default_factory</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="108">                    <span class="n">field_info</span><span class="o">.</span><span class="n">default_factory</span>
+</span><span data-line="109">                    <span class="k">if</span> <span class="n">field_info</span><span class="o">.</span><span class="n">default_factory</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">is_pydantic_undefined</span><span class="p">(</span><span class="n">field_info</span><span class="o">.</span><span class="n">default_factory</span><span class="p">)</span>
+</span><span data-line="110">                    <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="111">                <span class="p">)</span>
+</span><span data-line="112">            <span class="k">else</span><span class="p">:</span>
+</span><span data-line="113">                <span class="c1"># Computed fields don&#39;t expose FieldInfo; mark Optional[...] as default=None so</span>
+</span><span data-line="114">                <span class="c1"># the transfer struct treats them as optional when the computed value is None.</span>
+</span><span data-line="115">                <span class="k">if</span> <span class="n">field_definition</span><span class="o">.</span><span class="n">is_optional</span><span class="p">:</span>
+</span><span data-line="116">                    <span class="n">default</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="117">                <span class="k">else</span><span class="p">:</span>
+</span><span data-line="118">                    <span class="n">default</span> <span class="o">=</span> <span class="n">Empty</span>
+</span><span data-line="119">
+</span><span data-line="120">            <span class="k">yield</span> <span class="n">replace</span><span class="p">(</span>
+</span><span data-line="121">                <span class="n">DTOFieldDefinition</span><span class="o">.</span><span class="n">from_field_definition</span><span class="p">(</span>
+</span><span data-line="122">                    <span class="n">field_definition</span><span class="o">=</span><span class="n">field_definition</span><span class="p">,</span>
+</span><span data-line="123">                    <span class="n">dto_field</span><span class="o">=</span><span class="n">dto_field</span><span class="p">,</span>
+</span><span data-line="124">                    <span class="n">model_name</span><span class="o">=</span><span class="n">model_type</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span>
+</span><span data-line="125">                    <span class="n">default_factory</span><span class="o">=</span><span class="n">default_factory</span><span class="p">,</span>
+</span><span data-line="126">                    <span class="c1"># we don&#39;t want the constraints to be set on the DTO struct as</span>
+</span><span data-line="127">                    <span class="c1"># constraints, but as schema metadata only, so we can let pydantic</span>
+</span><span data-line="128">                    <span class="c1"># handle all the constraining</span>
+</span><span data-line="129">                    <span class="n">passthrough_constraints</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span data-line="130">                <span class="p">),</span>
+</span><span data-line="131">                <span class="n">default</span><span class="o">=</span><span class="n">default</span><span class="p">,</span>
+</span><span data-line="132">                <span class="n">name</span><span class="o">=</span><span class="n">field_name</span><span class="p">,</span>
+</span><span data-line="133">            <span class="p">)</span></div>
 
-</span><span data-line="138">
+</span><span data-line="134">
 <div class="viewcode-block" id="PydanticDTO.detect_nested_field">
 <a class="viewcode-back" href="../../../../reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticDTO.detect_nested_field">[docs]</a>
-</span><span data-line="139">    <span class="nd">@classmethod</span>
-</span><span data-line="140">    <span class="k">def</span><span class="w"> </span><span class="nf">detect_nested_field</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">field_definition</span><span class="p">:</span> <span class="n">FieldDefinition</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="141">        <span class="k">return</span> <span class="n">field_definition</span><span class="o">.</span><span class="n">is_subclass_of</span><span class="p">(</span><span class="n">pydantic</span><span class="o">.</span><span class="n">BaseModel</span><span class="p">)</span></div>
+</span><span data-line="135">    <span class="nd">@classmethod</span>
+</span><span data-line="136">    <span class="k">def</span><span class="w"> </span><span class="nf">detect_nested_field</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">field_definition</span><span class="p">:</span> <span class="n">FieldDefinition</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="137">        <span class="k">return</span> <span class="n">field_definition</span><span class="o">.</span><span class="n">is_subclass_of</span><span class="p">(</span><span class="n">pydantic</span><span class="o">.</span><span class="n">BaseModel</span><span class="p">)</span></div>
 
-</span><span data-line="142">
+</span><span data-line="138">
 <div class="viewcode-block" id="PydanticDTO.get_config_for_model_type">
 <a class="viewcode-back" href="../../../../reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticDTO.get_config_for_model_type">[docs]</a>
-</span><span data-line="143">    <span class="nd">@classmethod</span>
-</span><span data-line="144">    <span class="k">def</span><span class="w"> </span><span class="nf">get_config_for_model_type</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="n">DTOConfig</span><span class="p">,</span> <span class="n">model_type</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">DTOConfig</span><span class="p">:</span>
-</span><span data-line="145">        <span class="k">if</span> <span class="p">(</span>
-</span><span data-line="146">            <span class="n">is_pydantic_2_model</span><span class="p">(</span><span class="n">model_type</span><span class="p">)</span>
-</span><span data-line="147">            <span class="ow">and</span> <span class="p">(</span><span class="n">model_config</span> <span class="o">:=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">model_type</span><span class="p">,</span> <span class="s2">&quot;model_config&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
-</span><span data-line="148">            <span class="ow">and</span> <span class="n">model_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;extra&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;forbid&quot;</span>
-</span><span data-line="149">        <span class="p">):</span>
-</span><span data-line="150">            <span class="n">config</span> <span class="o">=</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="n">forbid_unknown_fields</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="151">        <span class="k">return</span> <span class="n">config</span></div>
+</span><span data-line="139">    <span class="nd">@classmethod</span>
+</span><span data-line="140">    <span class="k">def</span><span class="w"> </span><span class="nf">get_config_for_model_type</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="n">DTOConfig</span><span class="p">,</span> <span class="n">model_type</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">DTOConfig</span><span class="p">:</span>
+</span><span data-line="141">        <span class="k">if</span> <span class="p">(</span>
+</span><span data-line="142">            <span class="n">is_pydantic_2_model</span><span class="p">(</span><span class="n">model_type</span><span class="p">)</span>
+</span><span data-line="143">            <span class="ow">and</span> <span class="p">(</span><span class="n">model_config</span> <span class="o">:=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">model_type</span><span class="p">,</span> <span class="s2">&quot;model_config&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
+</span><span data-line="144">            <span class="ow">and</span> <span class="n">model_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;extra&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;forbid&quot;</span>
+</span><span data-line="145">        <span class="p">):</span>
+</span><span data-line="146">            <span class="n">config</span> <span class="o">=</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="n">forbid_unknown_fields</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="147">        <span class="k">return</span> <span class="n">config</span></div>
 </div>
 
 </span></pre></div>

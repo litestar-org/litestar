@@ -1054,6 +1054,10 @@ data-aria-dark="Switch to auto color mode">
 </li>
         <li><a href="reference/plugins/prometheus.html#litestar.plugins.prometheus.PrometheusMiddleware.__init__">(litestar.plugins.prometheus.PrometheusMiddleware method)</a>
 </li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticConfig.__init__">(litestar.plugins.pydantic.PydanticConfig method)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticDIPlugin.__init__">(litestar.plugins.pydantic.PydanticDIPlugin method)</a>
+</li>
         <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticInitPlugin.__init__">(litestar.plugins.pydantic.PydanticInitPlugin method)</a>
 </li>
         <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.__init__">(litestar.plugins.pydantic.PydanticPlugin method)</a>
@@ -1465,6 +1469,14 @@ data-aria-dark="Switch to auto color mode">
 </li>
       <li><a href="reference/middleware/allowed_hosts.html#litestar.middleware.allowed_hosts.AllowedHostsMiddleware">AllowedHostsMiddleware (class in litestar.middleware.allowed_hosts)</a>
 </li>
+      <li><a href="reference/plugins/index.html#litestar.plugins.PluginConfig.alters_schema">alters_schema() (litestar.plugins.PluginConfig method)</a>
+
+      <ul>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticConfig.alters_schema">(litestar.plugins.pydantic.PydanticConfig method)</a>
+</li>
+      </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/params.html#litestar.params.ParameterKwarg.annotation">annotation (litestar.params.ParameterKwarg attribute)</a>
 
       <ul>
@@ -1477,8 +1489,6 @@ data-aria-dark="Switch to auto color mode">
         <li><a href="reference/typing.html#litestar.typing.FieldDefinition.from_kwarg.params.annotation">(litestar.typing.FieldDefinition.from_kwarg parameter)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/openapi/spec.html#litestar.openapi.spec.Schema.any_of">any_of (litestar.openapi.spec.Schema attribute)</a>
 </li>
       <li><a href="reference/types.html#litestar.types.AnyCallable">AnyCallable (in module litestar.types)</a>
@@ -1829,10 +1839,10 @@ data-aria-dark="Switch to auto color mode">
 </li>
       <li><a href="reference/security/jwt.html#litestar.security.jwt.BaseJWTAuth">BaseJWTAuth (class in litestar.security.jwt)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/file_system.html#litestar.file_system.BaseLocalFileSystem">BaseLocalFileSystem (class in litestar.file_system)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/routes.html#litestar.routes.BaseRoute">BaseRoute (class in litestar.routes)</a>
 </li>
       <li><a href="reference/handlers.html#litestar.handlers.BaseRouteHandler">BaseRouteHandler (class in litestar.handlers)</a>
@@ -1960,6 +1970,8 @@ data-aria-dark="Switch to auto color mode">
 </li>
       </ul></li>
       <li><a href="reference/middleware/compression.html#litestar.middleware.compression.CompressionFacade.params.buffer">buffer (litestar.middleware.compression.CompressionFacade parameter)</a>
+</li>
+      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticConfig.by_alias">by_alias (litestar.plugins.pydantic.PydanticConfig attribute)</a>
 </li>
   </ul></td>
 </tr></table>
@@ -2270,6 +2282,16 @@ data-aria-dark="Switch to auto color mode">
 </li>
         <li><a href="reference/plugins/opentelemetry.html#litestar.plugins.opentelemetry.OpenTelemetryInstrumentationMiddleware.params.config">(litestar.plugins.opentelemetry.OpenTelemetryInstrumentationMiddleware parameter)</a>
 </li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.decode.params.config">(litestar.plugins.pydantic.PydanticPlugin.decode parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.encode.params.config">(litestar.plugins.pydantic.PydanticPlugin.encode parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.encode_schema_value.params.config">(litestar.plugins.pydantic.PydanticPlugin.encode_schema_value parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.get_json_schema.params.config">(litestar.plugins.pydantic.PydanticPlugin.get_json_schema parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.get_json_schemas.params.config">(litestar.plugins.pydantic.PydanticPlugin.get_json_schemas parameter)</a>
+</li>
       </ul></li>
       <li><a href="reference/plugins/index.html#litestar.plugins.ConfigurablePlugin">ConfigurablePlugin (class in litestar.plugins)</a>
 </li>
@@ -2341,14 +2363,14 @@ data-aria-dark="Switch to auto color mode">
         <li><a href="reference/handlers.html#litestar.handlers.WebsocketListenerRouteHandler.params.connection_accept_handler">(litestar.handlers.WebsocketListenerRouteHandler parameter)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/handlers.html#litestar.handlers.websocket_listener.params.connection_lifespan">connection_lifespan (litestar.handlers.websocket_listener parameter)</a>
 
       <ul>
         <li><a href="reference/handlers.html#litestar.handlers.WebsocketListenerRouteHandler.params.connection_lifespan">(litestar.handlers.WebsocketListenerRouteHandler parameter)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/data_extractors.html#litestar.data_extractors.ConnectionDataExtractor">ConnectionDataExtractor (class in litestar.data_extractors)</a>
 </li>
       <li><a href="reference/openapi/spec.html#litestar.openapi.spec.Schema.const">const (litestar.openapi.spec.Schema attribute)</a>
@@ -2833,8 +2855,12 @@ data-aria-dark="Switch to auto color mode">
         <li><a href="reference/config.html#litestar.config.app.AppConfig.debugger_module">(litestar.config.app.AppConfig attribute)</a>
 </li>
       </ul></li>
-      <li><a href="reference/security/jwt.html#litestar.security.jwt.Token.decode">decode() (litestar.security.jwt.Token class method)</a>
+      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.decode">decode() (litestar.plugins.pydantic.PydanticPlugin method)</a>
+
+      <ul>
+        <li><a href="reference/security/jwt.html#litestar.security.jwt.Token.decode">(litestar.security.jwt.Token class method)</a>
 </li>
+      </ul></li>
       <li><a href="reference/dto/base_dto.html#litestar.dto.base_dto.AbstractDTO.decode_builtins">decode_builtins() (litestar.dto.base_dto.AbstractDTO method)</a>
 
       <ul>
@@ -3341,6 +3367,10 @@ data-aria-dark="Switch to auto color mode">
 </li>
       <li><a href="reference/middleware/rate_limit.html#litestar.middleware.rate_limit.DurationUnit">DurationUnit (in module litestar.middleware.rate_limit)</a>
 </li>
+      <li><a href="reference/openapi/spec.html#litestar.openapi.spec.Schema.dynamic_anchor">dynamic_anchor (litestar.openapi.spec.Schema attribute)</a>
+</li>
+      <li><a href="reference/openapi/spec.html#litestar.openapi.spec.Schema.dynamic_ref">dynamic_ref (litestar.openapi.spec.Schema attribute)</a>
+</li>
   </ul></td>
 </tr></table>
 
@@ -3365,8 +3395,12 @@ data-aria-dark="Switch to auto color mode">
 </li>
       <li><a href="reference/plugins/problem_details.html#litestar.plugins.problem_details.ProblemDetailsConfig.enable_for_all_http_exceptions">enable_for_all_http_exceptions (litestar.plugins.problem_details.ProblemDetailsConfig attribute)</a>
 </li>
-      <li><a href="reference/security/jwt.html#litestar.security.jwt.Token.encode">encode() (litestar.security.jwt.Token method)</a>
+      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.encode">encode() (litestar.plugins.pydantic.PydanticPlugin method)</a>
+
+      <ul>
+        <li><a href="reference/security/jwt.html#litestar.security.jwt.Token.encode">(litestar.security.jwt.Token method)</a>
 </li>
+      </ul></li>
       <li><a href="reference/channels/plugin.html#litestar.channels.plugin.ChannelsPlugin.encode_data">encode_data() (litestar.channels.plugin.ChannelsPlugin method)</a>
 </li>
       <li><a href="reference/response/base.html#litestar.response.base.ASGIResponse.encode_headers">encode_headers() (litestar.response.base.ASGIResponse method)</a>
@@ -3374,6 +3408,8 @@ data-aria-dark="Switch to auto color mode">
       <li><a href="reference/serialization.html#litestar.serialization.encode_json">encode_json() (in module litestar.serialization)</a>
 </li>
       <li><a href="reference/serialization.html#litestar.serialization.encode_msgpack">encode_msgpack() (in module litestar.serialization)</a>
+</li>
+      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.encode_schema_value">encode_schema_value() (litestar.plugins.pydantic.PydanticPlugin method)</a>
 </li>
       <li><a href="reference/security/jwt.html#litestar.security.jwt.BaseJWTAuth.format_auth_header.params.encoded_token">encoded_token (litestar.security.jwt.BaseJWTAuth.format_auth_header parameter)</a>
 
@@ -3728,9 +3764,15 @@ data-aria-dark="Switch to auto color mode">
 </li>
         <li><a href="reference/plugins/prometheus.html#litestar.plugins.prometheus.PrometheusMiddleware.params.exclude">(litestar.plugins.prometheus.PrometheusMiddleware parameter)</a>
 </li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticConfig.exclude">(litestar.plugins.pydantic.PydanticConfig attribute)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticDIPlugin.params.exclude">(litestar.plugins.pydantic.PydanticDIPlugin parameter)</a>
+</li>
         <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticInitPlugin.params.exclude">(litestar.plugins.pydantic.PydanticInitPlugin parameter)</a>
 </li>
         <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.params.exclude">(litestar.plugins.pydantic.PydanticPlugin parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.params.exclude">(litestar.plugins.pydantic.PydanticSchemaPlugin parameter)</a>
 </li>
         <li><a href="reference/security/index.html#litestar.security.AbstractSecurityConfig.exclude">(litestar.security.AbstractSecurityConfig attribute)</a>
 </li>
@@ -3751,10 +3793,16 @@ data-aria-dark="Switch to auto color mode">
       </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
-      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticInitPlugin.params.exclude_defaults">exclude_defaults (litestar.plugins.pydantic.PydanticInitPlugin parameter)</a>
+      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticConfig.exclude_defaults">exclude_defaults (litestar.plugins.pydantic.PydanticConfig attribute)</a>
 
       <ul>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticDIPlugin.params.exclude_defaults">(litestar.plugins.pydantic.PydanticDIPlugin parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticInitPlugin.params.exclude_defaults">(litestar.plugins.pydantic.PydanticInitPlugin parameter)</a>
+</li>
         <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.params.exclude_defaults">(litestar.plugins.pydantic.PydanticPlugin parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.params.exclude_defaults">(litestar.plugins.pydantic.PydanticSchemaPlugin parameter)</a>
 </li>
       </ul></li>
       <li><a href="reference/middleware/index.html#litestar.middleware.AbstractAuthenticationMiddleware.params.exclude_from_auth_key">exclude_from_auth_key (litestar.middleware.AbstractAuthenticationMiddleware parameter)</a>
@@ -3783,10 +3831,16 @@ data-aria-dark="Switch to auto color mode">
         <li><a href="reference/security/session_auth.html#litestar.security.session_auth.middleware.SessionAuthMiddleware.params.exclude_http_methods">(litestar.security.session_auth.middleware.SessionAuthMiddleware parameter)</a>
 </li>
       </ul></li>
-      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticInitPlugin.params.exclude_none">exclude_none (litestar.plugins.pydantic.PydanticInitPlugin parameter)</a>
+      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticConfig.exclude_none">exclude_none (litestar.plugins.pydantic.PydanticConfig attribute)</a>
 
       <ul>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticDIPlugin.params.exclude_none">(litestar.plugins.pydantic.PydanticDIPlugin parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticInitPlugin.params.exclude_none">(litestar.plugins.pydantic.PydanticInitPlugin parameter)</a>
+</li>
         <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.params.exclude_none">(litestar.plugins.pydantic.PydanticPlugin parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.params.exclude_none">(litestar.plugins.pydantic.PydanticSchemaPlugin parameter)</a>
 </li>
       </ul></li>
       <li><a href="reference/config.html#litestar.config.allowed_hosts.AllowedHostsConfig.exclude_opt_key">exclude_opt_key (litestar.config.allowed_hosts.AllowedHostsConfig attribute)</a>
@@ -3889,10 +3943,16 @@ data-aria-dark="Switch to auto color mode">
         <li><a href="reference/plugins/opentelemetry.html#litestar.plugins.opentelemetry.OpenTelemetryConfig.exclude_spans">(litestar.plugins.opentelemetry.OpenTelemetryConfig attribute)</a>
 </li>
       </ul></li>
-      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticInitPlugin.params.exclude_unset">exclude_unset (litestar.plugins.pydantic.PydanticInitPlugin parameter)</a>
+      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticConfig.exclude_unset">exclude_unset (litestar.plugins.pydantic.PydanticConfig attribute)</a>
 
       <ul>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticDIPlugin.params.exclude_unset">(litestar.plugins.pydantic.PydanticDIPlugin parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticInitPlugin.params.exclude_unset">(litestar.plugins.pydantic.PydanticInitPlugin parameter)</a>
+</li>
         <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.params.exclude_unset">(litestar.plugins.pydantic.PydanticPlugin parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.params.exclude_unset">(litestar.plugins.pydantic.PydanticSchemaPlugin parameter)</a>
 </li>
       </ul></li>
       <li><a href="reference/plugins/opentelemetry.html#litestar.plugins.opentelemetry.config.OpenTelemetryConfig.exclude_urls_env_key">exclude_urls_env_key (litestar.plugins.opentelemetry.config.OpenTelemetryConfig attribute)</a>
@@ -4162,10 +4222,6 @@ data-aria-dark="Switch to auto color mode">
 </li>
         <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticDTO.detect_nested_field.params.field_definition">(litestar.plugins.pydantic.PydanticDTO.detect_nested_field parameter)</a>
 </li>
-        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.for_pydantic_model.params.field_definition">(litestar.plugins.pydantic.PydanticSchemaPlugin.for_pydantic_model parameter)</a>
-</li>
-        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.to_openapi_schema.params.field_definition">(litestar.plugins.pydantic.PydanticSchemaPlugin.to_openapi_schema parameter)</a>
-</li>
         <li><a href="reference/plugins/index.html#litestar.plugins.SerializationPlugin.create_dto_for_type.params.field_definition">(litestar.plugins.SerializationPlugin.create_dto_for_type parameter)</a>
 </li>
         <li><a href="reference/plugins/index.html#litestar.plugins.SerializationPlugin.supports_type.params.field_definition">(litestar.plugins.SerializationPlugin.supports_type parameter)</a>
@@ -4283,8 +4339,6 @@ data-aria-dark="Switch to auto color mode">
         <li><a href="reference/testing.html#litestar.testing.TestClient.websocket_connect.params.follow_redirects">(litestar.testing.TestClient.websocket_connect parameter)</a>
 </li>
       </ul></li>
-      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.for_pydantic_model">for_pydantic_model() (litestar.plugins.pydantic.PydanticSchemaPlugin class method)</a>
-</li>
       <li><a href="reference/dto/config.html#litestar.dto.config.DTOConfig.forbid_unknown_fields">forbid_unknown_fields (litestar.dto.config.DTOConfig attribute)</a>
 </li>
       <li><a href="reference/connection.html#litestar.connection.Request.form">form() (litestar.connection.Request method)</a>
@@ -4481,6 +4535,10 @@ data-aria-dark="Switch to auto color mode">
         <li><a href="reference/repository/abc.html#litestar.repository.abc.AbstractSyncRepository.get_id_attribute_value">(litestar.repository.abc.AbstractSyncRepository class method)</a>
 </li>
       </ul></li>
+      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.get_json_schema">get_json_schema() (litestar.plugins.pydantic.PydanticPlugin method)</a>
+</li>
+      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.get_json_schemas">get_json_schemas() (litestar.plugins.pydantic.PydanticPlugin method)</a>
+</li>
       <li><a href="reference/dto/base_dto.html#litestar.dto.base_dto.AbstractDTO.get_model_type_hints">get_model_type_hints() (litestar.dto.base_dto.AbstractDTO static method)</a>
 </li>
       <li><a href="reference/datastructures/secret_values.html#litestar.datastructures.secret_values.SecretBytes.get_obscured">get_obscured() (litestar.datastructures.secret_values.SecretBytes method)</a>
@@ -4519,10 +4577,10 @@ data-aria-dark="Switch to auto color mode">
 </li>
       <li><a href="reference/middleware/rate_limit.html#litestar.middleware.rate_limit.get_remote_address">get_remote_address() (in module litestar.middleware.rate_limit)</a>
 </li>
-      <li><a href="reference/controller.html#litestar.controller.Controller.get_route_handlers">get_route_handlers() (litestar.controller.Controller method)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/controller.html#litestar.controller.Controller.get_route_handlers">get_route_handlers() (litestar.controller.Controller method)</a>
+</li>
       <li><a href="reference/datastructures/secret_values.html#litestar.datastructures.secret_values.SecretValue.get_secret">get_secret() (litestar.datastructures.secret_values.SecretValue method)</a>
 </li>
       <li><a href="reference/serialization.html#litestar.serialization.get_serializer">get_serializer() (in module litestar.serialization)</a>
@@ -4566,7 +4624,7 @@ data-aria-dark="Switch to auto color mode">
       <li><a href="reference/plugins/index.html#litestar.plugins.DIPlugin.get_typed_init">get_typed_init() (litestar.plugins.DIPlugin method)</a>
 
       <ul>
-        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticDIPlugin.get_typed_init">(litestar.plugins.pydantic.PydanticDIPlugin method)</a>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.get_typed_init">(litestar.plugins.pydantic.PydanticPlugin method)</a>
 </li>
       </ul></li>
       <li><a href="reference/datastructures/index.html#litestar.datastructures.MutableScopeHeaders.getall">getall() (litestar.datastructures.MutableScopeHeaders method)</a>
@@ -4758,7 +4816,7 @@ data-aria-dark="Switch to auto color mode">
       <li><a href="reference/plugins/index.html#litestar.plugins.DIPlugin.has_typed_init">has_typed_init() (litestar.plugins.DIPlugin method)</a>
 
       <ul>
-        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticDIPlugin.has_typed_init">(litestar.plugins.pydantic.PydanticDIPlugin method)</a>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.has_typed_init">(litestar.plugins.pydantic.PydanticPlugin method)</a>
 </li>
       </ul></li>
       <li><a href="reference/enums.html#litestar.enums.HttpMethod.HEAD">HEAD (litestar.enums.HttpMethod attribute)</a>
@@ -5194,9 +5252,15 @@ data-aria-dark="Switch to auto color mode">
       <li><a href="reference/dto/config.html#litestar.dto.config.DTOConfig.include">include (litestar.dto.config.DTOConfig attribute)</a>
 
       <ul>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticConfig.include">(litestar.plugins.pydantic.PydanticConfig attribute)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticDIPlugin.params.include">(litestar.plugins.pydantic.PydanticDIPlugin parameter)</a>
+</li>
         <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticInitPlugin.params.include">(litestar.plugins.pydantic.PydanticInitPlugin parameter)</a>
 </li>
         <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.params.include">(litestar.plugins.pydantic.PydanticPlugin parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.params.include">(litestar.plugins.pydantic.PydanticSchemaPlugin parameter)</a>
 </li>
       </ul></li>
       <li><a href="reference/typing.html#litestar.typing.FieldDefinition.get_type_hints.params.include_extras">include_extras (litestar.typing.FieldDefinition.get_type_hints parameter)</a>
@@ -5299,20 +5363,24 @@ data-aria-dark="Switch to auto color mode">
 </li>
       <li><a href="reference/openapi/spec.html#litestar.openapi.spec.OpenAPIFormat.IPV4">IPV4 (litestar.openapi.spec.OpenAPIFormat attribute)</a>
 </li>
+      <li><a href="reference/openapi/spec.html#litestar.openapi.spec.OpenAPIFormat.IPV4_CIDR">IPV4_CIDR (litestar.openapi.spec.OpenAPIFormat attribute)</a>
+</li>
       <li><a href="reference/openapi/spec.html#litestar.openapi.spec.OpenAPIFormat.IPV6">IPV6 (litestar.openapi.spec.OpenAPIFormat attribute)</a>
+</li>
+      <li><a href="reference/openapi/spec.html#litestar.openapi.spec.OpenAPIFormat.IPV6_CIDR">IPV6_CIDR (litestar.openapi.spec.OpenAPIFormat attribute)</a>
 </li>
       <li><a href="reference/openapi/spec.html#litestar.openapi.spec.OpenAPIFormat.IRI">IRI (litestar.openapi.spec.OpenAPIFormat attribute)</a>
 </li>
       <li><a href="reference/openapi/spec.html#litestar.openapi.spec.OpenAPIFormat.IRI_REFERENCE">IRI_REFERENCE (litestar.openapi.spec.OpenAPIFormat attribute)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/config.html#litestar.config.cors.CORSConfig.is_allow_all_headers">is_allow_all_headers (litestar.config.cors.CORSConfig property)</a>
 </li>
       <li><a href="reference/config.html#litestar.config.cors.CORSConfig.is_allow_all_methods">is_allow_all_methods (litestar.config.cors.CORSConfig property)</a>
 </li>
       <li><a href="reference/config.html#litestar.config.cors.CORSConfig.is_allow_all_origins">is_allow_all_origins (litestar.config.cors.CORSConfig property)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/typing.html#litestar.typing.FieldDefinition.is_annotated">is_annotated (litestar.typing.FieldDefinition property)</a>
 </li>
       <li><a href="reference/typing.html#litestar.typing.FieldDefinition.is_any">is_any (litestar.typing.FieldDefinition property)</a>
@@ -5402,8 +5470,6 @@ data-aria-dark="Switch to auto color mode">
       <ul>
         <li><a href="reference/plugins/index.html#litestar.plugins.OpenAPISchemaPlugin.is_plugin_supported_type">(litestar.plugins.OpenAPISchemaPlugin static method)</a>
 </li>
-        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.is_plugin_supported_type">(litestar.plugins.pydantic.PydanticSchemaPlugin static method)</a>
-</li>
       </ul></li>
       <li><a href="reference/typing.html#litestar.typing.FieldDefinition.is_required">is_required (litestar.typing.FieldDefinition property)</a>
 </li>
@@ -5414,6 +5480,8 @@ data-aria-dark="Switch to auto color mode">
       <li><a href="reference/typing.html#litestar.typing.FieldDefinition.is_subclass_of">is_subclass_of() (litestar.typing.FieldDefinition method)</a>
 </li>
       <li><a href="reference/dto/base_dto.html#litestar.dto.base_dto.AbstractDTO.is_supported_model_type_field">is_supported_model_type_field() (litestar.dto.base_dto.AbstractDTO class method)</a>
+</li>
+      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.is_supported_type">is_supported_type() (litestar.plugins.pydantic.PydanticPlugin method)</a>
 </li>
       <li><a href="reference/file_system.html#litestar.file_system.FileInfo.is_symlink">is_symlink (litestar.file_system.FileInfo attribute)</a>
 </li>
@@ -5426,11 +5494,7 @@ data-aria-dark="Switch to auto color mode">
       <li><a href="reference/typing.html#litestar.typing.FieldDefinition.is_typeddict_type">is_typeddict_type (litestar.typing.FieldDefinition property)</a>
 </li>
       <li><a href="reference/plugins/index.html#litestar.plugins.OpenAPISchemaPlugin.is_undefined_sentinel">is_undefined_sentinel() (litestar.plugins.OpenAPISchemaPlugin static method)</a>
-
-      <ul>
-        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.is_undefined_sentinel">(litestar.plugins.pydantic.PydanticSchemaPlugin static method)</a>
 </li>
-      </ul></li>
       <li><a href="reference/typing.html#litestar.typing.FieldDefinition.is_union">is_union (litestar.typing.FieldDefinition property)</a>
 </li>
       <li><a href="reference/security/jwt.html#litestar.security.jwt.Token.iss">iss (litestar.security.jwt.Token attribute)</a>
@@ -6946,10 +7010,10 @@ data-aria-dark="Switch to auto color mode">
         <li><a href="reference/params.html#litestar.params.KwargDefinition.min_length">(litestar.params.KwargDefinition attribute)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/openapi/spec.html#litestar.openapi.spec.Schema.min_properties">min_properties (litestar.openapi.spec.Schema attribute)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/plugins/minijinja.html#litestar.plugins.minijinja.MiniJinjaTemplateEngine.from_environment.params.minijinja_environment">minijinja_environment (litestar.plugins.minijinja.MiniJinjaTemplateEngine.from_environment parameter)</a>
 </li>
       <li><a href="reference/plugins/minijinja.html#litestar.plugins.minijinja.MiniJinjaTemplateEngine">MiniJinjaTemplateEngine (class in litestar.plugins.minijinja)</a>
@@ -6980,6 +7044,16 @@ data-aria-dark="Switch to auto color mode">
         <li><a href="reference/handlers.html#litestar.handlers.send_websocket_stream.params.mode">(litestar.handlers.send_websocket_stream parameter)</a>
 </li>
         <li><a href="reference/handlers.html#litestar.handlers.websocket_stream.params.mode">(litestar.handlers.websocket_stream parameter)</a>
+</li>
+        <li><a href="reference/plugins/index.html#litestar.plugins.PluginConfig.alters_schema.params.mode">(litestar.plugins.PluginConfig.alters_schema parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticConfig.alters_schema.params.mode">(litestar.plugins.pydantic.PydanticConfig.alters_schema parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.encode_schema_value.params.mode">(litestar.plugins.pydantic.PydanticPlugin.encode_schema_value parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.get_json_schema.params.mode">(litestar.plugins.pydantic.PydanticPlugin.get_json_schema parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.get_json_schemas.params.mode">(litestar.plugins.pydantic.PydanticPlugin.get_json_schemas parameter)</a>
 </li>
         <li><a href="reference/testing.html#litestar.testing.AsyncWebSocketTestSession.receive_json.params.mode">(litestar.testing.AsyncWebSocketTestSession.receive_json parameter)</a>
 </li>
@@ -8146,7 +8220,11 @@ data-aria-dark="Switch to auto color mode">
       <li><a href="usage/channels.html#term-plugin"><strong>plugin</strong></a>
 </li>
       <li><a href="reference/plugins/index.html#litestar.plugins.PluginConfig.plugin_class">plugin_class (litestar.plugins.PluginConfig attribute)</a>
+
+      <ul>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticConfig.plugin_class">(litestar.plugins.pydantic.PydanticConfig attribute)</a>
 </li>
+      </ul></li>
       <li><a href="reference/handlers.html#litestar.handlers.WebsocketRouteHandler.params.plugin_config">plugin_config (litestar.handlers.WebsocketRouteHandler parameter)</a>
 </li>
       <li><a href="reference/app.html#litestar.app.Litestar.params.plugin_configs">plugin_configs (litestar.app.Litestar parameter)</a>
@@ -8237,10 +8315,14 @@ data-aria-dark="Switch to auto color mode">
 </li>
       <li><a href="reference/typing.html#litestar.typing.FieldDefinition.match_predicate_recursively.params.predicate">predicate (litestar.typing.FieldDefinition.match_predicate_recursively parameter)</a>
 </li>
-      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticInitPlugin.params.prefer_alias">prefer_alias (litestar.plugins.pydantic.PydanticInitPlugin parameter)</a>
+      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticDIPlugin.params.prefer_alias">prefer_alias (litestar.plugins.pydantic.PydanticDIPlugin parameter)</a>
 
       <ul>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticInitPlugin.params.prefer_alias">(litestar.plugins.pydantic.PydanticInitPlugin parameter)</a>
+</li>
         <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.params.prefer_alias">(litestar.plugins.pydantic.PydanticPlugin parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.params.prefer_alias">(litestar.plugins.pydantic.PydanticSchemaPlugin parameter)</a>
 </li>
       </ul></li>
       <li><a href="reference/openapi/spec.html#litestar.openapi.spec.XML.prefix">prefix (litestar.openapi.spec.XML attribute)</a>
@@ -8343,6 +8425,8 @@ data-aria-dark="Switch to auto color mode">
 </li>
       <li><a href="reference/channels/plugin.html#litestar.channels.plugin.ChannelsPlugin.put_subscriber_history">put_subscriber_history() (litestar.channels.plugin.ChannelsPlugin method)</a>
 </li>
+      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticConfig">PydanticConfig (class in litestar.plugins.pydantic)</a>
+</li>
       <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticDIPlugin">PydanticDIPlugin (class in litestar.plugins.pydantic)</a>
 </li>
       <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticDTO">PydanticDTO (class in litestar.plugins.pydantic)</a>
@@ -8352,6 +8436,8 @@ data-aria-dark="Switch to auto color mode">
       <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin">PydanticPlugin (class in litestar.plugins.pydantic)</a>
 </li>
       <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin">PydanticSchemaPlugin (class in litestar.plugins.pydantic)</a>
+</li>
+      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticUploadFile">PydanticUploadFile (class in litestar.plugins.pydantic)</a>
 </li>
   </ul></td>
 </tr></table>
@@ -8905,10 +8991,10 @@ data-aria-dark="Switch to auto color mode">
 </li>
       <li><a href="reference/enums.html#litestar.enums.RequestEncodingType">RequestEncodingType (class in litestar.enums)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/exceptions.html#litestar.exceptions.http_exceptions.RequestEntityTooLarge">RequestEntityTooLarge</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/testing.html#litestar.testing.RequestFactory">RequestFactory (class in litestar.testing)</a>
 </li>
       <li><a href="reference/di.html#litestar.di.RequestParameter">RequestParameter (class in litestar.di)</a>
@@ -9310,10 +9396,16 @@ data-aria-dark="Switch to auto color mode">
         <li><a href="reference/testing.html#litestar.testing.TestClient.params.root_path">(litestar.testing.TestClient parameter)</a>
 </li>
       </ul></li>
-      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticInitPlugin.params.round_trip">round_trip (litestar.plugins.pydantic.PydanticInitPlugin parameter)</a>
+      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticConfig.round_trip">round_trip (litestar.plugins.pydantic.PydanticConfig attribute)</a>
 
       <ul>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticDIPlugin.params.round_trip">(litestar.plugins.pydantic.PydanticDIPlugin parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticInitPlugin.params.round_trip">(litestar.plugins.pydantic.PydanticInitPlugin parameter)</a>
+</li>
         <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.params.round_trip">(litestar.plugins.pydantic.PydanticPlugin parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.params.round_trip">(litestar.plugins.pydantic.PydanticSchemaPlugin parameter)</a>
 </li>
       </ul></li>
       <li><a href="reference/handlers.html#litestar.handlers.ASGIRouteHandler.on_registration.params.route">route (litestar.handlers.ASGIRouteHandler.on_registration parameter)</a>
@@ -9448,10 +9540,6 @@ data-aria-dark="Switch to auto color mode">
         <li><a href="reference/plugins/attrs.html#litestar.plugins.attrs.AttrsSchemaPlugin.to_openapi_schema.params.schema_creator">(litestar.plugins.attrs.AttrsSchemaPlugin.to_openapi_schema parameter)</a>
 </li>
         <li><a href="reference/plugins/index.html#litestar.plugins.OpenAPISchemaPlugin.to_openapi_schema.params.schema_creator">(litestar.plugins.OpenAPISchemaPlugin.to_openapi_schema parameter)</a>
-</li>
-        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.for_pydantic_model.params.schema_creator">(litestar.plugins.pydantic.PydanticSchemaPlugin.for_pydantic_model parameter)</a>
-</li>
-        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.to_openapi_schema.params.schema_creator">(litestar.plugins.pydantic.PydanticSchemaPlugin.to_openapi_schema parameter)</a>
 </li>
       </ul></li>
       <li><a href="reference/openapi/spec.html#litestar.openapi.spec.Schema.schema_else">schema_else (litestar.openapi.spec.Schema attribute)</a>
@@ -10003,10 +10091,10 @@ data-aria-dark="Switch to auto color mode">
 </li>
       <li><a href="reference/security/session_auth.html#litestar.security.session_auth.middleware.SessionAuthMiddleware">SessionAuthMiddleware (class in litestar.security.session_auth.middleware)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/middleware/session/base.html#litestar.middleware.session.base.SessionMiddleware">SessionMiddleware (class in litestar.middleware.session.base)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="reference/middleware/session/server_side.html#litestar.middleware.session.server_side.ServerSideSessionBackend.set">set() (litestar.middleware.session.server_side.ServerSideSessionBackend method)</a>
 
       <ul>
@@ -10547,6 +10635,8 @@ data-aria-dark="Switch to auto color mode">
       </ul></li>
       <li><a href="reference/di.html#litestar.di.DIContext.solve_arguments.params.supplied">supplied (litestar.di.DIContext.solve_arguments parameter)</a>
 </li>
+      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.supported_type">supported_type (litestar.plugins.pydantic.PydanticPlugin attribute)</a>
+</li>
       <li><a href="reference/plugins/index.html#litestar.plugins.SerializationPlugin.supports_type">supports_type() (litestar.plugins.SerializationPlugin method)</a>
 </li>
       <li><a href="reference/openapi/plugins.html#litestar.openapi.plugins.SwaggerRenderPlugin">SwaggerRenderPlugin (class in litestar.openapi.plugins)</a>
@@ -10834,8 +10924,6 @@ data-aria-dark="Switch to auto color mode">
 </li>
         <li><a href="reference/plugins/index.html#litestar.plugins.OpenAPISchemaPlugin.to_openapi_schema">(litestar.plugins.OpenAPISchemaPlugin method)</a>
 </li>
-        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.to_openapi_schema">(litestar.plugins.pydantic.PydanticSchemaPlugin method)</a>
-</li>
       </ul></li>
       <li><a href="reference/exceptions.html#litestar.exceptions.responses.ExceptionResponseContent.to_response">to_response() (litestar.exceptions.responses.ExceptionResponseContent method)</a>
 
@@ -10990,6 +11078,10 @@ data-aria-dark="Switch to auto color mode">
       <ul>
         <li><a href="reference/plugins/problem_details.html#litestar.plugins.problem_details.ProblemDetailsException.params.type_">(litestar.plugins.problem_details.ProblemDetailsException parameter)</a>
 </li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.decode.params.type_">(litestar.plugins.pydantic.PydanticPlugin.decode parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.get_json_schema.params.type_">(litestar.plugins.pydantic.PydanticPlugin.get_json_schema parameter)</a>
+</li>
         <li><a href="reference/typing.html#litestar.typing.FieldDefinition.type_">(litestar.typing.FieldDefinition property)</a>
 </li>
       </ul></li>
@@ -11134,6 +11226,8 @@ data-aria-dark="Switch to auto color mode">
       <li><a href="reference/di.html#litestar.di.TypeDependency">TypeDependency (in module litestar.di)</a>
 </li>
       <li><a href="reference/types.html#litestar.types.TypeEncodersMap">TypeEncodersMap (in module litestar.types)</a>
+</li>
+      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.get_json_schemas.params.types">types (litestar.plugins.pydantic.PydanticPlugin.get_json_schemas parameter)</a>
 </li>
   </ul></td>
 </tr></table>
@@ -11315,10 +11409,16 @@ data-aria-dark="Switch to auto color mode">
 </li>
       <li><a href="reference/controller.html#litestar.controller.Controller.validate_route_handlers">validate_route_handlers() (litestar.controller.Controller method)</a>
 </li>
-      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticInitPlugin.params.validate_strict">validate_strict (litestar.plugins.pydantic.PydanticInitPlugin parameter)</a>
+      <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticConfig.validate_strict">validate_strict (litestar.plugins.pydantic.PydanticConfig attribute)</a>
 
       <ul>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticDIPlugin.params.validate_strict">(litestar.plugins.pydantic.PydanticDIPlugin parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticInitPlugin.params.validate_strict">(litestar.plugins.pydantic.PydanticInitPlugin parameter)</a>
+</li>
         <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.params.validate_strict">(litestar.plugins.pydantic.PydanticPlugin parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.params.validate_strict">(litestar.plugins.pydantic.PydanticSchemaPlugin parameter)</a>
 </li>
       </ul></li>
       <li><a href="reference/exceptions.html#litestar.exceptions.ValidationException">ValidationException</a>
@@ -11350,7 +11450,11 @@ data-aria-dark="Switch to auto color mode">
 </li>
         <li><a href="reference/plugins/index.html#litestar.plugins.OpenAPISchemaPlugin.is_plugin_supported_type.params.value">(litestar.plugins.OpenAPISchemaPlugin.is_plugin_supported_type parameter)</a>
 </li>
-        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticSchemaPlugin.is_plugin_supported_type.params.value">(litestar.plugins.pydantic.PydanticSchemaPlugin.is_plugin_supported_type parameter)</a>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.decode.params.value">(litestar.plugins.pydantic.PydanticPlugin.decode parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.encode.params.value">(litestar.plugins.pydantic.PydanticPlugin.encode parameter)</a>
+</li>
+        <li><a href="reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticPlugin.encode_schema_value.params.value">(litestar.plugins.pydantic.PydanticPlugin.encode_schema_value parameter)</a>
 </li>
         <li><a href="reference/response/base.html#litestar.response.base.Response.set_cookie.params.value">(litestar.response.base.Response.set_cookie parameter)</a>
 </li>

@@ -211,7 +211,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../../../usage/openapi/schema_generation.html">Configuring schema generation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../usage/openapi/schema_generation.html#configuring-schema-generation-on-a-route-handler">Configuring schema generation on a route handler</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../usage/openapi/schema_generation.html#accessing-the-openapi-schema-in-code">Accessing the OpenAPI schema in code</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../../../usage/openapi/schema_generation.html#customizing-pydantic-model-schemas">Customizing Pydantic model schemas</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../usage/openapi/schema_generation.html#model-schemas">Model schemas</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../usage/openapi/schema_generation.html#customizing-operation-class">Customizing <code class="docutils literal notranslate"><span class="pre">Operation</span></code> class</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../usage/openapi/schema_generation.html#generating-examples">Generating examples</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../usage/openapi/ui_plugins.html">OpenAPI UI Plugins</a></li>
@@ -228,6 +228,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l2"><a class="reference internal" href="../../../../usage/plugins/index.html">Plugins</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../../../usage/plugins/flash_messages.html">Flash Messages</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../usage/plugins/problem_details.html">Problem Details</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../usage/plugins/pydantic.html">Pydantic</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../usage/responses.html">Responses</a></li>
@@ -850,7 +851,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="341"><span class="sd">    &quot;maximum&quot;.</span>
 </span><span data-line="342"><span class="sd">    &quot;&quot;&quot;</span>
 </span><span data-line="343">
-</span><span data-line="344">    <span class="n">exclusive_maximum</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="344">    <span class="n">exclusive_maximum</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">metadata</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;alias&quot;</span><span class="p">:</span> <span class="s2">&quot;exclusiveMaximum&quot;</span><span class="p">})</span>
 </span><span data-line="345"><span class="w">    </span><span class="sd">&quot;&quot;&quot;The value of &quot;exclusiveMaximum&quot; MUST be a number, representing an exclusive upper limit for a numeric instance.</span>
 </span><span data-line="346">
 </span><span data-line="347"><span class="sd">    If the instance is a number, then the instance is valid only if it has a value strictly less than (not equal to)</span>
@@ -1156,30 +1157,45 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="647"><span class="sd">    discouraged, and later versions of this specification may remove it.</span>
 </span><span data-line="648"><span class="sd">    &quot;&quot;&quot;</span>
 </span><span data-line="649">
-</span><span data-line="650">    <span class="k">def</span><span class="w"> </span><span class="fm">__hash__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span data-line="651">        <span class="k">return</span> <span class="n">_recursive_hash</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
-</span><span data-line="652">
-</span><span data-line="653">    <span class="nd">@classmethod</span>
-</span><span data-line="654">    <span class="k">def</span><span class="w"> </span><span class="nf">field_aliases</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="655">        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s2">&quot;_field_aliases&quot;</span><span class="p">):</span>
-</span><span data-line="656">            <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="s2">&quot;dict[str, str]&quot;</span><span class="p">,</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_field_aliases</span><span class="p">)</span>
-</span><span data-line="657">        <span class="n">retval</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="658">        <span class="k">for</span> <span class="n">field_def</span> <span class="ow">in</span> <span class="n">fields</span><span class="p">(</span><span class="bp">cls</span><span class="p">):</span>
-</span><span data-line="659">            <span class="k">if</span> <span class="n">field_def</span><span class="o">.</span><span class="n">metadata</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="n">field_alias</span> <span class="o">:=</span> <span class="n">field_def</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;alias&quot;</span><span class="p">)):</span>
-</span><span data-line="660">                <span class="n">retval</span><span class="p">[</span><span class="n">field_alias</span><span class="p">]</span> <span class="o">=</span> <span class="n">field_def</span><span class="o">.</span><span class="n">name</span>
-</span><span data-line="661">        <span class="bp">cls</span><span class="o">.</span><span class="n">_field_aliases</span> <span class="o">=</span> <span class="n">retval</span>  <span class="c1"># type: ignore[attr-defined]</span>
-</span><span data-line="662">        <span class="k">return</span> <span class="n">retval</span></div>
-
-</span><span data-line="663">
+</span><span data-line="650">    <span class="n">dynamic_ref</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">metadata</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;alias&quot;</span><span class="p">:</span> <span class="s2">&quot;$dynamicRef&quot;</span><span class="p">})</span>
+</span><span data-line="651"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A URI-reference to a schema. It behaves like ``$ref``, unless it resolves to a ``$dynamicAnchor``: it then</span>
+</span><span data-line="652"><span class="sd">    refers to the schema with that anchor in the outermost schema resource of the evaluation&#39;s dynamic scope.</span>
+</span><span data-line="653">
+</span><span data-line="654"><span class="sd">    See `JSON Schema Core, section 8.2.3.2</span>
+</span><span data-line="655"><span class="sd">    &lt;https://json-schema.org/draft/2020-12/json-schema-core#section-8.2.3.2&gt;`_.</span>
+</span><span data-line="656"><span class="sd">    &quot;&quot;&quot;</span>
+</span><span data-line="657">
+</span><span data-line="658">    <span class="n">dynamic_anchor</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">metadata</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;alias&quot;</span><span class="p">:</span> <span class="s2">&quot;$dynamicAnchor&quot;</span><span class="p">})</span>
+</span><span data-line="659"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A name for this schema, without the leading ``#``, that a ``$dynamicRef`` or a ``$ref`` can refer to.</span>
+</span><span data-line="660">
+</span><span data-line="661"><span class="sd">    See `JSON Schema Core, section 8.2.2</span>
+</span><span data-line="662"><span class="sd">    &lt;https://json-schema.org/draft/2020-12/json-schema-core#section-8.2.2&gt;`_.</span>
+</span><span data-line="663"><span class="sd">    &quot;&quot;&quot;</span>
 </span><span data-line="664">
-</span><span data-line="665"><span class="nd">@dataclass</span>
-</span><span data-line="666"><span class="k">class</span><span class="w"> </span><span class="nc">SchemaDataContainer</span><span class="p">(</span><span class="n">Schema</span><span class="p">):</span>
-</span><span data-line="667"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Special class that allows using python data containers, e.g. dataclasses or pydantic models, to represent a</span>
-</span><span data-line="668"><span class="sd">    schema</span>
-</span><span data-line="669"><span class="sd">    &quot;&quot;&quot;</span>
-</span><span data-line="670">
-</span><span data-line="671">    <span class="n">data_container</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="672"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A data container instance that will be used to generate the schema.&quot;&quot;&quot;</span>
+</span><span data-line="665">    <span class="k">def</span><span class="w"> </span><span class="fm">__hash__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span data-line="666">        <span class="k">return</span> <span class="n">_recursive_hash</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+</span><span data-line="667">
+</span><span data-line="668">    <span class="nd">@classmethod</span>
+</span><span data-line="669">    <span class="k">def</span><span class="w"> </span><span class="nf">field_aliases</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="670">        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s2">&quot;_field_aliases&quot;</span><span class="p">):</span>
+</span><span data-line="671">            <span class="k">return</span> <span class="n">cast</span><span class="p">(</span><span class="s2">&quot;dict[str, str]&quot;</span><span class="p">,</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_field_aliases</span><span class="p">)</span>
+</span><span data-line="672">        <span class="n">retval</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="673">        <span class="k">for</span> <span class="n">field_def</span> <span class="ow">in</span> <span class="n">fields</span><span class="p">(</span><span class="bp">cls</span><span class="p">):</span>
+</span><span data-line="674">            <span class="k">if</span> <span class="n">field_def</span><span class="o">.</span><span class="n">metadata</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="n">field_alias</span> <span class="o">:=</span> <span class="n">field_def</span><span class="o">.</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;alias&quot;</span><span class="p">)):</span>
+</span><span data-line="675">                <span class="n">retval</span><span class="p">[</span><span class="n">field_alias</span><span class="p">]</span> <span class="o">=</span> <span class="n">field_def</span><span class="o">.</span><span class="n">name</span>
+</span><span data-line="676">        <span class="bp">cls</span><span class="o">.</span><span class="n">_field_aliases</span> <span class="o">=</span> <span class="n">retval</span>  <span class="c1"># type: ignore[attr-defined]</span>
+</span><span data-line="677">        <span class="k">return</span> <span class="n">retval</span></div>
+
+</span><span data-line="678">
+</span><span data-line="679">
+</span><span data-line="680"><span class="nd">@dataclass</span>
+</span><span data-line="681"><span class="k">class</span><span class="w"> </span><span class="nc">SchemaDataContainer</span><span class="p">(</span><span class="n">Schema</span><span class="p">):</span>
+</span><span data-line="682"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Special class that allows using python data containers, e.g. dataclasses or pydantic models, to represent a</span>
+</span><span data-line="683"><span class="sd">    schema</span>
+</span><span data-line="684"><span class="sd">    &quot;&quot;&quot;</span>
+</span><span data-line="685">
+</span><span data-line="686">    <span class="n">data_container</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="687"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A data container instance that will be used to generate the schema.&quot;&quot;&quot;</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">

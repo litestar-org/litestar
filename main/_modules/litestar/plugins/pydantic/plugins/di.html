@@ -211,7 +211,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../../../../usage/openapi/schema_generation.html">Configuring schema generation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../../usage/openapi/schema_generation.html#configuring-schema-generation-on-a-route-handler">Configuring schema generation on a route handler</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../../usage/openapi/schema_generation.html#accessing-the-openapi-schema-in-code">Accessing the OpenAPI schema in code</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../../../../usage/openapi/schema_generation.html#customizing-pydantic-model-schemas">Customizing Pydantic model schemas</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../../usage/openapi/schema_generation.html#model-schemas">Model schemas</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../../usage/openapi/schema_generation.html#customizing-operation-class">Customizing <code class="docutils literal notranslate"><span class="pre">Operation</span></code> class</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../../usage/openapi/schema_generation.html#generating-examples">Generating examples</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../../usage/openapi/ui_plugins.html">OpenAPI UI Plugins</a></li>
@@ -228,6 +228,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/plugins/index.html">Plugins</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../../../../usage/plugins/flash_messages.html">Flash Messages</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../../../usage/plugins/problem_details.html">Problem Details</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../../../usage/plugins/pydantic.html">Pydantic</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="../../../../../usage/responses.html">Responses</a></li>
@@ -511,62 +512,30 @@ data-aria-dark="Switch to auto color mode">
           <h1>Source code for litestar.plugins.pydantic.plugins.di</h1><div class="highlight"><pre>
 <span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 </span><span data-line="2">
-</span><span data-line="3"><span class="kn">import</span><span class="w"> </span><span class="nn">inspect</span>
-</span><span data-line="4"><span class="kn">from</span><span class="w"> </span><span class="nn">inspect</span><span class="w"> </span><span class="kn">import</span> <span class="n">Signature</span>
-</span><span data-line="5"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Annotated</span><span class="p">,</span> <span class="n">Any</span>
+</span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.plugins.pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">PydanticPlugin</span>
+</span><span data-line="4"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.utils.deprecation</span><span class="w"> </span><span class="kn">import</span> <span class="n">warn_deprecation</span>
+</span><span data-line="5">
 </span><span data-line="6">
-</span><span data-line="7"><span class="kn">from</span><span class="w"> </span><span class="nn">pydantic_core</span><span class="w"> </span><span class="kn">import</span> <span class="n">PydanticUndefined</span>
-</span><span data-line="8">
-</span><span data-line="9"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.di</span><span class="w"> </span><span class="kn">import</span> <span class="n">NamedDependency</span>
-</span><span data-line="10"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.plugins</span><span class="w"> </span><span class="kn">import</span> <span class="n">DIPlugin</span>
-</span><span data-line="11"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.plugins.pydantic.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_pydantic_model_class</span>
-</span><span data-line="12"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">FieldDefinition</span>
-</span><span data-line="13">
-</span><span data-line="14">
-</span><span data-line="15"><span class="k">def</span><span class="w"> </span><span class="nf">_resolve_field_annotation</span><span class="p">(</span><span class="n">field_info</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-</span><span data-line="16">    <span class="c1"># model_fields[name] is FieldInfo with `.annotation` (base type) and `.metadata` list</span>
-</span><span data-line="17">    <span class="n">annotation</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">field_info</span><span class="p">,</span> <span class="s2">&quot;annotation&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-</span><span data-line="18">    <span class="n">metadata</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">field_info</span><span class="p">,</span> <span class="s2">&quot;metadata&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
-</span><span data-line="19">    <span class="k">if</span> <span class="n">annotation</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="20">        <span class="k">return</span> <span class="n">Any</span>
-</span><span data-line="21">    <span class="k">if</span> <span class="n">metadata</span><span class="p">:</span>
-</span><span data-line="22">        <span class="k">return</span> <span class="n">Annotated</span><span class="p">[(</span><span class="n">annotation</span><span class="p">,</span> <span class="o">*</span><span class="n">metadata</span><span class="p">)]</span>
-</span><span data-line="23">    <span class="k">return</span> <span class="n">annotation</span>
-</span><span data-line="24">
-</span><span data-line="25">
-</span><span data-line="26"><span class="k">def</span><span class="w"> </span><span class="nf">_maybe_wrap_in_named_dependency</span><span class="p">(</span><span class="n">ann</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-</span><span data-line="27">    <span class="k">if</span> <span class="ow">not</span> <span class="n">FieldDefinition</span><span class="o">.</span><span class="n">from_annotation</span><span class="p">(</span><span class="n">ann</span><span class="p">)</span><span class="o">.</span><span class="n">is_marker_field</span><span class="p">:</span>
-</span><span data-line="28">        <span class="k">return</span> <span class="n">NamedDependency</span><span class="p">[</span><span class="n">ann</span><span class="p">]</span>  <span class="c1"># type: ignore[misc]</span>
-</span><span data-line="29">    <span class="k">return</span> <span class="n">ann</span>
-</span><span data-line="30">
-</span><span data-line="31">
 <div class="viewcode-block" id="PydanticDIPlugin">
 <a class="viewcode-back" href="../../../../../reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticDIPlugin">[docs]</a>
-</span><span data-line="32"><span class="k">class</span><span class="w"> </span><span class="nc">PydanticDIPlugin</span><span class="p">(</span><span class="n">DIPlugin</span><span class="p">):</span>
-<div class="viewcode-block" id="PydanticDIPlugin.has_typed_init">
-<a class="viewcode-back" href="../../../../../reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticDIPlugin.has_typed_init">[docs]</a>
-</span><span data-line="33">    <span class="k">def</span><span class="w"> </span><span class="nf">has_typed_init</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">type_</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="34">        <span class="k">return</span> <span class="n">is_pydantic_model_class</span><span class="p">(</span><span class="n">type_</span><span class="p">)</span></div>
-
-</span><span data-line="35">
-<div class="viewcode-block" id="PydanticDIPlugin.get_typed_init">
-<a class="viewcode-back" href="../../../../../reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticDIPlugin.get_typed_init">[docs]</a>
-</span><span data-line="36">    <span class="k">def</span><span class="w"> </span><span class="nf">get_typed_init</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">type_</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Signature</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-</span><span data-line="37">        <span class="n">model_fields</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">type_</span><span class="o">.</span><span class="n">model_fields</span><span class="p">)</span>
-</span><span data-line="38">        <span class="n">type_hints</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="39">            <span class="n">field_name</span><span class="p">:</span> <span class="n">_maybe_wrap_in_named_dependency</span><span class="p">(</span><span class="n">_resolve_field_annotation</span><span class="p">(</span><span class="n">field_info</span><span class="p">))</span>
-</span><span data-line="40">            <span class="k">for</span> <span class="n">field_name</span><span class="p">,</span> <span class="n">field_info</span> <span class="ow">in</span> <span class="n">model_fields</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-</span><span data-line="41">        <span class="p">}</span>
-</span><span data-line="42">        <span class="n">parameters</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="43">            <span class="n">inspect</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span>
-</span><span data-line="44">                <span class="n">name</span><span class="o">=</span><span class="n">field_name</span><span class="p">,</span>
-</span><span data-line="45">                <span class="n">kind</span><span class="o">=</span><span class="n">inspect</span><span class="o">.</span><span class="n">Parameter</span><span class="o">.</span><span class="n">KEYWORD_ONLY</span><span class="p">,</span>
-</span><span data-line="46">                <span class="n">annotation</span><span class="o">=</span><span class="n">type_hints</span><span class="p">[</span><span class="n">field_name</span><span class="p">],</span>
-</span><span data-line="47">                <span class="n">default</span><span class="o">=</span><span class="n">inspect</span><span class="o">.</span><span class="n">Parameter</span><span class="o">.</span><span class="n">empty</span> <span class="k">if</span> <span class="n">field_info</span><span class="o">.</span><span class="n">default</span> <span class="ow">is</span> <span class="n">PydanticUndefined</span> <span class="k">else</span> <span class="n">field_info</span><span class="o">.</span><span class="n">default</span><span class="p">,</span>
-</span><span data-line="48">            <span class="p">)</span>
-</span><span data-line="49">            <span class="k">for</span> <span class="n">field_name</span><span class="p">,</span> <span class="n">field_info</span> <span class="ow">in</span> <span class="n">model_fields</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-</span><span data-line="50">        <span class="p">]</span>
-</span><span data-line="51">        <span class="k">return</span> <span class="n">Signature</span><span class="p">(</span><span class="n">parameters</span><span class="p">),</span> <span class="n">type_hints</span></div>
+</span><span data-line="7"><span class="k">class</span><span class="w"> </span><span class="nc">PydanticDIPlugin</span><span class="p">(</span><span class="n">PydanticPlugin</span><span class="p">):</span>
+</span><span data-line="8"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A :class:`PydanticPlugin &lt;litestar.plugins.pydantic.PydanticPlugin&gt;`.</span>
+</span><span data-line="9">
+</span><span data-line="10"><span class="sd">    .. deprecated:: 3.0</span>
+</span><span data-line="11"><span class="sd">        Use :class:`PydanticPlugin &lt;litestar.plugins.pydantic.PydanticPlugin&gt;` instead.</span>
+</span><span data-line="12"><span class="sd">    &quot;&quot;&quot;</span>
+</span><span data-line="13">
+<div class="viewcode-block" id="PydanticDIPlugin.__init__">
+<a class="viewcode-back" href="../../../../../reference/plugins/pydantic.html#litestar.plugins.pydantic.PydanticDIPlugin.__init__">[docs]</a>
+</span><span data-line="14">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="15">        <span class="n">warn_deprecation</span><span class="p">(</span>
+</span><span data-line="16">            <span class="n">version</span><span class="o">=</span><span class="s2">&quot;3.0&quot;</span><span class="p">,</span>
+</span><span data-line="17">            <span class="n">deprecated_name</span><span class="o">=</span><span class="s2">&quot;PydanticDIPlugin&quot;</span><span class="p">,</span>
+</span><span data-line="18">            <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;class&quot;</span><span class="p">,</span>
+</span><span data-line="19">            <span class="n">removal_in</span><span class="o">=</span><span class="s2">&quot;4.0&quot;</span><span class="p">,</span>
+</span><span data-line="20">            <span class="n">alternative</span><span class="o">=</span><span class="s2">&quot;PydanticPlugin&quot;</span><span class="p">,</span>
+</span><span data-line="21">        <span class="p">)</span>
+</span><span data-line="22">        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span></div>
 </div>
 
 </span></pre></div>
