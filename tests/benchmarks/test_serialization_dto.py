@@ -1,8 +1,8 @@
 """Serialization, DTO and request parameter validation benchmarks.
 
-Only ``test_dto_request_roundtrip`` goes through the ASGI interface; it starts the app and
-sends 10 requests per measured call like the request-path benchmarks. The rest call the
-libraries directly.
+``test_dto_request_roundtrip``, ``test_pydantic_response`` and ``test_custom_type_response`` go
+through the ASGI interface; they start the app and send 10 requests per measured call like the
+request-path benchmarks. The rest call the libraries directly.
 """
 
 from __future__ import annotations
@@ -12,16 +12,17 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid5
 
+import pydantic
 import pytest
 from pytest_codspeed import BenchmarkFixture
 
-from litestar import Litestar, get, post
+from litestar import Litestar, MediaType, get, post
 from litestar._request_parameters.validation import RequestParameterValidator
 from litestar.dto import DataclassDTO
 from litestar.params import FromQuery, JSONBody
 from litestar.serialization import decode_json, encode_json
 from litestar.typing import FieldDefinition
-from tests.benchmarks.helpers import ASGIRunner, make_scope, response_status
+from tests.benchmarks.helpers import ASGIRunner, make_scope, response_body, response_status
 
 pytestmark = pytest.mark.benchmark
 
@@ -45,6 +46,20 @@ class Person:
     address: Address
     tags: list[str]
     score: float
+
+
+class Item(pydantic.BaseModel):
+    id: UUID
+    name: str
+    created_at: datetime
+    tags: list[str]
+    price: float
+
+
+class Point:
+    def __init__(self, x: int, y: int) -> None:
+        self.x = x
+        self.y = y
 
 
 def make_people(count: int) -> list[Person]:
@@ -120,6 +135,46 @@ def test_dto_request_roundtrip(benchmark: BenchmarkFixture, runner: ASGIRunner) 
     with runner.lifespan(app):
         messages = benchmark(runner.request_many, app, scope, body)
     assert response_status(messages) == 201
+
+
+@pytest.mark.parametrize("media_type", [MediaType.JSON, MediaType.MESSAGEPACK])
+@pytest.mark.parametrize("count", [1, 100])
+def test_pydantic_response(benchmark: BenchmarkFixture, runner: ASGIRunner, count: int, media_type: MediaType) -> None:
+    items = [
+        Item(
+            id=uuid5(NAMESPACE, str(i)), name=f"item-{i}", created_at=CREATED_AT, tags=["alpha", "beta"], price=i * 1.5
+        )
+        for i in range(count)
+    ]
+
+    @get("/items", media_type=media_type)
+    async def handler() -> list[Item]:
+        return items
+
+    app = Litestar(route_handlers=[handler], openapi_config=None)
+    with runner.lifespan(app):
+        messages = benchmark(runner.request_many, app, make_scope("/items"))
+    assert response_status(messages) == 200
+    assert response_body(messages).count(b"item-") == count
+
+
+@pytest.mark.parametrize("count", [1, 100])
+def test_custom_type_response(benchmark: BenchmarkFixture, runner: ASGIRunner, count: int) -> None:
+    points = [Point(i, i) for i in range(count)]
+
+    @get("/points")
+    async def handler() -> list[Point]:
+        return points
+
+    app = Litestar(
+        route_handlers=[handler],
+        openapi_config=None,
+        type_encoders={Point: lambda point: {"x": point.x, "y": point.y}},
+    )
+    with runner.lifespan(app):
+        messages = benchmark(runner.request_many, app, make_scope("/points"))
+    assert response_status(messages) == 200
+    assert response_body(messages).count(b'"x":') == count
 
 
 def test_request_parameter_validation(benchmark: BenchmarkFixture) -> None:
