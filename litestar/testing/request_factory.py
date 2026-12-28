@@ -89,8 +89,6 @@ class RequestFactory:
                 from litestar.enums import RequestEncodingType
                 from litestar.testing import RequestFactory
 
-                from tests import PersonFactory
-
                 my_app = Litestar(route_handlers=[])
                 my_server = "litestar.org"
 
@@ -101,9 +99,9 @@ class RequestFactory:
                 )
 
                 # Create a POST request
-                new_person = PersonFactory.build()
+                new_person = {"name": "Moishe"}
                 create_user_request = RequestFactory(app=my_app, server=my_server).post(
-                    "/person", data=person
+                    "/person", data=new_person
                 )
 
                 # Create a request with a special header
@@ -114,7 +112,7 @@ class RequestFactory:
 
                 # Create a request with a media type
                 request_with_media_type = RequestFactory(app=my_app, server=my_server).post(
-                    "/person", data=person, request_media_type=RequestEncodingType.MULTI_PART
+                    "/person", data=new_person, request_media_type=RequestEncodingType.MULTI_PART
                 )
 
         """
@@ -146,8 +144,8 @@ class RequestFactory:
             path: The request's path.
             http_method: The request's HTTP method.
             session: A dictionary of session data.
-            user: A value for `request.scope["user"]`.
-            auth: A value for `request.scope["auth"]`.
+            user: A value for ``request.scope["user"]``.
+            auth: A value for ``request.scope["auth"]``.
             query_params: A dictionary of values from which the request's query will be generated.
             state: Arbitrary request state.
             path_params: A string keyed dictionary of path parameter values.
@@ -259,8 +257,8 @@ class RequestFactory:
             cookies: A string representing the cookie header or a list of "Cookie" instances.
                 This value can include multiple cookies.
             session: A dictionary of session data.
-            user: A value for `request.scope["user"]`
-            auth: A value for `request.scope["auth"]`
+            user: A value for ``request.scope["user"]``
+            auth: A value for ``request.scope["auth"]``
             request_media_type: The 'Content-Type' header of the request.
             data: A value for the request's body. Can be any supported serializable type.
             files: A dictionary of files to be sent with the request.
@@ -331,8 +329,8 @@ class RequestFactory:
             cookies: A string representing the cookie header or a list of "Cookie" instances.
                 This value can include multiple cookies.
             session: A dictionary of session data.
-            user: A value for `request.scope["user"]`.
-            auth: A value for `request.scope["auth"]`.
+            user: A value for ``request.scope["user"]``.
+            auth: A value for ``request.scope["auth"]``.
             query_params: A dictionary of values from which the request's query will be generated.
             state: Arbitrary request state.
             path_params: A string keyed dictionary of path parameter values.
@@ -382,8 +380,8 @@ class RequestFactory:
             cookies: A string representing the cookie header or a list of "Cookie" instances.
                 This value can include multiple cookies.
             session: A dictionary of session data.
-            user: A value for `request.scope["user"]`.
-            auth: A value for `request.scope["auth"]`.
+            user: A value for ``request.scope["user"]``.
+            auth: A value for ``request.scope["auth"]``.
             request_media_type: The 'Content-Type' header of the request.
             data: A value for the request's body. Can be any supported serializable type.
             query_params: A dictionary of values from which the request's query will be generated.
@@ -436,8 +434,8 @@ class RequestFactory:
             cookies: A string representing the cookie header or a list of "Cookie" instances.
                 This value can include multiple cookies.
             session: A dictionary of session data.
-            user: A value for `request.scope["user"]`.
-            auth: A value for `request.scope["auth"]`.
+            user: A value for ``request.scope["user"]``.
+            auth: A value for ``request.scope["auth"]``.
             request_media_type: The 'Content-Type' header of the request.
             data: A value for the request's body. Can be any supported serializable type.
             query_params: A dictionary of values from which the request's query will be generated.
@@ -490,8 +488,8 @@ class RequestFactory:
             cookies: A string representing the cookie header or a list of "Cookie" instances.
                 This value can include multiple cookies.
             session: A dictionary of session data.
-            user: A value for `request.scope["user"]`.
-            auth: A value for `request.scope["auth"]`.
+            user: A value for ``request.scope["user"]``.
+            auth: A value for ``request.scope["auth"]``.
             request_media_type: The 'Content-Type' header of the request.
             data: A value for the request's body. Can be any supported serializable type.
             query_params: A dictionary of values from which the request's query will be generated.
@@ -542,8 +540,8 @@ class RequestFactory:
             cookies: A string representing the cookie header or a list of "Cookie" instances.
                 This value can include multiple cookies.
             session: A dictionary of session data.
-            user: A value for `request.scope["user"]`.
-            auth: A value for `request.scope["auth"]`.
+            user: A value for ``request.scope["user"]``.
+            auth: A value for ``request.scope["auth"]``.
             query_params: A dictionary of values from which the request's query will be generated.
             state: Arbitrary request state.
             path_params: A string keyed dictionary of path parameter values.

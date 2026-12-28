@@ -16,8 +16,8 @@ __all__ = ("OpenAPIHeader",)
 
 @dataclass
 class OpenAPIHeader(BaseSchemaObject):
-    """The Header Object follows the structure of the [Parameter
-    Object](https://spec.openapis.org/oas/v3.1.0#parameterObject) with the
+    """The Header Object follows the structure of the `Parameter
+    Object <https://spec.openapis.org/oas/v3.1.0#parameterObject>`__ with the
     following changes:
 
     1. ``name`` MUST NOT be specified, it is given in the corresponding ``headers`` map.

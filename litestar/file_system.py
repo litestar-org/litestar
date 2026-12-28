@@ -321,11 +321,11 @@ class FsspecSyncWrapper(BaseFileSystem):
 class FsspecAsyncWrapper(BaseFileSystem):
     def __init__(self, fs: FsspecAsyncFileSystem) -> None:
         """Wrap a :class:`fsspec.asyn.AsyncFileSystem` to provide a
-        class:`litestar.file_system.BaseFileSystem` compatible interface
+        :class:`litestar.file_system.BaseFileSystem` compatible interface
 
         Args:
-            fs: An :class:`fsspec.asyn.AsyncFileSystem` instantiated with `
-                `asynchronous=True``
+            fs: An :class:`fsspec.asyn.AsyncFileSystem` instantiated with
+                ``asynchronous=True``
         """
         import fsspec.asyn
 
