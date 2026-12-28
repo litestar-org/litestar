@@ -61,7 +61,7 @@ class WebsocketRouteHandler(BaseRouteHandler):
                 :class:`ASGI Scope <.types.Scope>`.
             signature_namespace: A mapping of names to types for use in forward reference resolution during signature modelling.
             type_encoders: A mapping of types to callables that transform them into types supported for serialization.
-            plugin_config: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
+            plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
             websocket_class: A custom subclass of :class:`WebSocket <.connection.WebSocket>` to be used as route handler's
                 default websocket class.
             parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
@@ -96,6 +96,9 @@ class WebsocketRouteHandler(BaseRouteHandler):
     def resolve_websocket_class(self) -> type[WebSocket]:
         """Return the closest custom WebSocket class in the owner graph or the default Websocket class.
 
+        .. deprecated:: 3.0
+            Use :attr:`websocket_class` instead
+
         This method is memoized so the computation occurs only once.
 
         Returns:
@@ -105,6 +108,7 @@ class WebsocketRouteHandler(BaseRouteHandler):
 
     @property
     def websocket_class(self) -> type[WebSocket]:
+        """The :class:`WebSocket <.connection.WebSocket>` class of the route handler."""
         return self._websocket_class or WebSocket
 
     def _validate_handler_function(self) -> None:
@@ -195,8 +199,12 @@ def websocket(
             wherever you have access to :class:`Request <.connection.Request>` or
             :class:`ASGI Scope <.types.Scope>`.
         signature_namespace: A mapping of names to types for use in forward reference resolution during signature modelling.
+        type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
         websocket_class: A custom subclass of :class:`WebSocket <.connection.WebSocket>` to be used as route handler's
             default websocket class.
+        parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
+            A mapping of them is deprecated.
         handler_class: Route handler class instantiated by the decorator
         **kwargs: Any additional kwarg - will be set in the opt dictionary.
     """

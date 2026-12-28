@@ -81,9 +81,9 @@ class Controller:
     )
 
     after_request: AfterRequestHookHandler | None
-    """A sync or async function executed before a :class:`Request <.connection.Request>` is passed to any route handler.
+    """A sync or async function executed after the route handler function returned and the response object has been resolved.
 
-    If this function returns a value, the request will not reach the route handler, and instead this value will be used.
+    It receives the response object and must return a response.
     """
     after_response: AfterResponseHookHandler | None
     """A sync or async function called after the response has been awaited.
@@ -146,9 +146,11 @@ class Controller:
     handlers under the controller.
     """
     response_cookies: ResponseCookies | None
-    """A list of :class:`Cookie <.datastructures.Cookie>` instances."""
+    """A sequence of :class:`Cookie <.datastructures.Cookie>`, or a mapping of cookie names to values."""
     response_headers: ResponseHeaders | None
-    """A string keyed dictionary mapping :class:`ResponseHeader <.datastructures.ResponseHeader>` instances."""
+    """A sequence of :class:`ResponseHeader <.datastructures.ResponseHeader>`, or a mapping of header names to
+    values.
+    """
     return_dto: type[AbstractDTO] | None | EmptyType
     """:class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing outbound response
     data.

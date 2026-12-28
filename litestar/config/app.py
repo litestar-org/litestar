@@ -142,7 +142,7 @@ class AppConfig:
     on_startup: list[LifespanHook] = field(default_factory=list)
     """A list of :class:`LifespanHook <.types.LifespanHook>` called during application startup."""
     openapi_config: OpenAPIConfig | None = field(default=None)
-    """Defaults to :data:`DEFAULT_OPENAPI_CONFIG <litestar.app.DEFAULT_OPENAPI_CONFIG>`"""
+    """Configures the OpenAPI schema and its documentation pages. If ``None``, OpenAPI is disabled."""
     opt: dict[str, Any] = field(default_factory=dict)
     """A string keyed dictionary of arbitrary values that can be accessed in :class:`Guards <.types.Guard>` or
     wherever you have access to :class:`Request <.connection.Request>` or :class:`ASGI Scope <litestar.types.Scope>`.
@@ -200,7 +200,7 @@ class AppConfig:
     These types will be added to the signature namespace using their ``__name__`` attribute.
     """
     state: State = field(default_factory=State)
-    """A :class:`State` <.datastructures.State>` instance holding application state."""
+    """A :class:`State <.datastructures.State>` instance holding application state."""
     stores: StoreRegistry | dict[str, Store] | None = None
     """Central registry of :class:`Store <.stores.base.Store>` to be made available and be used throughout the
     application. Can be either a dictionary mapping strings to :class:`Store <.stores.base.Store>` instances, or an
