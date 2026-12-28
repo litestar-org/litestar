@@ -1,0 +1,13 @@
+.. change:: Leave ``Field(exclude=True)`` fields out of ``PydanticDTO`` responses
+    :type: bugfix
+    :breaking:
+
+    Pydantic leaves fields declared with ``Field(exclude=True)`` out when serializing a model,
+    but ``PydanticDTO`` sent them to the client. They are now write-only: accepted in request
+    data, but not part of responses. An explicit ``DTOField`` mark takes precedence.
+
+    To send such a field in responses, remove ``exclude=True``.
+
+    A DTO that sets ``__schema_name__`` and is used for both requests and responses now has
+    separate ``RequestBody`` and ``ResponseBody`` OpenAPI components if its model has such a
+    field.
