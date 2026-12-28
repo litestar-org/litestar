@@ -110,7 +110,7 @@ class AllowedHostsMiddleware(ASGIMiddleware):
             return
 
         headers = MutableScopeHeaders(scope=scope)
-        if (raw_host := headers.get("host")) is not None and (host := raw_host.split(":")[0]):
+        if (raw_host := headers.get("host")) is not None and (host := re.sub(r":\d*$", "", raw_host)):
             if self.allowed_hosts_regex.fullmatch(host):
                 await next_app(scope, receive, send)
                 return

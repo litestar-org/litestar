@@ -144,6 +144,8 @@ def test_middleware_allowed_hosts_strips_port_from_host_header() -> None:
         client.base_url = "http://moishe.zuchmir.com:8000"
         response = client.get("/")
         assert response.status_code == HTTP_200_OK
+        response = client.get("/", headers={"host": "moishe.zuchmir.com:80@evil.com"})
+        assert response.status_code == HTTP_400_BAD_REQUEST
 
 
 @pytest.mark.parametrize("scopes", [None, {ScopeType.HTTP}, {ScopeType.HTTP, ScopeType.WEBSOCKET}])
