@@ -82,6 +82,7 @@ class Request(Generic[UserT, AuthT, StateT], ASGIConnection["HTTPRouteHandler", 
         """
         super().__init__(scope, receive, send)
         self.is_connected: bool = True
+        """``False`` once the request body has been streamed."""
         self._body: bytes | EmptyType = self._connection_state.body
         self._form: FormMultiDict | EmptyType = Empty
         self._json: Any = Empty
@@ -90,6 +91,7 @@ class Request(Generic[UserT, AuthT, StateT], ASGIConnection["HTTPRouteHandler", 
         self._accept: Accept | EmptyType = Empty
         self._content_length: int | None | EmptyType = Empty
         self.supports_push_promise = ASGIExtension.SERVER_PUSH in self._server_extensions
+        """Whether the ASGI server supports :meth:`send_push_promise`."""
 
     @property
     def method(self) -> Method:
@@ -135,6 +137,9 @@ class Request(Generic[UserT, AuthT, StateT], ASGIConnection["HTTPRouteHandler", 
 
         Returns:
             An arbitrary value
+
+        Raises:
+            SerializationException: If the body is not valid JSON.
         """
         if self._json is Empty:
             if (json_ := self._connection_state.json) is not Empty:
@@ -151,6 +156,9 @@ class Request(Generic[UserT, AuthT, StateT], ASGIConnection["HTTPRouteHandler", 
 
         Returns:
             An arbitrary value
+
+        Raises:
+            SerializationException: If the body is not valid MessagePack.
         """
         if self._msgpack is Empty:
             if (msgpack := self._connection_state.msgpack) is not Empty:
@@ -164,6 +172,11 @@ class Request(Generic[UserT, AuthT, StateT], ASGIConnection["HTTPRouteHandler", 
 
     @property
     def content_length(self) -> int | None:
+        """The value of the ``Content-Length`` header, or ``None`` if the header is not set.
+
+        Raises:
+            ClientException: If the value is not an integer.
+        """
         cached_content_length = self._content_length
         if cached_content_length is not Empty:
             return cached_content_length
@@ -184,7 +197,8 @@ class Request(Generic[UserT, AuthT, StateT], ASGIConnection["HTTPRouteHandler", 
             An async generator.
 
         Raises:
-            RuntimeError: if the stream is already consumed
+            InternalServerException: If the stream is already consumed, or the client disconnected.
+            RequestEntityTooLarge: If the body exceeds ``request_max_body_size``.
         """
         if self._body is Empty:
             if not self.is_connected:
@@ -253,6 +267,10 @@ class Request(Generic[UserT, AuthT, StateT], ASGIConnection["HTTPRouteHandler", 
 
         Returns:
             A FormMultiDict instance
+
+        Raises:
+            ValidationException: If the ``Content-Type`` header of a multipart request has no boundary.
+            ClientException: If the body is not valid multipart/form-data.
         """
         if self._form is Empty:
             if (form_data := self._connection_state.form) is Empty:
@@ -284,7 +302,7 @@ class Request(Generic[UserT, AuthT, StateT], ASGIConnection["HTTPRouteHandler", 
     async def send_push_promise(self, path: str, raise_if_unavailable: bool = False) -> None:
         """Send a push promise.
 
-        This method requires the `http.response.push` extension to be sent from the ASGI server.
+        This method requires the ``http.response.push`` extension to be sent from the ASGI server.
 
         Args:
             path: Path to send the promise to.

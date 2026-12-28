@@ -72,6 +72,34 @@ class LoggingMiddleware(ASGIMiddleware):
         parse_query: bool = True,
         log_structured: bool = False,
     ) -> None:
+        """Initialize ``LoggingMiddleware``.
+
+        Args:
+            logger: The logger to use, its name, or a callable returning it.
+            exclude: A pattern or list of patterns to skip in the logging middleware, matched against the request path.
+            exclude_path_pattern: A pattern or list of patterns to skip in the logging middleware, matched against the
+                handler path at startup. See :attr:`~litestar.middleware.ASGIMiddleware.exclude_path_pattern`.
+            exclude_opt_key: An identifier to use on routes to disable logging for a particular route.
+            include_compressed_body: Whether to log the body of a compressed response.
+            request_cookies_to_obfuscate: Request cookies whose values are obfuscated. Replaces the default,
+                ``session``.
+            request_headers_to_obfuscate: Request headers whose values are obfuscated. Replaces the default,
+                ``Authorization`` and ``X-API-KEY``.
+            response_cookies_to_obfuscate: Response cookies whose values are obfuscated. Replaces the default,
+                ``session``.
+            response_headers_to_obfuscate: Response headers whose values are obfuscated. Replaces the default,
+                ``Authorization`` and ``X-API-KEY``.
+            request_log_message: The message of the request log entry.
+            response_log_message: The message of the response log entry.
+            request_log_fields: The values of the request to log. If empty, requests are not logged. See
+                :data:`~litestar.data_extractors.RequestExtractorField`.
+            response_log_fields: The values of the response to log. If empty, responses are not logged. See
+                :data:`~litestar.data_extractors.ResponseExtractorField`.
+            parse_body: Whether to log the parsed request body instead of the raw body.
+            parse_query: Whether to log the parsed query parameters instead of the raw query string.
+            log_structured: Whether to pass the values to the logger as keyword arguments instead of formatting them
+                into the message. Requires a logger that supports this, such as one from structlog.
+        """
         self.exclude_opt_key = exclude_opt_key
         self.exclude_path_pattern = (
             tuple(exclude_path_pattern) if isinstance(exclude_path_pattern, list) else exclude_path_pattern

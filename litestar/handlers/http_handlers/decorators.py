@@ -114,9 +114,8 @@ def route(
     Args:
         path: A path fragment for the route handler function or a sequence of path fragments.
             If not given defaults to ``/``
-        after_request: A sync or async function executed before a :class:`Request <.connection.Request>` is passed
-            to any route handler. If this function returns a value, the request will not reach the route handler,
-            and instead this value will be used.
+        after_request: A sync or async function executed after the route handler function returned and the response
+            object has been resolved. Receives the response object and must return a response.
         after_response: A sync or async function called after the response has been awaited. It receives the
             :class:`Request <.connection.Request>` object and should not return any values.
         background: A :class:`BackgroundTask <.background_tasks.BackgroundTask>` instance or
@@ -148,18 +147,20 @@ def route(
             wherever you have access to :class:`Request <.connection.Request>` or :class:`ASGI Scope <.types.Scope>`.
         request_class: A custom subclass of :class:`Request <.connection.Request>` to be used as route handler's
             default request.
+        request_max_body_size: Maximum allowed size of the request body in bytes. If this size is exceeded,
+            a '413 - Request Entity Too Large' error response is returned.
         response_class: A custom subclass of :class:`Response <.response.Response>` to be used as route handler's
             default response.
-        response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>` instances.
-        response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
-            instances.
+        response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>`, or a mapping of cookie names to values.
+        response_headers: A sequence of :class:`ResponseHeader <.datastructures.ResponseHeader>`, or a mapping of
+            header names to values.
         responses: A mapping of additional status codes and a description of their expected content.
             This information will be included in the OpenAPI schema
         return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
             outbound response data.
         signature_namespace: A mapping of names to types for use in forward reference resolution during signature modelling.
-        status_code: An http status code for the response. Defaults to ``200`` for mixed method or ``GET``, ``PUT`` and
-            ``PATCH``, ``201`` for ``POST`` and ``204`` for ``DELETE``.
+        status_code: An http status code for the response. Defaults to ``201`` if ``POST`` is one of the methods,
+            ``204`` if ``DELETE`` is one of them, and ``200`` otherwise.
         sync_to_thread: A boolean dictating whether the handler function will be executed in a worker thread or the
             main event loop. This has an effect only for sync handler functions. See using sync handler functions.
         content_encoding: A string describing the encoding of the content, e.g. ``base64``.
@@ -169,7 +170,8 @@ def route(
         include_in_schema: A boolean flag dictating whether  the route handler should be documented in the OpenAPI schema.
         operation_class: :class:`Operation <.openapi.spec.operation.Operation>` to be used with the route's OpenAPI schema.
         operation_id: Either a string or a callable returning a string. An identifier used for the route's schema operationId.
-        raises:  A list of exception classes extending from litestar.HttpException that is used for the OpenAPI documentation.
+        raises:  A list of exception classes extending from
+            :class:`HTTPException <.exceptions.HTTPException>` that is used for the OpenAPI documentation.
             This list should describe all exceptions raised within the route handler's function/method. The Litestar
             ValidationException will be added automatically for the schema if any validation is involved.
         response_description: Text used for the route's response schema description section.
@@ -182,6 +184,8 @@ def route(
         plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances, each for the plugins of its
             ``plugin_class``.
         upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart form uploads
+        parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
+            A mapping of them is deprecated.
         handler_class: Route handler class instantiated by the decorator
 
         **kwargs: Any additional kwarg - will be set in the opt dictionary.
@@ -292,9 +296,8 @@ def get(
     Args:
         path: A path fragment for the route handler function or a sequence of path fragments.
             If not given defaults to ``/``
-        after_request: A sync or async function executed before a :class:`Request <.connection.Request>` is passed
-            to any route handler. If this function returns a value, the request will not reach the route handler,
-            and instead this value will be used.
+        after_request: A sync or async function executed after the route handler function returned and the response
+            object has been resolved. Receives the response object and must return a response.
         after_response: A sync or async function called after the response has been awaited. It receives the
             :class:`Request <.connection.Request>` object and should not return any values.
         background: A :class:`BackgroundTask <.background_tasks.BackgroundTask>` instance or
@@ -323,18 +326,19 @@ def get(
             wherever you have access to :class:`Request <.connection.Request>` or :class:`ASGI Scope <.types.Scope>`.
         request_class: A custom subclass of :class:`Request <.connection.Request>` to be used as route handler's
             default request.
+        request_max_body_size: Maximum allowed size of the request body in bytes. If this size is exceeded,
+            a '413 - Request Entity Too Large' error response is returned.
         response_class: A custom subclass of :class:`Response <.response.Response>` to be used as route handler's
             default response.
-        response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>` instances.
-        response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
-            instances.
+        response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>`, or a mapping of cookie names to values.
+        response_headers: A sequence of :class:`ResponseHeader <.datastructures.ResponseHeader>`, or a mapping of
+            header names to values.
         responses: A mapping of additional status codes and a description of their expected content.
             This information will be included in the OpenAPI schema
         return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
             outbound response data.
         signature_namespace: A mapping of names to types for use in forward reference resolution during signature modelling.
-        status_code: An http status code for the response. Defaults to ``200`` for mixed method or ``GET``, ``PUT`` and
-            ``PATCH``, ``201`` for ``POST`` and ``204`` for ``DELETE``.
+        status_code: An http status code for the response. Defaults to ``200``.
         sync_to_thread: A boolean dictating whether the handler function will be executed in a worker thread or the
             main event loop. This has an effect only for sync handler functions. See using sync handler functions.
         content_encoding: A string describing the encoding of the content, e.g. ``base64``.
@@ -344,7 +348,8 @@ def get(
         include_in_schema: A boolean flag dictating whether  the route handler should be documented in the OpenAPI schema.
         operation_class: :class:`Operation <.openapi.spec.operation.Operation>` to be used with the route's OpenAPI schema.
         operation_id: Either a string or a callable returning a string. An identifier used for the route's schema operationId.
-        raises:  A list of exception classes extending from litestar.HttpException that is used for the OpenAPI documentation.
+        raises:  A list of exception classes extending from
+            :class:`HTTPException <.exceptions.HTTPException>` that is used for the OpenAPI documentation.
             This list should describe all exceptions raised within the route handler's function/method. The Litestar
             ValidationException will be added automatically for the schema if any validation is involved.
         response_description: Text used for the route's response schema description section.
@@ -357,6 +362,8 @@ def get(
         plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
         upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
             form uploads
+        parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
+            A mapping of them is deprecated.
         handler_class: Route handler class instantiated by the decorator
 
         **kwargs: Any additional kwarg - will be set in the opt dictionary.
@@ -466,14 +473,13 @@ def head(
 
     Notes:
         - A response to a head request cannot include a body.
-            See: [MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods/HEAD).
+            See: `MDN <https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods/HEAD>`_.
 
     Args:
         path: A path fragment for the route handler function or a sequence of path fragments.
             If not given defaults to ``/``
-        after_request: A sync or async function executed before a :class:`Request <.connection.Request>` is passed
-            to any route handler. If this function returns a value, the request will not reach the route handler,
-            and instead this value will be used.
+        after_request: A sync or async function executed after the route handler function returned and the response
+            object has been resolved. Receives the response object and must return a response.
         after_response: A sync or async function called after the response has been awaited. It receives the
             :class:`Request <.connection.Request>` object and should not return any values.
         background: A :class:`BackgroundTask <.background_tasks.BackgroundTask>` instance or
@@ -502,18 +508,19 @@ def head(
             wherever you have access to :class:`Request <.connection.Request>` or :class:`ASGI Scope <.types.Scope>`.
         request_class: A custom subclass of :class:`Request <.connection.Request>` to be used as route handler's
             default request.
+        request_max_body_size: Maximum allowed size of the request body in bytes. If this size is exceeded,
+            a '413 - Request Entity Too Large' error response is returned.
         response_class: A custom subclass of :class:`Response <.response.Response>` to be used as route handler's
             default response.
-        response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>` instances.
-        response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
-            instances.
+        response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>`, or a mapping of cookie names to values.
+        response_headers: A sequence of :class:`ResponseHeader <.datastructures.ResponseHeader>`, or a mapping of
+            header names to values.
         responses: A mapping of additional status codes and a description of their expected content.
             This information will be included in the OpenAPI schema
         return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
             outbound response data.
         signature_namespace: A mapping of names to types for use in forward reference resolution during signature modelling.
-        status_code: An http status code for the response. Defaults to ``200`` for mixed method or ``GET``, ``PUT`` and
-            ``PATCH``, ``201`` for ``POST`` and ``204`` for ``DELETE``.
+        status_code: An http status code for the response. Defaults to ``200``.
         sync_to_thread: A boolean dictating whether the handler function will be executed in a worker thread or the
             main event loop. This has an effect only for sync handler functions. See using sync handler functions.
         content_encoding: A string describing the encoding of the content, e.g. ``base64``.
@@ -523,7 +530,8 @@ def head(
         include_in_schema: A boolean flag dictating whether  the route handler should be documented in the OpenAPI schema.
         operation_class: :class:`Operation <.openapi.spec.operation.Operation>` to be used with the route's OpenAPI schema.
         operation_id: Either a string or a callable returning a string. An identifier used for the route's schema operationId.
-        raises:  A list of exception classes extending from litestar.HttpException that is used for the OpenAPI documentation.
+        raises:  A list of exception classes extending from
+            :class:`HTTPException <.exceptions.HTTPException>` that is used for the OpenAPI documentation.
             This list should describe all exceptions raised within the route handler's function/method. The Litestar
             ValidationException will be added automatically for the schema if any validation is involved.
         response_description: Text used for the route's response schema description section.
@@ -536,6 +544,8 @@ def head(
         plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
         upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
             form uploads
+        parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
+            A mapping of them is deprecated.
         handler_class: Route handler class instantiated by the decorator
 
         **kwargs: Any additional kwarg - will be set in the opt dictionary.
@@ -647,9 +657,8 @@ def patch(
     Args:
         path: A path fragment for the route handler function or a sequence of path fragments.
             If not given defaults to ``/``
-        after_request: A sync or async function executed before a :class:`Request <.connection.Request>` is passed
-            to any route handler. If this function returns a value, the request will not reach the route handler,
-            and instead this value will be used.
+        after_request: A sync or async function executed after the route handler function returned and the response
+            object has been resolved. Receives the response object and must return a response.
         after_response: A sync or async function called after the response has been awaited. It receives the
             :class:`Request <.connection.Request>` object and should not return any values.
         background: A :class:`BackgroundTask <.background_tasks.BackgroundTask>` instance or
@@ -682,16 +691,15 @@ def patch(
                 a '413 - Request Entity Too Large' error response is returned.
         response_class: A custom subclass of :class:`Response <.response.Response>` to be used as route handler's
             default response.
-        response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>` instances.
-        response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
-            instances.
+        response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>`, or a mapping of cookie names to values.
+        response_headers: A sequence of :class:`ResponseHeader <.datastructures.ResponseHeader>`, or a mapping of
+            header names to values.
         responses: A mapping of additional status codes and a description of their expected content.
             This information will be included in the OpenAPI schema
         return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
             outbound response data.
         signature_namespace: A mapping of names to types for use in forward reference resolution during signature modelling.
-        status_code: An http status code for the response. Defaults to ``200`` for mixed method or ``GET``, ``PUT`` and
-            ``PATCH``, ``201`` for ``POST`` and ``204`` for ``DELETE``.
+        status_code: An http status code for the response. Defaults to ``200``.
         sync_to_thread: A boolean dictating whether the handler function will be executed in a worker thread or the
             main event loop. This has an effect only for sync handler functions. See using sync handler functions.
         content_encoding: A string describing the encoding of the content, e.g. ``base64``.
@@ -701,7 +709,8 @@ def patch(
         include_in_schema: A boolean flag dictating whether  the route handler should be documented in the OpenAPI schema.
         operation_class: :class:`Operation <.openapi.spec.operation.Operation>` to be used with the route's OpenAPI schema.
         operation_id: Either a string or a callable returning a string. An identifier used for the route's schema operationId.
-        raises:  A list of exception classes extending from litestar.HttpException that is used for the OpenAPI documentation.
+        raises:  A list of exception classes extending from
+            :class:`HTTPException <.exceptions.HTTPException>` that is used for the OpenAPI documentation.
             This list should describe all exceptions raised within the route handler's function/method. The Litestar
             ValidationException will be added automatically for the schema if any validation is involved.
         response_description: Text used for the route's response schema description section.
@@ -714,6 +723,8 @@ def patch(
         plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
         upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
             form uploads
+        parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
+            A mapping of them is deprecated.
         handler_class: Route handler class instantiated by the decorator
 
         **kwargs: Any additional kwarg - will be set in the opt dictionary.
@@ -826,9 +837,8 @@ def post(
     Args:
         path: A path fragment for the route handler function or a sequence of path fragments.
             If not given defaults to ``/``
-        after_request: A sync or async function executed before a :class:`Request <.connection.Request>` is passed
-            to any route handler. If this function returns a value, the request will not reach the route handler,
-            and instead this value will be used.
+        after_request: A sync or async function executed after the route handler function returned and the response
+            object has been resolved. Receives the response object and must return a response.
         after_response: A sync or async function called after the response has been awaited. It receives the
             :class:`Request <.connection.Request>` object and should not return any values.
         background: A :class:`BackgroundTask <.background_tasks.BackgroundTask>` instance or
@@ -861,16 +871,15 @@ def post(
                 a '413 - Request Entity Too Large' error response is returned.
         response_class: A custom subclass of :class:`Response <.response.Response>` to be used as route handler's
             default response.
-        response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>` instances.
-        response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
-            instances.
+        response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>`, or a mapping of cookie names to values.
+        response_headers: A sequence of :class:`ResponseHeader <.datastructures.ResponseHeader>`, or a mapping of
+            header names to values.
         responses: A mapping of additional status codes and a description of their expected content.
             This information will be included in the OpenAPI schema
         return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
             outbound response data.
         signature_namespace: A mapping of names to types for use in forward reference resolution during signature modelling.
-        status_code: An http status code for the response. Defaults to ``200`` for mixed method or ``GET``, ``PUT`` and
-            ``PATCH``, ``201`` for ``POST`` and ``204`` for ``DELETE``.
+        status_code: An http status code for the response. Defaults to ``201``.
         sync_to_thread: A boolean dictating whether the handler function will be executed in a worker thread or the
             main event loop. This has an effect only for sync handler functions. See using sync handler functions.
         content_encoding: A string describing the encoding of the content, e.g. ``base64``.
@@ -880,7 +889,8 @@ def post(
         include_in_schema: A boolean flag dictating whether  the route handler should be documented in the OpenAPI schema.
         operation_class: :class:`Operation <.openapi.spec.operation.Operation>` to be used with the route's OpenAPI schema.
         operation_id: Either a string or a callable returning a string. An identifier used for the route's schema operationId.
-        raises:  A list of exception classes extending from litestar.HttpException that is used for the OpenAPI documentation.
+        raises:  A list of exception classes extending from
+            :class:`HTTPException <.exceptions.HTTPException>` that is used for the OpenAPI documentation.
             This list should describe all exceptions raised within the route handler's function/method. The Litestar
             ValidationException will be added automatically for the schema if any validation is involved.
         response_description: Text used for the route's response schema description section.
@@ -893,6 +903,8 @@ def post(
         plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
         upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
             form uploads
+        parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
+            A mapping of them is deprecated.
         handler_class: Route handler class instantiated by the decorator
 
         **kwargs: Any additional kwarg - will be set in the opt dictionary.
@@ -1005,9 +1017,8 @@ def put(
     Args:
         path: A path fragment for the route handler function or a sequence of path fragments.
             If not given defaults to ``/``
-        after_request: A sync or async function executed before a :class:`Request <.connection.Request>` is passed
-            to any route handler. If this function returns a value, the request will not reach the route handler,
-            and instead this value will be used.
+        after_request: A sync or async function executed after the route handler function returned and the response
+            object has been resolved. Receives the response object and must return a response.
         after_response: A sync or async function called after the response has been awaited. It receives the
             :class:`Request <.connection.Request>` object and should not return any values.
         background: A :class:`BackgroundTask <.background_tasks.BackgroundTask>` instance or
@@ -1040,16 +1051,15 @@ def put(
                 a '413 - Request Entity Too Large' error response is returned.
         response_class: A custom subclass of :class:`Response <.response.Response>` to be used as route handler's
             default response.
-        response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>` instances.
-        response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
-            instances.
+        response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>`, or a mapping of cookie names to values.
+        response_headers: A sequence of :class:`ResponseHeader <.datastructures.ResponseHeader>`, or a mapping of
+            header names to values.
         responses: A mapping of additional status codes and a description of their expected content.
             This information will be included in the OpenAPI schema
         return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
             outbound response data.
         signature_namespace: A mapping of names to types for use in forward reference resolution during signature modelling.
-        status_code: An http status code for the response. Defaults to ``200`` for mixed method or ``GET``, ``PUT`` and
-            ``PATCH``, ``201`` for ``POST`` and ``204`` for ``DELETE``.
+        status_code: An http status code for the response. Defaults to ``200``.
         sync_to_thread: A boolean dictating whether the handler function will be executed in a worker thread or the
             main event loop. This has an effect only for sync handler functions. See using sync handler functions.
         content_encoding: A string describing the encoding of the content, e.g. ``base64``.
@@ -1059,7 +1069,8 @@ def put(
         include_in_schema: A boolean flag dictating whether  the route handler should be documented in the OpenAPI schema.
         operation_class: :class:`Operation <.openapi.spec.operation.Operation>` to be used with the route's OpenAPI schema.
         operation_id: Either a string or a callable returning a string. An identifier used for the route's schema operationId.
-        raises:  A list of exception classes extending from litestar.HttpException that is used for the OpenAPI documentation.
+        raises:  A list of exception classes extending from
+            :class:`HTTPException <.exceptions.HTTPException>` that is used for the OpenAPI documentation.
             This list should describe all exceptions raised within the route handler's function/method. The Litestar
             ValidationException will be added automatically for the schema if any validation is involved.
         response_description: Text used for the route's response schema description section.
@@ -1072,6 +1083,8 @@ def put(
         plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
         upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
             form uploads
+        parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
+            A mapping of them is deprecated.
         handler_class: Route handler class instantiated by the decorator
         **kwargs: Any additional kwarg - will be set in the opt dictionary.
     """
@@ -1182,9 +1195,8 @@ def delete(
     Args:
         path: A path fragment for the route handler function or a sequence of path fragments.
             If not given defaults to ``/``
-        after_request: A sync or async function executed before a :class:`Request <.connection.Request>` is passed
-            to any route handler. If this function returns a value, the request will not reach the route handler,
-            and instead this value will be used.
+        after_request: A sync or async function executed after the route handler function returned and the response
+            object has been resolved. Receives the response object and must return a response.
         after_response: A sync or async function called after the response has been awaited. It receives the
             :class:`Request <.connection.Request>` object and should not return any values.
         background: A :class:`BackgroundTask <.background_tasks.BackgroundTask>` instance or
@@ -1213,18 +1225,19 @@ def delete(
             wherever you have access to :class:`Request <.connection.Request>` or :class:`ASGI Scope <.types.Scope>`.
         request_class: A custom subclass of :class:`Request <.connection.Request>` to be used as route handler's
             default request.
+        request_max_body_size: Maximum allowed size of the request body in bytes. If this size is exceeded,
+            a '413 - Request Entity Too Large' error response is returned.
         response_class: A custom subclass of :class:`Response <.response.Response>` to be used as route handler's
             default response.
-        response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>` instances.
-        response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
-            instances.
+        response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>`, or a mapping of cookie names to values.
+        response_headers: A sequence of :class:`ResponseHeader <.datastructures.ResponseHeader>`, or a mapping of
+            header names to values.
         responses: A mapping of additional status codes and a description of their expected content.
             This information will be included in the OpenAPI schema
         return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
             outbound response data.
         signature_namespace: A mapping of names to types for use in forward reference resolution during signature modelling.
-        status_code: An http status code for the response. Defaults to ``200`` for mixed method or ``GET``, ``PUT``
-            and ``PATCH``, ``201`` for ``POST`` and ``204`` for ``DELETE``.
+        status_code: An http status code for the response. Defaults to ``204``.
         sync_to_thread: A boolean dictating whether the handler function will be executed in a worker thread or the
             main event loop. This has an effect only for sync handler functions. See using sync handler functions.
         content_encoding: A string describing the encoding of the content, e.g. ``base64``.
@@ -1234,7 +1247,8 @@ def delete(
         include_in_schema: A boolean flag dictating whether  the route handler should be documented in the OpenAPI schema.
         operation_class: :class:`Operation <.openapi.spec.operation.Operation>` to be used with the route's OpenAPI schema.
         operation_id: Either a string or a callable returning a string. An identifier used for the route's schema operationId.
-        raises:  A list of exception classes extending from litestar.HttpException that is used for the OpenAPI documentation.
+        raises:  A list of exception classes extending from
+            :class:`HTTPException <.exceptions.HTTPException>` that is used for the OpenAPI documentation.
             This list should describe all exceptions raised within the route handler's function/method. The Litestar
             ValidationException will be added automatically for the schema if any validation is involved.
         response_description: Text used for the route's response schema description section.
@@ -1247,6 +1261,8 @@ def delete(
         plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
         upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
             form uploads
+        parameters: A sequence of :class:`parameter <.params.ParameterKwarg>` definitions that each set ``name``.
+            A mapping of them is deprecated.
         handler_class: Route handler class instantiated by the decorator
         **kwargs: Any additional kwarg - will be set in the opt dictionary.
     """

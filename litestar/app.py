@@ -703,9 +703,7 @@ class Litestar(Router):
         """Access  the OpenAPI schema of the application.
 
         Returns:
-            The :class:`OpenAPI`
-            <pydantic_openapi_schema.open_api.OpenAPI> instance of the
-            application.
+            The :class:`OpenAPI <.openapi.spec.OpenAPI>` instance of the application.
 
         Raises:
             ImproperlyConfiguredException: If the application ``openapi_config`` attribute is ``None``.
@@ -717,7 +715,7 @@ class Litestar(Router):
         """Initialize a ``Litestar`` application from a configuration instance.
 
         Args:
-            config: An instance of :class:`AppConfig` <.config.AppConfig>
+            config: An instance of :class:`AppConfig <.config.app.AppConfig>`
 
         Returns:
             An instance of ``Litestar`` application.
@@ -963,15 +961,16 @@ class Litestar(Router):
             .. code-block:: python
 
                 from litestar import Litestar, get
+                from litestar.params import FromPath
 
 
                 @get("/group/{group_id:int}")
-                def get_group_members(group_id: int) -> None:
+                def get_group_members(group_id: FromPath[int]) -> None:
                     pass
 
 
                 @get("/group/{group_id:int}/user/{user_id:int}", name="get_membership_details")
-                def get_membership_details(group_id: int, user_id: int) -> None:
+                def get_membership_details(group_id: FromPath[int], user_id: FromPath[int]) -> None:
                     pass
 
 

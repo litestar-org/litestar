@@ -392,7 +392,7 @@ class WebsocketListener(ABC):
     """
     plugin_configs: Sequence[PluginConfig] | None = None
     """
-    plugin_config: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
+    plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
     """
     websocket_class: type[WebSocket] | None = None
     """

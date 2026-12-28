@@ -9,29 +9,66 @@ Callable types
 --------------
 
 
-.. autodata:: litestar.types.AfterExceptionHookHandler
+.. py:data:: AfterExceptionHookHandler
+    :value: Callable[[ExceptionT, Scope], SyncOrAsyncUnion[None]]
 
-.. autodata:: litestar.types.AfterRequestHookHandler
+    A hook called with an exception and the ASGI scope after the exception occurred.
 
-.. autodata:: litestar.types.AfterResponseHookHandler
+.. py:data:: AfterRequestHookHandler
+    :value: Callable[[Response], SyncOrAsyncUnion[Response]] | Callable[[ASGIApp], SyncOrAsyncUnion[ASGIApp]]
+
+    A hook called with the response of the route handler. Returns the response to send.
+
+.. py:data:: AfterResponseHookHandler
+    :value: Callable[[Request], SyncOrAsyncUnion[None]]
+
+    A hook called with the request after the response has been sent.
 
 .. autodata:: litestar.types.AnyCallable
 
 .. autodata:: litestar.types.AsyncAnyCallable
 
-.. autodata:: litestar.types.BeforeMessageSendHookHandler
+.. py:data:: BeforeMessageSendHookHandler
+    :value: Callable[[Message, Scope], SyncOrAsyncUnion[None]]
 
-.. autodata:: litestar.types.BeforeRequestHookHandler
+    A hook called with every ASGI message before it is sent.
 
-.. autodata:: litestar.types.CacheKeyBuilder
+.. py:data:: BeforeRequestHookHandler
+    :value: Callable[[Request], Any | Awaitable[Any]]
 
-.. autodata:: litestar.types.ExceptionHandler
+    A hook called with the request before the route handler. A return value other than ``None`` is used as the
+    response, bypassing the route handler.
 
-.. autodata:: litestar.types.Guard
+.. py:data:: CacheKeyBuilder
+    :value: Callable[[Request], str]
 
-.. autodata:: litestar.types.LifespanHook
+    A callable that returns the key under which the response to a request is cached.
 
-.. autodata:: litestar.types.OnAppInitHandler
+.. py:data:: ExceptionHandler
+    :value: Callable[[Request, ExceptionT], Response]
+
+    A callable that turns an exception into a response.
+
+.. py:data:: Guard
+    :value: Callable[[ASGIConnection, BaseRouteHandler], SyncOrAsyncUnion[None]] | ComposableGuard[...]
+
+    A callable that authorizes a connection to a route handler. Raises an exception to deny it.
+
+.. py:data:: LifespanHook
+    :value: Callable[[Litestar], SyncOrAsyncUnion[Any]] | Callable[[], SyncOrAsyncUnion[Any]]
+
+    A hook called on startup or shutdown of the application.
+
+.. py:data:: OnAppInitHandler
+    :value: Callable[[AppConfig], AppConfig]
+
+    A hook that receives the configuration of the application before the application is created, and returns the
+    configuration to use.
+
+.. py:data:: OperationIDCreator
+    :value: Callable[[HTTPRouteHandler, Method, list[str | PathParameterDefinition]], str]
+
+    A callable that returns the OpenAPI operation ID of a route handler for an HTTP method and path.
 
 .. autodata:: litestar.types.Serializer
 
@@ -147,6 +184,24 @@ Helper types are useful generic types that can be used.
 
 .. autoclass:: litestar.types.OptionalSequence
 
+.. py:data:: StreamType
+    :value: Iterable[T] | Iterator[T] | AsyncIterable[T] | AsyncIterator[T]
+
+    The iterables that a streaming response accepts.
+
+.. py:data:: SSEData
+    :value: int | str | bytes | dict[str, Any] | ServerSentEventMessage
+
+    The values that a :class:`~litestar.response.ServerSentEvent` can send.
+
+.. py:data:: Empty
+
+    A sentinel for a value that is not set, for parameters where ``None`` is a valid value.
+
+.. py:data:: EmptyType
+
+    The type of :data:`~litestar.types.Empty`.
+
 
 Protocols
 ---------
@@ -169,7 +224,10 @@ Composite Types
 
 .. autoclass:: litestar.types.PathType
 
-.. autodata:: litestar.types.Scopes
+.. py:data:: Scopes
+    :value: set[Literal[ScopeType.HTTP, ScopeType.WEBSOCKET]]
+
+    The ASGI scope types a middleware processes.
 
 .. autoclass:: litestar.types.TypeEncodersMap
 
@@ -178,3 +236,13 @@ Composite Types
 .. autoclass:: litestar.types.Parameters
 
 .. autoclass:: litestar.types.ParametersMap
+
+.. py:data:: RouteHandlerType
+    :value: HTTPRouteHandler | WebsocketRouteHandler | ASGIRouteHandler
+
+    A route handler of any kind.
+
+.. py:data:: ControllerRouterHandler
+    :value: type[Controller] | RouteHandlerType | Router | Callable[..., Any]
+
+    The values that can be registered as ``route_handlers``.
