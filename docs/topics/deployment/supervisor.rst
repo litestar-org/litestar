@@ -25,6 +25,8 @@ For different deployment scenarios, consider these alternatives:
     Ideal for containerized environments, offering isolation and scalability.
 - `systemd <https://www.freedesktop.org/wiki/Software/systemd/>`_:
     A system and service manager, integrated into many Linux distributions for managing system processes.
+
+    .. note:: Official documentation coming soon
 - :doc:`Manually with an ASGI server <manually-with-asgi-server>`:
     Direct control by running the application with an ASGI server like Uvicorn, Hypercorn, Daphne, etc.
 
@@ -44,8 +46,7 @@ in the `Supervisor configuration documentation <http://supervisord.org/configura
 
     [program:exampleapp]  # Defines the service name.
     directory=/opt/exampleapp/src  # Specifies the directory where the service should run.
-    user=exampleapp  # Specifies the user to run the service as; it must already exist. Defaults to the user running ``supervisor``, usually root.
-    command=/opt/exampleapp/venv/bin/litestar --app app:app run  # Specifies the command to run the service.
+    command=/opt/exampleapp/venv/bin/litestar app.py  # Specifies the command to run the service.
     redirect_stderr=true  # Redirects stderr to stdout.
     stdout_logfile=/var/log/exampleapp.log  # Specifies the log file to write to.
     stdout_logfile_backups=10  # Specifies the number of backups to keep.
@@ -80,7 +81,7 @@ Now you are ready to start your application.
 
 #. Start the service if it's not already running: ``sudo supervisorctl start exampleapp``.
 #. Ensure it's operating correctly by checking the output for errors: ``sudo supervisorctl status exampleapp``.
-#. Once confirmed, your Litestar application should be accessible (By default at ``http://127.0.0.1:8000``).
+#. Once confirmed, your Litestar application should be accessible (By default at ``http://0.0.0.0:8000``).
 
 After that, you are done! You can now use ``supervisor`` to manage your application.
 The following sections were written to provide suggestions for making things easier to manage and they are not required.
@@ -151,7 +152,7 @@ This is where the magic happens to let us simply use ``exampleapp start`` instea
                 exampleapp restart  - Restart the exampleapp service
                 exampleapp status   - Check the status of the exampleapp service
                 exampleapp watch    - Tail the logs for the exampleapp service
-        EOF
+              EOF
               ;;
 
             *)

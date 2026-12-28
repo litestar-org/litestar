@@ -1,4 +1,4 @@
-from litestar import Litestar, MediaType, Response, get
+from litestar import Litestar, Response, get
 from litestar.datastructures import Cookie
 
 
@@ -16,7 +16,6 @@ def static() -> str:
 def dynamic() -> Response[str]:
     return Response(
         "hello",
-        media_type=MediaType.TEXT,
         headers={"my-header": "header-value"},
         cookies=[Cookie(key="my-cookie", value="cookie-value")],
     )

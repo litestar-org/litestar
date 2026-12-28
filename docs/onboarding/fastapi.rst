@@ -24,7 +24,7 @@ handler takes precedence.
 Pydantic support
 ----------------
 
-Litestar does support Pydantic, but unlike FastAPI, it is mostly agnostic about
+Litestar does support Pydantic, but other than FastAPI, it is mostly agnostic about
 the modelling library you use. Litestar internally uses
 `msgspec <https://msgspec.dev>`_, but also ships with support for Pydantic,
 attrs and all builtin container types such as dataclasses or ``TypedDict``\ s.
@@ -89,8 +89,8 @@ A few small differences between Litestar's :class:`Router` and FastAPI / Starlet
 - A Litestar ``Router`` is not itself an ASGI application. It groups handlers and
   options. Routers are "flattened" into simple handlers during registration
 - A Litestar ``Router`` does not expose decorators
-- A Litestar ``Router`` does not run startup, shutdown or lifespan hooks. Those can only be
-  registered on the application. See :ref:`Lifespan <onboarding/fastapi:lifespan>`
+- A Litestar ``Router`` does not run lifecycle hooks. Lifecycle hooks can only be
+  registered on the application. See :doc:`/usage/lifecycle-hooks` for more information
 
 
 Host-based routing
@@ -148,7 +148,7 @@ Per-request data lives on ``request.state`` instead, and is wiped between reques
             from fastapi import Request
 
             async def get_arq_redis(request: Request) -> ArqRedis:
-                return request.app.state.arq_redis
+                return request.state.arq_redis
 
     .. tab-item:: Litestar
         :sync: litestar
@@ -250,7 +250,7 @@ the function parameter name.
 JSON request body
 ~~~~~~~~~~~~~~~~~
 
-The JSON body is injected into the handler via the ``data`` parameter. Its type
+The JSON body binds is injected into the handler via the ``data`` parameter. Its type
 can be any type supported by Litestar or a validation extension. The data will be
 validated against this type before it is passed to the handler.
 
@@ -281,8 +281,10 @@ Litestar natively supports builtin types, dataclasses, Pydantic models, msgspec
 Form data
 ~~~~~~~~~
 
-Form-encoded bodies use the same ``data`` parameter, marked with
-:data:`~litestar.params.URLEncodedBody` or :data:`~litestar.params.MultipartBody`.
+Form-encoded bodies use the same ``data`` parameter, annotated with
+:func:`~litestar.params.Body` and a ``media_type`` of
+:class:`RequestEncodingType.URL_ENCODED <litestar.enums.RequestEncodingType>` or
+:class:`RequestEncodingType.MULTI_PART <litestar.enums.RequestEncodingType>`
 
 One ``data`` declaration replaces FastAPI's per-field ``Form()`` calls.
 
@@ -312,12 +314,12 @@ One ``data`` declaration replaces FastAPI's per-field ``Form()`` calls.
 File uploads
 ~~~~~~~~~~~~
 
-Multipart bodies use the same ``data`` parameter, marked with
-:data:`~litestar.params.MultipartBody`.
+Multipart bodies use the same ``data`` parameter with ``media_type`` set
+to :class:`RequestEncodingType.MULTI_PART <litestar.enums.RequestEncodingType>`.
 Uploaded files arrive as :class:`~litestar.datastructures.UploadFile`
 instances. To receive multiple files, you can simply use ``list[UploadFile]``. For mixed
 form data (i.e. plain fields + uploads), you can simply annotate any field of a supported
-model type with ``UploadFile``.
+model type with ``UploadData``.
 
 .. tab-set::
 
@@ -443,7 +445,7 @@ through :class:`~litestar.template.config.TemplateConfig`, and each handler retu
             @app.get("/uploads")
             async def get_uploads(request: Request):
                 return templates.TemplateResponse(
-                    request=request, name="uploads.html", context={"debug": True}
+                    "uploads.html", {"request": request, "debug": True}
                 )
 
     .. tab-item:: Litestar
@@ -494,8 +496,7 @@ FastAPI declares a dependency at the call site, either as a default value or ins
 parameter annotation via ``Depends(fn)``, or in a list on the path operation.
 Litestar declares dependencies as a mapping from parameter name to provider, attached to
 the ``dependencies`` keyword on any layer. Async callables can be used as dependency
-providers natively. For sync callables, use :func:`provide(sync_to_thread=...) <litestar.di.provide>`
-to state whether they should run in a thread pool; without it, a warning is emitted.
+providers natively, sync callables must be wrapped with :func:`~litestar.di.provide`.
 
 .. tab-set::
 
@@ -546,11 +547,11 @@ Dependency overrides in tests
 
 FastAPI exposes ``app.dependency_overrides`` for swapping dependencies on a live
 application. Litestar does not. The omission is deliberate: an override that mutates a
-shared application is hard to reason about under parallel tests, and Litestar is of the
+hared application is hard to reason about under parallel tests, and Litestar is of the
 opinion that it's better to structure the application in such a way that overrides are
 not necessary.
 
-Alternative strategies are, in order of preference:
+Alternative strategies are, order of preference:
 
 1. Build the application from a factory that takes the dependencies your tests need to
    swap. Natural choice when the override exists to replace a real database with a test
@@ -559,7 +560,7 @@ Alternative strategies are, in order of preference:
    :func:`~litestar.testing.create_test_client`, passing the overridden dependency
    through the same ``dependencies=`` keyword the production application uses
 3. Patch the dependency callable with a mocking library: A last resort reserved for
-   cases where the first two are impractical
+   cases where first two are impractical reach
 
 
 Exceptions and error responses
@@ -568,11 +569,7 @@ Exceptions and error responses
 Both frameworks export an ``HTTPException``. The FastAPI one takes the status code as a
 positional argument; the Litestar one uses the keyword argument ``status_code``. A
 positional argument to Litestar's :class:`~litestar.exceptions.HTTPException` is
-appended to ``detail``, which is rendered in the JSON response. ``HTTPException(400, detail=...)``
-copied from FastAPI therefore responds with the default status code ``500``.
-
-If the request data fails validation, FastAPI responds with ``422``. Litestar responds with
-``400``, and a body consisting of ``status_code``, ``detail`` and ``extra``.
+appended to ``detail``, which is rendered in the JSON response.
 
 .. tab-set::
 
@@ -632,7 +629,7 @@ Authentication
 --------------
 
 FastAPI usually handles authentication through dependency injection. The same approach
-works in Litestar, but the more idiomatic choice is a guard or a custom
+work in Litestar, but the more idiomatic choice is a guard or a custom
 :doc:`/usage/security/abstract-authentication-middleware`.
 
 .. admonition:: Info
@@ -876,11 +873,11 @@ A lookup table for the most common translations.
 +--------------------------------+--------------------------------------+------------------------------------------+
 | Lifespan                       | ``@asynccontextmanager``             | ``lifespan=[ctx_mgr]``                   |
 +--------------------------------+--------------------------------------+------------------------------------------+
-| JSON body                      | ``item: Item``                       | ``data: JSONBody[Item]``                 |
+| JSON body                      | ``item: Item``                       | ``data: Item``                           |
 +--------------------------------+--------------------------------------+------------------------------------------+
-| Form data                      | ``Form()``                           | ``data: URLEncodedBody[...]``            |
+| Form data                      | ``Form()``                           | ``Body(media_type=URL_ENCODED)``         |
 +--------------------------------+--------------------------------------+------------------------------------------+
-| File upload                    | ``UploadFile``                       | ``data: MultipartBody[UploadFile]``      |
+| File upload                    | ``UploadFile``                       | ``UploadFile`` + ``Body(MULTI_PART)``    |
 +--------------------------------+--------------------------------------+------------------------------------------+
 | Default POST status            | ``200``                              | ``201``                                  |
 +--------------------------------+--------------------------------------+------------------------------------------+
@@ -891,8 +888,6 @@ A lookup table for the most common translations.
 | Templates                      | ``Jinja2Templates``                  | ``Template()`` + ``TemplateConfig``      |
 +--------------------------------+--------------------------------------+------------------------------------------+
 | HTTPException                  | ``HTTPException(400, ...)``          | ``HTTPException(status_code=400, ...)``  |
-+--------------------------------+--------------------------------------+------------------------------------------+
-| Validation error status        | ``422``                              | ``400``                                  |
 +--------------------------------+--------------------------------------+------------------------------------------+
 | Exception handler              | ``@app.exception_handler``           | ``exception_handlers={Exc: handler}``    |
 +--------------------------------+--------------------------------------+------------------------------------------+

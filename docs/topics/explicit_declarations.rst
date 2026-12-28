@@ -2,7 +2,7 @@ Explicit parameter declarations
 ===============================
 
 Litestar embraces and enforces explicit declarations of handler / dependency parameters.
-This article aims to explain the motivations behind this decision, and address common
+This articles aims to explain the motivations behind this decision, and address common
 questions and objections regarding its downsides.
 
 
@@ -76,7 +76,7 @@ arguing with that. Since "code is read much more often than it is written", and 
 a developer's time is spent understanding and reasoning about code [1]_, it should
 follow that a library should first and foremost be easy to comprehend.
 
-Therefore, when designing Litestar's explicit parameter declarations, the goal was
+Therefore, when designing Litestar's explicit parameter declarations, the goal was that
 to design them in such a way that "any reader, even if unfamiliar with the framework can
 understand their meaning looking at the declarations alone and perhaps their docstrings
 for nuance".
@@ -86,7 +86,7 @@ for nuance".
 .. code-block:: python
     :caption: This is easy to write!
 
-    @post("/")
+    @get("/")
     async def handler(
         data: dict[str, str],
         limit: int,
@@ -106,7 +106,7 @@ discussed in `Historical background`_, that could also be context dependent.
 .. code-block:: python
     :caption: This is easy to read
 
-    @post("/")
+    @get("/")
     async def handler(
         data: JSONBody[dict[str, str]],
         limit: Annotated[int, QueryParameter()],
@@ -145,8 +145,8 @@ marked as required.
     async def get_page(db_session: AsyncSession) -> None:
         ...
 
-    router_a = Router(path="/a", route_handlers=[get_page], dependencies={"db_session": provide_session})
-    router_b = Router(path="/b", route_handlers=[get_page])
+    router_a = Router("/a", [get_page], dependencies={"db_session": provide_session})
+    router_b = Router("/b", [get_page])
 
 Calling ``/a`` would work as expected, but calling ``/b`` would result in a
 ``400 - Bad Request`` with the info ``missing required query parameter 'db_session'``.
@@ -157,15 +157,13 @@ Calling ``/a`` would work as expected, but calling ``/b`` would result in a
     async def get_page(db_session: NamedDependency[AsyncSession]) -> None:
         ...
 
-    router_a = Router(path="/a", route_handlers=[get_page], dependencies={"db_session": provide_session})
-    router_b = Router(path="/b", route_handlers=[get_page])
+    router_a = Router("/a", [get_page], dependencies={"db_session": provide_session})
+    router_b = Router("/b", [get_page])
 
-With explicit declarations, this is detected at startup time, and a specific and
-*correct* error is raised when the application is created:
-
-.. code-block:: text
-
-    MissingProviderError: Registry "[paths='/b', handler='get_page']" has no provider for dependency 'db_session'.
+With explicit declarations, these can either be detected at startup time, or a specific
+and *correct* error can be raised; In this case it would be a
+``500 - Internal Server Error``, including a more helpful error message in stderr:
+``Explicit dependency 'db_session' for 'get_page' has no default value, or provided dependency.``
 
 
 Documenting intent
@@ -174,7 +172,7 @@ Documenting intent
 When using implicit declarations, the intent is also implicitly documented, i.e. not.
 Intent not expressed by the code usually goes one of two ways: Either it is documented
 in comments, or eventually forgotten. Through the use of explicit declarations, intent
-is *always* encoded right at the site of use, and no separate comment needs to be added
+is *always* encoded right at the site of use, and not separate comment needs to be added
 and kept up to date.
 
 

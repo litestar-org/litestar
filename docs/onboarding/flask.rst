@@ -76,10 +76,6 @@ parameter matching the function parameter name, but you can also specify an alia
     parameter. The path parameter is what defines the input type, and what's reflected
     in the OpenAPI schema. The function parameter is what will be validated against.
 
-.. note::
-    The value of a ``path`` parameter starts with a slash: a request to ``/path/a/b``
-    yields ``/a/b`` in Litestar, and ``a/b`` in Flask.
-
 .. tab-set::
 
     .. tab-item:: Flask
@@ -122,7 +118,7 @@ handled differently. Flask implements the `WSGI <https://peps.python.org/pep-333
 protocol, which is synchronous by nature, while Litestar implements
 `ASGI <https://asgi.readthedocs.io>`_, an asynchronous protocol.
 
-When Flask runs asynchronous endpoints, they run isolated from one another. The handling of
+When Flask runs asynchronous endpoints, they run isolated from another. The handling of
 requests is still synchronous. Litestar is asynchronous throughout, meaning one worker
 can handle many asynchronous requests concurrently.
 
@@ -164,7 +160,7 @@ thread pool. To enable this, set ``sync_to_thread=True`` on the handler decorato
 Lifespan
 ~~~~~~~~
 
-Flask has no hooks for work at startup or shutdown.
+Flask has ``@before_first_request`` for startup work and no matching hook for shutdown.
 Litestar accepts one or more async context managers through
 :paramref:`~litestar.app.Litestar.lifespan`; setup goes before the ``yield``, teardown
 after.
@@ -176,7 +172,7 @@ after.
 Accessing the request
 ---------------------
 
-Flask exposes the current request through ``flask.request``, a context-local proxy. In
+Flask exposes the current request through ``flask.request``, a thread-local proxy. In
 Litestar a handler that needs the request asks for it by name; the parameter is typed
 as :class:`~litestar.connection.Request`.
 
@@ -212,9 +208,9 @@ The table maps each ``flask.Request`` attribute to its Litestar counterpart
 +=================================+============================================================================================================+
 | ``request.args``                | Injected via function parameters marked with ``FromQuery``. Direct access through ``request.query_params`` |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
-| ``request.base_url``            | ``request.url.with_replacements(query="")``                                                                |
+| ``request.base_url``            | ``request.base_url``                                                                                       |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
-| ``request.authorization``       | ``request.headers.get("authorization")``                                                                   |
+| ``request.authorization``       | ``request.auth``                                                                                           |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
 | ``request.cache_control``       | ``request.headers.get("cache-control")``                                                                   |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
@@ -222,7 +218,7 @@ The table maps each ``flask.Request`` attribute to its Litestar counterpart
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
 | ``request.content_length``      | ``request.headers.get("content-length")``                                                                  |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
-| ``request.content_type``        | ``request.headers.get("content-type")``                                                                    |
+| ``request.content_type``        | ``request.content_type``                                                                                   |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
 | ``request.cookies``             | ``request.cookies``                                                                                        |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
@@ -230,19 +226,19 @@ The table maps each ``flask.Request`` attribute to its Litestar counterpart
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
 | ``request.date``                | ``request.headers.get("date")``                                                                            |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
-| ``request.endpoint``            | ``request.route_handler.name``; ``None`` unless the handler sets ``name=``                                 |
+| ``request.endpoint``            | ``request.route_handler.name``                                                                             |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
 | ``request.environ``             | ``request.scope``                                                                                          |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
 | ``request.files``               | Injected via :class:`~litestar.datastructures.UploadFile`; see :ref:`usage/requests:Content-type`          |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
-| ``request.form``                | Injected via the ``data`` parameter, marked with ``URLEncodedBody``; see :ref:`usage/requests:Content-type`|
+| ``request.form``                | Injected via the ``data`` parameter, marked with ``Body``, see :ref:`usage/requests:Content-type`          |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
 | ``request.get_json``            | Injected via the ``data`` parameter                                                                        |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
 | ``request.headers``             | ``request.headers``                                                                                        |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
-| ``request.host``                | ``request.headers.get("host")``                                                                            |
+| ``request.host``                | :octicon:`dash`                                                                                            |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
 | ``request.if_match``            | ``request.headers.get("if-match")``                                                                        |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
@@ -262,7 +258,7 @@ The table maps each ``flask.Request`` attribute to its Litestar counterpart
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
 | ``request.range``               | ``request.headers.get("range")``                                                                           |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
-| ``request.referrer``            | ``request.headers.get("referer")``                                                                         |
+| ``request.referer``             | ``request.headers.get("referer")``                                                                         |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
 | ``request.remote_addr``         | ``request.client.host``  / ``request.client.port``                                                         |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
@@ -271,8 +267,6 @@ The table maps each ``flask.Request`` attribute to its Litestar counterpart
 | ``request.server``              | ``request.scope["server"]``                                                                                |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
 | ``request.url``                 | ``request.url``                                                                                            |
-+---------------------------------+------------------------------------------------------------------------------------------------------------+
-| ``request.url_root``            | ``request.base_url``                                                                                       |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
 | ``request.user_agent``          | ``request.headers.get("user-agent")``                                                                      |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
@@ -318,8 +312,8 @@ Litestar uses ``request.state``, a mutable mapping attached to the request.
 The current application
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-``flask.current_app`` is a context-local proxy. Litestar exposes the application as
-``request.app``, or as an ``app`` parameter on lifecycle hooks.
+``flask.current_app`` is a thread-local proxy. Litestar exposes the application as
+``request.app``, or as an ``app`` parameter on lifecycle hooks and middleware factories.
 
 
 File uploads
@@ -327,7 +321,9 @@ File uploads
 
 Flask exposes uploaded files through ``request.files``. Litestar binds them to a
 ``data`` parameter typed as :class:`~litestar.datastructures.UploadFile` (or a list of
-them) and marked with :data:`~litestar.params.MultipartBody`.
+them), with ``media_type`` set to
+:class:`RequestEncodingType.URL_ENCODED <litestar.enums.RequestEncodingType>` or
+:class:`RequestEncodingType.MULTI_PART <litestar.enums.RequestEncodingType>`
 
 .. tab-set::
 
@@ -652,7 +648,7 @@ layer.
 
         .. code-block:: python
 
-            from flask import Flask, g, jsonify
+            from flask import Flask, g, request
 
             app = Flask(__name__)
 
@@ -663,7 +659,7 @@ layer.
             @app.after_request
             def wrap_text(response):
                 if response.mimetype == "text/plain":
-                    return jsonify(value=response.get_data(as_text=True))
+                    return {"value": response.get_data(as_text=True)}
                 return response
 
     .. tab-item:: Litestar
@@ -680,7 +676,7 @@ layer.
 Sessions
 --------
 
-Flask exposes ``flask.session`` as a context-local dictionary backed by a signed cookie.
+Flask exposes ``flask.session`` as a thread-local dictionary backed by a signed cookie.
 Litestar provides sessions via a session middleware, and exposes ``request.session`` as
 a mutable mapping. Two backends are available:
 :class:`~litestar.middleware.session.server_side.ServerSideSessionConfig` keeps the data
@@ -738,7 +734,7 @@ registered to serve files from a configured directory:
 WebSockets
 ----------
 
-Flask does not include WebSocket support natively, but ``flask-sock`` and
+Flask does not include WebSocket support natively, but `flask-sock`` and
 ``flask-socketio`` are popular extensions from the ecosystem. Litestar does include
 native WebSocket support, coming in three different shapes:
 
@@ -849,13 +845,13 @@ A lookup table for the most common translations.
 +--------------------------------+--------------------------------------+------------------------------------------+
 | Sessions                       | ``flask.session``                    | ``ServerSideSessionConfig``              |
 +--------------------------------+--------------------------------------+------------------------------------------+
-| File upload                    | ``request.files``                    | ``data: MultipartBody[UploadFile]``      |
+| File upload                    | ``request.files``                    | ``UploadFile`` + ``Body(MULTI_PART)``    |
 +--------------------------------+--------------------------------------+------------------------------------------+
 | Streaming response             | ``Response(generator, ...)``         | ``Stream(iterator)``                     |
 +--------------------------------+--------------------------------------+------------------------------------------+
 | WebSocket                      | not built-in                         | ``@websocket("/ws")``                    |
 +--------------------------------+--------------------------------------+------------------------------------------+
-| Lifespan                       | not built-in                         | ``lifespan=[ctx_mgr]``                   |
+| Lifespan                       | ``@before_first_request``            | ``lifespan=[ctx_mgr]``                   |
 +--------------------------------+--------------------------------------+------------------------------------------+
 | Test client                    | ``app.test_client()``                | ``TestClient`` / ``create_test_client``  |
 +--------------------------------+--------------------------------------+------------------------------------------+

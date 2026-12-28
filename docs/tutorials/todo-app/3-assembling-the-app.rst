@@ -21,8 +21,8 @@ Recap
 .. literalinclude:: /examples/todo_app/full_app.py
     :language: python
     :caption: ``app.py``
-    :lines: 28-32
-    :lineno-start: 28
+    :lines: 29-33
+    :lineno-start: 29
 
 
 A route handler set up with ``get("/")`` responds to ``GET`` requests and returns a list
@@ -37,14 +37,14 @@ optional.
 .. literalinclude:: /examples/todo_app/full_app.py
     :language: python
     :caption: ``app.py``
-    :lines: 35-38
-    :lineno-start: 35
+    :lines: 36-39
+    :lineno-start: 36
 
 
 A route handler set up with ``post("/")`` responds to ``POST`` requests and adds an item
 to the TODO list. The data for the new item is received via the request data, which the
 route handler accesses by specifying the ``data`` parameter. The type annotation of
-``TodoItem`` means the request data will be parsed as JSON, which is then used to create an
+``TodoItem`` means the request data will parsed as JSON, which is then used to create an
 instance of the ``TodoItem`` dataclass, which - finally - gets passed into the function.
 
 
@@ -52,8 +52,8 @@ instance of the ``TodoItem`` dataclass, which - finally - gets passed into the f
 .. literalinclude:: /examples/todo_app/full_app.py
     :language: python
     :caption: ``app.py``
-    :lines: 41-46
-    :lineno-start: 41
+    :lines: 42-47
+    :lineno-start: 42
 
 A route handler set up with ``put("/{item_title:str}")``, making use of a path parameter,
 responds to ``PUT`` requests on the path ``/some todo title``, where ``some todo title``
@@ -83,10 +83,3 @@ Next steps
 
 This tutorial covered some of the fundamental concepts of Litestar. For a more in-depth
 explanation of these topics, refer to the :doc:`Usage Guide </usage/index>`.
-
-To continue from here:
-
-* :doc:`/tutorials/sqlalchemy/index` stores the TODO items in a database
-* :doc:`/tutorials/dto-tutorial/index` controls which fields are received and returned
-* :doc:`/usage/testing` explains how to test an application
-* :doc:`/topics/deployment/index` explains how to deploy it

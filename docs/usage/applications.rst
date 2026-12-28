@@ -34,7 +34,7 @@ You can pass a list of :term:`callables <python:callable>` - either sync or asyn
 :term:`kwargs <argument>` of the :class:`app <litestar.app.Litestar>` instance. Those will be called in
 order, once the ASGI server such as `uvicorn <https://uvicorn.dev/>`_,
 `Hypercorn <https://hypercorn.readthedocs.io/en/latest/#/>`_, `Granian <https://github.com/emmett-framework/granian/>`_,
-etc. emits the respective event.
+`Daphne <https://github.com/django/daphne/>`_, etc. emits the respective event.
 
 .. mermaid::
 

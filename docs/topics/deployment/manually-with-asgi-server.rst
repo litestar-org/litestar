@@ -22,6 +22,8 @@ For different deployment scenarios, consider these alternatives:
 
 - `systemd <https://www.freedesktop.org/wiki/Software/systemd/>`_:
     A system and service manager, integrated into many Linux distributions for managing system processes.
+
+    .. note:: Official documentation coming soon
 - :doc:`Supervisor <supervisor>`:
     A process control system that can be used to automatically start, stop and restart processes; includes a web UI.
 - :doc:`Docker <docker>`:
@@ -146,8 +148,8 @@ ASGI server with the following command:
         .. important::
 
             Daphne does not support the ASGI lifespan protocol. Litestar requires the
-            lifespan protocol to support app-scoped dependencies, and the app will respond
-            to every request with a ``500`` if the lifespan does not run. To fix this, create an app without
+            lifespan protocol to support app-scoped dependencies, and the app will fail
+            to start if the lifespan does not run. To fix this, create ann app without
             the ``app`` dependency scope, and make sure to not use any dependency
             providers with that scope.
 

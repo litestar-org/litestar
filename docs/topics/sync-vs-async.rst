@@ -158,7 +158,7 @@ non-blocking way, it does not speed up its execution. Computationally intensive 
 that are performed regularly should be offloaded into a different process, to make use
 of multiple CPU cores.
 
-This can for example be achieved by using :func:`anyio.to_process.run_sync`.
+This can for example be achieve by using :func:`anyio.to_process.run_sync`.
 
 
 Warnings about the mode of execution
