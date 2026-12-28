@@ -136,7 +136,7 @@ def _unresolvable_alias(annotation: Any, reason: object) -> InvalidAnnotationExc
     return InvalidAnnotationException(f"Cannot resolve the type alias {_format_annotation(annotation)!r}: {reason}")
 
 
-def _resolve_type_aliases(annotation: Any, namespace: dict[str, Any], expanding: tuple[Any, ...] = ()) -> Any:
+def _resolve_type_aliases(annotation: Any, namespace: dict[str, Any], expanding: tuple[Any, ...] = ()) -> Any:  # noqa: C901
     origin = get_origin(annotation)
     if isinstance(alias := annotation if origin is None else origin, TypeAliasTypes):
         if alias in expanding:
@@ -159,11 +159,9 @@ def _resolve_type_aliases(annotation: Any, namespace: dict[str, Any], expanding:
             value = _substitute_typevars(value, mapping)
         value = _resolve_type_aliases(value, namespace, (*expanding, alias))
         return _substitute_typevars(value, mapping) if mapping else value
-    if (
-        expanding
-        and isinstance(annotation, (str, ForwardRef))
-        and (reference := (expanding[-1], annotation)) not in expanding
-    ):
+    if expanding and isinstance(annotation, (str, ForwardRef)):
+        if (reference := (expanding[-1], annotation)) in expanding:
+            return annotation
         module = getattr(annotation, "__forward_module__", None) or expanding[-1].__module__
         source = annotation.__forward_arg__ if isinstance(annotation, ForwardRef) else annotation
         try:
