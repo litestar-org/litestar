@@ -563,3 +563,81 @@ test("extractReferencedIssues handles #num, same-repo references, and filters fo
     [7, 55, 99, 4321],
   );
 });
+
+test("formatVouchReply renders context-aware instructions for issues, PRs, discussions, and PR mode", () => {
+  const singleIssue = td.formatVouchReply({
+    username: "MortezaKarimi77",
+    expires: "2027-01-11",
+    once: true,
+    orgWide: false,
+    scopedIssue: null,
+    currentIssue: 5433,
+  });
+  assert.ok(singleIssue.startsWith("Vouched @mortezakarimi77 (until 2027-01-11 UTC, single PR)."));
+  assert.ok(singleIssue.includes("comment here with:"));
+  assert.ok(singleIssue.includes("!open-pr <branch> <type(scope): short summary>"));
+  assert.ok(singleIssue.includes("Example: `!open-pr fix-5433 fix(scope): short summary`"));
+  assert.ok(singleIssue.includes("`Closes #5433` and a `Co-authored-by` line are added automatically."));
+
+  const multiPr = td.formatVouchReply({
+    username: "mortezakarimi77",
+    expires: "2027-01-04",
+    once: false,
+    orgWide: false,
+    scopedIssue: "",
+    currentIssue: 5433,
+  });
+  assert.ok(multiPr.startsWith("Vouched @mortezakarimi77 (until 2027-01-04 UTC, multiple PRs)."));
+  assert.ok(multiPr.includes("comment here (or on another issue) with:"));
+  assert.ok(multiPr.includes("`Closes #<issue>` and a `Co-authored-by` line are added automatically."));
+
+  const scopedElsewhere = td.formatVouchReply({
+    username: "alice",
+    expires: "2026-12-30T16:30Z",
+    once: true,
+    orgWide: false,
+    scopedIssue: "5434",
+    currentIssue: 5433,
+  });
+  assert.ok(scopedElsewhere.startsWith("Vouched @alice (until 2026-12-30T16:30Z, single PR, issue #5434 only)."));
+  assert.ok(scopedElsewhere.includes("comment on #5434 with:"));
+  assert.ok(scopedElsewhere.includes("Example: `!open-pr fix-5434 fix(scope): short summary`"));
+  assert.ok(scopedElsewhere.includes("`Closes #5434`"));
+
+  const scopedHere = td.formatVouchReply({
+    username: "alice",
+    expires: "2026-12-30T16:30Z",
+    once: true,
+    scopedIssue: "5434",
+    currentIssue: 5434,
+  });
+  assert.ok(scopedHere.includes("comment here with:"));
+
+  const permanentOrgOnDiscussion = td.formatVouchReply({
+    username: "bob",
+    expires: "",
+    once: false,
+    orgWide: true,
+    scopedIssue: null,
+    currentIssue: null,
+  });
+  assert.ok(permanentOrgOnDiscussion.startsWith("Vouched @bob (no expiry, multiple PRs, org-wide)."));
+  assert.ok(permanentOrgOnDiscussion.includes("comment on the relevant issue with:"));
+  assert.ok(permanentOrgOnDiscussion.includes("Example: `!open-pr fix-1234 fix(scope): short summary`"));
+  assert.ok(permanentOrgOnDiscussion.includes("`Closes #<issue>`"));
+
+  const prMode = td.formatVouchReply({
+    username: "alice",
+    expires: "2027-01-11",
+    once: true,
+    currentIssue: 5433,
+    pendingApproval: true,
+  });
+  assert.ok(
+    prMode.startsWith(
+      "Opened a vouch update PR for @alice (until 2027-01-11 UTC, single PR). Once it merges, push your branch to your fork and comment here with:",
+    ),
+  );
+
+  assert.throws(() => td.formatVouchReply({ username: "alice", expires: "not-a-date" }));
+});

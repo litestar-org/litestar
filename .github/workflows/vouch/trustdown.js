@@ -883,6 +883,75 @@ function formatCoAuthorLine(name, email) {
   return `Co-authored-by: ${cleanName} <${cleanEmail}>`;
 }
 
+function formatVouchReply({
+  username,
+  expires = null,
+  once = true,
+  orgWide = false,
+  scopedIssue = null,
+  currentIssue = null,
+  pendingApproval = false,
+} = {}) {
+  const handle = validateUsername(username);
+  const scoped = parsePositiveInt(scopedIssue, null);
+  const current = parsePositiveInt(currentIssue, null);
+  const cleanExpires = String(expires || "").trim();
+  if (cleanExpires && !isValidExpiryValue(cleanExpires)) {
+    throw new Error(`Invalid expiry value: ${JSON.stringify(expires)}`);
+  }
+
+  const meta = [];
+  if (cleanExpires) {
+    const expText = cleanExpires.endsWith("Z") ? cleanExpires : `${cleanExpires} UTC`;
+    meta.push(`until ${expText}`);
+  } else {
+    meta.push("no expiry");
+  }
+  meta.push(once ? "single PR" : "multiple PRs");
+  if (scoped != null) {
+    meta.push(`issue #${scoped} only`);
+  }
+  if (orgWide) {
+    meta.push("org-wide");
+  }
+
+  let where;
+  if (scoped != null) {
+    where = current === scoped ? "here" : `on #${scoped}`;
+  } else if (current != null) {
+    where = once ? "here" : "here (or on another issue)";
+  } else {
+    where = "on the relevant issue";
+  }
+
+  const header = pendingApproval
+    ? `Opened a vouch update PR for @${handle.username} (${meta.join(", ")}). Once it merges, push your branch to your fork and comment ${where} with:`
+    : `Vouched @${handle.username} (${meta.join(", ")}). Push your branch to your fork, then comment ${where} with:`;
+
+  const exampleIssue = scoped != null ? scoped : current;
+  const exampleBranch = exampleIssue != null ? `fix-${exampleIssue}` : "fix-1234";
+  const closesTarget =
+    scoped != null
+      ? `#${scoped}`
+      : current != null && once
+        ? `#${current}`
+        : "#<issue>";
+
+  return [
+    header,
+    "",
+    "```text",
+    "!open-pr <branch> <type(scope): short summary>",
+    "```",
+    "",
+    `Example: \`!open-pr ${exampleBranch} fix(scope): short summary\``,
+    "",
+    "- Lines below the first line become the PR description.",
+    `- \`Closes ${closesTarget}\` and a \`Co-authored-by\` line are added automatically.`,
+    "- New commits pushed to your branch update the draft PR automatically, and a maintainer will mark it ready for review so CI runs.",
+  ].join("\n");
+}
+
 module.exports = {
   DEFAULT_HEADER,
   buildDetails,
@@ -892,6 +961,7 @@ module.exports = {
   extractVouchedAuthor,
   formatCoAuthorLine,
   formatTrustdown,
+  formatVouchReply,
   isExpired,
   isValidConventionalTitle,
   parseCommandComment,
