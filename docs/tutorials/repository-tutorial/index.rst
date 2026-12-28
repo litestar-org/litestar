@@ -3,15 +3,18 @@ SQLAlchemy Repository Tutorial
 
 
 In this tutorial, we will walk through the process of modelling simple database
-relationships, and demonstrate how Litestar's repository modules can make working with
+relationships, and demonstrate how the repositories of Advanced Alchemy can make working with
 databases a breeze. Lets get started!
 
 
 .. admonition:: Who is this tutorial for?
     :class: info
 
-    This tutorial covers Litestar's SQLAlchemy repository. It assumes an understanding
+    This tutorial covers the SQLAlchemy repository of Advanced Alchemy. It assumes an understanding
     of Litestar's key concepts, as well as a degree of familiarity with SQLAlchemy.
+
+To follow this tutorial, install Litestar with
+``pip install 'litestar[standard,sqlalchemy,pydantic]' aiosqlite``.
 
 
 .. toctree::

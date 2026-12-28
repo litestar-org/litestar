@@ -41,10 +41,10 @@ async def repository_factory() -> AsyncIterator[AuthorRepository]:
     async with session_factory() as db_session:
         try:
             yield AuthorRepository(session=db_session)
-        except Exception:  # noqa: BLE001
+        except Exception:
             await db_session.rollback()
-        else:
-            await db_session.commit()
+            raise
+        await db_session.commit()
 
 
 async def create_author() -> Author:
