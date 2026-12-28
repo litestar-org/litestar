@@ -138,7 +138,7 @@ class ASGIFileResponse(ASGIStreamingResponse):
 
         self.headers.setdefault("content-disposition", content_disposition)
         if content_encoding is not None:
-            self.headers["content-encoding"] = content_encoding
+            self.headers.setdefault("content-encoding", content_encoding)
 
         self.chunk_size = chunk_size
         self.etag = etag
