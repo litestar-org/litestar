@@ -4,14 +4,15 @@
 What's changed in 3.0?
 ======================
 
-This document is an overview of the changes between the **2.x** release line and **3.0**.
-For a detailed list of all changes, including changes between versions leading up to the
-3.0 release, consult the :doc:`/release-notes/changelog`.
+This document is a reference for selected changes between the **2.x** release line and
+**3.0**. For more changes, including changes between versions leading up to the 3.0 release,
+consult the :doc:`/release-notes/changelog`.
 
-.. seealso::
+.. important::
 
-    :doc:`/upgrading/v3` walks through upgrading an existing application, in the order the
-    work is best done.
+    To upgrade an existing application, start with :doc:`/upgrading/v3`. It covers the changes
+    that affect most applications, several of which are not repeated here, such as those to
+    dependency injection, logging, the ASGI lifespan and the handling of exceptions.
 
 Imports
 -------
@@ -45,8 +46,13 @@ Imports
 +----------------------------------------------------+------------------------------------------------------------------------+
 | ``litestar.contrib.sqlalchemy``                    | ``advanced_alchemy.extensions.litestar``                               |
 +----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.plugins.sqlalchemy``                    | ``advanced_alchemy.extensions.litestar``                               |
++----------------------------------------------------+------------------------------------------------------------------------+
 | ``litestar.pagination.OffsetPagination``           | ``advanced_alchemy.service.OffsetPagination``                          |
 +----------------------------------------------------+------------------------------------------------------------------------+
+
+Check :doc:`/usage/databases/piccolo` before switching to ``litestar_piccolo``: not every
+release of it supports 3.0.
 
 
 Removal of ``StaticFilesConfig``
@@ -58,11 +64,12 @@ functions:
 - ``Litestar.static_files_config``
 - ``Litestar.url_for_static_asset``
 - ``Request.url_for_static_asset``
+- The ``url_for_static_asset`` template function
 
 :func:`create_static_files_router` is a drop-in replacement for ``StaticFilesConfig``,
 and can simply be added to the ``route_handlers`` like any other regular handler.
 
-Usage of ``url_for_static_assets`` should be replaced with a ``url_for("static", ...)``
+Usage of ``url_for_static_asset`` should be replaced with a ``url_for("static", ...)``
 call.
 
 
@@ -85,8 +92,11 @@ must explicitly set it:
 
 .. code-block:: python
 
+    from litestar.params import FromQuery
+
+
     @get("/")
-    def my_handler(param: int | None = None) -> ...:
+    def my_handler(param: FromQuery[int | None] = None) -> ...:
         ...
 
 
@@ -364,6 +374,8 @@ The deprecated ``litestar.middleware.exceptions`` module and the
 ``ExceptionHandlerMiddleware`` have been removed. Since ``ExceptionHandlerMiddleware``
 has been applied automatically behind the scenes if necessary, no action is required.
 
+
+.. _messagepack-media-type:
 
 Update MessagePack media type to ``application/vnd.msgpack``
 ------------------------------------------------------------
@@ -724,14 +736,14 @@ naming the extra to install:
     pip install 'litestar[testing]'
 
 
-``rich-click>=1.9`` is now required by the CLI
-----------------------------------------------
+``rich-click>=1.9.9`` is now required by the CLI
+------------------------------------------------
 
-The ``litestar[cli]`` extra now requires ``rich-click>=1.9``, which is needed for the
+The ``litestar[cli]`` extra now requires ``rich-click>=1.9.9``, which is needed for the
 themed :doc:`CLI </usage/cli>` output. Previously ``rich-click`` was capped at ``<1.9``,
 which silently disabled the theme, as the underlying option only exists from 1.9 onwards.
 
-This only affects applications that additionally pin ``rich-click<1.9`` themselves.
+This only affects applications that additionally pin ``rich-click<1.9.9`` themselves.
 
 
 Improved file system handling / fsspec integration
@@ -773,6 +785,8 @@ startup.
 
     :ref:`usage/middleware/creating-middleware:Configuration constraints`
 
+
+.. _copy-scope-default:
 
 ``copy_scope`` defaults to ``True`` for ASGI handlers
 -----------------------------------------------------

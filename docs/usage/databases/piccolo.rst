@@ -14,3 +14,7 @@ for more information about enabling the support.
   To migrate:
   - Use ``litestar[piccolo]`` installation extra
   - Use ``litestar_piccolo`` plugin
+
+.. warning::
+  ``litestar-piccolo`` 0.1.0 does not support Litestar 3.0 yet: importing it raises an
+  :exc:`ImportError`.
