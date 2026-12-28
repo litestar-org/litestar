@@ -2,7 +2,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import httpx2
+import httpx
 import pytest
 from _pytest.monkeypatch import MonkeyPatch
 
@@ -147,7 +147,7 @@ def test_root_mount_does_not_shadow_parametrized_handler() -> None:
 
     @get("/files/{file_path:path}")
     async def path_handler(file_path: FromPath[Path]) -> str:
-        return str(file_path)
+        return file_path.as_posix()
 
     with create_test_client(
         route_handlers=[dynamic_handler, nested_handler, leading_parameter_handler, path_handler, _mount("/")]
@@ -369,6 +369,6 @@ app = Litestar(route_handlers=[handler])
 """
     run_server(app, server_command)
 
-    res = httpx2.get("http://127.0.0.1:9999/sub/path/fragment")
+    res = httpx.get("http://127.0.0.1:9999/sub/path/fragment")
     assert res.status_code == 200
     assert res.text == "/fragment/"
