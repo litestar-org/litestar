@@ -106,7 +106,8 @@ not across the two:
 
 Each component has the schema of its model. To give one of the models a name of its own
 where a route handler declares it, set
-:attr:`~litestar.params.KwargDefinition.schema_component_key` there.
+:attr:`~litestar.params.KwargDefinition.schema_component_key` there. If that is the name of
+a component of pydantic, the one of pydantic gets a number, e.g. ``Item_2``.
 
 
 Classes in a model

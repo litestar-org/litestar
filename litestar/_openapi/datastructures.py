@@ -340,6 +340,10 @@ class SchemaRegistry:
             return self._convert_json_schema(json_schema, lookup, plugin, get_name(type_))
         if type(plugin).get_json_schemas is TypePlugin.get_json_schemas:
             return None
+        if (kwarg_definition := field.kwarg_definition) is not None and kwarg_definition.schema_component_key:
+            # this use names its component: it takes the key now, before a definition gets that name
+            owner = (field, None, None)
+            self._component_type_map[self._get_key(owner)] = owner
         reference = Reference("")
         self._type_plugin_uses[plugin].append((field, mode, plugin_configs_number, reference))
         return reference

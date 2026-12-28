@@ -506,6 +506,28 @@ def test_json_schemas_component_key() -> None:
     assert body_schema(document) == {"$ref": f"{PREFIX}NewId"}
 
 
+@pytest.mark.parametrize("definition_first", [True, False])
+def test_json_schemas_component_key_with_definition_name(definition_first: bool) -> None:
+    class SchemaPlugin(UserIdPlugin):
+        def get_json_schemas(self, types: Any, mode: Any, config: None) -> Any:
+            return [{"$ref": "#/$defs/Id"} for _ in types], {"Id": {"type": "integer"}}
+
+    @get("/plain")
+    async def plain() -> UserId:
+        raise NotImplementedError
+
+    @get("/keyed")
+    async def keyed() -> Annotated[UserId, Body(schema_component_key="Id")]:
+        raise NotImplementedError
+
+    handlers = [plain, keyed] if definition_first else [keyed, plain]
+    document = Litestar(handlers, plugins=[SchemaPlugin()]).openapi_schema.to_schema()
+
+    assert components(document) == {"Id": {"type": "integer"}, "Id_2": {"type": "integer"}}
+    assert response_schema(document, "/keyed", "get") == {"$ref": f"{PREFIX}Id"}
+    assert response_schema(document, "/plain", "get") == {"$ref": f"{PREFIX}Id_2"}
+
+
 def test_json_schemas_without_definition() -> None:
     class SchemaPlugin(UserIdPlugin):
         def get_json_schemas(self, types: Any, mode: Any, config: None) -> Any:
