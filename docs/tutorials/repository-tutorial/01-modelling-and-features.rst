@@ -18,7 +18,7 @@ simple, our first model will encompass only three fields: ``id``, ``name``, and 
 .. literalinclude:: /examples/sqla/sqlalchemy_declarative_models.py
     :language: python
     :caption: ``app.py``
-    :lines: 9, 11, 18-21
+    :lines: 4, 7, 10-11, 18-21
     :linenos:
 
 The book entity is not considered a "strong" entity and therefore always requires an
@@ -31,7 +31,7 @@ key constraints when using the ``author_id`` field in each ``Book`` record.
 .. literalinclude:: /examples/sqla/sqlalchemy_declarative_models.py
     :language: python
     :caption: ``app.py``
-    :lines: 9, 11, 18-23, 28-31
+    :lines: 4-5, 7-8, 10-11, 18-24, 28-32
     :linenos:
 
 By using the audit model, we can automatically record the time a record was created and
@@ -88,5 +88,5 @@ Full Code
     .. literalinclude:: /examples/sqla/sqlalchemy_declarative_models.py
         :language: python
         :caption: ``app.py``
-        :emphasize-lines: 9, 19-22, 28-31
+        :emphasize-lines: 7, 18-22, 28-32
         :linenos:

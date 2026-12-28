@@ -4,7 +4,7 @@ import pytest
 from docs.examples.openapi import (
     customize_msgspec_model_schema,
     customize_openapi_types,
-    customize_pydantic_model_name,
+   customize_operation_class, customize_pydantic_model_name,
     customize_pydantic_model_schema,
 )
 
@@ -46,6 +46,21 @@ def test_schema_generation() -> None:
                 }
             },
         }
+
+
+def test_customize_operation_class() -> None:
+    schema = customize_operation_class.app.openapi_schema.to_schema()
+    assert [sample["lang"] for sample in schema["paths"]["/"]["post"]["x-codeSamples"]] == ["Python", "cURL"]
+
+
+def test_restrict_access() -> None:
+    from docs.examples.openapi.restrict_access import app
+
+    with TestClient(app=app) as client:
+        for path in ("/schema", "/schema/scalar", "/schema/openapi.json"):
+            assert client.get(path).status_code == 401
+        client.cookies.set("docs-token", "super-secret")
+        assert client.get("/schema").status_code == 200
 
 
 def test_customize_path() -> None:

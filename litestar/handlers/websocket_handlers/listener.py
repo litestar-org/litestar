@@ -10,7 +10,6 @@ from typing import (
     overload,
 )
 
-from litestar._layers.utils import narrow_dependencies
 from litestar.connection import WebSocket
 from litestar.di import NamedDependency
 from litestar.exceptions import ImproperlyConfiguredException, WebSocketDisconnect
@@ -27,13 +26,13 @@ from litestar.types import (
 )
 from litestar.utils import ensure_async_callable
 from litestar.utils.signature import ParsedSignature, get_fn_type_hints
+from litestar.utils.sync import AsyncCallable
 
 from ._utils import (
     ListenerHandler,
     create_handle_receive,
     create_handle_send,
     create_handler_signature,
-    create_stub_dependency,
 )
 from .route_handler import WebsocketRouteHandler
 
@@ -41,7 +40,8 @@ if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Callable, Coroutine, Mapping, Sequence
 
     from litestar import Litestar, Router
-    from litestar.di import NamedDependency
+    from litestar.di import DIContext, InjectionTarget, NamedDependency
+    from litestar.di._route_handler import HandlerInjectionTargets
     from litestar.dto import AbstractDTO
     from litestar.plugins import PluginConfig
     from litestar.routes import BaseRoute
@@ -63,11 +63,21 @@ class WebsocketListenerRouteHandler(WebsocketRouteHandler):
         "on_accept": "Callback invoked after a WebSocket connection has been accepted",
         "on_disconnect": "Callback invoked after a WebSocket connection has been closed",
         "_connection_lifespan": None,
+        "_connection_lifespan_injection_target": None,
+        "_on_accept_injection_target": None,
+        "_on_disconnect_injection_target": None,
         "_receive_handler": None,
         "_receive_mode": None,
         "_send_handler": None,
         "_send_mode": None,
     }
+
+    _connection_lifespan_injection_target: InjectionTarget
+    """The connection lifespan as an injection target. Set on registration"""
+    _on_accept_injection_target: InjectionTarget | None
+    """The ``on_accept`` hook as an injection target, if there is one. Set on registration"""
+    _on_disconnect_injection_target: InjectionTarget | None
+    """The ``on_disconnect`` hook as an injection target, if there is one. Set on registration"""
 
     @overload
     def __init__(
@@ -207,22 +217,10 @@ class WebsocketListenerRouteHandler(WebsocketRouteHandler):
         self.on_accept = ensure_async_callable(on_accept) if on_accept else None
         self.on_disconnect = ensure_async_callable(on_disconnect) if on_disconnect else None
 
-        listener_dependencies = narrow_dependencies(dependencies)
-
-        listener_dependencies["connection_lifespan_dependencies"] = create_stub_dependency(
-            connection_lifespan or self.default_connection_lifespan, "connection_lifespan_dependencies"
-        )
-        listener_dependencies["on_accept_dependencies"] = create_stub_dependency(
-            self.on_accept, "on_accept_dependencies"
-        )
-        listener_dependencies["on_disconnect_dependencies"] = create_stub_dependency(
-            self.on_disconnect, "on_disconnect_dependencies"
-        )
-
         super().__init__(
             fn=fn,
             path=path,
-            dependencies=listener_dependencies,
+            dependencies=dependencies,
             exception_handlers=exception_handlers,
             guards=guards,
             middleware=middleware,
@@ -281,6 +279,33 @@ class WebsocketListenerRouteHandler(WebsocketRouteHandler):
     def _validate_handler_function(self) -> None:
         """Validate the route handler function once it's set by inspecting its return annotations."""
         # validation occurs in the call method
+
+    def _instrument_callables(self, injection_targets: HandlerInjectionTargets) -> None:
+        super()._instrument_callables(injection_targets)
+
+        def instrument_hook(hook: AnyCallable | None, kind: str) -> InjectionTarget | None:
+            if hook is None:
+                return None
+            # a synchronous hook is wrapped in an 'AsyncCallable', whose signature is not the hook's
+            return injection_targets.instrument(hook.func if isinstance(hook, AsyncCallable) else hook, kind=kind)
+
+        self._connection_lifespan_injection_target = injection_targets.instrument(
+            self._connection_lifespan or self.default_connection_lifespan, kind="connection lifespan"
+        )
+        self._on_accept_injection_target = instrument_hook(self.on_accept, "on_accept hook")
+        self._on_disconnect_injection_target = instrument_hook(self.on_disconnect, "on_disconnect hook")
+
+    async def _solve_connection_lifespan_arguments(self, context: DIContext) -> dict[str, Any]:
+        """Return the arguments the connection lifespan is called with, resolved in ``context``: its
+        dependencies and, for each hook there is, the dependencies of that hook as ``on_accept_dependencies``
+        or ``on_disconnect_dependencies``.
+        """
+        arguments = await context.solve_arguments(self._connection_lifespan_injection_target)
+        if (target := self._on_accept_injection_target) is not None:
+            arguments["on_accept_dependencies"] = await context.solve_arguments(target)
+        if (target := self._on_disconnect_injection_target) is not None:
+            arguments["on_disconnect_dependencies"] = await context.solve_arguments(target)
+        return arguments
 
     @asynccontextmanager
     async def default_connection_lifespan(
