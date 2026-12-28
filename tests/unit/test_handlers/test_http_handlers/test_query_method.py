@@ -100,6 +100,9 @@ def test_csrf_middleware_treats_query_as_safe() -> None:
         assert response.json() == {"a": 1}
         assert "csrftoken" in response.cookies
 
+        response = client.request("QUERY", "/", headers={"content-type": "multipart/form-data"})
+        assert response.status_code == HTTP_415_UNSUPPORTED_MEDIA_TYPE
+
 
 @pytest.mark.parametrize(
     "allow_methods, expected_status_code", [(["GET", "QUERY"], HTTP_204_NO_CONTENT), (["GET"], HTTP_400_BAD_REQUEST)]

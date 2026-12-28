@@ -159,10 +159,11 @@ class CSRFMiddleware(ASGIMiddleware):
         csrf_cookie = request.cookies.get(self.cookie_name)
         existing_csrf_token = request.headers.get(self.header_name)
 
-        if not existing_csrf_token and content_type in {
-            RequestEncodingType.URL_ENCODED,
-            RequestEncodingType.MULTI_PART,
-        }:
+        if (
+            request.method not in self.safe_methods
+            and not existing_csrf_token
+            and content_type in {RequestEncodingType.URL_ENCODED, RequestEncodingType.MULTI_PART}
+        ):
             form = await request.form()
             existing_csrf_token = form.get("_csrf_token", None)
 
