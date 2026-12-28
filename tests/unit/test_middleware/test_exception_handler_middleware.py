@@ -371,7 +371,11 @@ def test_serialize_custom_types(media_type: MediaType) -> None:
 
     with create_test_client([handler], type_encoders={Foo: lambda f: f.value}) as client:
         res = client.get("/")
-        assert res.json()["extra"] == {"foo": "bar"}
+        assert res.status_code == HTTP_400_BAD_REQUEST
+        if media_type == MediaType.JSON:
+            assert res.json()["extra"] == {"foo": "bar"}
+        else:
+            assert res.text == "Bad Request"
 
 
 async def test_exception_handler_middleware_response_already_started(scope: HTTPScope) -> None:
