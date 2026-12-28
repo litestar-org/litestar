@@ -145,7 +145,9 @@ class DTOBackend:
         self.parsed_field_definitions = self._transfer_model_info.field_definitions
         self.transfer_model_type = self._transfer_model_info.model
         own_transfer_model_info = self._transfer_model_info
-        if getattr(self.transfer_model_type, "__schema_group__", self._transfer_model_key) != self._transfer_model_key:
+        if is_data_field and (
+            getattr(self.transfer_model_type, "__schema_group__", self._transfer_model_key) != self._transfer_model_key
+        ):
             own_transfer_model_info = self._create_transfer_model_info()
         own_transfer_model_type = own_transfer_model_info.model
         self.dto_data_type: type[DTOData] | None = None
