@@ -9,18 +9,16 @@ Callable types
 --------------
 
 
-.. py:data:: AfterExceptionHookHandler
-    :value: Callable[[ExceptionT, Scope], SyncOrAsyncUnion[None]]
+.. autodata:: litestar.types.AfterExceptionHookHandler
 
     A hook called with an exception and the ASGI scope after the exception occurred.
 
-.. py:data:: AfterRequestHookHandler
-    :value: Callable[[Response], SyncOrAsyncUnion[Response]] | Callable[[ASGIApp], SyncOrAsyncUnion[ASGIApp]]
+.. autodata:: litestar.types.AfterRequestHookHandler
 
-    A hook called with the response of the route handler. Returns the response to send.
+    A hook called with the :class:`~litestar.response.Response` or ASGI application returned by the route handler.
+    Returns the response or ASGI application to send.
 
-.. py:data:: AfterResponseHookHandler
-    :value: Callable[[Request], SyncOrAsyncUnion[None]]
+.. autodata:: litestar.types.AfterResponseHookHandler
 
     A hook called with the request after the response has been sent.
 
@@ -28,45 +26,38 @@ Callable types
 
 .. autodata:: litestar.types.AsyncAnyCallable
 
-.. py:data:: BeforeMessageSendHookHandler
-    :value: Callable[[Message, Scope], SyncOrAsyncUnion[None]]
+.. autodata:: litestar.types.BeforeMessageSendHookHandler
 
     A hook called with every ASGI message before it is sent.
 
-.. py:data:: BeforeRequestHookHandler
-    :value: Callable[[Request], Any | Awaitable[Any]]
+.. autodata:: litestar.types.BeforeRequestHookHandler
 
     A hook called with the request before the route handler. A return value other than ``None`` is used as the
     response, bypassing the route handler.
 
-.. py:data:: CacheKeyBuilder
-    :value: Callable[[Request], str]
+.. autodata:: litestar.types.CacheKeyBuilder
 
     A callable that returns the key under which the response to a request is cached.
 
-.. py:data:: ExceptionHandler
-    :value: Callable[[Request, ExceptionT], Response]
+.. autodata:: litestar.types.ExceptionHandler
 
     A callable that turns an exception into a response.
 
-.. py:data:: Guard
-    :value: Callable[[ASGIConnection, BaseRouteHandler], SyncOrAsyncUnion[None]] | ComposableGuard[...]
+.. autodata:: litestar.types.Guard
 
-    A callable that authorizes a connection to a route handler. Raises an exception to deny it.
+    A callable that authorizes a connection to a route handler. Called with the connection and the route handler, and
+    raises an exception to deny the connection.
 
-.. py:data:: LifespanHook
-    :value: Callable[[Litestar], SyncOrAsyncUnion[Any]] | Callable[[], SyncOrAsyncUnion[Any]]
+.. autodata:: litestar.types.LifespanHook
 
     A hook called on startup or shutdown of the application.
 
-.. py:data:: OnAppInitHandler
-    :value: Callable[[AppConfig], AppConfig]
+.. autodata:: litestar.types.OnAppInitHandler
 
     A hook that receives the configuration of the application before the application is created, and returns the
     configuration to use.
 
-.. py:data:: OperationIDCreator
-    :value: Callable[[HTTPRouteHandler, Method, list[str | PathParameterDefinition]], str]
+.. autodata:: litestar.types.OperationIDCreator
 
     A callable that returns the OpenAPI operation ID of a route handler for an HTTP method and path.
 
@@ -184,13 +175,11 @@ Helper types are useful generic types that can be used.
 
 .. autoclass:: litestar.types.OptionalSequence
 
-.. py:data:: StreamType
-    :value: Iterable[T] | Iterator[T] | AsyncIterable[T] | AsyncIterator[T]
+.. autodata:: litestar.types.StreamType
 
     The iterables that a streaming response accepts.
 
-.. py:data:: SSEData
-    :value: int | str | bytes | dict[str, Any] | ServerSentEventMessage
+.. autodata:: litestar.types.SSEData
 
     The values that a :class:`~litestar.response.ServerSentEvent` can send.
 
@@ -224,8 +213,7 @@ Composite Types
 
 .. autoclass:: litestar.types.PathType
 
-.. py:data:: Scopes
-    :value: set[Literal[ScopeType.HTTP, ScopeType.WEBSOCKET]]
+.. autodata:: litestar.types.Scopes
 
     The ASGI scope types a middleware processes.
 
@@ -237,12 +225,10 @@ Composite Types
 
 .. autoclass:: litestar.types.ParametersMap
 
-.. py:data:: RouteHandlerType
-    :value: HTTPRouteHandler | WebsocketRouteHandler | ASGIRouteHandler
+.. autodata:: litestar.types.RouteHandlerType
 
     A route handler of any kind.
 
-.. py:data:: ControllerRouterHandler
-    :value: type[Controller] | RouteHandlerType | Router | Callable[..., Any]
+.. autodata:: litestar.types.ControllerRouterHandler
 
     The values that can be registered as ``route_handlers``.

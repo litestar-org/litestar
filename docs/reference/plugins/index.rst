@@ -14,8 +14,7 @@ plugins
         Return the registered plugin of ``type_``, a plugin class or the name of one. Raises a :exc:`KeyError` if there
         is none.
 
-.. py:data:: PluginProtocol
-    :value: CLIPlugin | InitPluginProtocol | OpenAPISchemaPlugin | ReceiveRoutePlugin | SerializationPlugin | DIPlugin
+.. autodata:: litestar.plugins.PluginProtocol
 
     The plugins that can be passed to the ``plugins`` parameter of :class:`~litestar.app.Litestar`.
 
