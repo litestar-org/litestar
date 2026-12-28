@@ -100,7 +100,7 @@ Configuring uvicorn with environment variables
 ----------------------------------------------
 
 ``litestar run`` honours the ``UVICORN_*`` environment variables read by
-`uvicorn's own CLI <https://www.uvicorn.org/settings/>`_, for example ``UVICORN_LOOP``
+`uvicorn's own CLI <https://uvicorn.dev/settings/>`_, for example ``UVICORN_LOOP``
 or ``UVICORN_LOG_LEVEL``.
 
 The application, the host and port, reloading and the number of workers are always
