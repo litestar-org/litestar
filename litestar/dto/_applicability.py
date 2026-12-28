@@ -159,7 +159,11 @@ def _resolve_type_aliases(annotation: Any, namespace: dict[str, Any], expanding:
             value = _substitute_typevars(value, mapping)
         value = _resolve_type_aliases(value, namespace, (*expanding, alias))
         return _substitute_typevars(value, mapping) if mapping else value
-    if expanding and isinstance(annotation, (str, ForwardRef)):
+    if (
+        expanding
+        and isinstance(annotation, (str, ForwardRef))
+        and (reference := (expanding[-1], annotation)) not in expanding
+    ):
         module = getattr(annotation, "__forward_module__", None) or expanding[-1].__module__
         source = annotation.__forward_arg__ if isinstance(annotation, ForwardRef) else annotation
         try:
@@ -168,7 +172,7 @@ def _resolve_type_aliases(annotation: Any, namespace: dict[str, Any], expanding:
             value = eval(source, {**namespace, **module_namespace, **type_params})  # noqa: S307
         except Exception as exc:
             raise _unresolvable_alias(expanding[-1], exc) from exc
-        return _resolve_type_aliases(value, namespace, expanding)
+        return _resolve_type_aliases(value, namespace, (reference, *expanding))
     args = get_args(annotation)
     if not args or origin is Literal:
         return annotation

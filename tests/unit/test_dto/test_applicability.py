@@ -898,6 +898,7 @@ DefaultPageAlias = TypeAliasType("DefaultPageAlias", list[D], type_params=(D,))
 Ts = TypeVarTuple("Ts")
 TupleAlias = TypeAliasType("TupleAlias", tuple[*Ts], type_params=(Ts,))
 Json = TypeAliasType("Json", Union[dict[str, "Json"], list["Json"], str, int, None])  # type: ignore[misc]
+Tree = list[Union["Tree", str]]
 NEEDS_TYPE_STATEMENT = pytest.mark.skipif(sys.version_info < (3, 12), reason="type keyword needs 3.12")
 NEEDS_TYPE_PARAMETER_DEFAULTS = pytest.mark.skipif(sys.version_info < (3, 13), reason="defaults need 3.13")
 
@@ -985,6 +986,7 @@ def alias_app(direction: str, annotation: Any, sent: Any) -> Litestar:
         ),
         pytest.param("reused", lambda: list[StringPageAlias[User]], list[list[User]], [[USER]], id="reused-dto"),
         pytest.param("layer", lambda: Json, dict[str, Any], {"a": [1]}, id="recursive-alias"),
+        pytest.param("layer", lambda: TypeAliasType("A", Tree), list[Any], [["a"]], id="alias-of-recursive-type"),
         pytest.param(
             "layer",
             lambda: type_statement("type Alias = dict[str, Alias] | list[Alias] | str | int | None"),
