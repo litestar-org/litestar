@@ -176,17 +176,17 @@ The above is a simple example of a "CRUD" controller for a model called ``UserOr
 many :doc:`route handler methods </usage/routing/handlers>` on a controller,
 as long as the combination of path+http method is unique.
 
-The ``path`` that is defined on the :class:`controller <.controller.Controller>` is prepended to the path that is
+The ``path`` that is defined on the :class:`controller <.controller.Controller>` is appended before the path that is
 defined for the route handlers declared on it. Thus, in the above example, ``create_user_order`` has the path of the
 :class:`controller <.controller.Controller>` - ``/user-order/``, while ``retrieve_user_order`` has the path
-``/user-order/{order_id:uuid}``.
+``/user-order/{order_id:uuid}"``.
 
 .. note:: If you do not declare a ``path`` class variable on the controller, it will default to the root path of ``"/"``.
 
 Registering components multiple times
 --------------------------------------
 
-You can register standalone route handler functions, controllers and routers multiple times.
+You can register both standalone route handler functions and controllers multiple times.
 
 Controllers
 ^^^^^^^^^^^
@@ -241,14 +241,13 @@ When the handler function is registered, it's actually copied. Thus, each router
 the route handler. Path behaviour is identical to that of controllers above, namely, the route handler
 function will be accessible in the following paths: ``/internal/handler``, ``/partner/handler``, and ``/consumer/handler``.
 
-Routers can be nested as you see fit, and the same router can be registered on multiple other routers.
-
-.. attention:: Each combination of path and HTTP method can only be registered once, otherwise an exception will be raised.
+.. attention:: You can nest routers as you see fit - but be aware that once a router has been registered it cannot be
+   re-registered or an exception will be raised.
 
 Mounting ASGI Apps
 -------------------
 
-Litestar supports "mounting" ASGI applications on sub-paths, i.e., specifying a handler function that will handle all
+Litestar support "mounting" ASGI applications on sub-paths, i.e., specifying a handler function that will handle all
 requests addressed to a given path.
 
 .. dropdown:: Click to see an example of mounting an ASGI app
@@ -266,7 +265,7 @@ merely starts with the same characters, e.g. ``/some/sub-path-other``, is not mo
 
     If we are sending a request to the above with the url ``/some/sub-path``, the handler will be invoked and
     the value of ``scope["path"]`` will equal ``"/"``. If we send a request to ``/some/sub-path/abc``, it will also be
-    invoked, and ``scope["path"]`` will equal ``"/abc/"``. For an application mounted at ``/``, ``scope["path"]`` is the
+    invoked,and ``scope["path"]`` will equal ``"/abc/"``. For an application mounted at ``/``, ``scope["path"]`` is the
     path of the request with a trailing slash.
 
 Route handlers can be registered below the path of a mounted application, including the root path ``/``, and take

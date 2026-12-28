@@ -98,7 +98,7 @@ Additionally, you can specify the following special :term:`kwargs <argument>`,
   `HTTP route handlers`_. With a custom request class, use that class or one it inherits from.
 * ``socket: WebSocket``: injects the :class:`WebSocket <.connection.WebSocket>` instance. Available only for
   `websocket route handlers`_. With a custom websocket class, use that class or one it inherits from.
-* ``state: State``: injects the application :class:`State <.datastructures.state.State>`. Changes are visible to all requests.
+* ``state: State``: injects a copy of the application :class:`State <.datastructures.state.State>`.
 * ``body: RawBody``: the raw request body. Available only for `HTTP route handlers`_. See :data:`~.params.RawBody`.
 * ``data``: the parsed request body, declared with a body marker such as :data:`~.params.JSONBody`. See
   :doc:`requests </usage/requests>`.
@@ -187,7 +187,7 @@ The same can be achieved without a decorator, by using ``HTTPRouteHandler`` dire
 Semantic handler :term:`decorators <decorator>`
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Litestar also includes "semantic" :term:`decorators <decorator>`, that is, :term:`decorators <decorator>` that pre-set
+Litestar also includes "semantic" :term:`decorators <decorator>`, that is, :term:`decorators <decorator>` the pre-set
 the :paramref:`~litestar.handlers.HTTPRouteHandler.http_method` :term:`kwarg <argument>` to a specific HTTP verb,
 which correlates with their name:
 
@@ -279,7 +279,7 @@ A WebSocket connection can be handled with a :func:`@websocket() <.handlers.Webs
     @websocket(path="/socket")
     async def my_websocket_handler(socket: WebSocket) -> None:
        await socket.accept()
-       await socket.send_json({"hello": "world"})
+       await socket.send_json({...})
        await socket.close()
 
 The :func:`@websocket() <.handlers.WebsocketRouteHandler>` :term:`decorator` can be used to create an instance of
@@ -293,7 +293,7 @@ The :func:`@websocket() <.handlers.WebsocketRouteHandler>` :term:`decorator` can
 
     async def my_websocket_handler(socket: WebSocket) -> None:
        await socket.accept()
-       await socket.send_json({"hello": "world"})
+       await socket.send_json({...})
        await socket.close()
 
     my_websocket_handler = WebsocketRouteHandler(
@@ -301,9 +301,9 @@ The :func:`@websocket() <.handlers.WebsocketRouteHandler>` :term:`decorator` can
         fn=my_websocket_handler,
     )
 
-Websocket handlers receive the connection through a parameter annotated with :class:`~.connection.WebSocket`. In
-difference to HTTP routes handlers, they have the following requirements:
+In difference to HTTP routes handlers, websocket handlers have the following requirements:
 
+#. They **must** declare a ``socket`` :term:`kwarg <argument>`.
 #. They **must** have a return :term:`annotation` of ``None``.
 #. They **must** be :ref:`async functions <python:async def>`.
 
@@ -472,7 +472,7 @@ As a convenience, you can also pass the route handler directly to :meth:`~.app.L
 given name was not found, or if any of the passed path :term:`parameters <parameter>` are missing or do not match the
 types in the respective route declaration. As an exception, :class:`str` is accepted in place of
 :class:`~datetime.datetime`, :class:`~datetime.date`, :class:`~datetime.time`, :class:`~datetime.timedelta`,
-:class:`float`, :class:`~pathlib.Path`, and :class:`~uuid.UUID` parameters, so you can apply custom formatting and pass the result to
+:class:`float`, and :class:`~pathlib.Path` parameters, so you can apply custom formatting and pass the result to
 :meth:`~.app.Litestar.route_reverse`.
 
 If handler has multiple paths attached to it, :meth:`~.app.Litestar.route_reverse` will return the path that consumes
@@ -495,13 +495,13 @@ the highest number of the :term:`keyword arguments <argument>` passed to the fun
     @get("/path-info")
     def path_info(request: Request) -> str:
        path_optional = request.app.route_reverse("handler_name")
-       # /some-path
+       # /some-path`
 
        path_partial = request.app.route_reverse("handler_name", id=100)
        # /some-path/100
 
        path_full = request.app.route_reverse("handler_name", id=100, val="value")
-       # /some-path/100/value
+       # /some-path/100/value`
 
        return f"{path_optional} {path_partial} {path_full}"
 
@@ -555,7 +555,7 @@ On specific route handlers, on a controller, a router, and even on the app insta
 :ref:`layered architecture <usage/applications:layered architecture>`
 
 The resulting :term:`dictionary <dict>` is constructed by merging ``opt`` dictionaries of all layers.
-If multiple layers define the same key, the value from the closest layer to the route handler will take precedence.
+If multiple layers define the same key, the value from the closest layer to the response handler will take precedence.
 
 .. _signature_namespace:
 
@@ -587,7 +587,7 @@ For example, the name ``Model`` is *not* available at runtime in the following s
 
     class MyController(Controller):
         @post()
-        def create_item(self, data: JSONBody[Model]) -> Model:
+        def create_item(data: JSONBody[Model]) -> Model:
             return data
 
 In this example, Litestar will be unable to generate the signature model because the type ``Model`` does not exist in
@@ -639,8 +639,17 @@ Default signature :term:`namespace`
 Litestar automatically adds some names to the signature :term:`namespace` when parsing signature models in
 order to support injection of the :ref:`handler-function-kwargs`.
 
-These names are the classes and types exported by ``litestar.connection``, ``litestar.datastructures``,
-``litestar.params`` and ``litestar.types``, e.g. ``Request``, ``State``, ``FromQuery`` or ``Scope``.
+These names are:
+
+* ``Headers``
+* ``ImmutableState``
+* ``Receive``
+* ``Request``
+* ``Scope``
+* ``Send``
+* ``State``
+* ``WebSocket``
+* ``WebSocketScope``
 
 The import of any of these names can be safely left inside an ``if TYPE_CHECKING:`` block without any configuration
 required.

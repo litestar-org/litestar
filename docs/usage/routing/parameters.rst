@@ -53,7 +53,7 @@ needed:
 
         .. code-block:: python
 
-            from typing import Annotated
+            from typing_extensions import Annotated
 
             from litestar import get
             from litestar.params import (
@@ -95,7 +95,7 @@ have a default value.
 
 - Parameters declared without any default are required
 - Parameters declared with a default are optional
-- Parameters declared with ``| None`` are *nullable*, i.e. they may take a ``None``
+- Parameters declared with ``| None`` are *nullable*, i.e. the may take a ``None``
   value; they are still required, unless they are given a default value
 - Parameters declared ``required=False`` must be given a default value
 
@@ -106,7 +106,7 @@ missing from the request, the handler is called with the default:
     :language: python
     :caption: Defining a default value for a query parameter
 
-To find out whether a value was sent at all, make the parameter nullable and use :obj:`None` as the default:
+Marking a parameter optional means the type itself permits :obj:`None`:
 
 .. literalinclude:: /examples/parameters/query_params_optional.py
     :language: python
@@ -150,9 +150,8 @@ Two characteristics are unique to path parameters:
   coerces the captured string into this type before passing it to the handler, and the
   handler-side type annotation can request a further coercion
   (see :ref:`usage/routing/parameters:type coercion`).
-- Path parameters can only be declared on a
-  :ref:`layer <usage/applications:layered architecture>` if the paths of all routes below
-  that layer contain them
+- Path parameters cannot be declared on application
+  :ref:`layers <usage/applications:layered architecture>`
 
 .. tip::
     You only need to declare the path :term:`parameter` in the function signature if the
@@ -166,15 +165,15 @@ Supported path parameter types
 
 The following types are supported in the ``{name:type}`` slot:
 
-* ``date``: Accepts dates in the format ``YYYY-MM-DD``.
-* ``datetime``: Accepts date-times in the format ``YYYY-MM-DDTHH:MM:SS`` with an optional timezone, e.g. ``2024-01-31T10:00:00Z``.
+* ``date``: Accepts date strings and time stamps.
+* ``datetime``: Accepts date-time strings and time stamps.
 * ``decimal``: Accepts decimal values and floats.
 * :class:`float`: Accepts ints and floats.
-* :class:`int`: Accepts ints.
+* :class:`int`: Accepts ints and floats.
 * :class:`path`: Accepts valid POSIX paths.
 * :class:`str`: Accepts all string values.
-* ``time``: Accepts times in the format ``HH:MM:SS`` with an optional timezone, e.g. ``10:00:00Z``.
-* ``timedelta``: Accepts ISO 8601 duration strings, e.g. ``PT1H30M``, and a number of whole seconds.
+* ``time``: Accepts time strings with optional timezone compatible with standard (Pydantic/Msgspec) datetime formats.
+* ``timedelta``: Accepts duration strings compatible with the standard (Pydantic/Msgspec) timedelta formats.
 * ``uuid``: Accepts all uuid values.
 
 Query parameters
@@ -203,7 +202,7 @@ identifiers (e.g. ``X-API-KEY``, ``Content-Type``). In those cases, switch to
 
 .. code-block:: python
 
-    from typing import Annotated
+    from typing_extensions import Annotated
 
     from litestar.params import HeaderParameter
 
@@ -219,7 +218,7 @@ parameter name is used as the cookie name by default:
 
 .. code-block:: python
 
-    from typing import Annotated
+    from typing_extensions import Annotated
 
     from litestar.params import CookieParameter
 
@@ -378,16 +377,12 @@ it will override the declaration on the layer.
 Parameters match if their name and kind (query, cookie, header, path) are the same.
 If one of them differ, they are two independent declarations.
 
-.. literalinclude:: /examples/parameters/layered_parameters_override.py
-    :language: python
-    :caption: Applying and replacing the constraints of a layer parameter
-
 
 .. important::
 
     Parameters declared in handlers / DI providers *replace* matching layer parameters.
     Constraints are not merged. The rule is simply "latest declaration with metadata
-    wins". This means, declaring ``QueryParameter(name="limit", annotation=int, gt=0)``
+    wins" This means, declaring ``QueryParameter(name="limit", annotation=int, gt=0)``
     on a layer and ``limit: Annotated[int, QueryParameter(le=100)]`` on a handler won't
     result in one parameter with
     ``QueryParameter(name="limit", annotation=int, gt=0, le=100)``, but
@@ -412,11 +407,9 @@ will be raised at app startup.
 .. note::
 
     A parameter declared on the application layer applies to *all* routes, including
-    the automatically generated ``OPTIONS`` and the OpenAPI pages. Since these handlers don't declare any
+    the automatically generated ``OPTIONS``. Since these handlers don't declare any
     parameters, layer parameters on the app level always needs to set ``annotation=``
-    explicitly. If such a parameter is required, these routes respond with a
-    ``400 - Bad Request`` when it is missing. To avoid this, declare the parameter on a
-    router instead.
+    explicitly.
 
 
 Documenting constraints without applying them
