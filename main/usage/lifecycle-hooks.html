@@ -560,7 +560,7 @@ cycle. The hooks available are:</p>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><a class="reference internal" href="#before-request">before_request</a></p></td>
-<td><p>Before the router handler function</p></td>
+<td><p>Before the route handler function</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#after-request">after_request</a></p></td>
 <td><p>After the route handler function</p></td>
@@ -571,12 +571,25 @@ cycle. The hooks available are:</p>
 </tbody>
 </table>
 </div>
+<p>They apply to HTTP route handlers only. A request is processed in the following order:</p>
+<ol class="arabic simple">
+<li><p><a class="reference internal" href="security/guards.html"><span class="doc">Guards</span></a></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">before_request</span></code></p></li>
+<li><p>Parsing and validation of the request data, and resolution of the
+<a class="reference internal" href="dependency-injection.html"><span class="doc">dependencies</span></a></p></li>
+<li><p>The route handler function</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">after_request</span></code></p></li>
+<li><p>Sending of the response</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">after_response</span></code></p></li>
+</ol>
+<p>If an exception is raised in one of these steps, <code class="docutils literal notranslate"><span class="pre">after_request</span></code> and <code class="docutils literal notranslate"><span class="pre">after_response</span></code> do not run. For a response served
+from the <a class="reference internal" href="caching.html"><span class="doc">cache</span></a>, the route handler function and <code class="docutils literal notranslate"><span class="pre">after_request</span></code> are skipped.</p>
 <section id="before-request">
 <span id="id1"></span><h2>Before Request<a class="headerlink" href="#before-request" title="Link to this heading">¶</a></h2>
-<p>The <code class="docutils literal notranslate"><span class="pre">before_request</span></code> hook runs immediately before calling the route handler function. It
+<p>The <code class="docutils literal notranslate"><span class="pre">before_request</span></code> hook runs before the request data is validated and dependencies are resolved. It
 can be any callable accepting a <a class="reference internal" href="../reference/connection.html#litestar.connection.Request" title="litestar.connection.Request"><code class="xref py py-class docutils literal notranslate"><span class="pre">Request</span></code></a> as its first parameter
 and returns either <code class="docutils literal notranslate"><span class="pre">None</span></code> or a value that can be used in a response.
-If a value is returned, the router handler for this request will be bypassed.</p>
+If a value is returned, it is used for the response and the route handler is bypassed.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span><span class="p">,</span> <span class="n">Request</span><span class="p">,</span> <span class="n">get</span>
 </span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.params</span><span class="w"> </span><span class="kn">import</span> <span class="n">FromQuery</span>
 </span><span data-line="3">
@@ -683,7 +696,7 @@ services, gathering of metrics, etc.</p>
 </div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>Since the request has already been returned by the time the <code class="docutils literal notranslate"><span class="pre">after_response</span></code> is called,
+<p>Since the response has already been returned by the time the <code class="docutils literal notranslate"><span class="pre">after_response</span></code> is called,
 the updated state of <code class="docutils literal notranslate"><span class="pre">COUNTER</span></code> is not reflected in the response.</p>
 </div>
 </section>

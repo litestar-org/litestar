@@ -725,6 +725,8 @@ Python 3.13+</label><div class="sd-tab-content docutils">
 </section>
 <section id="order-of-execution">
 <h2>Order of execution<a class="headerlink" href="#order-of-execution" title="Link to this heading">¶</a></h2>
+<p>On startup, the lifespan <a class="reference external" href="https://docs.python.org/3/glossary.html#term-asynchronous-context-manager" title="(in Python v3.15)"><span class="xref std std-term">context managers</span></a> are entered in the order given, then
+the <a class="reference internal" href="../reference/app.html#litestar.app.Litestar.params.on_startup" title="litestar.app.Litestar"><code class="xref py py-paramref docutils literal notranslate"><span class="pre">on_startup</span></code></a> hooks are called.</p>
 <p>When multiple lifespan context managers and <a class="reference internal" href="../reference/app.html#litestar.app.Litestar.params.on_shutdown" title="litestar.app.Litestar"><code class="xref py py-paramref docutils literal notranslate"><span class="pre">on_shutdown</span></code></a>  hooks are specified,
 Litestar will invoke the <a class="reference external" href="https://docs.python.org/3/glossary.html#term-asynchronous-context-manager" title="(in Python v3.15)"><span class="xref std std-term">context managers</span></a> in inverse order before the
 shutdown hooks are invoked.</p>
@@ -746,7 +748,7 @@ On the other hand, the shutdown hooks are invoked in their specified order.</p>
 <section id="using-application-state">
 <span id="application-state"></span><h2>Using Application State<a class="headerlink" href="#using-application-state" title="Link to this heading">¶</a></h2>
 <p>As seen in the examples for the <a class="reference external" href="#startup-and-shutdown">on_startup / on_shutdown</a>, <a class="reference external" href="https://docs.python.org/3/glossary.html#term-callable" title="(in Python v3.15)"><span class="xref std std-term">callables</span></a>
-passed to these hooks can receive an optional <a class="reference external" href="https://docs.python.org/3/glossary.html#term-argument" title="(in Python v3.15)"><span class="xref std std-term">kwarg</span></a> called <code class="docutils literal notranslate"><span class="pre">app</span></code>, through which the application’s
+passed to these hooks can optionally take the application as their only argument, through which the application’s
 state object and other properties can be accessed. The advantage of using application <a class="reference internal" href="../reference/app.html#litestar.app.Litestar.params.state" title="litestar.app.Litestar"><code class="xref py py-paramref docutils literal notranslate"><span class="pre">state</span></code></a>,
 is that it can be accessed during multiple stages of the connection, and it can be injected into dependencies and
 route handlers.</p>
@@ -782,7 +784,7 @@ Python 3.11+</label><div class="sd-tab-content docutils">
 </span><span data-line="12">
 </span><span data-line="13">
 </span><span data-line="14"><span class="k">def</span><span class="w"> </span><span class="nf">set_state_on_startup</span><span class="p">(</span><span class="n">app</span><span class="p">:</span> <span class="n">Litestar</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="15"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Startup and shutdown hooks can receive `State` as a keyword arg.&quot;&quot;&quot;</span>
+</span><span data-line="15"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Startup and shutdown hooks can receive the application as an argument.&quot;&quot;&quot;</span>
 </span><span data-line="16">    <span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">value</span> <span class="o">=</span> <span class="s2">&quot;abc123&quot;</span>
 </span><span data-line="17">
 </span><span data-line="18">
@@ -833,7 +835,7 @@ Python 3.14+</label><div class="sd-tab-content docutils">
 </span><span data-line="12">
 </span><span data-line="13">
 </span><span data-line="14"><span class="k">def</span><span class="w"> </span><span class="nf">set_state_on_startup</span><span class="p">(</span><span class="n">app</span><span class="p">:</span> <span class="n">Litestar</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="15"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Startup and shutdown hooks can receive `State` as a keyword arg.&quot;&quot;&quot;</span>
+</span><span data-line="15"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Startup and shutdown hooks can receive the application as an argument.&quot;&quot;&quot;</span>
 </span><span data-line="16">    <span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">value</span> <span class="o">=</span> <span class="s2">&quot;abc123&quot;</span>
 </span><span data-line="17">
 </span><span data-line="18">
@@ -914,15 +916,41 @@ by specifying <code class="docutils literal notranslate"><span class="pre">state
 </div>
 </div>
 <p>When using this pattern you can specify the class to use for the state object. This type is not merely for type
-checkers, rather Litestar will instantiate a new <code class="docutils literal notranslate"><span class="pre">state</span></code> instance based on the type you set there.
-This allows users to use custom classes for <a class="reference internal" href="../reference/datastructures/index.html#litestar.datastructures.State" title="litestar.datastructures.state.State"><code class="xref py py-class docutils literal notranslate"><span class="pre">State</span></code></a>.</p>
+checkers: <a class="reference internal" href="../reference/datastructures/index.html#litestar.datastructures.State" title="litestar.datastructures.state.State"><code class="xref py py-class docutils literal notranslate"><span class="pre">State</span></code></a> injects the application state itself, while for a subclass of it, Litestar
+creates one instance per application, which shares its data with the application state. In both cases, it is a single
+instance, shared across the whole application.</p>
+<div class="literal-block-wrapper docutils container" id="id13">
+<div class="code-block-caption"><span class="caption-text">Using a custom state class</span><a class="headerlink" href="#id13" title="Link to this code">¶</a></div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+</span><span data-line="2">
+</span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span><span class="p">,</span> <span class="n">get</span>
+</span><span data-line="4"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.datastructures</span><span class="w"> </span><span class="kn">import</span> <span class="n">State</span>
+</span><span data-line="5">
+</span><span data-line="6">
+</span><span data-line="7"><span class="k">class</span><span class="w"> </span><span class="nc">MyState</span><span class="p">(</span><span class="n">State</span><span class="p">):</span>
+</span><span data-line="8">    <span class="n">count</span><span class="p">:</span> <span class="nb">int</span>
+</span><span data-line="9">
+</span><span data-line="10">    <span class="k">def</span><span class="w"> </span><span class="nf">increment</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="11">        <span class="bp">self</span><span class="o">.</span><span class="n">count</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span data-line="12">
+</span><span data-line="13">
+</span><span data-line="14"><span class="nd">@get</span><span class="p">(</span><span class="s2">&quot;/&quot;</span><span class="p">,</span> <span class="n">sync_to_thread</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span data-line="15"><span class="k">def</span><span class="w"> </span><span class="nf">handler</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">MyState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span data-line="16">    <span class="n">state</span><span class="o">.</span><span class="n">increment</span><span class="p">()</span>
+</span><span data-line="17">    <span class="k">return</span> <span class="n">state</span><span class="o">.</span><span class="n">dict</span><span class="p">()</span>
+</span><span data-line="18">
+</span><span data-line="19">
+</span><span data-line="20"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span><span class="n">route_handlers</span><span class="o">=</span><span class="p">[</span><span class="n">handler</span><span class="p">],</span> <span class="n">state</span><span class="o">=</span><span class="n">State</span><span class="p">({</span><span class="s2">&quot;count&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">}))</span>
+</span></pre></div>
+</div>
+</div>
 <p>While this is very powerful, it might encourage users to follow anti-patterns: it is important to emphasize that using
 state can lead to code that is hard to reason about and bugs that are difficult to understand, due to changes in
 different ASGI contexts. As such, this pattern should be used only when it is the best choice and in a limited fashion.
 To discourage its use, Litestar also offers a builtin <a class="reference internal" href="../reference/datastructures/index.html#litestar.datastructures.ImmutableState" title="litestar.datastructures.state.ImmutableState"><code class="xref py py-class docutils literal notranslate"><span class="pre">ImmutableState</span></code></a> class.
 You can use this class to type state and ensure that no mutation of state is allowed:</p>
-<div class="literal-block-wrapper docutils container" id="id13">
-<div class="code-block-caption"><span class="caption-text">Using Custom State to ensure immutability</span><a class="headerlink" href="#id13" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id14">
+<div class="code-block-caption"><span class="caption-text">Using Custom State to ensure immutability</span><a class="headerlink" href="#id14" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 </span><span data-line="2">
 </span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span><span class="p">,</span> <span class="n">get</span>
@@ -939,6 +967,12 @@ You can use this class to type state and ensure that no mutation of state is all
 </span></pre></div>
 </div>
 </div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The <a class="reference internal" href="../reference/datastructures/index.html#litestar.datastructures.ImmutableState" title="litestar.datastructures.state.ImmutableState"><code class="xref py py-class docutils literal notranslate"><span class="pre">ImmutableState</span></code></a> is a deep copy of the application state, created for each
+request that uses it. All values in the state must therefore support being copied, which is not the case for e.g. a
+database engine or a lock.</p>
+</div>
 </section>
 </section>
 <section id="application-hooks">
@@ -948,9 +982,8 @@ You can use this class to type state and ensure that no mutation of state is all
 behind them is to allow for easy instrumentation for observability (monitoring, tracing, logging, etc.).</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>All application hook kwargs detailed below receive either a single <a class="reference external" href="https://docs.python.org/3/glossary.html#term-callable" title="(in Python v3.15)"><span>callable</span></a> or a <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>
-of <a class="reference external" href="https://docs.python.org/3/glossary.html#term-callable" title="(in Python v3.15)"><span class="xref std std-term">callables</span></a>.
-If a <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a> is provided, it is called in the order it is given.</p>
+<p>All application hook kwargs detailed below receive a <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a> of <a class="reference external" href="https://docs.python.org/3/glossary.html#term-callable" title="(in Python v3.15)"><span class="xref std std-term">callables</span></a>,
+which are called in the order given.</p>
 </div>
 <section id="after-exception">
 <h3>After Exception<a class="headerlink" href="#after-exception" title="Link to this heading">¶</a></h3>
@@ -961,8 +994,8 @@ the <code class="docutils literal notranslate"><span class="pre">exception</span
 <input id="sd-tab-item-4" name="sd-tab-set-2" type="radio">
 <label class="sd-tab-label" data-sync-group="tab" data-sync-id="3.11" for="sd-tab-item-4">
 Python 3.11+</label><div class="sd-tab-content docutils">
-<div class="literal-block-wrapper docutils container" id="id14">
-<div class="code-block-caption"><span class="caption-text">After Exception Hook</span><a class="headerlink" href="#id14" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id15">
+<div class="code-block-caption"><span class="caption-text">After Exception Hook</span><a class="headerlink" href="#id15" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 </span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
 </span><span data-line="3">
@@ -1006,8 +1039,8 @@ Python 3.11+</label><div class="sd-tab-content docutils">
 <input checked="checked" id="sd-tab-item-5" name="sd-tab-set-2" type="radio">
 <label class="sd-tab-label" data-sync-group="tab" data-sync-id="3.14" for="sd-tab-item-5">
 Python 3.14+</label><div class="sd-tab-content docutils">
-<div class="literal-block-wrapper docutils container" id="id15">
-<div class="code-block-caption"><span class="caption-text">After Exception Hook</span><a class="headerlink" href="#id15" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id16">
+<div class="code-block-caption"><span class="caption-text">After Exception Hook</span><a class="headerlink" href="#id16" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 </span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
 </span><span data-line="3">
@@ -1060,8 +1093,8 @@ To handle exceptions you should define <a class="reference internal" href="excep
 <p>The <a class="reference internal" href="../reference/app.html#litestar.app.Litestar.params.before_send" title="litestar.app.Litestar"><code class="xref py py-paramref docutils literal notranslate"><span class="pre">before_send</span></code></a> hook takes a
 <a class="reference internal" href="../reference/types.html#litestar.types.BeforeMessageSendHookHandler" title="litestar.types.BeforeMessageSendHookHandler"><code class="xref py py-class docutils literal notranslate"><span class="pre">sync</span> <span class="pre">or</span> <span class="pre">async</span> <span class="pre">callable</span></code></a> that is called when an ASGI message is
 sent. The hook receives the message instance and the ASGI <code class="docutils literal notranslate"><span class="pre">scope</span></code>.</p>
-<div class="literal-block-wrapper docutils container" id="id16">
-<div class="code-block-caption"><span class="caption-text">Before Send Hook</span><a class="headerlink" href="#id16" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id17">
+<div class="code-block-caption"><span class="caption-text">Before Send Hook</span><a class="headerlink" href="#id17" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 </span><span data-line="2">
 </span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
@@ -1116,8 +1149,8 @@ called within <a class="reference internal" href="../reference/app.html#litestar
 <input id="sd-tab-item-6" name="sd-tab-set-3" type="radio">
 <label class="sd-tab-label" data-sync-group="tab" data-sync-id="3.11" for="sd-tab-item-6">
 Python 3.11+</label><div class="sd-tab-content docutils">
-<div class="literal-block-wrapper docutils container" id="id17">
-<div class="code-block-caption"><span class="caption-text">Example usage of the <code class="docutils literal notranslate"><span class="pre">on_app_init</span></code> hook to modify the application configuration.</span><a class="headerlink" href="#id17" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id18">
+<div class="code-block-caption"><span class="caption-text">Example usage of the <code class="docutils literal notranslate"><span class="pre">on_app_init</span></code> hook to modify the application configuration.</span><a class="headerlink" href="#id18" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
 </span><span data-line="2">
 </span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span>
@@ -1148,8 +1181,8 @@ Python 3.11+</label><div class="sd-tab-content docutils">
 <input checked="checked" id="sd-tab-item-7" name="sd-tab-set-3" type="radio">
 <label class="sd-tab-label" data-sync-group="tab" data-sync-id="3.14" for="sd-tab-item-7">
 Python 3.14+</label><div class="sd-tab-content docutils">
-<div class="literal-block-wrapper docutils container" id="id18">
-<div class="code-block-caption"><span class="caption-text">Example usage of the <code class="docutils literal notranslate"><span class="pre">on_app_init</span></code> hook to modify the application configuration.</span><a class="headerlink" href="#id18" title="Link to this code">¶</a></div>
+<div class="literal-block-wrapper docutils container" id="id19">
+<div class="code-block-caption"><span class="caption-text">Example usage of the <code class="docutils literal notranslate"><span class="pre">on_app_init</span></code> hook to modify the application configuration.</span><a class="headerlink" href="#id19" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
 </span><span data-line="2">
 </span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span>
@@ -1182,42 +1215,54 @@ Python 3.14+</label><div class="sd-tab-content docutils">
 </section>
 <section id="layered-architecture">
 <span id="id3"></span><h2>Layered architecture<a class="headerlink" href="#layered-architecture" title="Link to this heading">¶</a></h2>
-<p>Litestar has a layered architecture comprising of 4 layers:</p>
+<p>Litestar has a layered architecture consisting of 4 layers:</p>
 <ol class="arabic simple">
 <li><p><a class="reference internal" href="../reference/app.html#litestar.app.Litestar" title="litestar.app.Litestar"><code class="xref py py-class docutils literal notranslate"><span class="pre">The</span> <span class="pre">application</span> <span class="pre">object</span></code></a></p></li>
 <li><p><a class="reference internal" href="../reference/router.html#litestar.router.Router" title="litestar.router.Router"><code class="xref py py-class docutils literal notranslate"><span class="pre">Routers</span></code></a></p></li>
 <li><p><a class="reference internal" href="../reference/controller.html#litestar.controller.Controller" title="litestar.controller.Controller"><code class="xref py py-class docutils literal notranslate"><span class="pre">Controllers</span></code></a></p></li>
 <li><p><a class="reference internal" href="../reference/handlers.html#litestar.handlers.BaseRouteHandler" title="litestar.handlers.BaseRouteHandler"><code class="xref py py-class docutils literal notranslate"><span class="pre">Handlers</span></code></a></p></li>
 </ol>
-<p>There are many <a class="reference external" href="https://docs.python.org/3/glossary.html#term-parameter" title="(in Python v3.15)"><span class="xref std std-term">parameters</span></a> that can be defined on every layer, in which case the <a class="reference external" href="https://docs.python.org/3/glossary.html#term-parameter" title="(in Python v3.15)"><span class="xref std std-term">parameter</span></a>
-defined on the layer <strong>closest to the handler</strong> takes precedence. This allows for maximum
-flexibility and simplicity when configuring complex applications and enables transparent
-overriding of parameters.</p>
-<p>Parameters that support layering are:</p>
+<p>There are many <a class="reference external" href="https://docs.python.org/3/glossary.html#term-parameter" title="(in Python v3.15)"><span class="xref std std-term">parameters</span></a> that can be defined on every layer. This allows for maximum
+flexibility and simplicity when configuring complex applications. How the values of the different layers are combined
+depends on the parameter.</p>
+<p>For these parameters, the value defined on the layer <strong>closest to the handler</strong> takes precedence and replaces the others:</p>
 <ul class="simple">
 <li><p><a class="reference internal" href="lifecycle-hooks.html#after-request"><span class="std std-ref">after_request</span></a></p></li>
 <li><p><a class="reference internal" href="lifecycle-hooks.html#after-response"><span class="std std-ref">after_response</span></a></p></li>
 <li><p><a class="reference internal" href="lifecycle-hooks.html#before-request"><span class="std std-ref">before_request</span></a></p></li>
 <li><p><a class="reference internal" href="responses.html#cache-control"><span class="std std-ref">cache_control</span></a></p></li>
-<li><p><a class="reference internal" href="dependency-injection.html"><span class="doc">dependencies</span></a></p></li>
 <li><p><a class="reference internal" href="dto/0-basic-use.html"><span class="doc">dto</span></a></p></li>
 <li><p><a class="reference internal" href="responses.html#etag"><span class="std std-ref">etag</span></a></p></li>
-<li><p><a class="reference internal" href="exceptions.html"><span class="doc">exception_handlers</span></a></p></li>
-<li><p><a class="reference internal" href="security/guards.html"><span class="doc">guards</span></a></p></li>
 <li><p><a class="reference internal" href="openapi/schema_generation.html#configuring-schema-generation-on-a-route-handler"><span class="std std-ref">include_in_schema</span></a></p></li>
-<li><p><a class="reference internal" href="middleware/index.html"><span class="doc">middleware</span></a></p></li>
-<li><p><a class="reference internal" href="routing/handlers.html#handler-opts"><span class="std std-ref">opt</span></a></p></li>
 <li><p><a class="reference internal" href="requests.html#custom-request"><span class="std std-ref">request_class</span></a></p></li>
+<li><p><a class="reference internal" href="requests.html#body-size"><span class="std std-ref">request_max_body_size</span></a></p></li>
 <li><p><a class="reference internal" href="responses.html#custom-responses"><span class="std std-ref">response_class</span></a></p></li>
+<li><p><a class="reference internal" href="dto/0-basic-use.html"><span class="doc">return_dto</span></a></p></li>
+<li><p><a class="reference internal" href="requests.html#customising-uploadfile"><span class="std std-ref">upload_file_class</span></a></p></li>
+<li><p><a class="reference internal" href="websockets.html#custom-websocket"><span class="std std-ref">websocket_class</span></a></p></li>
+</ul>
+<p>These parameters are merged. If multiple layers define the same key, e.g. the same dependency name or exception type, the
+value from the layer closest to the handler takes precedence:</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="dependency-injection.html"><span class="doc">dependencies</span></a></p></li>
+<li><p><a class="reference internal" href="exceptions.html"><span class="doc">exception_handlers</span></a></p></li>
+<li><p><a class="reference internal" href="routing/handlers.html#handler-opts"><span class="std std-ref">opt</span></a></p></li>
+<li><p><a class="reference internal" href="routing/parameters.html#layered-parameters"><span class="std std-ref">parameters</span></a></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">plugin_configs</span></code></p></li>
 <li><p><a class="reference internal" href="responses.html#setting-response-cookies"><span class="std std-ref">response_cookies</span></a></p></li>
 <li><p><a class="reference internal" href="responses.html#setting-response-headers"><span class="std std-ref">response_headers</span></a></p></li>
-<li><p><a class="reference internal" href="dto/0-basic-use.html"><span class="doc">return_dto</span></a></p></li>
+<li><p><a class="reference internal" href="routing/handlers.html#signature-namespace"><span class="std std-ref">signature_namespace</span></a></p></li>
+<li><p><a class="reference internal" href="routing/handlers.html#signature-namespace"><span class="std std-ref">signature_types</span></a></p></li>
+<li><p><a class="reference internal" href="custom-types.html"><span class="doc">type_encoders</span></a></p></li>
+</ul>
+<p>These parameters add up. The values of all layers apply, so e.g. a guard on a handler does not replace the guards of the
+application:</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="security/guards.html"><span class="doc">guards</span></a></p></li>
+<li><p><a class="reference internal" href="middleware/index.html"><span class="doc">middleware</span></a></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">security</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">tags</span></code></p></li>
 <li><p><a class="reference internal" href="custom-types.html"><span class="doc">type_decoders</span></a></p></li>
-<li><p><a class="reference internal" href="custom-types.html"><span class="doc">type_encoders</span></a></p></li>
-<li><p><a class="reference internal" href="requests.html#customising-uploadfile"><span class="std std-ref">upload_file_class</span></a></p></li>
-<li><p><a class="reference internal" href="websockets.html#custom-websocket"><span class="std std-ref">websocket_class</span></a></p></li>
 </ul>
 </section>
 </section>
