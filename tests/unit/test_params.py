@@ -344,6 +344,12 @@ def test_marker_deep_copied_and_pickled_after_use() -> None:
     assert pickle.loads(pickle.dumps(marker)) == marker
 
 
+def test_marker_hash_depends_on_values() -> None:
+    assert hash(QueryParameter(ge=1)) == hash(QueryParameter(ge=1))
+    assert hash(QueryParameter(ge=1)) != hash(QueryParameter(ge=2))
+    assert hash(Body(title="a")) != hash(Body(title="b"))
+
+
 def test_kwarg_definition_repr_omits_defaults() -> None:
     assert repr(KwargDefinition()) == "KwargDefinition()"
     assert repr(QueryParameter(ge=3, name="foo")) == "QueryParameter(ge=3, name='foo')"

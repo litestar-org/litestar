@@ -20,6 +20,19 @@ configuration globally to setting
 :ref:`specific kwargs on route <usage/openapi/schema_generation:Configuring schema generation on a route handler>`
 handler decorators.
 
+Default schemas
+---------------
+
+The generated schema is served as JSON at ``/openapi.json``, relative to
+:attr:`OpenAPIConfig.path <litestar.openapi.OpenAPIConfig.path>`. With the default path, this is
+``/schema/openapi.json``. Use this URL to import the schema into third party tools, such as the Scalar API client or
+Postman.
+
+To also serve the schema as YAML at ``/openapi.yaml`` and ``/openapi.yml``, add
+:class:`YamlRenderPlugin <litestar.openapi.plugins.YamlRenderPlugin>` to
+:attr:`OpenAPIConfig.render_plugins <litestar.openapi.OpenAPIConfig.render_plugins>`. This requires the
+``litestar[yaml]`` extra.
+
 .. toctree::
 
     schema_generation

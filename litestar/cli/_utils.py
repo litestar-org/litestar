@@ -30,6 +30,7 @@ from importlib.metadata import entry_points
 from typing import get_type_hints
 
 from click import ClickException, Context, echo, pass_context
+from click.core import ParameterSource
 from rich import get_console
 from rich.table import Table
 from typing_extensions import ParamSpec
@@ -43,11 +44,6 @@ if TYPE_CHECKING:
     from types import ModuleType
 
     from click import Command as BaseCommand
-
-    try:
-        from rich_click import RichContext
-    except ImportError:
-        RichContext = Context  # type: ignore[assignment,misc]
 
     from litestar.openapi import OpenAPIConfig
     from litestar.routes import ASGIRoute, HTTPRoute, WebSocketRoute
@@ -244,13 +240,35 @@ class LitestarExtensionGroup(LitestarGroup):
             _wrap_commands([command])
             self.add_command(command, entry_point.name)
 
-    def _prepare(self, ctx: Context) -> None:
+    def _export_run_flags(self, ctx: Context, args: Sequence[str]) -> None:
+        if not ctx.args:
+            return
+        command_index = len(args) - len(ctx.args) - 1
+        run_command = self.commands.get("run")
+        if run_command is None or command_index < 0 or args[command_index] != "run":
+            return
+
+        run_ctx = run_command.make_context(
+            "run",
+            list(ctx.args),
+            parent=ctx,
+            resilient_parsing=True,
+            ignore_unknown_options=True,
+            allow_extra_args=True,
+        )
+        if run_ctx.params.get("debug") and run_ctx.get_parameter_source("debug") is ParameterSource.COMMANDLINE:
+            os.environ["LITESTAR_FORCE_DEBUG"] = "1"
+        if run_ctx.params.get("pdb") and run_ctx.get_parameter_source("pdb") is ParameterSource.COMMANDLINE:
+            os.environ["LITESTAR_FORCE_PDB"] = "1"
+
+    def _prepare(self, ctx: Context, args: Sequence[str] = ()) -> None:
         if self._prepare_done:
             return
 
         if isinstance(ctx.obj, LitestarEnv):
             env: LitestarEnv | None = ctx.obj
         else:
+            self._export_run_flags(ctx, args)
             try:
                 app_path = ctx.params.get("app_path")
                 app_dir = ctx.params.get("app_dir")
@@ -276,8 +294,9 @@ class LitestarExtensionGroup(LitestarGroup):
         parent: Context | None = None,
         **extra: Any,
     ) -> Context:
+        raw_args = list(args)
         ctx = super().make_context(info_name, args, parent, **extra)
-        self._prepare(ctx)
+        self._prepare(ctx, raw_args)
         return ctx
 
     def list_commands(self, ctx: Context) -> list[str]:
@@ -323,14 +342,6 @@ def _wrap_commands(commands: Iterable[Command]) -> None:
             _wrap_commands(command.commands.values())  # pyright: ignore[reportAttributeAccessIssue]
         elif command.callback:
             command.callback = _inject_args(command.callback)
-
-
-def _bool_from_env(key: str, default: bool = False) -> bool:
-    value = getenv(key)
-    if not value:
-        return default
-    value = value.lower()
-    return value in ("true", "1")
 
 
 def _validate_app_path(app_path: str) -> tuple[ModuleType, str]:
