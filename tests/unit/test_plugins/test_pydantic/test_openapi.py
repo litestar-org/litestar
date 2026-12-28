@@ -13,7 +13,7 @@ from litestar._openapi.schema_generation.schema import SchemaCreator
 from litestar.openapi import OpenAPIConfig
 from litestar.openapi.spec import Reference, Schema
 from litestar.openapi.spec.enums import OpenAPIFormat, OpenAPIType
-from litestar.params import JSONBody
+from litestar.params import FromQuery, JSONBody
 from litestar.plugins.pydantic import PydanticPlugin, PydanticSchemaPlugin
 from litestar.testing import TestClient, create_test_client
 from litestar.typing import FieldDefinition
@@ -497,6 +497,18 @@ def test_create_schema_for_field_v2() -> None:
     assert value.description == "description"
     assert value.title == "title"
     assert value.examples == ["example"]
+
+
+def test_create_schema_for_field_with_marker_and_description() -> None:
+    class Model(pydantic_v2.BaseModel):
+        value: FromQuery[str] = pydantic_v2.Field(description="description")
+
+    schema = get_schema_for_field_definition(
+        FieldDefinition.from_kwarg(name="Model", annotation=Model), plugins=[PydanticSchemaPlugin()]
+    )
+
+    assert schema.properties
+    assert "value" in schema.properties
 
 
 def test_create_schema_for_field_v2_examples() -> None:

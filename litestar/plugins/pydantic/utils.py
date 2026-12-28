@@ -208,7 +208,7 @@ def _create_field_definition_v2(  # noqa: C901
 
     kwargs = {k: v for k, v in kwargs.items() if v is not None}
 
-    if kwargs:
+    if kwargs and not any(isinstance(meta, KwargDefinition) for meta in field_meta):
         kwarg_definition = KwargDefinition(**kwargs)
         field_meta.append(kwarg_definition)
 

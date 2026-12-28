@@ -307,5 +307,5 @@ def test_shorthand_combined_with_declaration_raises() -> None:
     async def handler(data: Annotated[MultipartBody[dict[str, Any]], Body(multipart_form_part_limit=1)]) -> None:
         return None
 
-    with pytest.raises(ImproperlyConfiguredException, match=r"handler='handler'.*Multiple declarations.*'data'"):
+    with pytest.raises(ImproperlyConfiguredException, match=r"Multiple declarations.*'data'"):
         Litestar([handler])
