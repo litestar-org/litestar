@@ -110,13 +110,13 @@ be the *last* middleware on the *last* layer (i.e. the route handler).
 
 .. code-block:: python
 
-    @get("/", middleware=[FifthMiddleware, SixthMiddleware])
+    @get("/", middleware=[FifthMiddleware(), SixthMiddleware()])
     async def handler() -> None:
         pass
 
     router = Router(
-        "/",
-        [handler],
+        path="/",
+        route_handlers=[handler],
         middleware=[
             ThirdMiddleware(),
             FourthMiddleware()
@@ -124,6 +124,7 @@ be the *last* middleware on the *last* layer (i.e. the route handler).
     )
 
     app = Litestar(
+        route_handlers=[router],
         middleware=[
             FirstMiddleware(),
             SecondMiddleware()
@@ -139,7 +140,7 @@ middleware(s) are added *after* middlewares defined on the application and *befo
 Constraints are evaluated after all middlewares have been added though, so an order constraint on a middleware added by
 a plugin has to take into account the position it is being added to.
 
-Most of the time in a plugin you would do ``app_config.middleware.append(MyCustomMiddleware)`` which will be
+Most of the time in a plugin you would do ``app_config.middleware.append(MyCustomMiddleware())`` which will be
 ok if it has no constraints attached.
 
 Now suppose that ``MyCustomMiddleware`` has the constraint ``first=True`` then the correct way to add it is to do
