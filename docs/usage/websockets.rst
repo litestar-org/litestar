@@ -46,8 +46,7 @@ be handled behind the curtains.
 
 This handler will accept connections on ``/``, and wait to receive data. Once a message
 has been received, it will be passed into the handler function defined, via the ``data``
-parameter. This works like a regular route handler, so it's possible to specify the
-type of data which should be received, and it will be converted accordingly.
+parameter.
 
 .. note::
     Contrary to WebSocket route handlers, functions decorated with
@@ -60,12 +59,13 @@ Receiving data
 ++++++++++++++
 
 Data can be received in the listener via the ``data`` parameter. The data passed to this
-will be converted / parsed according to the given type annotation and supports
+will be parsed according to the given type annotation and supports
 :class:`str`, :class:`bytes`, or arbitrary :class:`dict` / or :class:`list` in the
-form of JSON.
+form of JSON. To receive other types, such as a dataclass, set a ``dto``.
+
 .. important::
 
-    The listeners will default to JSON unless `data` is annotated with `str` or `bytes`
+    The listeners will default to JSON unless ``data`` is annotated with ``str`` or ``bytes``
 
 
 .. tab-set::
@@ -88,10 +88,17 @@ form of JSON.
             :language: python
 
 
+    .. tab-item:: Dataclass
+
+        .. literalinclude:: /examples/websockets/receive_dto.py
+            :language: python
+
+
 .. important::
 
-    Contrary to route handlers, JSON data will only be parsed but not validated. This
-    is a limitation of the current implementation and will change in future versions.
+    Contrary to route handlers, without a ``dto``, JSON data will only be parsed, but
+    neither validated nor converted into the annotated type. This is a limitation of the
+    current implementation and will change in future versions.
 
 
 Sending data
@@ -158,7 +165,8 @@ Receive mode
 .. important::
     Once configured with a mode, a listener will only listen to socket events of the
     appropriate type. This means if a listener is configured to use ``binary`` mode,
-    it will not respond to WebSocket events sending data in the text channel.
+    messages sent in the text channel will arrive as empty data. If the listener expects
+    JSON, this closes the connection with an error.
 
 
 Send mode
@@ -344,16 +352,16 @@ lead to data loss if the application is attempting to read from the same socket
 simultaneously.
 
 .. tip::
-    To prevent data loss, by default, ``websocket_stream`` will raise an
-    exception if it receives any data while listening for client disconnects. If
-    incoming data should be ignored, ``allow_data_discard`` should be set to ``True``
+    ``websocket_stream`` discards any data it receives while listening for client
+    disconnects, and emits a ``LitestarWarning``. If incoming data should be ignored,
+    ``warn_on_data_discard`` can be set to ``False``
 
 If receiving data while streaming is desired,
-:func:`~litestar.handlers.send_websocket_stream` can be configured to not listen for
-disconnects by setting ``listen_for_disconnect=False``.
+:func:`~litestar.handlers.send_websocket_stream` can be used, which does not listen for
+disconnects by default.
 
 .. important::
-    When using ``listen_for_disconnect=False``, the application needs to ensure the
+    When not listening for disconnects, the application needs to ensure the
     disconnect event is received elsewhere, otherwise the stream will only terminate
     when the generator is exhausted
 

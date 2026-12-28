@@ -16,6 +16,7 @@ def cached_handler() -> str:
 app = Litestar(
     [cached_handler],
     stores=StoreRegistry(default_factory=root_store.with_namespace),
+    lifespan=[root_store],
     middleware=[
         RateLimitMiddleware(("second", 1)),
         ServerSideSessionConfig().middleware,
