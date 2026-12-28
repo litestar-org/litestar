@@ -491,6 +491,21 @@ async def test_redis_pubsub_backend_uses_channel_name_without_key_prefix(redis_c
         await backend.on_shutdown()
 
 
+async def test_history_ids_match_event_ids(channels_backend_with_history: ChannelsBackend) -> None:
+    backend = channels_backend_with_history
+    await backend.subscribe(["foo"])
+    await backend.publish(b"first", ["foo"])
+    await backend.publish(b"second", ["foo"])
+    event_generator = backend.stream_events_with_ids()
+
+    _, _, first_id = await asyncio.wait_for(anext(event_generator), timeout=1)
+    _, _, second_id = await asyncio.wait_for(anext(event_generator), timeout=1)
+
+    assert first_id < second_id
+    assert await backend.get_history_with_ids("foo") == [(first_id, b"first"), (second_id, b"second")]
+    assert await backend.get_history("foo") == [b"first", b"second"]
+
+
 async def test_memory_publish_not_initialized_raises() -> None:
     backend = MemoryChannelsBackend()
 
