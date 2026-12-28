@@ -1,0 +1,16 @@
+.. change:: Require authentication for ``HEAD`` requests by default
+    :type: bugfix
+    :breaking:
+
+    :class:`~litestar.security.session_auth.SessionAuth`,
+    :class:`~litestar.security.jwt.JWTAuth`, :class:`~litestar.security.jwt.JWTCookieAuth` and
+    :class:`~litestar.security.jwt.OAuth2PasswordBearerAuth` skipped authentication for ``HEAD``
+    requests. With static files behind authentication, this revealed which files exist, their
+    size and their modification date. ``HEAD`` requests are now authenticated like ``GET``
+    requests.
+
+    To keep the previous behaviour, set ``exclude_http_methods``:
+
+    .. code-block:: python
+
+        JWTAuth(..., exclude_http_methods=["OPTIONS", "HEAD"])
