@@ -1,4 +1,4 @@
 exceptions
 ==========
 
-This page has moved to :doc:`advanced-alchemy:reference/filters`
+This page has moved to :doc:`advanced-alchemy:reference/exceptions`

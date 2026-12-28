@@ -450,7 +450,11 @@ data-aria-dark="Switch to auto color mode">
     <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
       <i class="i-lucide close"></i>
     </button>
-    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/litestar-org/litestar"
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#litestar.repository.testing.generic_mock_repository.GenericAsyncMockRepository"><code class="docutils literal notranslate"><span class="pre">GenericAsyncMockRepository</span></code></a></li>
+<li><a class="reference internal" href="#litestar.repository.testing.generic_mock_repository.GenericSyncMockRepository"><code class="docutils literal notranslate"><span class="pre">GenericSyncMockRepository</span></code></a></li>
+</ul>
+</div><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/litestar-org/litestar"
   data-type="github" data-user="litestar-org" data-repo="litestar">
   <span class="w-8 flex items-center justify-around shrink-0 text-3xl">
     <iconify-icon icon="simple-icons:github"></iconify-icon>
@@ -545,8 +549,24 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </div><article class="yue" role="main">
-          <section id="module-litestar.repository.testing">
-<span id="testing"></span><h1>testing<a class="headerlink" href="#module-litestar.repository.testing" title="Link to this heading">¶</a></h1>
+          <section id="testing">
+<h1>testing<a class="headerlink" href="#testing" title="Link to this heading">¶</a></h1>
+<dl class="py class">
+<dt class="sig sig-object py" id="litestar.repository.testing.generic_mock_repository.GenericAsyncMockRepository">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">litestar.repository.testing.generic_mock_repository.</span></span><span class="sig-name descname"><span class="pre">GenericAsyncMockRepository</span></span><a class="reference internal" href="../../_modules/litestar/repository/testing/generic_mock_repository.html#GenericAsyncMockRepository"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.repository.testing.generic_mock_repository.GenericAsyncMockRepository" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference internal" href="abc.html#litestar.repository.abc.AbstractAsyncRepository" title="litestar.repository.abc._async.AbstractAsyncRepository"><code class="xref py py-class docutils literal notranslate"><span class="pre">AbstractAsyncRepository</span></code></a>[<code class="xref py py-obj docutils literal notranslate"><span class="pre">ModelT</span></code>], <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Generic" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Generic</span></code></a>[<code class="xref py py-obj docutils literal notranslate"><span class="pre">ModelT</span></code>]</p>
+<p>A repository implementation for tests.</p>
+<p>Uses a <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a> for storage.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="litestar.repository.testing.generic_mock_repository.GenericSyncMockRepository">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">litestar.repository.testing.generic_mock_repository.</span></span><span class="sig-name descname"><span class="pre">GenericSyncMockRepository</span></span><a class="reference internal" href="../../_modules/litestar/repository/testing/generic_mock_repository.html#GenericSyncMockRepository"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.repository.testing.generic_mock_repository.GenericSyncMockRepository" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference internal" href="abc.html#litestar.repository.abc.AbstractSyncRepository" title="litestar.repository.abc._sync.AbstractSyncRepository"><code class="xref py py-class docutils literal notranslate"><span class="pre">AbstractSyncRepository</span></code></a>[<code class="xref py py-obj docutils literal notranslate"><span class="pre">ModelT</span></code>], <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Generic" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Generic</span></code></a>[<code class="xref py py-obj docutils literal notranslate"><span class="pre">ModelT</span></code>]</p>
+<p>A repository implementation for tests.</p>
+<p>Uses a <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a> for storage.</p>
+</dd></dl>
+
 </section>
 
         </article><button class="back-to-top" type="button">

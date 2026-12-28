@@ -544,15 +544,18 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="37">    <span class="k">return</span> <span class="n">value</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">microsecond</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 </span><span data-line="38">
 </span><span data-line="39">
+<div class="viewcode-block" id="JWTDecodeOptions">
+<a class="viewcode-back" href="../../../../reference/security/jwt.html#litestar.security.jwt.JWTDecodeOptions">[docs]</a>
 </span><span data-line="40"><span class="k">class</span><span class="w"> </span><span class="nc">JWTDecodeOptions</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">,</span> <span class="n">total</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-</span><span data-line="41"><span class="w">    </span><span class="sd">&quot;&quot;&quot;``options`` for PyJWTs :func:`jwt.decode`&quot;&quot;&quot;</span>
+</span><span data-line="41"><span class="w">    </span><span class="sd">&quot;&quot;&quot;``options`` for PyJWTs ``jwt.decode``&quot;&quot;&quot;</span>
 </span><span data-line="42">
 </span><span data-line="43">    <span class="n">verify_aud</span><span class="p">:</span> <span class="nb">bool</span>
 </span><span data-line="44">    <span class="n">verify_iss</span><span class="p">:</span> <span class="nb">bool</span>
 </span><span data-line="45">    <span class="n">verify_exp</span><span class="p">:</span> <span class="nb">bool</span>
 </span><span data-line="46">    <span class="n">verify_nbf</span><span class="p">:</span> <span class="nb">bool</span>
 </span><span data-line="47">    <span class="n">strict_aud</span><span class="p">:</span> <span class="nb">bool</span>
-</span><span data-line="48">    <span class="n">require</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+</span><span data-line="48">    <span class="n">require</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span></div>
+
 </span><span data-line="49">
 </span><span data-line="50">
 <div class="viewcode-block" id="Token">

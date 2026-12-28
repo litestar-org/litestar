@@ -464,6 +464,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#litestar.types.Guard"><code class="docutils literal notranslate"><span class="pre">Guard</span></code></a></li>
 <li><a class="reference internal" href="#litestar.types.LifespanHook"><code class="docutils literal notranslate"><span class="pre">LifespanHook</span></code></a></li>
 <li><a class="reference internal" href="#litestar.types.OnAppInitHandler"><code class="docutils literal notranslate"><span class="pre">OnAppInitHandler</span></code></a></li>
+<li><a class="reference internal" href="#litestar.types.OperationIDCreator"><code class="docutils literal notranslate"><span class="pre">OperationIDCreator</span></code></a></li>
 <li><a class="reference internal" href="#litestar.types.Serializer"><code class="docutils literal notranslate"><span class="pre">Serializer</span></code></a></li>
 </ul>
 </li>
@@ -530,6 +531,10 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#helper-types">Helper Types</a><ul>
 <li><a class="reference internal" href="#litestar.types.SyncOrAsyncUnion"><code class="docutils literal notranslate"><span class="pre">SyncOrAsyncUnion</span></code></a></li>
 <li><a class="reference internal" href="#litestar.types.OptionalSequence"><code class="docutils literal notranslate"><span class="pre">OptionalSequence</span></code></a></li>
+<li><a class="reference internal" href="#litestar.types.StreamType"><code class="docutils literal notranslate"><span class="pre">StreamType</span></code></a></li>
+<li><a class="reference internal" href="#litestar.types.SSEData"><code class="docutils literal notranslate"><span class="pre">SSEData</span></code></a></li>
+<li><a class="reference internal" href="#litestar.types.Empty"><code class="docutils literal notranslate"><span class="pre">Empty</span></code></a></li>
+<li><a class="reference internal" href="#litestar.types.EmptyType"><code class="docutils literal notranslate"><span class="pre">EmptyType</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#protocols">Protocols</a><ul>
@@ -560,6 +565,8 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#litestar.types.TypeDecodersSequence"><code class="docutils literal notranslate"><span class="pre">TypeDecodersSequence</span></code></a></li>
 <li><a class="reference internal" href="#litestar.types.Parameters"><code class="docutils literal notranslate"><span class="pre">Parameters</span></code></a></li>
 <li><a class="reference internal" href="#litestar.types.ParametersMap"><code class="docutils literal notranslate"><span class="pre">ParametersMap</span></code></a></li>
+<li><a class="reference internal" href="#litestar.types.RouteHandlerType"><code class="docutils literal notranslate"><span class="pre">RouteHandlerType</span></code></a></li>
+<li><a class="reference internal" href="#litestar.types.ControllerRouterHandler"><code class="docutils literal notranslate"><span class="pre">ControllerRouterHandler</span></code></a></li>
 </ul>
 </li>
 </ul>
@@ -661,43 +668,20 @@ data-aria-dark="Switch to auto color mode">
 <dl class="py data">
 <dt class="sig sig-object py" id="litestar.types.AfterExceptionHookHandler">
 <span class="sig-prename descclassname"><span class="pre">litestar.types.</span></span><span class="sig-name descname"><span class="pre">AfterExceptionHookHandler</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'Callable[[ExceptionT,</span> <span class="pre">Scope],</span> <span class="pre">SyncOrAsyncUnion[None]]'</span></span><a class="headerlink" href="#litestar.types.AfterExceptionHookHandler" title="Link to this definition">¶</a></dt>
-<dd><p>str(object=’’) -&gt; str
-str(bytes_or_buffer[, encoding[, errors]]) -&gt; str</p>
-<p>Create a new string object from the given object. If encoding or
-errors is specified, then the object must expose a data buffer
-that will be decoded using the given encoding and error handler.
-Otherwise, returns the result of object.__str__() (if defined)
-or repr(object).
-encoding defaults to sys.getdefaultencoding().
-errors defaults to ‘strict’.</p>
+<dd><p>A hook called with an exception and the ASGI scope after the exception occurred.</p>
 </dd></dl>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="litestar.types.AfterRequestHookHandler">
 <span class="sig-prename descclassname"><span class="pre">litestar.types.</span></span><span class="sig-name descname"><span class="pre">AfterRequestHookHandler</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'AsyncAfterRequestHookHandler</span> <span class="pre">|</span> <span class="pre">SyncAfterRequestHookHandler'</span></span><a class="headerlink" href="#litestar.types.AfterRequestHookHandler" title="Link to this definition">¶</a></dt>
-<dd><p>str(object=’’) -&gt; str
-str(bytes_or_buffer[, encoding[, errors]]) -&gt; str</p>
-<p>Create a new string object from the given object. If encoding or
-errors is specified, then the object must expose a data buffer
-that will be decoded using the given encoding and error handler.
-Otherwise, returns the result of object.__str__() (if defined)
-or repr(object).
-encoding defaults to sys.getdefaultencoding().
-errors defaults to ‘strict’.</p>
+<dd><p>A hook called with the <a class="reference internal" href="response/index.html#litestar.response.Response" title="litestar.response.Response"><code class="xref py py-class docutils literal notranslate"><span class="pre">Response</span></code></a> or ASGI application returned by the route handler.
+Returns the response or ASGI application to send.</p>
 </dd></dl>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="litestar.types.AfterResponseHookHandler">
 <span class="sig-prename descclassname"><span class="pre">litestar.types.</span></span><span class="sig-name descname"><span class="pre">AfterResponseHookHandler</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'AsyncAfterResponseHookHandler</span> <span class="pre">|</span> <span class="pre">SyncAfterResponseHookHandler'</span></span><a class="headerlink" href="#litestar.types.AfterResponseHookHandler" title="Link to this definition">¶</a></dt>
-<dd><p>str(object=’’) -&gt; str
-str(bytes_or_buffer[, encoding[, errors]]) -&gt; str</p>
-<p>Create a new string object from the given object. If encoding or
-errors is specified, then the object must expose a data buffer
-that will be decoded using the given encoding and error handler.
-Otherwise, returns the result of object.__str__() (if defined)
-or repr(object).
-encoding defaults to sys.getdefaultencoding().
-errors defaults to ‘strict’.</p>
+<dd><p>A hook called with the request after the response has been sent.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -715,99 +699,52 @@ errors defaults to ‘strict’.</p>
 <dl class="py data">
 <dt class="sig sig-object py" id="litestar.types.BeforeMessageSendHookHandler">
 <span class="sig-prename descclassname"><span class="pre">litestar.types.</span></span><span class="sig-name descname"><span class="pre">BeforeMessageSendHookHandler</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'Callable[[Message,</span> <span class="pre">Scope],</span> <span class="pre">SyncOrAsyncUnion[None]]'</span></span><a class="headerlink" href="#litestar.types.BeforeMessageSendHookHandler" title="Link to this definition">¶</a></dt>
-<dd><p>str(object=’’) -&gt; str
-str(bytes_or_buffer[, encoding[, errors]]) -&gt; str</p>
-<p>Create a new string object from the given object. If encoding or
-errors is specified, then the object must expose a data buffer
-that will be decoded using the given encoding and error handler.
-Otherwise, returns the result of object.__str__() (if defined)
-or repr(object).
-encoding defaults to sys.getdefaultencoding().
-errors defaults to ‘strict’.</p>
+<dd><p>A hook called with every ASGI message before it is sent.</p>
 </dd></dl>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="litestar.types.BeforeRequestHookHandler">
 <span class="sig-prename descclassname"><span class="pre">litestar.types.</span></span><span class="sig-name descname"><span class="pre">BeforeRequestHookHandler</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'Callable[[Request],</span> <span class="pre">Any</span> <span class="pre">|</span> <span class="pre">Awaitable[Any]]'</span></span><a class="headerlink" href="#litestar.types.BeforeRequestHookHandler" title="Link to this definition">¶</a></dt>
-<dd><p>str(object=’’) -&gt; str
-str(bytes_or_buffer[, encoding[, errors]]) -&gt; str</p>
-<p>Create a new string object from the given object. If encoding or
-errors is specified, then the object must expose a data buffer
-that will be decoded using the given encoding and error handler.
-Otherwise, returns the result of object.__str__() (if defined)
-or repr(object).
-encoding defaults to sys.getdefaultencoding().
-errors defaults to ‘strict’.</p>
+<dd><p>A hook called with the request before the route handler. A return value other than <code class="docutils literal notranslate"><span class="pre">None</span></code> is used as the
+response, bypassing the route handler.</p>
 </dd></dl>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="litestar.types.CacheKeyBuilder">
 <span class="sig-prename descclassname"><span class="pre">litestar.types.</span></span><span class="sig-name descname"><span class="pre">CacheKeyBuilder</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'Callable[[Request],</span> <span class="pre">str]'</span></span><a class="headerlink" href="#litestar.types.CacheKeyBuilder" title="Link to this definition">¶</a></dt>
-<dd><p>str(object=’’) -&gt; str
-str(bytes_or_buffer[, encoding[, errors]]) -&gt; str</p>
-<p>Create a new string object from the given object. If encoding or
-errors is specified, then the object must expose a data buffer
-that will be decoded using the given encoding and error handler.
-Otherwise, returns the result of object.__str__() (if defined)
-or repr(object).
-encoding defaults to sys.getdefaultencoding().
-errors defaults to ‘strict’.</p>
+<dd><p>A callable that returns the key under which the response to a request is cached.</p>
 </dd></dl>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="litestar.types.ExceptionHandler">
 <span class="sig-prename descclassname"><span class="pre">litestar.types.</span></span><span class="sig-name descname"><span class="pre">ExceptionHandler</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'Callable[[Request,</span> <span class="pre">ExceptionT],</span> <span class="pre">Response]'</span></span><a class="headerlink" href="#litestar.types.ExceptionHandler" title="Link to this definition">¶</a></dt>
-<dd><p>str(object=’’) -&gt; str
-str(bytes_or_buffer[, encoding[, errors]]) -&gt; str</p>
-<p>Create a new string object from the given object. If encoding or
-errors is specified, then the object must expose a data buffer
-that will be decoded using the given encoding and error handler.
-Otherwise, returns the result of object.__str__() (if defined)
-or repr(object).
-encoding defaults to sys.getdefaultencoding().
-errors defaults to ‘strict’.</p>
+<dd><p>A callable that turns an exception into a response.</p>
 </dd></dl>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="litestar.types.Guard">
 <span class="sig-prename descclassname"><span class="pre">litestar.types.</span></span><span class="sig-name descname"><span class="pre">Guard</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'AsyncGuard</span> <span class="pre">|</span> <span class="pre">SyncGuard</span> <span class="pre">|</span> <span class="pre">ComposableGuard[...]'</span></span><a class="headerlink" href="#litestar.types.Guard" title="Link to this definition">¶</a></dt>
-<dd><p>str(object=’’) -&gt; str
-str(bytes_or_buffer[, encoding[, errors]]) -&gt; str</p>
-<p>Create a new string object from the given object. If encoding or
-errors is specified, then the object must expose a data buffer
-that will be decoded using the given encoding and error handler.
-Otherwise, returns the result of object.__str__() (if defined)
-or repr(object).
-encoding defaults to sys.getdefaultencoding().
-errors defaults to ‘strict’.</p>
+<dd><p>A callable that authorizes a connection to a route handler. Called with the connection and the route handler, and
+raises an exception to deny the connection.</p>
 </dd></dl>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="litestar.types.LifespanHook">
 <span class="sig-prename descclassname"><span class="pre">litestar.types.</span></span><span class="sig-name descname"><span class="pre">LifespanHook</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'Callable[[Litestar],</span> <span class="pre">SyncOrAsyncUnion[Any]]</span> <span class="pre">|</span> <span class="pre">Callable[[],</span> <span class="pre">SyncOrAsyncUnion[Any]]'</span></span><a class="headerlink" href="#litestar.types.LifespanHook" title="Link to this definition">¶</a></dt>
-<dd><p>str(object=’’) -&gt; str
-str(bytes_or_buffer[, encoding[, errors]]) -&gt; str</p>
-<p>Create a new string object from the given object. If encoding or
-errors is specified, then the object must expose a data buffer
-that will be decoded using the given encoding and error handler.
-Otherwise, returns the result of object.__str__() (if defined)
-or repr(object).
-encoding defaults to sys.getdefaultencoding().
-errors defaults to ‘strict’.</p>
+<dd><p>A hook called on startup or shutdown of the application.</p>
 </dd></dl>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="litestar.types.OnAppInitHandler">
 <span class="sig-prename descclassname"><span class="pre">litestar.types.</span></span><span class="sig-name descname"><span class="pre">OnAppInitHandler</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'Callable[[AppConfig],</span> <span class="pre">AppConfig]'</span></span><a class="headerlink" href="#litestar.types.OnAppInitHandler" title="Link to this definition">¶</a></dt>
-<dd><p>str(object=’’) -&gt; str
-str(bytes_or_buffer[, encoding[, errors]]) -&gt; str</p>
-<p>Create a new string object from the given object. If encoding or
-errors is specified, then the object must expose a data buffer
-that will be decoded using the given encoding and error handler.
-Otherwise, returns the result of object.__str__() (if defined)
-or repr(object).
-encoding defaults to sys.getdefaultencoding().
-errors defaults to ‘strict’.</p>
+<dd><p>A hook that receives the configuration of the application before the application is created, and returns the
+configuration to use.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="litestar.types.OperationIDCreator">
+<span class="sig-prename descclassname"><span class="pre">litestar.types.</span></span><span class="sig-name descname"><span class="pre">OperationIDCreator</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'Callable[[HTTPRouteHandler,</span> <span class="pre">Method,</span> <span class="pre">list[str</span> <span class="pre">|</span> <span class="pre">PathParameterDefinition]],</span> <span class="pre">str]'</span></span><a class="headerlink" href="#litestar.types.OperationIDCreator" title="Link to this definition">¶</a></dt>
+<dd><p>A callable that returns the OpenAPI operation ID of a route handler for an HTTP method and path.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -1111,6 +1048,32 @@ errors defaults to ‘strict’.</p>
 <dd><p>alias of <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a>[<code class="xref py py-obj docutils literal notranslate"><span class="pre">T</span></code>] | <a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></a></p>
 </dd></dl>
 
+<dl class="py data">
+<dt class="sig sig-object py" id="litestar.types.StreamType">
+<span class="sig-prename descclassname"><span class="pre">litestar.types.</span></span><span class="sig-name descname"><span class="pre">StreamType</span></span><a class="headerlink" href="#litestar.types.StreamType" title="Link to this definition">¶</a></dt>
+<dd><p>The iterables that a streaming response accepts.
+alias of <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterable</span></code></a>[<code class="xref py py-obj docutils literal notranslate"><span class="pre">T</span></code>] | <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<code class="xref py py-obj docutils literal notranslate"><span class="pre">T</span></code>] | <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.AsyncIterable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">AsyncIterable</span></code></a>[<code class="xref py py-obj docutils literal notranslate"><span class="pre">T</span></code>] | <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.AsyncIterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">AsyncIterator</span></code></a>[<code class="xref py py-obj docutils literal notranslate"><span class="pre">T</span></code>]</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="litestar.types.SSEData">
+<span class="sig-prename descclassname"><span class="pre">litestar.types.</span></span><span class="sig-name descname"><span class="pre">SSEData</span></span><a class="headerlink" href="#litestar.types.SSEData" title="Link to this definition">¶</a></dt>
+<dd><p>The values that a <a class="reference internal" href="response/index.html#litestar.response.ServerSentEvent" title="litestar.response.ServerSentEvent"><code class="xref py py-class docutils literal notranslate"><span class="pre">ServerSentEvent</span></code></a> can send.
+alias of <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a> | <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></a> | <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Any</span></code></a>] | <a class="reference internal" href="response/index.html#litestar.response.ServerSentEventMessage" title="litestar.response.ServerSentEventMessage"><code class="xref py py-class docutils literal notranslate"><span class="pre">ServerSentEventMessage</span></code></a></p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="litestar.types.Empty">
+<span class="sig-prename descclassname"><span class="pre">litestar.types.</span></span><span class="sig-name descname"><span class="pre">Empty</span></span><a class="headerlink" href="#litestar.types.Empty" title="Link to this definition">¶</a></dt>
+<dd><p>A sentinel for a value that is not set, for parameters where <code class="docutils literal notranslate"><span class="pre">None</span></code> is a valid value.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="litestar.types.EmptyType">
+<span class="sig-prename descclassname"><span class="pre">litestar.types.</span></span><span class="sig-name descname"><span class="pre">EmptyType</span></span><a class="headerlink" href="#litestar.types.EmptyType" title="Link to this definition">¶</a></dt>
+<dd><p>The type of <a class="reference internal" href="#litestar.types.Empty" title="litestar.types.Empty"><code class="xref py py-data docutils literal notranslate"><span class="pre">Empty</span></code></a>.</p>
+</dd></dl>
+
 </section>
 <section id="protocols">
 <h2>Protocols<a class="headerlink" href="#protocols" title="Link to this heading">¶</a></h2>
@@ -1303,15 +1266,7 @@ is added to the logging message.</p>
 <dl class="py data">
 <dt class="sig sig-object py" id="litestar.types.Scopes">
 <span class="sig-prename descclassname"><span class="pre">litestar.types.</span></span><span class="sig-name descname"><span class="pre">Scopes</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'set[Literal[ScopeType.HTTP,</span> <span class="pre">ScopeType.WEBSOCKET]]'</span></span><a class="headerlink" href="#litestar.types.Scopes" title="Link to this definition">¶</a></dt>
-<dd><p>str(object=’’) -&gt; str
-str(bytes_or_buffer[, encoding[, errors]]) -&gt; str</p>
-<p>Create a new string object from the given object. If encoding or
-errors is specified, then the object must expose a data buffer
-that will be decoded using the given encoding and error handler.
-Otherwise, returns the result of object.__str__() (if defined)
-or repr(object).
-encoding defaults to sys.getdefaultencoding().
-errors defaults to ‘strict’.</p>
+<dd><p>The ASGI scope types a middleware processes.</p>
 </dd></dl>
 
 <dl class="py attribute">
@@ -1336,6 +1291,18 @@ errors defaults to ‘strict’.</p>
 <dt class="sig sig-object py" id="litestar.types.ParametersMap">
 <span class="sig-prename descclassname"><span class="pre">litestar.types.</span></span><span class="sig-name descname"><span class="pre">ParametersMap</span></span><a class="headerlink" href="#litestar.types.ParametersMap" title="Link to this definition">¶</a></dt>
 <dd><p>alias of Mapping[str, ParameterKwarg]</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="litestar.types.RouteHandlerType">
+<span class="sig-prename descclassname"><span class="pre">litestar.types.</span></span><span class="sig-name descname"><span class="pre">RouteHandlerType</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'HTTPRouteHandler</span> <span class="pre">|</span> <span class="pre">WebsocketRouteHandler</span> <span class="pre">|</span> <span class="pre">ASGIRouteHandler'</span></span><a class="headerlink" href="#litestar.types.RouteHandlerType" title="Link to this definition">¶</a></dt>
+<dd><p>A route handler of any kind.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="litestar.types.ControllerRouterHandler">
+<span class="sig-prename descclassname"><span class="pre">litestar.types.</span></span><span class="sig-name descname"><span class="pre">ControllerRouterHandler</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'type[Controller]</span> <span class="pre">|</span> <span class="pre">RouteHandlerType</span> <span class="pre">|</span> <span class="pre">Router</span> <span class="pre">|</span> <span class="pre">Callable[...,</span> <span class="pre">Any]'</span></span><a class="headerlink" href="#litestar.types.ControllerRouterHandler" title="Link to this definition">¶</a></dt>
+<dd><p>The values that can be registered as <code class="docutils literal notranslate"><span class="pre">route_handlers</span></code>.</p>
 </dd></dl>
 
 </section>

@@ -492,6 +492,17 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#litestar.plugins.SerializationPlugin.create_dto_for_type"><code class="docutils literal notranslate">create_dto_for_type()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#litestar.plugins.PluginRegistry"><code class="docutils literal notranslate"><span class="pre">PluginRegistry</span></code></a><ul>
+<li><a class="reference internal" href="#litestar.plugins.PluginRegistry.init"><code class="docutils literal notranslate">init</span></code></a></li>
+<li><a class="reference internal" href="#litestar.plugins.PluginRegistry.openapi"><code class="docutils literal notranslate">openapi</span></code></a></li>
+<li><a class="reference internal" href="#litestar.plugins.PluginRegistry.receive_route"><code class="docutils literal notranslate">receive_route</span></code></a></li>
+<li><a class="reference internal" href="#litestar.plugins.PluginRegistry.serialization"><code class="docutils literal notranslate">serialization</span></code></a></li>
+<li><a class="reference internal" href="#litestar.plugins.PluginRegistry.cli"><code class="docutils literal notranslate">cli</span></code></a></li>
+<li><a class="reference internal" href="#litestar.plugins.PluginRegistry.di"><code class="docutils literal notranslate">di</span></code></a></li>
+<li><a class="reference internal" href="#litestar.plugins.PluginRegistry.get"><code class="docutils literal notranslate">get()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#litestar.plugins.PluginProtocol"><code class="docutils literal notranslate"><span class="pre">PluginProtocol</span></code></a></li>
 </ul>
 </div><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/litestar-org/litestar"
   data-type="github" data-user="litestar-org" data-repo="litestar">
@@ -668,29 +679,30 @@ method.</p>
 <div class="admonition-examples admonition">
 <p class="admonition-title">Examples</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span><span class="p">,</span> <span class="n">get</span>
-</span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.di</span><span class="w"> </span><span class="kn">import</span> <span class="n">Provider</span>
-</span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.plugins</span><span class="w"> </span><span class="kn">import</span> <span class="n">InitPluginProtocol</span>
-</span><span data-line="4">
+</span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.config.app</span><span class="w"> </span><span class="kn">import</span> <span class="n">AppConfig</span>
+</span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.di</span><span class="w"> </span><span class="kn">import</span> <span class="n">NamedDependency</span><span class="p">,</span> <span class="n">Provider</span>
+</span><span data-line="4"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.plugins</span><span class="w"> </span><span class="kn">import</span> <span class="n">InitPlugin</span>
 </span><span data-line="5">
-</span><span data-line="6"><span class="k">def</span><span class="w"> </span><span class="nf">get_name</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="7">    <span class="k">return</span> <span class="s2">&quot;world&quot;</span>
-</span><span data-line="8">
+</span><span data-line="6">
+</span><span data-line="7"><span class="k">def</span><span class="w"> </span><span class="nf">get_name</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="8">    <span class="k">return</span> <span class="s2">&quot;world&quot;</span>
 </span><span data-line="9">
-</span><span data-line="10"><span class="nd">@get</span><span class="p">(</span><span class="s2">&quot;/my-path&quot;</span><span class="p">)</span>
-</span><span data-line="11"><span class="k">def</span><span class="w"> </span><span class="nf">my_route_handler</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="12">    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;hello&quot;</span><span class="p">:</span> <span class="n">name</span><span class="p">}</span>
-</span><span data-line="13">
+</span><span data-line="10">
+</span><span data-line="11"><span class="nd">@get</span><span class="p">(</span><span class="s2">&quot;/my-path&quot;</span><span class="p">)</span>
+</span><span data-line="12"><span class="k">def</span><span class="w"> </span><span class="nf">my_route_handler</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="n">NamedDependency</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="13">    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;hello&quot;</span><span class="p">:</span> <span class="n">name</span><span class="p">}</span>
 </span><span data-line="14">
-</span><span data-line="15"><span class="k">class</span><span class="w"> </span><span class="nc">MyPlugin</span><span class="p">(</span><span class="n">InitPluginProtocol</span><span class="p">):</span>
-</span><span data-line="16">    <span class="k">def</span><span class="w"> </span><span class="nf">on_app_init</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">app_config</span><span class="p">:</span> <span class="n">AppConfig</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AppConfig</span><span class="p">:</span>
-</span><span data-line="17">        <span class="n">app_config</span><span class="o">.</span><span class="n">dependencies</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">Provider</span><span class="p">(</span>
-</span><span data-line="18">            <span class="n">get_name</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="s2">&quot;name&quot;</span><span class="p">,</span> <span class="n">sync_to_thread</span><span class="o">=</span><span class="kc">False</span>
-</span><span data-line="19">        <span class="p">)</span>
-</span><span data-line="20">        <span class="n">app_config</span><span class="o">.</span><span class="n">route_handlers</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">my_route_handler</span><span class="p">)</span>
-</span><span data-line="21">        <span class="k">return</span> <span class="n">app_config</span>
-</span><span data-line="22">
+</span><span data-line="15">
+</span><span data-line="16"><span class="k">class</span><span class="w"> </span><span class="nc">MyPlugin</span><span class="p">(</span><span class="n">InitPlugin</span><span class="p">):</span>
+</span><span data-line="17">    <span class="k">def</span><span class="w"> </span><span class="nf">on_app_init</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">app_config</span><span class="p">:</span> <span class="n">AppConfig</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AppConfig</span><span class="p">:</span>
+</span><span data-line="18">        <span class="n">app_config</span><span class="o">.</span><span class="n">dependencies</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">Provider</span><span class="p">(</span>
+</span><span data-line="19">            <span class="n">get_name</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="s2">&quot;name&quot;</span><span class="p">,</span> <span class="n">sync_to_thread</span><span class="o">=</span><span class="kc">False</span>
+</span><span data-line="20">        <span class="p">)</span>
+</span><span data-line="21">        <span class="n">app_config</span><span class="o">.</span><span class="n">route_handlers</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">my_route_handler</span><span class="p">)</span>
+</span><span data-line="22">        <span class="k">return</span> <span class="n">app_config</span>
 </span><span data-line="23">
-</span><span data-line="24"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span><span class="n">plugins</span><span class="o">=</span><span class="p">[</span><span class="n">MyPlugin</span><span class="p">()])</span>
+</span><span data-line="24">
+</span><span data-line="25"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span><span class="n">plugins</span><span class="o">=</span><span class="p">[</span><span class="n">MyPlugin</span><span class="p">()])</span>
 </span></pre></div>
 </div>
 </div>
@@ -721,29 +733,30 @@ method.</p>
 <div class="admonition-examples admonition">
 <p class="admonition-title">Examples</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar</span><span class="w"> </span><span class="kn">import</span> <span class="n">Litestar</span><span class="p">,</span> <span class="n">get</span>
-</span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.di</span><span class="w"> </span><span class="kn">import</span> <span class="n">Provider</span>
-</span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.plugins</span><span class="w"> </span><span class="kn">import</span> <span class="n">InitPluginProtocol</span>
-</span><span data-line="4">
+</span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.config.app</span><span class="w"> </span><span class="kn">import</span> <span class="n">AppConfig</span>
+</span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.di</span><span class="w"> </span><span class="kn">import</span> <span class="n">NamedDependency</span><span class="p">,</span> <span class="n">Provider</span>
+</span><span data-line="4"><span class="kn">from</span><span class="w"> </span><span class="nn">litestar.plugins</span><span class="w"> </span><span class="kn">import</span> <span class="n">InitPluginProtocol</span>
 </span><span data-line="5">
-</span><span data-line="6"><span class="k">def</span><span class="w"> </span><span class="nf">get_name</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="7">    <span class="k">return</span> <span class="s2">&quot;world&quot;</span>
-</span><span data-line="8">
+</span><span data-line="6">
+</span><span data-line="7"><span class="k">def</span><span class="w"> </span><span class="nf">get_name</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="8">    <span class="k">return</span> <span class="s2">&quot;world&quot;</span>
 </span><span data-line="9">
-</span><span data-line="10"><span class="nd">@get</span><span class="p">(</span><span class="s2">&quot;/my-path&quot;</span><span class="p">)</span>
-</span><span data-line="11"><span class="k">def</span><span class="w"> </span><span class="nf">my_route_handler</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="12">    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;hello&quot;</span><span class="p">:</span> <span class="n">name</span><span class="p">}</span>
-</span><span data-line="13">
+</span><span data-line="10">
+</span><span data-line="11"><span class="nd">@get</span><span class="p">(</span><span class="s2">&quot;/my-path&quot;</span><span class="p">)</span>
+</span><span data-line="12"><span class="k">def</span><span class="w"> </span><span class="nf">my_route_handler</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="n">NamedDependency</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="13">    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;hello&quot;</span><span class="p">:</span> <span class="n">name</span><span class="p">}</span>
 </span><span data-line="14">
-</span><span data-line="15"><span class="k">class</span><span class="w"> </span><span class="nc">MyPlugin</span><span class="p">(</span><span class="n">InitPluginProtocol</span><span class="p">):</span>
-</span><span data-line="16">    <span class="k">def</span><span class="w"> </span><span class="nf">on_app_init</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">app_config</span><span class="p">:</span> <span class="n">AppConfig</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AppConfig</span><span class="p">:</span>
-</span><span data-line="17">        <span class="n">app_config</span><span class="o">.</span><span class="n">dependencies</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">Provider</span><span class="p">(</span>
-</span><span data-line="18">            <span class="n">get_name</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="s2">&quot;name&quot;</span><span class="p">,</span> <span class="n">sync_to_thread</span><span class="o">=</span><span class="kc">False</span>
-</span><span data-line="19">        <span class="p">)</span>
-</span><span data-line="20">        <span class="n">app_config</span><span class="o">.</span><span class="n">route_handlers</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">my_route_handler</span><span class="p">)</span>
-</span><span data-line="21">        <span class="k">return</span> <span class="n">app_config</span>
-</span><span data-line="22">
+</span><span data-line="15">
+</span><span data-line="16"><span class="k">class</span><span class="w"> </span><span class="nc">MyPlugin</span><span class="p">(</span><span class="n">InitPluginProtocol</span><span class="p">):</span>
+</span><span data-line="17">    <span class="k">def</span><span class="w"> </span><span class="nf">on_app_init</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">app_config</span><span class="p">:</span> <span class="n">AppConfig</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AppConfig</span><span class="p">:</span>
+</span><span data-line="18">        <span class="n">app_config</span><span class="o">.</span><span class="n">dependencies</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">Provider</span><span class="p">(</span>
+</span><span data-line="19">            <span class="n">get_name</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="s2">&quot;name&quot;</span><span class="p">,</span> <span class="n">sync_to_thread</span><span class="o">=</span><span class="kc">False</span>
+</span><span data-line="20">        <span class="p">)</span>
+</span><span data-line="21">        <span class="n">app_config</span><span class="o">.</span><span class="n">route_handlers</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">my_route_handler</span><span class="p">)</span>
+</span><span data-line="22">        <span class="k">return</span> <span class="n">app_config</span>
 </span><span data-line="23">
-</span><span data-line="24"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span><span class="n">plugins</span><span class="o">=</span><span class="p">[</span><span class="n">MyPlugin</span><span class="p">()])</span>
+</span><span data-line="24">
+</span><span data-line="25"><span class="n">app</span> <span class="o">=</span> <span class="n">Litestar</span><span class="p">(</span><span class="n">plugins</span><span class="o">=</span><span class="p">[</span><span class="n">MyPlugin</span><span class="p">()])</span>
 </span></pre></div>
 </div>
 </div>
@@ -901,6 +914,71 @@ default, return the current config (i.e. closest layer wins)</p>
 </dl>
 </dd></dl>
 
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="litestar.plugins.PluginRegistry">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">litestar.plugins.</span></span><span class="sig-name descname"><span class="pre">PluginRegistry</span></span><a class="reference internal" href="../../_modules/litestar/plugins/base.html#PluginRegistry"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.plugins.PluginRegistry" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>The plugins of an application, available as <code class="docutils literal notranslate"><span class="pre">app.plugins</span></code>.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.plugins.PluginRegistry.init">
+<span class="sig-name descname"><span class="pre">init</span></span><a class="headerlink" href="#litestar.plugins.PluginRegistry.init" title="Link to this definition">¶</a></dt>
+<dd><p>Plugins that implement InitPlugin</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.plugins.PluginRegistry.openapi">
+<span class="sig-name descname"><span class="pre">openapi</span></span><a class="headerlink" href="#litestar.plugins.PluginRegistry.openapi" title="Link to this definition">¶</a></dt>
+<dd><p>Plugins that implement OpenAPISchemaPlugin</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.plugins.PluginRegistry.receive_route">
+<span class="sig-name descname"><span class="pre">receive_route</span></span><a class="headerlink" href="#litestar.plugins.PluginRegistry.receive_route" title="Link to this definition">¶</a></dt>
+<dd><p>ReceiveRoutePlugin instances</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.plugins.PluginRegistry.serialization">
+<span class="sig-name descname"><span class="pre">serialization</span></span><a class="headerlink" href="#litestar.plugins.PluginRegistry.serialization" title="Link to this definition">¶</a></dt>
+<dd><p>Plugins that implement SerializationPlugin</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.plugins.PluginRegistry.cli">
+<span class="sig-name descname"><span class="pre">cli</span></span><a class="headerlink" href="#litestar.plugins.PluginRegistry.cli" title="Link to this definition">¶</a></dt>
+<dd><p>Plugins that implement CLIPlugin</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.plugins.PluginRegistry.di">
+<span class="sig-name descname"><span class="pre">di</span></span><a class="headerlink" href="#litestar.plugins.PluginRegistry.di" title="Link to this definition">¶</a></dt>
+<dd><p>DIPlugin instances</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="litestar.plugins.PluginRegistry.get">
+<span class="sig-name descname"><span class="pre">get</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">type_</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../openapi/spec.html#litestar.openapi.spec.Schema.type" title="litestar.openapi.spec.Schema.type"><span class="pre">type</span></a><span class="p"><span class="pre">[</span></span><span class="pre">PluginT</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">PluginT</span></span></span><a class="reference internal" href="../../_modules/litestar/plugins/base.html#PluginRegistry.get"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.plugins.PluginRegistry.get" title="Link to this definition">¶</a></dt>
+<dd><p>Return the registered plugin of <code class="docutils literal notranslate"><span class="pre">type_</span></code>.</p>
+<p>This should be used with subclasses of the plugin protocols.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="target" id="litestar.plugins.PluginRegistry.get.params.type_"></span><strong>type_</strong><a class="paramlink headerlink reference internal" href="#litestar.plugins.PluginRegistry.get.params.type_">¶</a> – A plugin class, or the name of one.</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#KeyError" title="(in Python v3.15)"><strong>KeyError</strong></a> – If no such plugin is registered.</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="litestar.plugins.PluginProtocol">
+<span class="sig-prename descclassname"><span class="pre">litestar.plugins.</span></span><span class="sig-name descname"><span class="pre">PluginProtocol</span></span><a class="headerlink" href="#litestar.plugins.PluginProtocol" title="Link to this definition">¶</a></dt>
+<dd><p>The plugins that can be passed to the <code class="docutils literal notranslate"><span class="pre">plugins</span></code> parameter of <a class="reference internal" href="../app.html#litestar.app.Litestar" title="litestar.app.Litestar"><code class="xref py py-class docutils literal notranslate"><span class="pre">Litestar</span></code></a>.
+alias of <a class="reference internal" href="#litestar.plugins.CLIPlugin" title="litestar.plugins.base.CLIPlugin"><code class="xref py py-class docutils literal notranslate"><span class="pre">CLIPlugin</span></code></a> | <a class="reference internal" href="#litestar.plugins.InitPluginProtocol" title="litestar.plugins.base.InitPluginProtocol"><code class="xref py py-class docutils literal notranslate"><span class="pre">InitPluginProtocol</span></code></a> | <a class="reference internal" href="#litestar.plugins.OpenAPISchemaPlugin" title="litestar.plugins.base.OpenAPISchemaPlugin"><code class="xref py py-class docutils literal notranslate"><span class="pre">OpenAPISchemaPlugin</span></code></a> | <a class="reference internal" href="#litestar.plugins.ReceiveRoutePlugin" title="litestar.plugins.base.ReceiveRoutePlugin"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReceiveRoutePlugin</span></code></a> | <a class="reference internal" href="#litestar.plugins.SerializationPlugin" title="litestar.plugins.base.SerializationPlugin"><code class="xref py py-class docutils literal notranslate"><span class="pre">SerializationPlugin</span></code></a> | <a class="reference internal" href="#litestar.plugins.DIPlugin" title="litestar.plugins.base.DIPlugin"><code class="xref py py-class docutils literal notranslate"><span class="pre">DIPlugin</span></code></a></p>
 </dd></dl>
 
 <div class="toctree-wrapper compound">

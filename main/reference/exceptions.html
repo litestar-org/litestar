@@ -520,6 +520,11 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#litestar.exceptions.WebSocketException.code"><code class="docutils literal notranslate">code</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#litestar.exceptions.http_exceptions.RequestEntityTooLarge"><code class="docutils literal notranslate"><span class="pre">RequestEntityTooLarge</span></code></a><ul>
+<li><a class="reference internal" href="#litestar.exceptions.http_exceptions.RequestEntityTooLarge.status_code"><code class="docutils literal notranslate">status_code</span></code></a></li>
+<li><a class="reference internal" href="#litestar.exceptions.http_exceptions.RequestEntityTooLarge.detail"><code class="docutils literal notranslate">detail</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#litestar.exceptions.responses.ExceptionResponseContent"><code class="docutils literal notranslate"><span class="pre">ExceptionResponseContent</span></code></a><ul>
 <li><a class="reference internal" href="#litestar.exceptions.responses.ExceptionResponseContent.status_code"><code class="docutils literal notranslate">status_code</span></code></a></li>
 <li><a class="reference internal" href="#litestar.exceptions.responses.ExceptionResponseContent.detail"><code class="docutils literal notranslate">detail</span></code></a></li>
@@ -950,6 +955,24 @@ Set to <code class="docutils literal notranslate"><span class="pre">None</span><
 <span class="sig-name descname"><span class="pre">code</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><a class="headerlink" href="#litestar.exceptions.WebSocketException.code" title="Link to this definition">¶</a></dt>
 <dd><p>Exception code. For custom exceptions, this should be a number in the 4000+ range. Other codes can be found in
 <code class="docutils literal notranslate"><span class="pre">litestar.status_code</span></code> with the <code class="docutils literal notranslate"><span class="pre">WS_</span></code> prefix.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="litestar.exceptions.http_exceptions.RequestEntityTooLarge">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">litestar.exceptions.http_exceptions.</span></span><span class="sig-name descname"><span class="pre">RequestEntityTooLarge</span></span><a class="reference internal" href="../_modules/litestar/exceptions/http_exceptions.html#RequestEntityTooLarge"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.exceptions.http_exceptions.RequestEntityTooLarge" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference internal" href="#litestar.exceptions.ClientException" title="litestar.exceptions.http_exceptions.ClientException"><code class="xref py py-class docutils literal notranslate"><span class="pre">ClientException</span></code></a></p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.exceptions.http_exceptions.RequestEntityTooLarge.status_code">
+<span class="sig-name descname"><span class="pre">status_code</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">413</span></span><a class="headerlink" href="#litestar.exceptions.http_exceptions.RequestEntityTooLarge.status_code" title="Link to this definition">¶</a></dt>
+<dd><p>Exception status code.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.exceptions.http_exceptions.RequestEntityTooLarge.detail">
+<span class="sig-name descname"><span class="pre">detail</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'Request</span> <span class="pre">Entity</span> <span class="pre">Too</span> <span class="pre">Large'</span></span><a class="headerlink" href="#litestar.exceptions.http_exceptions.RequestEntityTooLarge.detail" title="Link to this definition">¶</a></dt>
+<dd><p>Exception details or message.</p>
 </dd></dl>
 
 </dd></dl>

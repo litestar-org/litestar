@@ -575,10 +575,6 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#litestar.openapi.spec.OpenAPI.external_docs"><code class="docutils literal notranslate">external_docs</span></code></a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat"><code class="docutils literal notranslate"><span class="pre">OpenAPIFormat</span></code></a><ul>
-<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.__new__"><code class="docutils literal notranslate">__new__()</span></code></a></li>
-</ul>
-</li>
 <li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIHeader"><code class="docutils literal notranslate"><span class="pre">OpenAPIHeader</span></code></a><ul>
 <li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIHeader.schema"><code class="docutils literal notranslate">schema</span></code></a></li>
 <li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIHeader.name"><code class="docutils literal notranslate">name</span></code></a></li>
@@ -608,10 +604,6 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIResponse.__init__"><code class="docutils literal notranslate">__init__()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIResponse.content"><code class="docutils literal notranslate">content</span></code></a></li>
 <li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIResponse.links"><code class="docutils literal notranslate">links</span></code></a></li>
-</ul>
-</li>
-<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIType"><code class="docutils literal notranslate"><span class="pre">OpenAPIType</span></code></a><ul>
-<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIType.__new__"><code class="docutils literal notranslate">__new__()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#litestar.openapi.spec.Operation"><code class="docutils literal notranslate"><span class="pre">Operation</span></code></a><ul>
@@ -765,6 +757,40 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#litestar.openapi.spec.Tag.__init__"><code class="docutils literal notranslate">__init__()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.openapi.spec.Tag.description"><code class="docutils literal notranslate">description</span></code></a></li>
 <li><a class="reference internal" href="#litestar.openapi.spec.Tag.external_docs"><code class="docutils literal notranslate">external_docs</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat"><code class="docutils literal notranslate"><span class="pre">OpenAPIFormat</span></code></a><ul>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.DATE"><code class="docutils literal notranslate">DATE</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.DATE_TIME"><code class="docutils literal notranslate">DATE_TIME</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.TIME"><code class="docutils literal notranslate">TIME</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.DURATION"><code class="docutils literal notranslate">DURATION</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.URL"><code class="docutils literal notranslate">URL</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.EMAIL"><code class="docutils literal notranslate">EMAIL</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.IDN_EMAIL"><code class="docutils literal notranslate">IDN_EMAIL</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.HOST_NAME"><code class="docutils literal notranslate">HOST_NAME</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.IDN_HOST_NAME"><code class="docutils literal notranslate">IDN_HOST_NAME</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.IPV4"><code class="docutils literal notranslate">IPV4</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.IPV6"><code class="docutils literal notranslate">IPV6</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.URI"><code class="docutils literal notranslate">URI</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.URI_REFERENCE"><code class="docutils literal notranslate">URI_REFERENCE</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.URI_TEMPLATE"><code class="docutils literal notranslate">URI_TEMPLATE</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.JSON_POINTER"><code class="docutils literal notranslate">JSON_POINTER</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.RELATIVE_JSON_POINTER"><code class="docutils literal notranslate">RELATIVE_JSON_POINTER</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.IRI"><code class="docutils literal notranslate">IRI</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.IRI_REFERENCE"><code class="docutils literal notranslate">IRI_REFERENCE</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.UUID"><code class="docutils literal notranslate">UUID</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.REGEX"><code class="docutils literal notranslate">REGEX</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIFormat.BINARY"><code class="docutils literal notranslate">BINARY</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIType"><code class="docutils literal notranslate"><span class="pre">OpenAPIType</span></code></a><ul>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIType.ARRAY"><code class="docutils literal notranslate">ARRAY</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIType.BOOLEAN"><code class="docutils literal notranslate">BOOLEAN</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIType.INTEGER"><code class="docutils literal notranslate">INTEGER</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIType.NULL"><code class="docutils literal notranslate">NULL</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIType.NUMBER"><code class="docutils literal notranslate">NUMBER</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIType.OBJECT"><code class="docutils literal notranslate">OBJECT</span></code></a></li>
+<li><a class="reference internal" href="#litestar.openapi.spec.OpenAPIType.STRING"><code class="docutils literal notranslate">STRING</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#litestar.openapi.spec.SecurityRequirement"><code class="docutils literal notranslate"><span class="pre">SecurityRequirement</span></code></a></li>
@@ -1555,18 +1581,6 @@ declared MAY be organized randomly or based on the tools’ logic. Each tag name
 </dd></dl>
 
 <dl class="py class">
-<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">litestar.openapi.spec.</span></span><span class="sig-name descname"><span class="pre">OpenAPIFormat</span></span><a class="reference internal" href="../../_modules/litestar/openapi/spec/enums.html#OpenAPIFormat"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat" title="Link to this definition">¶</a></dt>
-<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/enum.html#enum.StrEnum" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">StrEnum</span></code></a></p>
-<p>Formats extracted from: <a class="reference external" href="https://datatracker.ietf.org/doc/html/draft-bhutton-json-schema-validation-00#page-13">https://datatracker.ietf.org/doc/html/draft-bhutton-json-schema-validation-00#page-13</a></p>
-<dl class="py method">
-<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.__new__">
-<span class="sig-name descname"><span class="pre">__new__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.__new__" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
-
-</dd></dl>
-
-<dl class="py class">
 <dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIHeader">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">litestar.openapi.spec.</span></span><span class="sig-name descname"><span class="pre">OpenAPIHeader</span></span><a class="reference internal" href="../../_modules/litestar/openapi/spec/header.html#OpenAPIHeader"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.openapi.spec.OpenAPIHeader" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#litestar.openapi.spec.BaseSchemaObject" title="litestar.openapi.spec.base.BaseSchemaObject"><code class="xref py py-class docutils literal notranslate"><span class="pre">BaseSchemaObject</span></code></a></p>
@@ -1769,18 +1783,6 @@ If a response header is defined with the name <code class="docutils literal notr
 <p>The key of the map is a short name for the link, following the naming constraints of the names for
 <a class="reference external" href="https://spec.openapis.org/oas/v3.1.0#componentsObject">Component Objects</a>.</p>
 </dd></dl>
-
-</dd></dl>
-
-<dl class="py class">
-<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIType">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">litestar.openapi.spec.</span></span><span class="sig-name descname"><span class="pre">OpenAPIType</span></span><a class="reference internal" href="../../_modules/litestar/openapi/spec/enums.html#OpenAPIType"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.openapi.spec.OpenAPIType" title="Link to this definition">¶</a></dt>
-<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/enum.html#enum.StrEnum" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">StrEnum</span></code></a></p>
-<p>An OopenAPI type.</p>
-<dl class="py method">
-<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIType.__new__">
-<span class="sig-name descname"><span class="pre">__new__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIType.__new__" title="Link to this definition">¶</a></dt>
-<dd></dd></dl>
 
 </dd></dl>
 
@@ -2986,18 +2988,166 @@ defined, the value MUST exist in the enum’s values.</p>
 
 </dd></dl>
 
+<dl class="py class">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">litestar.openapi.spec.</span></span><span class="sig-name descname"><span class="pre">OpenAPIFormat</span></span><a class="reference internal" href="../../_modules/litestar/openapi/spec/enums.html#OpenAPIFormat"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/enum.html#enum.StrEnum" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">StrEnum</span></code></a></p>
+<p>Formats extracted from: <a class="reference external" href="https://datatracker.ietf.org/doc/html/draft-bhutton-json-schema-validation-00#page-13">https://datatracker.ietf.org/doc/html/draft-bhutton-json-schema-validation-00#page-13</a></p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.DATE">
+<span class="sig-name descname"><span class="pre">DATE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'date'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.DATE" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.DATE_TIME">
+<span class="sig-name descname"><span class="pre">DATE_TIME</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'date-time'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.DATE_TIME" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.TIME">
+<span class="sig-name descname"><span class="pre">TIME</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'time'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.TIME" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.DURATION">
+<span class="sig-name descname"><span class="pre">DURATION</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'duration'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.DURATION" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.URL">
+<span class="sig-name descname"><span class="pre">URL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'url'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.URL" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.EMAIL">
+<span class="sig-name descname"><span class="pre">EMAIL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'email'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.EMAIL" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.IDN_EMAIL">
+<span class="sig-name descname"><span class="pre">IDN_EMAIL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'idn-email'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.IDN_EMAIL" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.HOST_NAME">
+<span class="sig-name descname"><span class="pre">HOST_NAME</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'hostname'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.HOST_NAME" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.IDN_HOST_NAME">
+<span class="sig-name descname"><span class="pre">IDN_HOST_NAME</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'idn-hostname'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.IDN_HOST_NAME" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.IPV4">
+<span class="sig-name descname"><span class="pre">IPV4</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'ipv4'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.IPV4" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.IPV6">
+<span class="sig-name descname"><span class="pre">IPV6</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'ipv6'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.IPV6" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.URI">
+<span class="sig-name descname"><span class="pre">URI</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'uri'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.URI" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.URI_REFERENCE">
+<span class="sig-name descname"><span class="pre">URI_REFERENCE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'uri-reference'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.URI_REFERENCE" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.URI_TEMPLATE">
+<span class="sig-name descname"><span class="pre">URI_TEMPLATE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'uri-template'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.URI_TEMPLATE" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.JSON_POINTER">
+<span class="sig-name descname"><span class="pre">JSON_POINTER</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'json-pointer'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.JSON_POINTER" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.RELATIVE_JSON_POINTER">
+<span class="sig-name descname"><span class="pre">RELATIVE_JSON_POINTER</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'relative-json-pointer'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.RELATIVE_JSON_POINTER" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.IRI">
+<span class="sig-name descname"><span class="pre">IRI</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'iri'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.IRI" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.IRI_REFERENCE">
+<span class="sig-name descname"><span class="pre">IRI_REFERENCE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'iri-reference'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.IRI_REFERENCE" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.UUID">
+<span class="sig-name descname"><span class="pre">UUID</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'uuid'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.UUID" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.REGEX">
+<span class="sig-name descname"><span class="pre">REGEX</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'regex'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.REGEX" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIFormat.BINARY">
+<span class="sig-name descname"><span class="pre">BINARY</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'binary'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIFormat.BINARY" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIType">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">litestar.openapi.spec.</span></span><span class="sig-name descname"><span class="pre">OpenAPIType</span></span><a class="reference internal" href="../../_modules/litestar/openapi/spec/enums.html#OpenAPIType"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.openapi.spec.OpenAPIType" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/enum.html#enum.StrEnum" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">StrEnum</span></code></a></p>
+<p>An OopenAPI type.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIType.ARRAY">
+<span class="sig-name descname"><span class="pre">ARRAY</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'array'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIType.ARRAY" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIType.BOOLEAN">
+<span class="sig-name descname"><span class="pre">BOOLEAN</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'boolean'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIType.BOOLEAN" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIType.INTEGER">
+<span class="sig-name descname"><span class="pre">INTEGER</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'integer'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIType.INTEGER" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIType.NULL">
+<span class="sig-name descname"><span class="pre">NULL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'null'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIType.NULL" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIType.NUMBER">
+<span class="sig-name descname"><span class="pre">NUMBER</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'number'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIType.NUMBER" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIType.OBJECT">
+<span class="sig-name descname"><span class="pre">OBJECT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'object'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIType.OBJECT" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIType.STRING">
+<span class="sig-name descname"><span class="pre">STRING</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'string'</span></span><a class="headerlink" href="#litestar.openapi.spec.OpenAPIType.STRING" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
 <dl class="py data">
 <dt class="sig sig-object py" id="litestar.openapi.spec.SecurityRequirement">
 <span class="sig-prename descclassname"><span class="pre">litestar.openapi.spec.</span></span><span class="sig-name descname"><span class="pre">SecurityRequirement</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'dict[str,</span> <span class="pre">list[str]]'</span></span><a class="headerlink" href="#litestar.openapi.spec.SecurityRequirement" title="Link to this definition">¶</a></dt>
-<dd><p>str(object=’’) -&gt; str
-str(bytes_or_buffer[, encoding[, errors]]) -&gt; str</p>
-<p>Create a new string object from the given object. If encoding or
-errors is specified, then the object must expose a data buffer
-that will be decoded using the given encoding and error handler.
-Otherwise, returns the result of object.__str__() (if defined)
-or repr(object).
-encoding defaults to sys.getdefaultencoding().
-errors defaults to ‘strict’.</p>
+<dd><p>The security schemes required to execute an operation, as a mapping of the name of a scheme declared in
+<a class="reference internal" href="#litestar.openapi.spec.Components" title="litestar.openapi.spec.Components"><code class="xref py py-class docutils literal notranslate"><span class="pre">Components</span></code></a> to the scopes it requires. All schemes of the mapping must be satisfied.
+In a list of requirements, only one has to be satisfied.</p>
 </dd></dl>
 
 </section>
