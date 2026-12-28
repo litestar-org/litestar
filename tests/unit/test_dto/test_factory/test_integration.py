@@ -298,8 +298,8 @@ def test_dto_field_serialization_name(
 
         schemas = not_none(not_none(client.app.openapi_schema.components).schemas)
         for suffix in ("RequestBody", "ResponseBody"):
-            assert not_none(schemas[f"HandlerOuter{suffix}"].properties).keys() == expected.keys()
-            assert not_none(schemas[f"HandlerOuterInner{suffix}"].properties).keys() == {"someValue"}
+            assert not_none(schemas[f"handler_Outer{suffix}"].properties).keys() == expected.keys()
+            assert not_none(schemas[f"handler_Outer{suffix}.inner"].properties).keys() == {"someValue"}
 
 
 def test_dto_field_serialization_name_sqlalchemy(create_module: Callable[[str], ModuleType]) -> None:
@@ -340,8 +340,8 @@ app = Litestar(route_handlers=[create_user])
         assert response.json() == expected
 
         schemas = not_none(not_none(client.app.openapi_schema.components).schemas)
-        assert not_none(schemas["CreateUserUserRequestBody"].properties).keys() == expected.keys()
-        assert not_none(schemas["CreateUserUserResponseBody"].properties).keys() == expected.keys()
+        assert not_none(schemas["create_user_UserRequestBody"].properties).keys() == expected.keys()
+        assert not_none(schemas["create_user_UserResponseBody"].properties).keys() == expected.keys()
 
 
 def test_dto_field_is_hashable() -> None:
@@ -364,13 +364,13 @@ class Model:
     )
     Model = module.Model
 
-    @get("/private", return_dto=DataclassDTO[Annotated[Model, DTOConfig(underscore_fields_private=True)]])
+    @get("/private", return_dto=DataclassDTO[Annotated[Model, DTOConfig(underscore_fields_private=True)]])  # type: ignore[valid-type]
     def private_handler() -> Model:  # type: ignore[valid-type]
-        return Model(id=1, _secret="s")
+        return Model(id=1, _secret="s")  # type: ignore[no-any-return]
 
-    @get("/public", return_dto=DataclassDTO[Annotated[Model, DTOConfig(underscore_fields_private=False)]])
+    @get("/public", return_dto=DataclassDTO[Annotated[Model, DTOConfig(underscore_fields_private=False)]])  # type: ignore[valid-type]
     def public_handler() -> Model:  # type: ignore[valid-type]
-        return Model(id=1, _secret="s")
+        return Model(id=1, _secret="s")  # type: ignore[no-any-return]
 
     with create_test_client(route_handlers=[private_handler, public_handler], signature_types=[Model]) as client:
         assert client.get("/private").json() == {"id": 1}

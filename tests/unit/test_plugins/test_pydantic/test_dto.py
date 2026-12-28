@@ -177,8 +177,8 @@ app = Litestar(route_handlers=[handler])
         schemas = client.app.openapi_schema.components.schemas
         assert schemas is not None
         for suffix in ("RequestBody", "ResponseBody"):
-            assert schemas[f"HandlerOuter{suffix}"].properties.keys() == expected.keys()  # type: ignore[union-attr]
-            assert schemas[f"HandlerOuterInner{suffix}"].properties.keys() == {"someValue"}  # type: ignore[union-attr]
+            assert schemas[f"handler_Outer{suffix}"].properties.keys() == expected.keys()  # type: ignore[union-attr]
+            assert schemas[f"handler_Outer{suffix}.inner"].properties.keys() == {"someValue"}  # type: ignore[union-attr]
 
 
 @pytest.mark.parametrize(
