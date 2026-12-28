@@ -33,7 +33,8 @@ def retrieve_resource() -> Response[Resource]:
 
 
 def after_request_handler(response: Response) -> Response:
-    response.set_cookie(key="Random-Cookie", value=str(randint(1, 100)))
+    if not any(cookie.key == "Random-Cookie" for cookie in response.cookies):
+        response.set_cookie(key="Random-Cookie", value=str(randint(1, 100)))
     return response
 
 

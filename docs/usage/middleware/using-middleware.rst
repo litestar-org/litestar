@@ -25,7 +25,7 @@ an ``ASGIApp``:
        return my_middleware
 
 We can then pass this middleware to the :class:`Litestar <.app.Litestar>` instance, where it will be called on
-every request:
+every request that matches a route:
 
 .. code-block:: python
 
@@ -52,7 +52,7 @@ because we declared it on the application level.
 .. admonition::  Layered architecture
     :class: seealso
 
-    Middlewares are part of Litestar's layered architecture* which means you can
+    Middlewares are part of Litestar's layered architecture which means you can
     set them on every layer of the application.
 
     You can read more about this here: :ref:`usage/applications:layered architecture`
@@ -61,16 +61,10 @@ because we declared it on the application level.
 Middleware Call Order
 ---------------------
 
-due to the way we're traversing over the app layers, the middleware stack is
-constructed in 'application > handler' order, which is the order we want the
-middleware to be called in.
-
-using this order however, since each middleware wraps the next callable, the
-*first* middleware in the stack would up being the *innermost* wrapper, i.e.
-the last one to receive the request and the first one to see the response.
-
-to achieve the intended call order, we perform the wrapping in reverse
-('handler -> application').
+Middlewares are called in application > router > controller > handler order, and in the
+order of the list within a layer. The *first* middleware of the application is the
+*outermost* one, i.e. the first one to receive the request and the last one to see the
+response.
 
 
 .. mermaid::
@@ -105,8 +99,8 @@ Middlewares and Exceptions
 --------------------------
 
 When an exception is raised by a route handler or a :doc:`dependency </usage/dependency-injection>`
-it will be transformed into a response by an :ref:`exception handler <usage/exceptions:exception handling>`.
-This response will follow the normal "flow" of the application and therefore, middlewares are
+it will be transformed into a response by an :ref:`exception handler <usage/exceptions:exception handling>`,
+if there is one for it. This response will follow the normal "flow" of the application and therefore, middlewares are
 still applied to it.
 
 As with any good rule, there are exceptions to it. In this case they are two exceptions

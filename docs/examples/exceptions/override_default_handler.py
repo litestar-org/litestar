@@ -12,6 +12,7 @@ def plain_text_exception_handler(_: Request, exc: Exception) -> Response:
         media_type=MediaType.TEXT,
         content=detail,
         status_code=status_code,
+        headers=getattr(exc, "headers", None),
     )
 
 

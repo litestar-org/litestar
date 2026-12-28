@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import click
-import httpx2
+import httpx
 from packaging.version import Version
 
 from tools import changelog_fragments
@@ -168,7 +168,7 @@ pip install --upgrade "litestar=={version}"
 
 
 def create_draft_release(*, gh_token: str, version: str, target: str, body: str) -> str:
-    res = httpx2.post(
+    res = httpx.post(
         f"https://api.github.com/repos/{_REPO}/releases",
         headers={
             "Authorization": f"Bearer {gh_token}",

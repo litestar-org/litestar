@@ -11,24 +11,11 @@ class Resource(BaseModel):
     name: str
 
 
-@get(
-    "/resources",
-    response_headers=[
-        ResponseHeader(
-            name="Random-Header",
-            description="a random number in the range 100 - 1000",
-            documentation_only=True,
-        )
-    ],
-    sync_to_thread=False,
-)
-def retrieve_resource() -> Response[Resource]:
-    return Response(
-        Resource(
-            id=1,
-            name="my resource",
-        ),
-        headers={"Random-Header": str(randint(100, 1000))},
+@get("/resources", sync_to_thread=False)
+def retrieve_resource() -> Resource:
+    return Resource(
+        id=1,
+        name="my resource",
     )
 
 

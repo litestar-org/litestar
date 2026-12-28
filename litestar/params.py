@@ -250,7 +250,7 @@ class ParameterKwarg(KwargDefinition, ParameterMarker):
         Returns:
             A hash
         """
-        return sum(hash(v) for v in asdict(self) if isinstance(v, Hashable))
+        return sum(hash(v) for v in asdict(self).values() if isinstance(v, Hashable))
 
 
 class QueryParameter(ParameterKwarg):
@@ -318,14 +318,14 @@ class BodyKwarg(KwargDefinition, ParameterMarker):
         Returns:
             A hash
         """
-        return sum(hash(v) for v in asdict(self) if isinstance(v, Hashable))
+        return sum(hash(v) for v in asdict(self).values() if isinstance(v, Hashable))
 
 
 JSONBody: TypeAlias = Annotated[T, BodyKwarg(media_type=RequestEncodingType.JSON)]
 """Declare a 'application/json request body"""
 
 MsgPackBody: TypeAlias = Annotated[T, BodyKwarg(media_type=RequestEncodingType.MESSAGEPACK)]
-"""Declare a 'application/x-msgpack' request body"""
+"""Declare a 'application/vnd.msgpack' request body"""
 
 MultipartBody: TypeAlias = Annotated[T, BodyKwarg(media_type=RequestEncodingType.MULTI_PART)]
 """Declare a 'multipart/form-data' request body"""
