@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 def set_state_on_startup(app: Litestar) -> None:
-    """Startup and shutdown hooks can receive `State` as a keyword arg."""
+    """Startup and shutdown hooks can receive the application as an argument."""
     app.state.value = "abc123"
 
 
