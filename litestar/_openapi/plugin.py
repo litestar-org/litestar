@@ -15,7 +15,7 @@ from litestar.response import Response
 from litestar.router import Router
 from litestar.routes import HTTPRoute
 from litestar.serialization import encode_json, get_serializer
-from litestar.status_codes import HTTP_404_NOT_FOUND
+from litestar.status_codes import HTTP_400_BAD_REQUEST, HTTP_404_NOT_FOUND
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -217,15 +217,55 @@ class OpenAPIPlugin(InitPlugin, ReceiveRoutePlugin, CheckPlugin):
             self.included_routes[route.path] = route
 
     def check(self, app: Litestar) -> Iterator[CheckFinding]:
-        """Check the OpenAPI schema."""
+        """Check that the OpenAPI schema can be generated and documents the raised HTTP exceptions.
+
+        Exceptions raised by functions that a route handler calls are not found.
+        """
         if self._openapi_config is None:
             return
 
+        paths: dict[str, PathItem] = {}
         try:
-            encode_json(self._build_openapi().to_schema(), serializer=get_serializer(app.type_encoders))
+            openapi = self._build_openapi()
+            paths = openapi.paths or {}
+            encode_json(openapi.to_schema(), serializer=get_serializer(app.type_encoders))
         except Exception as exc:  # noqa: BLE001
             yield CheckFinding(
                 code="openapi.schema-error",
                 message=f"{getattr(exc, 'detail', None) or repr(exc)} (run 'litestar schema openapi' for the traceback)",
                 level="error",
             )
+
+        from litestar._openapi.raises import detect_raises
+
+        handlers = dict.fromkeys(handler for route in self.included_routes.values() for handler in route.route_handlers)
+        without_bad_request = {
+            handler
+            for route in self.included_routes.values()
+            for handler in route.route_handlers
+            for method in handler.http_methods
+            if (operation := getattr(paths.get(route.path_format or "/"), method.lower(), None))
+            and str(HTTP_400_BAD_REQUEST) not in operation.responses
+        }
+        for handler in handlers:
+            if not handler.include_in_schema:
+                continue
+            documented = {
+                *(exception.status_code for exception in handler.raises or ()),
+                *(handler.responses or ()),
+            }
+            if handler not in without_bad_request:
+                documented.add(HTTP_400_BAD_REQUEST)
+            for raised in detect_raises(handler):
+                if raised.status_code in documented:
+                    continue
+                documented.add(raised.status_code)
+                yield CheckFinding(
+                    code="openapi.undocumented-response",
+                    message=f"can respond with {raised.status_code} ({raised.name}), "
+                    "which is not in 'raises' or 'responses'",
+                    level="warning",
+                    route_handler=handler,
+                    file=raised.file,
+                    line=raised.line,
+                )

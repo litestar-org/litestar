@@ -105,7 +105,8 @@ You can also modify the generated schema for the route handler using the followi
     method/function). For custom exceptions, a `detail` class property should be defined, which will be integrated
     into the OpenAPI schema. If `detail` isn't specified and the exception's status code matches one
     from `stdlib status code <https://docs.python.org/3/library/http.html#http-status-codes>`_, a generic message
-    will be applied.
+    will be applied. The :ref:`openapi check <usage/cli:checking an application>` can find exceptions that are
+    missing here.
 
 ``responses``
     A dictionary of additional status codes and a description of their expected content.
