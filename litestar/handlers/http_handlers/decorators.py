@@ -39,6 +39,7 @@ if TYPE_CHECKING:
     from litestar.exceptions import HTTPException
     from litestar.openapi.datastructures import ResponseSpec
     from litestar.openapi.spec import SecurityRequirement
+    from litestar.plugins import PluginConfig
     from litestar.response import Response
     from litestar.types import (
         AfterRequestHookHandler,
@@ -103,6 +104,7 @@ def route(
     tags: Sequence[str] | None = None,
     type_decoders: TypeDecodersSequence | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
     upload_file_class: type[UploadFile] | None = None,
     handler_class: type[HTTPRouteHandler] = HTTPRouteHandler,
     **kwargs: Any,
@@ -177,6 +179,8 @@ def route(
         type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec
             hook for deserialization.
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances, each for the plugins of its
+            ``plugin_class``.
         upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart form uploads
         handler_class: Route handler class instantiated by the decorator
 
@@ -227,6 +231,7 @@ def route(
             tags=tags,
             type_decoders=type_decoders,
             type_encoders=type_encoders,
+            plugin_configs=plugin_configs,
             upload_file_class=upload_file_class,
             **kwargs,
         )
@@ -277,6 +282,7 @@ def get(
     tags: Sequence[str] | None = None,
     type_decoders: TypeDecodersSequence | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
     upload_file_class: type[UploadFile] | None = None,
     handler_class: type[HTTPRouteHandler] = HTTPRouteHandler,
     **kwargs: Any,
@@ -348,6 +354,7 @@ def get(
         type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec
             hook for deserialization.
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
         upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
             form uploads
         handler_class: Route handler class instantiated by the decorator
@@ -399,6 +406,7 @@ def get(
             tags=tags,
             type_decoders=type_decoders,
             type_encoders=type_encoders,
+            plugin_configs=plugin_configs,
             upload_file_class=upload_file_class,
             **kwargs,
         )
@@ -449,6 +457,7 @@ def head(
     tags: Sequence[str] | None = None,
     type_decoders: TypeDecodersSequence | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
     upload_file_class: type[UploadFile] | None = None,
     handler_class: type[HTTPRouteHandler] = HTTPRouteHandler,
     **kwargs: Any,
@@ -524,6 +533,7 @@ def head(
         type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec
             hook for deserialization.
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
         upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
             form uploads
         handler_class: Route handler class instantiated by the decorator
@@ -575,6 +585,7 @@ def head(
             tags=tags,
             type_decoders=type_decoders,
             type_encoders=type_encoders,
+            plugin_configs=plugin_configs,
             upload_file_class=upload_file_class,
             **kwargs,
         )
@@ -626,6 +637,7 @@ def patch(
     tags: Sequence[str] | None = None,
     type_decoders: TypeDecodersSequence | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
     upload_file_class: type[UploadFile] | None = None,
     handler_class: type[HTTPRouteHandler] = HTTPRouteHandler,
     **kwargs: Any,
@@ -699,6 +711,7 @@ def patch(
         type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec
             hook for deserialization.
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
         upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
             form uploads
         handler_class: Route handler class instantiated by the decorator
@@ -751,6 +764,7 @@ def patch(
             tags=tags,
             type_decoders=type_decoders,
             type_encoders=type_encoders,
+            plugin_configs=plugin_configs,
             upload_file_class=upload_file_class,
             **kwargs,
         )
@@ -802,6 +816,7 @@ def post(
     tags: Sequence[str] | None = None,
     type_decoders: TypeDecodersSequence | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
     upload_file_class: type[UploadFile] | None = None,
     handler_class: type[HTTPRouteHandler] = HTTPRouteHandler,
     **kwargs: Any,
@@ -875,6 +890,7 @@ def post(
         type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec
             hook for deserialization.
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
         upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
             form uploads
         handler_class: Route handler class instantiated by the decorator
@@ -927,6 +943,7 @@ def post(
             tags=tags,
             type_decoders=type_decoders,
             type_encoders=type_encoders,
+            plugin_configs=plugin_configs,
             upload_file_class=upload_file_class,
             **kwargs,
         )
@@ -978,6 +995,7 @@ def put(
     tags: Sequence[str] | None = None,
     type_decoders: TypeDecodersSequence | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
     upload_file_class: type[UploadFile] | None = None,
     handler_class: type[HTTPRouteHandler] = HTTPRouteHandler,
     **kwargs: Any,
@@ -1051,6 +1069,7 @@ def put(
         type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec
             hook for deserialization.
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
         upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
             form uploads
         handler_class: Route handler class instantiated by the decorator
@@ -1102,6 +1121,7 @@ def put(
             tags=tags,
             type_decoders=type_decoders,
             type_encoders=type_encoders,
+            plugin_configs=plugin_configs,
             upload_file_class=upload_file_class,
             **kwargs,
         )
@@ -1152,6 +1172,7 @@ def delete(
     tags: Sequence[str] | None = None,
     type_decoders: TypeDecodersSequence | None = None,
     type_encoders: TypeEncodersMap | None = None,
+    plugin_configs: Sequence[PluginConfig] | None = None,
     upload_file_class: type[UploadFile] | None = None,
     handler_class: type[HTTPRouteHandler] = HTTPRouteHandler,
     **kwargs: Any,
@@ -1223,6 +1244,7 @@ def delete(
         type_decoders: A sequence of tuples, each composed of a predicate testing for type identity and a msgspec
             hook for deserialization.
         type_encoders: A mapping of types to callables that transform them into types supported for serialization.
+        plugin_configs: A sequence of :class:`PluginConfig <.plugins.PluginConfig>` instances
         upload_file_class: A custom subclass of :class:`UploadFile <.datastructures.UploadFile>` to use in multipart
             form uploads
         handler_class: Route handler class instantiated by the decorator
@@ -1273,6 +1295,7 @@ def delete(
             tags=tags,
             type_decoders=type_decoders,
             type_encoders=type_encoders,
+            plugin_configs=plugin_configs,
             upload_file_class=upload_file_class,
             **kwargs,
         )

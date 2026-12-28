@@ -133,6 +133,7 @@ nitpick_ignore = [
     (PY_CLASS, "BaseSessionBackendT"),
     (PY_CLASS, "C"),
     (PY_CLASS, "CollectionT"),
+    (PY_CLASS, "ConfigT"),
     (PY_CLASS, "ControllerRouterHandler"),
     (PY_CLASS, "EmptyType"),
     (PY_CLASS, "ModelT"),
@@ -224,6 +225,7 @@ nitpick_ignore_regex = [
     (PY_RE, r"httpx.*"),
     # type vars
     (PY_RE, r"litestar.middleware.session.base.ConfigT"),
+    (PY_RE, r"litestar\.plugins\.base\.ConfigT"),
     (PY_RE, r"litestar\.connection\.base\.AuthT"),
     (PY_RE, r"litestar\.connection\.base\.HandlerT"),
     (PY_RE, r"litestar\.connection\.base\.StateT"),
