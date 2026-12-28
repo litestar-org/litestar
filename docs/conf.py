@@ -6,7 +6,9 @@ import os
 import re
 import warnings
 from datetime import datetime
+from inspect import getdoc
 from pathlib import Path
+from types import UnionType
 
 from shibuya._pygments import ShibuyaPygmentsBridge
 from sphinx.application import Sphinx
@@ -225,6 +227,7 @@ nitpick_ignore_regex = [
     # type vars
     (PY_RE, r"litestar.middleware.session.base.ConfigT"),
     (PY_RE, r"litestar\.plugins\.base\.ConfigT"),
+    (PY_RE, r"litestar\.plugins\.base\.PluginT"),
     (PY_RE, r"litestar\.connection\.base\.AuthT"),
     (PY_RE, r"litestar\.connection\.base\.HandlerT"),
     (PY_RE, r"litestar\.connection\.base\.StateT"),
@@ -440,7 +443,14 @@ def delayed_setup(app: Sphinx) -> None:
     app.setup_extension("shibuya")
 
 
+def drop_type_docstring(app: Sphinx, what: str, name: str, obj: object, options: object, lines: list[str]) -> None:
+    """Remove the docstring of ``str`` or ``Union`` from type aliases, which are instances of them."""
+    if what == "data" and isinstance(obj, (str, UnionType)) and lines[:1] == getdoc(type(obj)).splitlines()[:1]:
+        lines.clear()
+
+
 def setup(app: Sphinx) -> dict[str, bool]:
     app.connect("builder-inited", delayed_setup, priority=0)
+    app.connect("autodoc-process-docstring", drop_type_docstring)
     app.setup_extension("litestar_sphinx_theme")
     return {"parallel_read_safe": True, "parallel_write_safe": True}
