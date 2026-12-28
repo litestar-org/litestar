@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any, TypeGuard, TypeVar, cast
 
 import msgspec
 import pydantic
+from pydantic_core import PydanticSerializationError
 
 from litestar._request_parameters.validation import ExtendedMsgSpecValidationError
 from litestar.plugins import InitPlugin
@@ -124,19 +125,21 @@ class PydanticInitPlugin(InitPlugin):
         prefer_alias: bool = False,
         round_trip: bool = False,
     ) -> dict[Any, Callable[[Any], Any]]:
-        encoders: dict[Any, Callable[[Any], Any]] = {
-            pydantic.BaseModel: TypeEncoder(  # pyright: ignore[reportOptionalMemberAccess]
-                lambda model: model.model_dump(
-                    by_alias=prefer_alias,
-                    exclude=exclude,
-                    exclude_defaults=exclude_defaults,
-                    exclude_none=exclude_none,
-                    exclude_unset=exclude_unset,
-                    include=include,
-                    mode="json",
-                    round_trip=round_trip,
-                ),
-                json=lambda model: msgspec.Raw(
+        def dump(model: pydantic.BaseModel) -> dict[str, Any]:
+            return model.model_dump(
+                by_alias=prefer_alias,
+                exclude=exclude,
+                exclude_defaults=exclude_defaults,
+                exclude_none=exclude_none,
+                exclude_unset=exclude_unset,
+                include=include,
+                mode="json",
+                round_trip=round_trip,
+            )
+
+        def dump_json(model: pydantic.BaseModel) -> Any:
+            try:
+                return msgspec.Raw(
                     model.__pydantic_serializer__.to_json(
                         model,
                         by_alias=prefer_alias,
@@ -147,8 +150,12 @@ class PydanticInitPlugin(InitPlugin):
                         include=include,
                         round_trip=round_trip,
                     )
-                ),
-            ),
+                )
+            except PydanticSerializationError:
+                return dump(model)
+
+        encoders: dict[Any, Callable[[Any], Any]] = {
+            pydantic.BaseModel: TypeEncoder(dump, json=dump_json),
             pydantic.types.SecretStr: lambda val: "**********" if val else "",  # pyright: ignore[reportOptionalMemberAccess]
             pydantic.types.SecretBytes: lambda val: "**********" if val else "",  # pyright: ignore[reportOptionalMemberAccess]
             pydantic.AnyUrl: str,  # pyright: ignore[reportOptionalMemberAccess]

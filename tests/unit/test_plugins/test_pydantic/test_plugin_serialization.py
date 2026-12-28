@@ -13,7 +13,7 @@ from pydantic_extra_types.color import Color as ColorV2
 from pydantic_extra_types.payment import PaymentCardNumber
 
 from litestar import MediaType, get
-from litestar.exceptions import SerializationException
+from litestar.exceptions import NotAuthorizedException, SerializationException
 from litestar.plugins.pydantic import PydanticInitPlugin, _model_dump, _model_dump_json
 from litestar.serialization import (
     decode_json,
@@ -201,6 +201,20 @@ def test_pydantic_model_response_media_types(model_type: type[ModelV2], model: M
     with create_test_client([json_handler, msgpack_handler], plugins=[PydanticInitPlugin()]) as client:
         assert client.get("/json").content == _model_dump_json(model).encode()
         assert decode_msgpack(client.get("/msgpack").content) == _model_dump(model)
+
+
+def test_computed_field_exception_reaches_exception_handler() -> None:
+    class Model(pydantic_v2.BaseModel):
+        @pydantic_v2.computed_field
+        def value(self) -> int:
+            raise NotAuthorizedException
+
+    @get("/")
+    def handler() -> Any:
+        return Model()
+
+    with create_test_client([handler], plugins=[PydanticInitPlugin()]) as client:
+        assert client.get("/").status_code == 401
 
 
 @pytest.mark.parametrize(

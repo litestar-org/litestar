@@ -102,25 +102,29 @@ DEFAULT_TYPE_ENCODERS: TypeEncodersMap = {
 }
 
 
-def default_serializer(value: Any, type_encoders: Mapping[Any, Callable[[Any], Any]] | None = None) -> Any:
+def default_serializer(
+    value: Any,
+    type_encoders: Mapping[Any, Callable[[Any], Any]] | None = None,
+    *,
+    encoding: Literal["json", "msgpack"] | None = None,
+) -> Any:
     """Transform values non-natively supported by ``msgspec``
 
     Args:
         value: A value to serialized
         type_encoders: Mapping of types to callables to transforming types
+        encoding: Target encoding, used to select the callable of :class:`TypeEncoder` instances
     Returns:
         A serialized value
     Raises:
         TypeError: if value is not supported
     """
-    type_encoders = {**DEFAULT_TYPE_ENCODERS, **(type_encoders or {})}
+    type_encoders = type_encoders or {}
 
     for base in value.__class__.__mro__[:-1]:
-        try:
-            encoder = type_encoders[base]
-        except KeyError:
-            continue
-        else:
+        if (encoder := type_encoders.get(base) or DEFAULT_TYPE_ENCODERS.get(base)) is not None:
+            if encoding is not None and isinstance(encoder, TypeEncoder):
+                encoder = getattr(encoder, encoding)
             return encoder(value)
 
     raise TypeError(f"Unsupported type: {type(value)!r}")
@@ -174,33 +178,9 @@ def default_deserializer(
 
 
 class _Serializer(partial):
-    """Serializer bound to type encoders; ``json``/``msgpack`` are bound to that encoding as well."""
+    """Serializer that :func:`encode_json` and :func:`encode_msgpack` bind to their encoding."""
 
-    __slots__ = ("json", "msgpack")
-
-    json: Serializer
-    msgpack: Serializer
-
-    def __new__(cls, type_encoders: TypeEncodersMap) -> _Serializer:
-        self = super().__new__(cls, default_serializer, type_encoders=type_encoders)
-        if any(isinstance(encoder, TypeEncoder) for encoder in type_encoders.values()):
-            self.json = partial(
-                default_serializer,
-                type_encoders={k: e.json if isinstance(e, TypeEncoder) else e for k, e in type_encoders.items()},
-            )
-            self.msgpack = partial(
-                default_serializer,
-                type_encoders={k: e.msgpack if isinstance(e, TypeEncoder) else e for k, e in type_encoders.items()},
-            )
-        else:
-            self.json = self.msgpack = partial(default_serializer, type_encoders=type_encoders)
-        return self
-
-    def __reduce__(self) -> tuple[type[_Serializer], tuple[TypeEncodersMap]]:
-        return _Serializer, (self.keywords["type_encoders"],)
-
-
-_serializer_cache: dict[int, tuple[TypeEncodersMap, _Serializer]] = {}
+    __slots__ = ()
 
 
 _msgspec_json_encoder = msgspec.json.Encoder(enc_hook=default_serializer)
@@ -224,10 +204,10 @@ def encode_json(value: Any, serializer: Callable[[Any], Any] | None = None) -> b
         SerializationException: If error encoding ``obj``.
     """
     try:
-        if serializer is None or serializer is default_serializer:
+        if serializer is None:
             return _msgspec_json_encoder.encode(value)
         if isinstance(serializer, _Serializer):
-            serializer = serializer.json
+            serializer = partial(serializer, encoding="json")
         return msgspec.json.encode(value, enc_hook=serializer)
     except (TypeError, msgspec.EncodeError) as msgspec_error:
         raise SerializationException(str(msgspec_error)) from msgspec_error
@@ -306,7 +286,7 @@ def encode_msgpack(value: Any, serializer: Callable[[Any], Any] | None = default
         if serializer is None or serializer is default_serializer:
             return _msgspec_msgpack_encoder.encode(value)
         if isinstance(serializer, _Serializer):
-            serializer = serializer.msgpack
+            serializer = partial(serializer, encoding="msgpack")
         return msgspec.msgpack.encode(value, enc_hook=serializer)
     except (TypeError, msgspec.EncodeError) as msgspec_error:
         raise SerializationException(str(msgspec_error)) from msgspec_error
@@ -382,10 +362,7 @@ def get_serializer(
     if not type_encoders:
         return default_serializer
 
-    cached = _serializer_cache.get(id(type_encoders))
-    if cached is None or cached[0] is not type_encoders:
-        if len(_serializer_cache) >= 256:
-            _serializer_cache.clear()
-        cached = _serializer_cache[id(type_encoders)] = (type_encoders, _Serializer(type_encoders))
+    if encoding is None:
+        return _Serializer(default_serializer, type_encoders=type_encoders)
 
-    return cached[1] if encoding is None else getattr(cached[1], encoding)
+    return partial(default_serializer, type_encoders=type_encoders, encoding=encoding)
