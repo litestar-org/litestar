@@ -325,7 +325,7 @@ JSONBody: TypeAlias = Annotated[T, BodyKwarg(media_type=RequestEncodingType.JSON
 """Declare a 'application/json request body"""
 
 MsgPackBody: TypeAlias = Annotated[T, BodyKwarg(media_type=RequestEncodingType.MESSAGEPACK)]
-"""Declare a 'application/x-msgpack' request body"""
+"""Declare a 'application/vnd.msgpack' request body"""
 
 MultipartBody: TypeAlias = Annotated[T, BodyKwarg(media_type=RequestEncodingType.MULTI_PART)]
 """Declare a 'multipart/form-data' request body"""
