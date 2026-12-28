@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import ast
+import asyncio
+import code
+import importlib.util
 import inspect
 import json
 import multiprocessing
 import os
 import subprocess
 import sys
-from contextlib import AbstractContextManager, ExitStack, contextmanager
-from typing import TYPE_CHECKING, Any
+from contextlib import AbstractContextManager, ExitStack, contextmanager, suppress
+from typing import TYPE_CHECKING, Any, Literal
 
 from litestar.utils.helpers import envflag
 
@@ -28,11 +32,13 @@ from litestar.cli._utils import (
     console,
     create_ssl_files,
     isatty,
+    populate_repl_globals,
     remove_default_schema_routes,
     remove_routes_with_patterns,
     show_app_info,
     validate_ssl_file_paths,
 )
+from litestar.exceptions import MissingDependencyException
 from litestar.routes import ASGIRoute, HTTPRoute, WebSocketRoute
 from litestar.utils.helpers import unwrap_partial
 
@@ -40,6 +46,7 @@ __all__ = ("info_command", "routes_command", "run_command")
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+    from types import CodeType
 
     from litestar import Litestar
 
@@ -503,3 +510,57 @@ class _RouteTree(Tree):
                     branch.add(" ".join([f"[green]{path}[green]", *handler_info]))
             else:
                 branch.add(" ".join(handler_info))
+
+
+class _AsyncConsole(code.InteractiveConsole):
+    """Interactive console supporting top-level ``await``, running all coroutines on the loop of ``runner``."""
+
+    def __init__(self, runner: asyncio.Runner, namespace: dict[str, Any]) -> None:
+        super().__init__(namespace)
+        self.runner = runner
+        self.compile.compiler.flags |= ast.PyCF_ALLOW_TOP_LEVEL_AWAIT
+
+    def runcode(self, code: CodeType) -> None:
+        if not code.co_flags & inspect.CO_COROUTINE:
+            super().runcode(code)
+            return
+        try:
+            self.runner.run(eval(code, self.locals))  # noqa: S307
+        except SystemExit:
+            raise
+        except BaseException:  # noqa: BLE001
+            self.showtraceback()
+
+
+@click.command(name="shell")
+@click.option(
+    "--repl",
+    type=click.Choice(("repl", "ipython")),
+    envvar="LITESTAR_REPL",
+    help="REPL to use. Defaults to IPython if installed, else the built-in REPL",
+)
+def shell_command(app: Litestar, repl: Literal["repl", "ipython"] | None = None) -> None:
+    """Start a Python shell with the Litestar application and values provided by plugins preloaded."""
+    if repl is None:
+        repl = "ipython" if importlib.util.find_spec("IPython") else "repl"
+        click.secho(f"Starting Litestar shell using autoselected REPL {repl!r}", fg="blue")
+
+    repl_locals, banner = populate_repl_globals(app=app)
+
+    if repl == "repl":
+        with suppress(ImportError):
+            import readline  # noqa: F401
+
+        with asyncio.Runner() as runner:
+            _AsyncConsole(runner, repl_locals).interact(banner=banner)
+    else:
+        try:
+            import IPython
+            from traitlets.config.loader import Config
+        except ImportError as e:
+            raise MissingDependencyException("IPython", install_package="ipython", extra="shell") from e
+
+        config = Config()
+        config.TerminalInteractiveShell.banner2 = banner
+
+        IPython.start_ipython(argv=[], user_ns=repl_locals, config=config)
