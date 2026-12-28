@@ -236,9 +236,9 @@ The table maps each ``flask.Request`` attribute to its Litestar counterpart
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
 | ``request.files``               | Injected via :class:`~litestar.datastructures.UploadFile`; see :ref:`usage/requests:Content-type`          |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
-| ``request.form``                | Injected via the ``data`` parameter, marked with ``URLEncodedBody``; see :ref:`usage/requests:Content-type`|
+| ``request.form``                | Injected into a parameter marked with ``URLEncodedBody``; see :ref:`usage/requests:Content-type`           |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
-| ``request.get_json``            | Injected via the ``data`` parameter                                                                        |
+| ``request.get_json``            | Injected into a parameter marked with ``JSONBody``                                                         |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
 | ``request.headers``             | ``request.headers``                                                                                        |
 +---------------------------------+------------------------------------------------------------------------------------------------------------+
@@ -326,8 +326,8 @@ File uploads
 ~~~~~~~~~~~~
 
 Flask exposes uploaded files through ``request.files``. Litestar binds them to a
-``data`` parameter typed as :class:`~litestar.datastructures.UploadFile` (or a list of
-them) and marked with :data:`~litestar.params.MultipartBody`.
+parameter typed as :class:`~litestar.datastructures.UploadFile` (or a list of them) and
+marked with :data:`~litestar.params.MultipartBody`.
 
 .. tab-set::
 
@@ -849,7 +849,7 @@ A lookup table for the most common translations.
 +--------------------------------+--------------------------------------+------------------------------------------+
 | Sessions                       | ``flask.session``                    | ``ServerSideSessionConfig``              |
 +--------------------------------+--------------------------------------+------------------------------------------+
-| File upload                    | ``request.files``                    | ``data: MultipartBody[UploadFile]``      |
+| File upload                    | ``request.files``                    | ``MultipartBody[UploadFile]``            |
 +--------------------------------+--------------------------------------+------------------------------------------+
 | Streaming response             | ``Response(generator, ...)``         | ``Stream(iterator)``                     |
 +--------------------------------+--------------------------------------+------------------------------------------+

@@ -250,9 +250,10 @@ the function parameter name.
 JSON request body
 ~~~~~~~~~~~~~~~~~
 
-The JSON body is injected into the handler via the ``data`` parameter. Its type
-can be any type supported by Litestar or a validation extension. The data will be
-validated against this type before it is passed to the handler.
+The JSON body is injected into the parameter marked with
+:data:`~litestar.params.JSONBody`, whatever its name is. Its type can be any type supported
+by Litestar or a validation extension. The data will be validated against this type
+before it is passed to the handler.
 
 Litestar natively supports builtin types, dataclasses, Pydantic models, msgspec
 ``Struct``\ s and attrs classes.
@@ -281,10 +282,10 @@ Litestar natively supports builtin types, dataclasses, Pydantic models, msgspec
 Form data
 ~~~~~~~~~
 
-Form-encoded bodies use the same ``data`` parameter, marked with
+Form-encoded bodies are injected the same way, into a parameter marked with
 :data:`~litestar.params.URLEncodedBody` or :data:`~litestar.params.MultipartBody`.
 
-One ``data`` declaration replaces FastAPI's per-field ``Form()`` calls.
+One such parameter replaces FastAPI's per-field ``Form()`` calls.
 
 .. tab-set::
 
@@ -312,7 +313,7 @@ One ``data`` declaration replaces FastAPI's per-field ``Form()`` calls.
 File uploads
 ~~~~~~~~~~~~
 
-Multipart bodies use the same ``data`` parameter, marked with
+Multipart bodies are injected into a parameter marked with
 :data:`~litestar.params.MultipartBody`.
 Uploaded files arrive as :class:`~litestar.datastructures.UploadFile`
 instances. To receive multiple files, you can simply use ``list[UploadFile]``. For mixed
@@ -876,11 +877,11 @@ A lookup table for the most common translations.
 +--------------------------------+--------------------------------------+------------------------------------------+
 | Lifespan                       | ``@asynccontextmanager``             | ``lifespan=[ctx_mgr]``                   |
 +--------------------------------+--------------------------------------+------------------------------------------+
-| JSON body                      | ``item: Item``                       | ``data: JSONBody[Item]``                 |
+| JSON body                      | ``item: Item``                       | ``item: JSONBody[Item]``                 |
 +--------------------------------+--------------------------------------+------------------------------------------+
-| Form data                      | ``Form()``                           | ``data: URLEncodedBody[...]``            |
+| Form data                      | ``Form()``                           | ``URLEncodedBody[...]``                  |
 +--------------------------------+--------------------------------------+------------------------------------------+
-| File upload                    | ``UploadFile``                       | ``data: MultipartBody[UploadFile]``      |
+| File upload                    | ``UploadFile``                       | ``MultipartBody[UploadFile]``            |
 +--------------------------------+--------------------------------------+------------------------------------------+
 | Default POST status            | ``200``                              | ``201``                                  |
 +--------------------------------+--------------------------------------+------------------------------------------+
