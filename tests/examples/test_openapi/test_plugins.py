@@ -100,6 +100,14 @@ def test_custom_plugin() -> None:
         assert resp.status_code == 200
         assert resp.headers["content-type"] == "text/html; charset=utf-8"
         assert "My API" in resp.text
+        assert 'data-url="/schema/openapi.json"' in resp.text
+
+
+def test_swagger_ui_offline() -> None:
+    from docs.examples.openapi.plugins.swagger_ui_offline import app
+
+    with TestClient(app=app) as client:
+        assert "https://" not in client.get("/schema/swagger").text
 
 
 def test_receive_router() -> None:

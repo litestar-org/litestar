@@ -8,7 +8,7 @@ Improving the TODO app with SQLAlchemy
     handlers and dependency injection.
 
     If you are new to Litestar, it is recommended to first follow the
-    `Developing a basic TODO application <../todo-app>`_ tutorial.
+    :doc:`Developing a basic TODO application </tutorials/todo-app/index>` tutorial.
 
 Install SQLAlchemy via Advanced Alchemy
 ========================================
@@ -18,17 +18,17 @@ Litestar install it for you by installing the ``sqlalchemy`` extra (e.g., ``pip 
 
 .. note::
     SQLAlchemy support in Litestar is now provided by `Advanced Alchemy <https://advanced-alchemy.litestar.dev/>`_,
-    a first-party library. All imports should use ``advanced_alchemy.extensions.litestar`` instead of the deprecated
-    ``litestar.contrib.sqlalchemy`` or ``litestar.plugins.sqlalchemy`` modules.
+    a first-party library. All imports should use ``advanced_alchemy.extensions.litestar``, as the
+    ``litestar.contrib.sqlalchemy`` and ``litestar.plugins.sqlalchemy`` modules have been removed.
 
 What's in this tutorial?
 ========================
 
-This tutorial builds on the `TODO app tutorial <../todo-app>`_ by adding a database backend using
+This tutorial builds on the :doc:`TODO app tutorial </tutorials/todo-app/index>` by adding a database backend using
 `SQLAlchemy <https://www.sqlalchemy.org/>`_ via Advanced Alchemy.
 
 We start by comparing a refactored TODO app that leverages SQLAlchemy for data persistence to the TODO app from the
-`TODO app tutorial <../todo-app>`_.
+:doc:`TODO app tutorial </tutorials/todo-app/index>`.
 
 We will then gradually improve on the design of our app by utilising more of Litestar's features, such as dependency
 injection, and plugins.

@@ -125,7 +125,7 @@ class AuthorController(Controller):
         limit_offset: TypeDependency[filters.LimitOffset],
     ) -> OffsetPagination[Author]:
         """List authors."""
-        results, total = await authors_repo.list_and_count(limit_offset)
+        results, total = await authors_repo.get_many_and_count(limit_offset)
         type_adapter = TypeAdapter(list[Author])
         return OffsetPagination[Author](
             items=type_adapter.validate_python(results),
@@ -185,7 +185,7 @@ class AuthorController(Controller):
         raw_obj.update({"id": author_id})
         obj = await authors_repo.update(AuthorModel(**raw_obj))
         await authors_repo.session.commit()
-        return Author.from_orm(obj)
+        return Author.model_validate(obj)
 
     @delete(path="/authors/{author_id:uuid}")
     async def delete_author(

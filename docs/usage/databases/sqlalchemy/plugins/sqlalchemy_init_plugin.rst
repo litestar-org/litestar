@@ -52,7 +52,7 @@ session and removes it from the connection scope.
 You can change the handler by setting the
 :attr:`before_send_handler <advanced_alchemy.extensions.litestar.SQLAlchemyAsyncConfig.before_send_handler>`
 attribute on the configuration object. For example, an alternate handler is available that will also commit the session
-on success and rollback upon failure.
+on success and rollback upon failure. It can also be selected by setting ``before_send_handler="autocommit"``.
 
 .. tab-set::
 
@@ -69,6 +69,12 @@ on success and rollback upon failure.
             :caption: SQLAlchemy Sync Before Send Handler
             :language: python
             :linenos:
+
+.. important::
+
+    The autocommit handler commits the session when the response is about to be sent. An error raised by this commit is
+    only logged at debug level, and the client still receives the successful response. Flush the session in the route
+    handler, so that errors such as a violated constraint are raised there, or commit the session yourself.
 
 Configuring the plugins
 #######################

@@ -1,6 +1,6 @@
 Introduction to Database Modelling and Repository Features
 ----------------------------------------------------------
-In this tutorial, we will cover the integrated repository features in Litestar, starting
+In this tutorial, we will cover the repository features of Advanced Alchemy, starting
 with database modelling using the included SQLAlchemy declarative model helpers. These
 are a series of classes and mixins that incorporate commonly used functions/column types
 to make working with models easier.
@@ -41,14 +41,14 @@ To implement this, we will define a new ``Book`` model via the
 :class:`UUIDAuditBase <advanced_alchemy.base.UUIDAuditBase>` class. Observe
 that the only modification here is the parent class from which we inherit. This minor
 change endows the `book` table with automatic timestamp columns
-(`created` and `updated`) upon deployment!
+(``created_at`` and ``updated_at``) upon deployment!
 
 .. note::
 
     If your application requires integer-based primary keys, equivalent base model
     and base audit model implementations can be found at
-    :class:`BigIntBase <advanced_alchemy.base.BigIntAuditBase>` and
-    :class:`BigIntAuditBase <advanced_alchemy.base.UUIDAuditBase>`
+    :class:`BigIntBase <advanced_alchemy.base.BigIntBase>` and
+    :class:`BigIntAuditBase <advanced_alchemy.base.BigIntAuditBase>`
     respectively.
 
 .. important::

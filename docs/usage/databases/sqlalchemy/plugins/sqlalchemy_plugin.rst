@@ -84,36 +84,11 @@ Next, we set up an API endpoint at the root  (``"/"``)  that allows adding a ``T
             :language: python
             :lines: 3-5,7,9-17,27-31
 
-Initializing the Database
-~~~~~~~~~~~~~~~~~~~~~~~~~
-
-We create a function ``init_db`` that we'll use to initialize the database when the app starts up.
-
-.. important::
-
-    In this example we drop the database before creating it. This is done for the sake of repeatability, and should not
-    be done in production.
-
-.. tab-set::
-
-   .. tab-item:: Async
-
-        .. literalinclude:: /examples/sqla/plugins/sqlalchemy_async_plugin_example.py
-            :caption: SQLAlchemy Async Plugin Example
-            :language: python
-            :lines: 6,32-36
-
-   .. tab-item:: Sync
-
-        .. literalinclude:: /examples/sqla/plugins/sqlalchemy_sync_plugin_example.py
-            :caption: SQLAlchemy Sync Plugin Example
-            :language: python
-            :lines: 6,32-34
-
 Setting Up the Plugin and the App
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Finally, we set up the SQLAlchemy Plugin and the Litestar app.
+Finally, we set up the SQLAlchemy Plugin and the Litestar app. With ``create_all=True``, tables that do not exist yet are
+created when the app starts up.
 
 .. tab-set::
 
@@ -131,8 +106,7 @@ Finally, we set up the SQLAlchemy Plugin and the Litestar app.
             :language: python
             :lines: 6,9-10,32-36
 
-This configures the app with the plugin, sets up a route handler for adding items, and specifies that the ``init_db``
-function should be run when the app starts up.
+This configures the app with the plugin and sets up a route handler for adding items.
 
 Running the App
 ~~~~~~~~~~~~~~~

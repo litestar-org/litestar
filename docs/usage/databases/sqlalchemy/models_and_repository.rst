@@ -1,9 +1,10 @@
 SQLAlchemy Models & Repository
 ==============================
 
-Litestar comes with a built-in repository class
+`Advanced Alchemy <https://advanced-alchemy.litestar.dev/latest/>`_, a first-party library, provides a repository class
 (:class:`SQLAlchemyAsyncRepository <advanced_alchemy.repository.SQLAlchemyAsyncRepository>`)
-for `SQLAlchemy <https://docs.sqlalchemy.org/>`_ to make CRUD operations easier.
+for `SQLAlchemy <https://docs.sqlalchemy.org/>`_ to make CRUD operations easier. It is installed with the
+``litestar[sqlalchemy]`` extra.
 
 Features
 --------
@@ -13,7 +14,7 @@ Features
   a  `sentinel column <https://docs.sqlalchemy.org/en/20/core/connections.html#configuring-sentinel-columns>`_, and
   an optional version with audit columns.
 * Generic synchronous and asynchronous repositories for select, insert, update, and delete operations on SQLAlchemy models
-* Implements optimized methods for bulk inserts, updates, and deletes and uses `lambda_stmt <https://docs.sqlalchemy.org/en/20/core/sqlelement.html#sqlalchemy.sql.expression.lambda_stmt>`_ when possible.
+* Implements optimized methods for bulk inserts, updates, and deletes.
 * Integrated counts, pagination, sorting, filtering with ``LIKE``, ``IN``, and dates before and/or after.
 * Tested support for multiple database backends including:
 

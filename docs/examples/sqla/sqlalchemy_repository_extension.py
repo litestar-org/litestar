@@ -153,7 +153,7 @@ async def get_blogs(
     blog_post_repo: TypeDependency[BlogPostRepository],
 ) -> list[BlogPostDTO]:
     """Interact with SQLAlchemy engine and session."""
-    objs = await blog_post_repo.list()
+    objs = await blog_post_repo.get_many()
     type_adapter = TypeAdapter(list[BlogPostDTO])
     return type_adapter.validate_python(objs)
 
