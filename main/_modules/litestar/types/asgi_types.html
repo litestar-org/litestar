@@ -692,7 +692,7 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="HTTPRequestEvent">
 <a class="viewcode-back" href="../../../reference/types.html#litestar.types.HTTPRequestEvent">[docs]</a>
 </span><span data-line="169"><span class="k">class</span><span class="w"> </span><span class="nc">HTTPRequestEvent</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">):</span>
-</span><span data-line="170"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI `http.request` event.&quot;&quot;&quot;</span>
+</span><span data-line="170"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI ``http.request`` event.&quot;&quot;&quot;</span>
 </span><span data-line="171">
 </span><span data-line="172">    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;http.request&quot;</span><span class="p">]</span>
 </span><span data-line="173">    <span class="n">body</span><span class="p">:</span> <span class="nb">bytes</span>
@@ -703,7 +703,7 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="HTTPResponseStartEvent">
 <a class="viewcode-back" href="../../../reference/types.html#litestar.types.HTTPResponseStartEvent">[docs]</a>
 </span><span data-line="177"><span class="k">class</span><span class="w"> </span><span class="nc">HTTPResponseStartEvent</span><span class="p">(</span><span class="n">HeaderScope</span><span class="p">):</span>
-</span><span data-line="178"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI `http.response.start` event.&quot;&quot;&quot;</span>
+</span><span data-line="178"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI ``http.response.start`` event.&quot;&quot;&quot;</span>
 </span><span data-line="179">
 </span><span data-line="180">    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;http.response.start&quot;</span><span class="p">]</span>
 </span><span data-line="181">    <span class="n">status</span><span class="p">:</span> <span class="nb">int</span></div>
@@ -713,7 +713,7 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="HTTPResponseBodyEvent">
 <a class="viewcode-back" href="../../../reference/types.html#litestar.types.HTTPResponseBodyEvent">[docs]</a>
 </span><span data-line="184"><span class="k">class</span><span class="w"> </span><span class="nc">HTTPResponseBodyEvent</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">):</span>
-</span><span data-line="185"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI `http.response.body` event.&quot;&quot;&quot;</span>
+</span><span data-line="185"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI ``http.response.body`` event.&quot;&quot;&quot;</span>
 </span><span data-line="186">
 </span><span data-line="187">    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;http.response.body&quot;</span><span class="p">]</span>
 </span><span data-line="188">    <span class="n">body</span><span class="p">:</span> <span class="nb">bytes</span>
@@ -724,7 +724,7 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="HTTPServerPushEvent">
 <a class="viewcode-back" href="../../../reference/types.html#litestar.types.HTTPServerPushEvent">[docs]</a>
 </span><span data-line="192"><span class="k">class</span><span class="w"> </span><span class="nc">HTTPServerPushEvent</span><span class="p">(</span><span class="n">HeaderScope</span><span class="p">):</span>
-</span><span data-line="193"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI `http.response.push` event.&quot;&quot;&quot;</span>
+</span><span data-line="193"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI ``http.response.push`` event.&quot;&quot;&quot;</span>
 </span><span data-line="194">
 </span><span data-line="195">    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;http.response.push&quot;</span><span class="p">]</span>
 </span><span data-line="196">    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span></div>
@@ -734,7 +734,7 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="HTTPDisconnectEvent">
 <a class="viewcode-back" href="../../../reference/types.html#litestar.types.HTTPDisconnectEvent">[docs]</a>
 </span><span data-line="199"><span class="k">class</span><span class="w"> </span><span class="nc">HTTPDisconnectEvent</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">):</span>
-</span><span data-line="200"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI `http.disconnect` event.&quot;&quot;&quot;</span>
+</span><span data-line="200"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI ``http.disconnect`` event.&quot;&quot;&quot;</span>
 </span><span data-line="201">
 </span><span data-line="202">    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;http.disconnect&quot;</span><span class="p">]</span></div>
 
@@ -743,7 +743,7 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="WebSocketConnectEvent">
 <a class="viewcode-back" href="../../../reference/types.html#litestar.types.WebSocketConnectEvent">[docs]</a>
 </span><span data-line="205"><span class="k">class</span><span class="w"> </span><span class="nc">WebSocketConnectEvent</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">):</span>
-</span><span data-line="206"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI `websocket.connect` event.&quot;&quot;&quot;</span>
+</span><span data-line="206"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI ``websocket.connect`` event.&quot;&quot;&quot;</span>
 </span><span data-line="207">
 </span><span data-line="208">    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;websocket.connect&quot;</span><span class="p">]</span></div>
 
@@ -752,7 +752,7 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="WebSocketAcceptEvent">
 <a class="viewcode-back" href="../../../reference/types.html#litestar.types.WebSocketAcceptEvent">[docs]</a>
 </span><span data-line="211"><span class="k">class</span><span class="w"> </span><span class="nc">WebSocketAcceptEvent</span><span class="p">(</span><span class="n">HeaderScope</span><span class="p">):</span>
-</span><span data-line="212"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI `websocket.accept` event.&quot;&quot;&quot;</span>
+</span><span data-line="212"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI ``websocket.accept`` event.&quot;&quot;&quot;</span>
 </span><span data-line="213">
 </span><span data-line="214">    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;websocket.accept&quot;</span><span class="p">]</span>
 </span><span data-line="215">    <span class="n">subprotocol</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span></div>
@@ -762,7 +762,7 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="WebSocketReceiveEvent">
 <a class="viewcode-back" href="../../../reference/types.html#litestar.types.WebSocketReceiveEvent">[docs]</a>
 </span><span data-line="218"><span class="k">class</span><span class="w"> </span><span class="nc">WebSocketReceiveEvent</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">):</span>
-</span><span data-line="219"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI `websocket.receive` event.&quot;&quot;&quot;</span>
+</span><span data-line="219"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI ``websocket.receive`` event.&quot;&quot;&quot;</span>
 </span><span data-line="220">
 </span><span data-line="221">    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;websocket.receive&quot;</span><span class="p">]</span>
 </span><span data-line="222">    <span class="nb">bytes</span><span class="p">:</span> <span class="nb">bytes</span> <span class="o">|</span> <span class="kc">None</span>
@@ -773,7 +773,7 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="WebSocketSendEvent">
 <a class="viewcode-back" href="../../../reference/types.html#litestar.types.WebSocketSendEvent">[docs]</a>
 </span><span data-line="226"><span class="k">class</span><span class="w"> </span><span class="nc">WebSocketSendEvent</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">):</span>
-</span><span data-line="227"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI `websocket.send` event.&quot;&quot;&quot;</span>
+</span><span data-line="227"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI ``websocket.send`` event.&quot;&quot;&quot;</span>
 </span><span data-line="228">
 </span><span data-line="229">    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;websocket.send&quot;</span><span class="p">]</span>
 </span><span data-line="230">    <span class="nb">bytes</span><span class="p">:</span> <span class="nb">bytes</span> <span class="o">|</span> <span class="kc">None</span>
@@ -784,7 +784,7 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="WebSocketResponseStartEvent">
 <a class="viewcode-back" href="../../../reference/types.html#litestar.types.WebSocketResponseStartEvent">[docs]</a>
 </span><span data-line="234"><span class="k">class</span><span class="w"> </span><span class="nc">WebSocketResponseStartEvent</span><span class="p">(</span><span class="n">HeaderScope</span><span class="p">):</span>
-</span><span data-line="235"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI `websocket.http.response.start` event.&quot;&quot;&quot;</span>
+</span><span data-line="235"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI ``websocket.http.response.start`` event.&quot;&quot;&quot;</span>
 </span><span data-line="236">
 </span><span data-line="237">    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;websocket.http.response.start&quot;</span><span class="p">]</span>
 </span><span data-line="238">    <span class="n">status</span><span class="p">:</span> <span class="nb">int</span></div>
@@ -794,7 +794,7 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="WebSocketResponseBodyEvent">
 <a class="viewcode-back" href="../../../reference/types.html#litestar.types.WebSocketResponseBodyEvent">[docs]</a>
 </span><span data-line="241"><span class="k">class</span><span class="w"> </span><span class="nc">WebSocketResponseBodyEvent</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">):</span>
-</span><span data-line="242"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI `websocket.http.response.body` event.&quot;&quot;&quot;</span>
+</span><span data-line="242"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI ``websocket.http.response.body`` event.&quot;&quot;&quot;</span>
 </span><span data-line="243">
 </span><span data-line="244">    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;websocket.http.response.body&quot;</span><span class="p">]</span>
 </span><span data-line="245">    <span class="n">body</span><span class="p">:</span> <span class="nb">bytes</span>
@@ -805,7 +805,7 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="WebSocketDisconnectEvent">
 <a class="viewcode-back" href="../../../reference/types.html#litestar.types.WebSocketDisconnectEvent">[docs]</a>
 </span><span data-line="249"><span class="k">class</span><span class="w"> </span><span class="nc">WebSocketDisconnectEvent</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">):</span>
-</span><span data-line="250"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI `websocket.disconnect` event.&quot;&quot;&quot;</span>
+</span><span data-line="250"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI ``websocket.disconnect`` event.&quot;&quot;&quot;</span>
 </span><span data-line="251">
 </span><span data-line="252">    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;websocket.disconnect&quot;</span><span class="p">]</span>
 </span><span data-line="253">    <span class="n">code</span><span class="p">:</span> <span class="nb">int</span>
@@ -816,7 +816,7 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="WebSocketCloseEvent">
 <a class="viewcode-back" href="../../../reference/types.html#litestar.types.WebSocketCloseEvent">[docs]</a>
 </span><span data-line="257"><span class="k">class</span><span class="w"> </span><span class="nc">WebSocketCloseEvent</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">):</span>
-</span><span data-line="258"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI `websocket.close` event.&quot;&quot;&quot;</span>
+</span><span data-line="258"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI ``websocket.close`` event.&quot;&quot;&quot;</span>
 </span><span data-line="259">
 </span><span data-line="260">    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;websocket.close&quot;</span><span class="p">]</span>
 </span><span data-line="261">    <span class="n">code</span><span class="p">:</span> <span class="nb">int</span>
@@ -827,7 +827,7 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="LifeSpanStartupEvent">
 <a class="viewcode-back" href="../../../reference/types.html#litestar.types.LifeSpanStartupEvent">[docs]</a>
 </span><span data-line="265"><span class="k">class</span><span class="w"> </span><span class="nc">LifeSpanStartupEvent</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">):</span>
-</span><span data-line="266"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI `lifespan.startup` event.&quot;&quot;&quot;</span>
+</span><span data-line="266"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI ``lifespan.startup`` event.&quot;&quot;&quot;</span>
 </span><span data-line="267">
 </span><span data-line="268">    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;lifespan.startup&quot;</span><span class="p">]</span></div>
 
@@ -836,7 +836,7 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="LifeSpanShutdownEvent">
 <a class="viewcode-back" href="../../../reference/types.html#litestar.types.LifeSpanShutdownEvent">[docs]</a>
 </span><span data-line="271"><span class="k">class</span><span class="w"> </span><span class="nc">LifeSpanShutdownEvent</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">):</span>
-</span><span data-line="272"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI `lifespan.shutdown` event.&quot;&quot;&quot;</span>
+</span><span data-line="272"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI ``lifespan.shutdown`` event.&quot;&quot;&quot;</span>
 </span><span data-line="273">
 </span><span data-line="274">    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;lifespan.shutdown&quot;</span><span class="p">]</span></div>
 
@@ -845,7 +845,7 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="LifeSpanStartupCompleteEvent">
 <a class="viewcode-back" href="../../../reference/types.html#litestar.types.LifeSpanStartupCompleteEvent">[docs]</a>
 </span><span data-line="277"><span class="k">class</span><span class="w"> </span><span class="nc">LifeSpanStartupCompleteEvent</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">):</span>
-</span><span data-line="278"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI `lifespan.startup.complete` event.&quot;&quot;&quot;</span>
+</span><span data-line="278"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI ``lifespan.startup.complete`` event.&quot;&quot;&quot;</span>
 </span><span data-line="279">
 </span><span data-line="280">    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;lifespan.startup.complete&quot;</span><span class="p">]</span></div>
 
@@ -854,7 +854,7 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="LifeSpanStartupFailedEvent">
 <a class="viewcode-back" href="../../../reference/types.html#litestar.types.LifeSpanStartupFailedEvent">[docs]</a>
 </span><span data-line="283"><span class="k">class</span><span class="w"> </span><span class="nc">LifeSpanStartupFailedEvent</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">):</span>
-</span><span data-line="284"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI `lifespan.startup.failed` event.&quot;&quot;&quot;</span>
+</span><span data-line="284"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI ``lifespan.startup.failed`` event.&quot;&quot;&quot;</span>
 </span><span data-line="285">
 </span><span data-line="286">    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;lifespan.startup.failed&quot;</span><span class="p">]</span>
 </span><span data-line="287">    <span class="n">message</span><span class="p">:</span> <span class="nb">str</span></div>
@@ -864,7 +864,7 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="LifeSpanShutdownCompleteEvent">
 <a class="viewcode-back" href="../../../reference/types.html#litestar.types.LifeSpanShutdownCompleteEvent">[docs]</a>
 </span><span data-line="290"><span class="k">class</span><span class="w"> </span><span class="nc">LifeSpanShutdownCompleteEvent</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">):</span>
-</span><span data-line="291"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI `lifespan.shutdown.complete` event.&quot;&quot;&quot;</span>
+</span><span data-line="291"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI ``lifespan.shutdown.complete`` event.&quot;&quot;&quot;</span>
 </span><span data-line="292">
 </span><span data-line="293">    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;lifespan.shutdown.complete&quot;</span><span class="p">]</span></div>
 
@@ -873,7 +873,7 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="LifeSpanShutdownFailedEvent">
 <a class="viewcode-back" href="../../../reference/types.html#litestar.types.LifeSpanShutdownFailedEvent">[docs]</a>
 </span><span data-line="296"><span class="k">class</span><span class="w"> </span><span class="nc">LifeSpanShutdownFailedEvent</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">):</span>
-</span><span data-line="297"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI `lifespan.shutdown.failed` event.&quot;&quot;&quot;</span>
+</span><span data-line="297"><span class="w">    </span><span class="sd">&quot;&quot;&quot;ASGI ``lifespan.shutdown.failed`` event.&quot;&quot;&quot;</span>
 </span><span data-line="298">
 </span><span data-line="299">    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;lifespan.shutdown.failed&quot;</span><span class="p">]</span>
 </span><span data-line="300">    <span class="n">message</span><span class="p">:</span> <span class="nb">str</span></div>

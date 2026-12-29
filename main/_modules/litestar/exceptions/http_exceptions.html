@@ -663,60 +663,62 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="RequestEntityTooLarge">
 <a class="viewcode-back" href="../../../reference/exceptions.html#litestar.exceptions.RequestEntityTooLarge">[docs]</a>
 </span><span data-line="128"><span class="k">class</span><span class="w"> </span><span class="nc">RequestEntityTooLarge</span><span class="p">(</span><span class="n">ClientException</span><span class="p">):</span>
-</span><span data-line="129">    <span class="n">status_code</span> <span class="o">=</span> <span class="n">HTTP_413_REQUEST_ENTITY_TOO_LARGE</span>
-</span><span data-line="130">    <span class="n">detail</span> <span class="o">=</span> <span class="s2">&quot;Request Entity Too Large&quot;</span></div>
+</span><span data-line="129"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Request body exceeds the maximum allowed size.&quot;&quot;&quot;</span>
+</span><span data-line="130">
+</span><span data-line="131">    <span class="n">status_code</span> <span class="o">=</span> <span class="n">HTTP_413_REQUEST_ENTITY_TOO_LARGE</span>
+</span><span data-line="132">    <span class="n">detail</span> <span class="o">=</span> <span class="s2">&quot;Request Entity Too Large&quot;</span></div>
 
-</span><span data-line="131">
-</span><span data-line="132">
+</span><span data-line="133">
+</span><span data-line="134">
 <div class="viewcode-block" id="TooManyRequestsException">
 <a class="viewcode-back" href="../../../reference/exceptions.html#litestar.exceptions.TooManyRequestsException">[docs]</a>
-</span><span data-line="133"><span class="k">class</span><span class="w"> </span><span class="nc">TooManyRequestsException</span><span class="p">(</span><span class="n">ClientException</span><span class="p">):</span>
-</span><span data-line="134"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Request limits have been exceeded.&quot;&quot;&quot;</span>
-</span><span data-line="135">
-</span><span data-line="136">    <span class="n">status_code</span> <span class="o">=</span> <span class="n">HTTP_429_TOO_MANY_REQUESTS</span></div>
-
+</span><span data-line="135"><span class="k">class</span><span class="w"> </span><span class="nc">TooManyRequestsException</span><span class="p">(</span><span class="n">ClientException</span><span class="p">):</span>
+</span><span data-line="136"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Request limits have been exceeded.&quot;&quot;&quot;</span>
 </span><span data-line="137">
-</span><span data-line="138">
+</span><span data-line="138">    <span class="n">status_code</span> <span class="o">=</span> <span class="n">HTTP_429_TOO_MANY_REQUESTS</span></div>
+
+</span><span data-line="139">
+</span><span data-line="140">
 <div class="viewcode-block" id="InternalServerException">
 <a class="viewcode-back" href="../../../reference/exceptions.html#litestar.exceptions.InternalServerException">[docs]</a>
-</span><span data-line="139"><span class="k">class</span><span class="w"> </span><span class="nc">InternalServerException</span><span class="p">(</span><span class="n">HTTPException</span><span class="p">):</span>
-</span><span data-line="140"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Server encountered an unexpected condition that prevented it from fulfilling the request.&quot;&quot;&quot;</span>
-</span><span data-line="141">
-</span><span data-line="142">    <span class="n">status_code</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">HTTP_500_INTERNAL_SERVER_ERROR</span></div>
-
+</span><span data-line="141"><span class="k">class</span><span class="w"> </span><span class="nc">InternalServerException</span><span class="p">(</span><span class="n">HTTPException</span><span class="p">):</span>
+</span><span data-line="142"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Server encountered an unexpected condition that prevented it from fulfilling the request.&quot;&quot;&quot;</span>
 </span><span data-line="143">
-</span><span data-line="144">
+</span><span data-line="144">    <span class="n">status_code</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">HTTP_500_INTERNAL_SERVER_ERROR</span></div>
+
+</span><span data-line="145">
+</span><span data-line="146">
 <div class="viewcode-block" id="ServiceUnavailableException">
 <a class="viewcode-back" href="../../../reference/exceptions.html#litestar.exceptions.ServiceUnavailableException">[docs]</a>
-</span><span data-line="145"><span class="k">class</span><span class="w"> </span><span class="nc">ServiceUnavailableException</span><span class="p">(</span><span class="n">InternalServerException</span><span class="p">):</span>
-</span><span data-line="146"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Server is not ready to handle the request.&quot;&quot;&quot;</span>
-</span><span data-line="147">
-</span><span data-line="148">    <span class="n">status_code</span> <span class="o">=</span> <span class="n">HTTP_503_SERVICE_UNAVAILABLE</span></div>
-
+</span><span data-line="147"><span class="k">class</span><span class="w"> </span><span class="nc">ServiceUnavailableException</span><span class="p">(</span><span class="n">InternalServerException</span><span class="p">):</span>
+</span><span data-line="148"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Server is not ready to handle the request.&quot;&quot;&quot;</span>
 </span><span data-line="149">
-</span><span data-line="150">
+</span><span data-line="150">    <span class="n">status_code</span> <span class="o">=</span> <span class="n">HTTP_503_SERVICE_UNAVAILABLE</span></div>
+
+</span><span data-line="151">
+</span><span data-line="152">
 <div class="viewcode-block" id="NoRouteMatchFoundException">
 <a class="viewcode-back" href="../../../reference/exceptions.html#litestar.exceptions.NoRouteMatchFoundException">[docs]</a>
-</span><span data-line="151"><span class="k">class</span><span class="w"> </span><span class="nc">NoRouteMatchFoundException</span><span class="p">(</span><span class="n">InternalServerException</span><span class="p">):</span>
-</span><span data-line="152"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A route with the given name could not be found.&quot;&quot;&quot;</span></div>
+</span><span data-line="153"><span class="k">class</span><span class="w"> </span><span class="nc">NoRouteMatchFoundException</span><span class="p">(</span><span class="n">InternalServerException</span><span class="p">):</span>
+</span><span data-line="154"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A route with the given name could not be found.&quot;&quot;&quot;</span></div>
 
-</span><span data-line="153">
-</span><span data-line="154">
+</span><span data-line="155">
+</span><span data-line="156">
 <div class="viewcode-block" id="TemplateNotFoundException">
 <a class="viewcode-back" href="../../../reference/exceptions.html#litestar.exceptions.TemplateNotFoundException">[docs]</a>
-</span><span data-line="155"><span class="k">class</span><span class="w"> </span><span class="nc">TemplateNotFoundException</span><span class="p">(</span><span class="n">InternalServerException</span><span class="p">):</span>
-</span><span data-line="156"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Referenced template could not be found.&quot;&quot;&quot;</span>
-</span><span data-line="157">
+</span><span data-line="157"><span class="k">class</span><span class="w"> </span><span class="nc">TemplateNotFoundException</span><span class="p">(</span><span class="n">InternalServerException</span><span class="p">):</span>
+</span><span data-line="158"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Referenced template could not be found.&quot;&quot;&quot;</span>
+</span><span data-line="159">
 <div class="viewcode-block" id="TemplateNotFoundException.__init__">
 <a class="viewcode-back" href="../../../reference/exceptions.html#litestar.exceptions.TemplateNotFoundException.__init__">[docs]</a>
-</span><span data-line="158">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">template_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="159"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Initialize ``TemplateNotFoundException``.</span>
-</span><span data-line="160">
-</span><span data-line="161"><span class="sd">        Args:</span>
-</span><span data-line="162"><span class="sd">            *args (Any): Passed through to ``super().__init__()`` - should not include ``detail``.</span>
-</span><span data-line="163"><span class="sd">            template_name (str): Name of template that could not be found.</span>
-</span><span data-line="164"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="165">        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">detail</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;Template </span><span class="si">{</span><span class="n">template_name</span><span class="si">}</span><span class="s2"> not found.&quot;</span><span class="p">)</span></div>
+</span><span data-line="160">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">template_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="161"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Initialize ``TemplateNotFoundException``.</span>
+</span><span data-line="162">
+</span><span data-line="163"><span class="sd">        Args:</span>
+</span><span data-line="164"><span class="sd">            *args (Any): Passed through to ``super().__init__()`` - should not include ``detail``.</span>
+</span><span data-line="165"><span class="sd">            template_name (str): Name of template that could not be found.</span>
+</span><span data-line="166"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="167">        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">detail</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;Template </span><span class="si">{</span><span class="n">template_name</span><span class="si">}</span><span class="s2"> not found.&quot;</span><span class="p">)</span></div>
 </div>
 
 </span></pre></div>

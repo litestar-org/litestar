@@ -566,7 +566,7 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="MultiDict.__init__">
 <a class="viewcode-back" href="../../../reference/datastructures/index.html#litestar.datastructures.MultiDict.__init__">[docs]</a>
 </span><span data-line="47">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">args</span><span class="p">:</span> <span class="n">MultiMapping</span> <span class="o">|</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">T</span><span class="p">]</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">T</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="48"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Initialize ``MultiDict`` from a`MultiMapping``,</span>
+</span><span data-line="48"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Initialize ``MultiDict`` from a ``MultiMapping``,</span>
 </span><span data-line="49"><span class="sd">        :class:`Mapping &lt;typing.Mapping&gt;` or an iterable of tuples.</span>
 </span><span data-line="50">
 </span><span data-line="51"><span class="sd">        Args:</span>
@@ -600,12 +600,12 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="ImmutableMultiDict">
 <a class="viewcode-back" href="../../../reference/datastructures/index.html#litestar.datastructures.ImmutableMultiDict">[docs]</a>
 </span><span data-line="71"><span class="k">class</span><span class="w"> </span><span class="nc">ImmutableMultiDict</span><span class="p">(</span><span class="n">MultiDictProxy</span><span class="p">[</span><span class="n">T</span><span class="p">],</span> <span class="n">MultiMixin</span><span class="p">[</span><span class="n">T</span><span class="p">],</span> <span class="n">Generic</span><span class="p">[</span><span class="n">T</span><span class="p">]):</span>  <span class="c1"># pyright: ignore[reportIncompatibleMethodOverride]</span>
-</span><span data-line="72"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Immutable MultiDict, using class:`MultiDictProxy &lt;multidict.MultiDictProxy&gt;`.&quot;&quot;&quot;</span>
+</span><span data-line="72"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Immutable MultiDict, using :class:`MultiDictProxy &lt;multidict.MultiDictProxy&gt;`.&quot;&quot;&quot;</span>
 </span><span data-line="73">
 <div class="viewcode-block" id="ImmutableMultiDict.__init__">
 <a class="viewcode-back" href="../../../reference/datastructures/index.html#litestar.datastructures.ImmutableMultiDict.__init__">[docs]</a>
 </span><span data-line="74">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">args</span><span class="p">:</span> <span class="n">MultiMapping</span> <span class="o">|</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="75"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Initialize ``ImmutableMultiDict`` from a `MultiMapping``,</span>
+</span><span data-line="75"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Initialize ``ImmutableMultiDict`` from a ``MultiMapping``,</span>
 </span><span data-line="76"><span class="sd">        :class:`Mapping &lt;typing.Mapping&gt;` or an iterable of tuples.</span>
 </span><span data-line="77">
 </span><span data-line="78"><span class="sd">        Args:</span>

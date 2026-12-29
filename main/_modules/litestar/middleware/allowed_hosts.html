@@ -589,59 +589,61 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="77">
 </span><span data-line="78">        <span class="bp">self</span><span class="o">.</span><span class="n">allowed_hosts_regex</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="s2">&quot;|&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">allowed_hosts_patterns</span><span class="p">)))</span>
 </span><span data-line="79">        <span class="k">if</span> <span class="n">www_redirect</span> <span class="ow">and</span> <span class="p">(</span>
-</span><span data-line="80">            <span class="n">redirect_domains</span> <span class="o">:=</span> <span class="p">{</span><span class="n">host</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">&quot;www.&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)</span> <span class="k">for</span> <span class="n">host</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">allowed_hosts</span> <span class="k">if</span> <span class="n">host</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;www.&quot;</span><span class="p">)}</span>
-</span><span data-line="81">        <span class="p">):</span>
-</span><span data-line="82">            <span class="bp">self</span><span class="o">.</span><span class="n">redirect_domains</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="s2">&quot;|&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">redirect_domains</span><span class="p">)))</span></div>
+</span><span data-line="80">            <span class="n">redirect_domains</span> <span class="o">:=</span> <span class="p">{</span>
+</span><span data-line="81">                <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">host</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="s2">&quot;www.&quot;</span><span class="p">))</span> <span class="k">for</span> <span class="n">host</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">allowed_hosts</span> <span class="k">if</span> <span class="n">host</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;www.&quot;</span><span class="p">)</span>
+</span><span data-line="82">            <span class="p">}</span>
+</span><span data-line="83">        <span class="p">):</span>
+</span><span data-line="84">            <span class="bp">self</span><span class="o">.</span><span class="n">redirect_domains</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="s2">&quot;|&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">redirect_domains</span><span class="p">)))</span></div>
 
-</span><span data-line="83">
+</span><span data-line="85">
 <div class="viewcode-block" id="AllowedHostsMiddleware.from_config">
 <a class="viewcode-back" href="../../../reference/middleware/allowed_hosts.html#litestar.middleware.allowed_hosts.AllowedHostsMiddleware.from_config">[docs]</a>
-</span><span data-line="84">    <span class="nd">@classmethod</span>
-</span><span data-line="85">    <span class="k">def</span><span class="w"> </span><span class="nf">from_config</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="n">AllowedHostsConfig</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AllowedHostsMiddleware</span><span class="p">:</span>
-</span><span data-line="86"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create an instance from an :class:`~litestar.config.allowed_hosts.AllowedHostsConfig`.&quot;&quot;&quot;</span>
-</span><span data-line="87">        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span>
-</span><span data-line="88">            <span class="n">allowed_hosts</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">allowed_hosts</span><span class="p">,</span>
-</span><span data-line="89">            <span class="n">exclude</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">exclude</span><span class="p">,</span>
-</span><span data-line="90">            <span class="n">exclude_path_pattern</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">exclude_path_pattern</span><span class="p">,</span>
-</span><span data-line="91">            <span class="n">exclude_opt_key</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">exclude_opt_key</span><span class="p">,</span>
-</span><span data-line="92">            <span class="n">scopes</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">scopes</span><span class="p">,</span>
-</span><span data-line="93">            <span class="n">www_redirect</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">www_redirect</span><span class="p">,</span>
-</span><span data-line="94">        <span class="p">)</span></div>
+</span><span data-line="86">    <span class="nd">@classmethod</span>
+</span><span data-line="87">    <span class="k">def</span><span class="w"> </span><span class="nf">from_config</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="n">AllowedHostsConfig</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AllowedHostsMiddleware</span><span class="p">:</span>
+</span><span data-line="88"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create an instance from an :class:`~litestar.config.allowed_hosts.AllowedHostsConfig`.&quot;&quot;&quot;</span>
+</span><span data-line="89">        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span>
+</span><span data-line="90">            <span class="n">allowed_hosts</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">allowed_hosts</span><span class="p">,</span>
+</span><span data-line="91">            <span class="n">exclude</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">exclude</span><span class="p">,</span>
+</span><span data-line="92">            <span class="n">exclude_path_pattern</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">exclude_path_pattern</span><span class="p">,</span>
+</span><span data-line="93">            <span class="n">exclude_opt_key</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">exclude_opt_key</span><span class="p">,</span>
+</span><span data-line="94">            <span class="n">scopes</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">scopes</span><span class="p">,</span>
+</span><span data-line="95">            <span class="n">www_redirect</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">www_redirect</span><span class="p">,</span>
+</span><span data-line="96">        <span class="p">)</span></div>
 
-</span><span data-line="95">
+</span><span data-line="97">
 <div class="viewcode-block" id="AllowedHostsMiddleware.handle">
 <a class="viewcode-back" href="../../../reference/middleware/allowed_hosts.html#litestar.middleware.allowed_hosts.AllowedHostsMiddleware.handle">[docs]</a>
-</span><span data-line="96">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">handle</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">scope</span><span class="p">:</span> <span class="n">Scope</span><span class="p">,</span> <span class="n">receive</span><span class="p">:</span> <span class="n">Receive</span><span class="p">,</span> <span class="n">send</span><span class="p">:</span> <span class="n">Send</span><span class="p">,</span> <span class="n">next_app</span><span class="p">:</span> <span class="n">ASGIApp</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="97"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Handle ASGI call.</span>
-</span><span data-line="98">
-</span><span data-line="99"><span class="sd">        Args:</span>
-</span><span data-line="100"><span class="sd">            scope: The ASGI connection scope.</span>
-</span><span data-line="101"><span class="sd">            receive: The ASGI receive function.</span>
-</span><span data-line="102"><span class="sd">            send: The ASGI send function.</span>
-</span><span data-line="103"><span class="sd">            next_app: The next ASGI application in the middleware stack to call.</span>
-</span><span data-line="104">
-</span><span data-line="105"><span class="sd">        Returns:</span>
-</span><span data-line="106"><span class="sd">            None</span>
-</span><span data-line="107"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="108">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">allowed_hosts_regex</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="109">            <span class="k">await</span> <span class="n">next_app</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="n">receive</span><span class="p">,</span> <span class="n">send</span><span class="p">)</span>
-</span><span data-line="110">            <span class="k">return</span>
-</span><span data-line="111">
-</span><span data-line="112">        <span class="n">headers</span> <span class="o">=</span> <span class="n">MutableScopeHeaders</span><span class="p">(</span><span class="n">scope</span><span class="o">=</span><span class="n">scope</span><span class="p">)</span>
-</span><span data-line="113">        <span class="k">if</span> <span class="p">(</span><span class="n">host</span> <span class="o">:=</span> <span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;host&quot;</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">host</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;:&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]:</span>
-</span><span data-line="114">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">allowed_hosts_regex</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">host</span><span class="p">):</span>
-</span><span data-line="115">                <span class="k">await</span> <span class="n">next_app</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="n">receive</span><span class="p">,</span> <span class="n">send</span><span class="p">)</span>
-</span><span data-line="116">                <span class="k">return</span>
-</span><span data-line="117">
-</span><span data-line="118">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">redirect_domains</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">redirect_domains</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">host</span><span class="p">):</span>
-</span><span data-line="119">                <span class="n">url</span> <span class="o">=</span> <span class="n">URL</span><span class="o">.</span><span class="n">from_scope</span><span class="p">(</span><span class="n">scope</span><span class="p">)</span>
-</span><span data-line="120">                <span class="n">redirect_url</span> <span class="o">=</span> <span class="n">url</span><span class="o">.</span><span class="n">with_replacements</span><span class="p">(</span><span class="n">netloc</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;www.</span><span class="si">{</span><span class="n">url</span><span class="o">.</span><span class="n">netloc</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-</span><span data-line="121">                <span class="n">redirect_response</span> <span class="o">=</span> <span class="n">ASGIRedirectResponse</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">redirect_url</span><span class="p">))</span>
-</span><span data-line="122">                <span class="k">await</span> <span class="n">redirect_response</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="n">receive</span><span class="p">,</span> <span class="n">send</span><span class="p">)</span>
-</span><span data-line="123">                <span class="k">return</span>
-</span><span data-line="124">
-</span><span data-line="125">        <span class="n">response</span> <span class="o">=</span> <span class="n">ASGIResponse</span><span class="p">(</span><span class="n">body</span><span class="o">=</span><span class="sa">b</span><span class="s1">&#39;{&quot;message&quot;:&quot;invalid host header&quot;}&#39;</span><span class="p">,</span> <span class="n">status_code</span><span class="o">=</span><span class="n">HTTP_400_BAD_REQUEST</span><span class="p">)</span>
-</span><span data-line="126">        <span class="k">await</span> <span class="n">response</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="n">receive</span><span class="p">,</span> <span class="n">send</span><span class="p">)</span></div>
+</span><span data-line="98">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">handle</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">scope</span><span class="p">:</span> <span class="n">Scope</span><span class="p">,</span> <span class="n">receive</span><span class="p">:</span> <span class="n">Receive</span><span class="p">,</span> <span class="n">send</span><span class="p">:</span> <span class="n">Send</span><span class="p">,</span> <span class="n">next_app</span><span class="p">:</span> <span class="n">ASGIApp</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="99"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Handle ASGI call.</span>
+</span><span data-line="100">
+</span><span data-line="101"><span class="sd">        Args:</span>
+</span><span data-line="102"><span class="sd">            scope: The ASGI connection scope.</span>
+</span><span data-line="103"><span class="sd">            receive: The ASGI receive function.</span>
+</span><span data-line="104"><span class="sd">            send: The ASGI send function.</span>
+</span><span data-line="105"><span class="sd">            next_app: The next ASGI application in the middleware stack to call.</span>
+</span><span data-line="106">
+</span><span data-line="107"><span class="sd">        Returns:</span>
+</span><span data-line="108"><span class="sd">            None</span>
+</span><span data-line="109"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="110">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">allowed_hosts_regex</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="111">            <span class="k">await</span> <span class="n">next_app</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="n">receive</span><span class="p">,</span> <span class="n">send</span><span class="p">)</span>
+</span><span data-line="112">            <span class="k">return</span>
+</span><span data-line="113">
+</span><span data-line="114">        <span class="n">headers</span> <span class="o">=</span> <span class="n">MutableScopeHeaders</span><span class="p">(</span><span class="n">scope</span><span class="o">=</span><span class="n">scope</span><span class="p">)</span>
+</span><span data-line="115">        <span class="k">if</span> <span class="p">(</span><span class="n">host</span> <span class="o">:=</span> <span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;host&quot;</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">host</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;:&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]:</span>
+</span><span data-line="116">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">allowed_hosts_regex</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">host</span><span class="p">):</span>
+</span><span data-line="117">                <span class="k">await</span> <span class="n">next_app</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="n">receive</span><span class="p">,</span> <span class="n">send</span><span class="p">)</span>
+</span><span data-line="118">                <span class="k">return</span>
+</span><span data-line="119">
+</span><span data-line="120">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">redirect_domains</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">redirect_domains</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">host</span><span class="p">):</span>
+</span><span data-line="121">                <span class="n">url</span> <span class="o">=</span> <span class="n">URL</span><span class="o">.</span><span class="n">from_scope</span><span class="p">(</span><span class="n">scope</span><span class="p">)</span>
+</span><span data-line="122">                <span class="n">redirect_url</span> <span class="o">=</span> <span class="n">url</span><span class="o">.</span><span class="n">with_replacements</span><span class="p">(</span><span class="n">netloc</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;www.</span><span class="si">{</span><span class="n">url</span><span class="o">.</span><span class="n">netloc</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+</span><span data-line="123">                <span class="n">redirect_response</span> <span class="o">=</span> <span class="n">ASGIRedirectResponse</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">redirect_url</span><span class="p">))</span>
+</span><span data-line="124">                <span class="k">await</span> <span class="n">redirect_response</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="n">receive</span><span class="p">,</span> <span class="n">send</span><span class="p">)</span>
+</span><span data-line="125">                <span class="k">return</span>
+</span><span data-line="126">
+</span><span data-line="127">        <span class="n">response</span> <span class="o">=</span> <span class="n">ASGIResponse</span><span class="p">(</span><span class="n">body</span><span class="o">=</span><span class="sa">b</span><span class="s1">&#39;{&quot;message&quot;:&quot;invalid host header&quot;}&#39;</span><span class="p">,</span> <span class="n">status_code</span><span class="o">=</span><span class="n">HTTP_400_BAD_REQUEST</span><span class="p">)</span>
+</span><span data-line="128">        <span class="k">await</span> <span class="n">response</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="n">receive</span><span class="p">,</span> <span class="n">send</span><span class="p">)</span></div>
 </div>
 
 </span></pre></div>

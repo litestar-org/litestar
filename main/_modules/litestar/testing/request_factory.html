@@ -601,499 +601,497 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="89"><span class="sd">                from litestar.enums import RequestEncodingType</span>
 </span><span data-line="90"><span class="sd">                from litestar.testing import RequestFactory</span>
 </span><span data-line="91">
-</span><span data-line="92"><span class="sd">                from tests import PersonFactory</span>
-</span><span data-line="93">
-</span><span data-line="94"><span class="sd">                my_app = Litestar(route_handlers=[])</span>
-</span><span data-line="95"><span class="sd">                my_server = &quot;litestar.org&quot;</span>
-</span><span data-line="96">
-</span><span data-line="97"><span class="sd">                # Create a GET request</span>
-</span><span data-line="98"><span class="sd">                query_params = {&quot;id&quot;: 1}</span>
-</span><span data-line="99"><span class="sd">                get_user_request = RequestFactory(app=my_app, server=my_server).get(</span>
-</span><span data-line="100"><span class="sd">                    &quot;/person&quot;, query_params=query_params</span>
-</span><span data-line="101"><span class="sd">                )</span>
-</span><span data-line="102">
-</span><span data-line="103"><span class="sd">                # Create a POST request</span>
-</span><span data-line="104"><span class="sd">                new_person = PersonFactory.build()</span>
-</span><span data-line="105"><span class="sd">                create_user_request = RequestFactory(app=my_app, server=my_server).post(</span>
-</span><span data-line="106"><span class="sd">                    &quot;/person&quot;, data=person</span>
-</span><span data-line="107"><span class="sd">                )</span>
-</span><span data-line="108">
-</span><span data-line="109"><span class="sd">                # Create a request with a special header</span>
-</span><span data-line="110"><span class="sd">                headers = {&quot;header1&quot;: &quot;value1&quot;}</span>
-</span><span data-line="111"><span class="sd">                request_with_header = RequestFactory(app=my_app, server=my_server).get(</span>
-</span><span data-line="112"><span class="sd">                    &quot;/person&quot;, query_params=query_params, headers=headers</span>
-</span><span data-line="113"><span class="sd">                )</span>
-</span><span data-line="114">
-</span><span data-line="115"><span class="sd">                # Create a request with a media type</span>
-</span><span data-line="116"><span class="sd">                request_with_media_type = RequestFactory(app=my_app, server=my_server).post(</span>
-</span><span data-line="117"><span class="sd">                    &quot;/person&quot;, data=person, request_media_type=RequestEncodingType.MULTI_PART</span>
-</span><span data-line="118"><span class="sd">                )</span>
+</span><span data-line="92"><span class="sd">                my_app = Litestar(route_handlers=[])</span>
+</span><span data-line="93"><span class="sd">                my_server = &quot;litestar.org&quot;</span>
+</span><span data-line="94">
+</span><span data-line="95"><span class="sd">                # Create a GET request</span>
+</span><span data-line="96"><span class="sd">                query_params = {&quot;id&quot;: 1}</span>
+</span><span data-line="97"><span class="sd">                get_user_request = RequestFactory(app=my_app, server=my_server).get(</span>
+</span><span data-line="98"><span class="sd">                    &quot;/person&quot;, query_params=query_params</span>
+</span><span data-line="99"><span class="sd">                )</span>
+</span><span data-line="100">
+</span><span data-line="101"><span class="sd">                # Create a POST request</span>
+</span><span data-line="102"><span class="sd">                new_person = {&quot;name&quot;: &quot;Moishe&quot;}</span>
+</span><span data-line="103"><span class="sd">                create_user_request = RequestFactory(app=my_app, server=my_server).post(</span>
+</span><span data-line="104"><span class="sd">                    &quot;/person&quot;, data=new_person</span>
+</span><span data-line="105"><span class="sd">                )</span>
+</span><span data-line="106">
+</span><span data-line="107"><span class="sd">                # Create a request with a special header</span>
+</span><span data-line="108"><span class="sd">                headers = {&quot;header1&quot;: &quot;value1&quot;}</span>
+</span><span data-line="109"><span class="sd">                request_with_header = RequestFactory(app=my_app, server=my_server).get(</span>
+</span><span data-line="110"><span class="sd">                    &quot;/person&quot;, query_params=query_params, headers=headers</span>
+</span><span data-line="111"><span class="sd">                )</span>
+</span><span data-line="112">
+</span><span data-line="113"><span class="sd">                # Create a request with a media type</span>
+</span><span data-line="114"><span class="sd">                request_with_media_type = RequestFactory(app=my_app, server=my_server).post(</span>
+</span><span data-line="115"><span class="sd">                    &quot;/person&quot;, data=new_person, request_media_type=RequestEncodingType.MULTI_PART</span>
+</span><span data-line="116"><span class="sd">                )</span>
+</span><span data-line="117">
+</span><span data-line="118"><span class="sd">        &quot;&quot;&quot;</span>
 </span><span data-line="119">
-</span><span data-line="120"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="121">
-</span><span data-line="122">        <span class="bp">self</span><span class="o">.</span><span class="n">app</span> <span class="o">=</span> <span class="n">app</span> <span class="k">if</span> <span class="n">app</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_create_default_app</span><span class="p">()</span>
-</span><span data-line="123">        <span class="bp">self</span><span class="o">.</span><span class="n">server</span> <span class="o">=</span> <span class="n">server</span>
-</span><span data-line="124">        <span class="bp">self</span><span class="o">.</span><span class="n">port</span> <span class="o">=</span> <span class="n">port</span>
-</span><span data-line="125">        <span class="bp">self</span><span class="o">.</span><span class="n">root_path</span> <span class="o">=</span> <span class="n">root_path</span>
-</span><span data-line="126">        <span class="bp">self</span><span class="o">.</span><span class="n">scheme</span> <span class="o">=</span> <span class="n">scheme</span>
-</span><span data-line="127">        <span class="bp">self</span><span class="o">.</span><span class="n">handler_kwargs</span> <span class="o">=</span> <span class="n">handler_kwargs</span>
-</span><span data-line="128">        <span class="bp">self</span><span class="o">.</span><span class="n">serializer</span> <span class="o">=</span> <span class="n">partial</span><span class="p">(</span><span class="n">default_serializer</span><span class="p">,</span> <span class="n">type_encoders</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">type_encoders</span><span class="p">)</span></div>
+</span><span data-line="120">        <span class="bp">self</span><span class="o">.</span><span class="n">app</span> <span class="o">=</span> <span class="n">app</span> <span class="k">if</span> <span class="n">app</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_create_default_app</span><span class="p">()</span>
+</span><span data-line="121">        <span class="bp">self</span><span class="o">.</span><span class="n">server</span> <span class="o">=</span> <span class="n">server</span>
+</span><span data-line="122">        <span class="bp">self</span><span class="o">.</span><span class="n">port</span> <span class="o">=</span> <span class="n">port</span>
+</span><span data-line="123">        <span class="bp">self</span><span class="o">.</span><span class="n">root_path</span> <span class="o">=</span> <span class="n">root_path</span>
+</span><span data-line="124">        <span class="bp">self</span><span class="o">.</span><span class="n">scheme</span> <span class="o">=</span> <span class="n">scheme</span>
+</span><span data-line="125">        <span class="bp">self</span><span class="o">.</span><span class="n">handler_kwargs</span> <span class="o">=</span> <span class="n">handler_kwargs</span>
+</span><span data-line="126">        <span class="bp">self</span><span class="o">.</span><span class="n">serializer</span> <span class="o">=</span> <span class="n">partial</span><span class="p">(</span><span class="n">default_serializer</span><span class="p">,</span> <span class="n">type_encoders</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">type_encoders</span><span class="p">)</span></div>
 
-</span><span data-line="129">
-</span><span data-line="130">    <span class="k">def</span><span class="w"> </span><span class="nf">_create_scope</span><span class="p">(</span>
-</span><span data-line="131">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="132">        <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="133">        <span class="n">http_method</span><span class="p">:</span> <span class="n">HttpMethod</span><span class="p">,</span>
-</span><span data-line="134">        <span class="n">session</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="135">        <span class="n">user</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="136">        <span class="n">auth</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="137">        <span class="n">query_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="138">        <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="139">        <span class="n">path_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="140">        <span class="n">http_version</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">&quot;1.1&quot;</span><span class="p">,</span>
-</span><span data-line="141">        <span class="n">route_handler</span><span class="p">:</span> <span class="n">RouteHandlerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="142">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">HTTPScope</span><span class="p">:</span>
-</span><span data-line="143"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create the scope for the :class:`Request &lt;litestar.connection.Request&gt;`.</span>
-</span><span data-line="144">
-</span><span data-line="145"><span class="sd">        Args:</span>
-</span><span data-line="146"><span class="sd">            path: The request&#39;s path.</span>
-</span><span data-line="147"><span class="sd">            http_method: The request&#39;s HTTP method.</span>
-</span><span data-line="148"><span class="sd">            session: A dictionary of session data.</span>
-</span><span data-line="149"><span class="sd">            user: A value for `request.scope[&quot;user&quot;]`.</span>
-</span><span data-line="150"><span class="sd">            auth: A value for `request.scope[&quot;auth&quot;]`.</span>
-</span><span data-line="151"><span class="sd">            query_params: A dictionary of values from which the request&#39;s query will be generated.</span>
-</span><span data-line="152"><span class="sd">            state: Arbitrary request state.</span>
-</span><span data-line="153"><span class="sd">            path_params: A string keyed dictionary of path parameter values.</span>
-</span><span data-line="154"><span class="sd">            http_version: HTTP version. Defaults to &quot;1.1&quot;.</span>
-</span><span data-line="155"><span class="sd">            route_handler: A route handler instance or method. If not provided a default handler is set.</span>
-</span><span data-line="156">
-</span><span data-line="157"><span class="sd">        Returns:</span>
-</span><span data-line="158"><span class="sd">            A dictionary that can be passed as a scope to the :class:`Request &lt;litestar.connection.Request&gt;` ctor.</span>
-</span><span data-line="159"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="160">        <span class="k">if</span> <span class="n">session</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="161">            <span class="n">session</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="162">
-</span><span data-line="163">        <span class="k">if</span> <span class="n">state</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="164">            <span class="n">state</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="165">
-</span><span data-line="166">        <span class="k">if</span> <span class="n">path_params</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="167">            <span class="n">path_params</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="168">
-</span><span data-line="169">        <span class="k">return</span> <span class="n">HTTPScope</span><span class="p">(</span>
-</span><span data-line="170">            <span class="nb">type</span><span class="o">=</span><span class="n">ScopeType</span><span class="o">.</span><span class="n">HTTP</span><span class="p">,</span>
-</span><span data-line="171">            <span class="n">method</span><span class="o">=</span><span class="n">http_method</span><span class="o">.</span><span class="n">value</span><span class="p">,</span>
-</span><span data-line="172">            <span class="n">scheme</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">scheme</span><span class="p">,</span>
-</span><span data-line="173">            <span class="n">server</span><span class="o">=</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">server</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">port</span><span class="p">),</span>
-</span><span data-line="174">            <span class="n">root_path</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">root_path</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">&quot;/&quot;</span><span class="p">),</span>
-</span><span data-line="175">            <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span>
-</span><span data-line="176">            <span class="n">headers</span><span class="o">=</span><span class="p">[],</span>
-</span><span data-line="177">            <span class="n">app</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="p">,</span>
-</span><span data-line="178">            <span class="n">litestar_app</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="p">,</span>
-</span><span data-line="179">            <span class="n">session</span><span class="o">=</span><span class="n">session</span><span class="p">,</span>
-</span><span data-line="180">            <span class="n">user</span><span class="o">=</span><span class="n">user</span><span class="p">,</span>
-</span><span data-line="181">            <span class="n">auth</span><span class="o">=</span><span class="n">auth</span><span class="p">,</span>
-</span><span data-line="182">            <span class="n">query_string</span><span class="o">=</span><span class="n">urlencode</span><span class="p">(</span><span class="n">query_params</span><span class="p">,</span> <span class="n">doseq</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span> <span class="k">if</span> <span class="n">query_params</span> <span class="k">else</span> <span class="sa">b</span><span class="s2">&quot;&quot;</span><span class="p">,</span>
-</span><span data-line="183">            <span class="n">path_params</span><span class="o">=</span><span class="n">path_params</span><span class="p">,</span>
-</span><span data-line="184">            <span class="n">client</span><span class="o">=</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">server</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">port</span><span class="p">),</span>
-</span><span data-line="185">            <span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span>
-</span><span data-line="186">            <span class="n">asgi</span><span class="o">=</span><span class="n">ASGIVersion</span><span class="p">(</span><span class="n">spec_version</span><span class="o">=</span><span class="s2">&quot;3.0&quot;</span><span class="p">,</span> <span class="n">version</span><span class="o">=</span><span class="s2">&quot;3.0&quot;</span><span class="p">),</span>
-</span><span data-line="187">            <span class="n">http_version</span><span class="o">=</span><span class="n">http_version</span> <span class="ow">or</span> <span class="s2">&quot;1.1&quot;</span><span class="p">,</span>
-</span><span data-line="188">            <span class="n">raw_path</span><span class="o">=</span><span class="n">path</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">&quot;ascii&quot;</span><span class="p">),</span>
-</span><span data-line="189">            <span class="n">route_handler</span><span class="o">=</span><span class="n">route_handler</span>
-</span><span data-line="190">            <span class="ow">or</span> <span class="n">_create_default_route_handler</span><span class="p">(</span><span class="n">http_method</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">handler_kwargs</span><span class="p">,</span> <span class="n">app</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="p">),</span>
-</span><span data-line="191">            <span class="n">extensions</span><span class="o">=</span><span class="p">{},</span>
-</span><span data-line="192">            <span class="n">path_template</span><span class="o">=</span><span class="s2">&quot;&quot;</span><span class="p">,</span>
-</span><span data-line="193">        <span class="p">)</span>
-</span><span data-line="194">
-</span><span data-line="195">    <span class="nd">@classmethod</span>
-</span><span data-line="196">    <span class="k">def</span><span class="w"> </span><span class="nf">_create_cookie_header</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">headers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">cookies</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Cookie</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="197"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create the cookie header and add it to the ``headers`` dictionary.</span>
-</span><span data-line="198">
-</span><span data-line="199"><span class="sd">        Args:</span>
-</span><span data-line="200"><span class="sd">            headers: A dictionary of headers, the cookie header will be added to it.</span>
-</span><span data-line="201"><span class="sd">            cookies: A string representing the cookie header or a list of &quot;Cookie&quot; instances.</span>
-</span><span data-line="202"><span class="sd">                This value can include multiple cookies.</span>
-</span><span data-line="203"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="204">        <span class="k">if</span> <span class="ow">not</span> <span class="n">cookies</span><span class="p">:</span>
-</span><span data-line="205">            <span class="k">return</span>
-</span><span data-line="206">
-</span><span data-line="207">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">cookies</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
-</span><span data-line="208">            <span class="n">cookie_header</span> <span class="o">=</span> <span class="s2">&quot;; &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">cookie</span><span class="o">.</span><span class="n">to_header</span><span class="p">(</span><span class="n">header</span><span class="o">=</span><span class="s2">&quot;&quot;</span><span class="p">)</span> <span class="k">for</span> <span class="n">cookie</span> <span class="ow">in</span> <span class="n">cookies</span><span class="p">)</span>
-</span><span data-line="209">            <span class="n">headers</span><span class="p">[</span><span class="n">ParamType</span><span class="o">.</span><span class="n">COOKIE</span><span class="p">]</span> <span class="o">=</span> <span class="n">cookie_header</span>
-</span><span data-line="210">        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">cookies</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-</span><span data-line="211">            <span class="n">headers</span><span class="p">[</span><span class="n">ParamType</span><span class="o">.</span><span class="n">COOKIE</span><span class="p">]</span> <span class="o">=</span> <span class="n">cookies</span>
-</span><span data-line="212">
-</span><span data-line="213">    <span class="k">def</span><span class="w"> </span><span class="nf">_build_headers</span><span class="p">(</span>
-</span><span data-line="214">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="215">        <span class="n">headers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="216">        <span class="n">cookies</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Cookie</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="217">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">bytes</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">]]:</span>
-</span><span data-line="218"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Build a list of encoded headers that can be passed to the request scope.</span>
-</span><span data-line="219">
-</span><span data-line="220"><span class="sd">        Args:</span>
-</span><span data-line="221"><span class="sd">            headers: A dictionary of headers.</span>
-</span><span data-line="222"><span class="sd">            cookies: A string representing the cookie header or a list of &quot;Cookie&quot; instances.</span>
-</span><span data-line="223"><span class="sd">                This value can include multiple cookies.</span>
-</span><span data-line="224">
-</span><span data-line="225"><span class="sd">        Returns:</span>
-</span><span data-line="226"><span class="sd">            A list of encoded headers that can be passed to the request scope.</span>
-</span><span data-line="227"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="228">        <span class="n">headers</span> <span class="o">=</span> <span class="n">headers</span> <span class="ow">or</span> <span class="p">{}</span>
-</span><span data-line="229">        <span class="bp">self</span><span class="o">.</span><span class="n">_create_cookie_header</span><span class="p">(</span><span class="n">headers</span><span class="p">,</span> <span class="n">cookies</span><span class="p">)</span>
-</span><span data-line="230">        <span class="k">return</span> <span class="p">[</span>
-</span><span data-line="231">            <span class="p">((</span><span class="n">key</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">&quot;latin-1&quot;</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">&quot;ignore&quot;</span><span class="p">),</span> <span class="n">value</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">&quot;latin-1&quot;</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">&quot;ignore&quot;</span><span class="p">))</span>
-</span><span data-line="232">            <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">headers</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-</span><span data-line="233">        <span class="p">]</span>
-</span><span data-line="234">
-</span><span data-line="235">    <span class="k">def</span><span class="w"> </span><span class="nf">_create_request_with_data</span><span class="p">(</span>
-</span><span data-line="236">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="237">        <span class="n">http_method</span><span class="p">:</span> <span class="n">HttpMethod</span><span class="p">,</span>
-</span><span data-line="238">        <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="239">        <span class="n">headers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="240">        <span class="n">cookies</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Cookie</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="241">        <span class="n">session</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="242">        <span class="n">user</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="243">        <span class="n">auth</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="244">        <span class="n">request_media_type</span><span class="p">:</span> <span class="n">RequestEncodingType</span> <span class="o">=</span> <span class="n">RequestEncodingType</span><span class="o">.</span><span class="n">JSON</span><span class="p">,</span>
-</span><span data-line="245">        <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="n">DataContainerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="246">        <span class="n">files</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">FileTypes</span><span class="p">]</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">FileTypes</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="247">        <span class="n">query_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="248">        <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="249">        <span class="n">path_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="250">        <span class="n">http_version</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">&quot;1.1&quot;</span><span class="p">,</span>
-</span><span data-line="251">        <span class="n">route_handler</span><span class="p">:</span> <span class="n">RouteHandlerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="252">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Request</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span data-line="253"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a :class:`Request &lt;litestar.connection.Request&gt;` instance that has body (data)</span>
-</span><span data-line="254">
-</span><span data-line="255"><span class="sd">        Args:</span>
-</span><span data-line="256"><span class="sd">            http_method: The request&#39;s HTTP method.</span>
-</span><span data-line="257"><span class="sd">            path: The request&#39;s path.</span>
-</span><span data-line="258"><span class="sd">            headers: A dictionary of headers.</span>
-</span><span data-line="259"><span class="sd">            cookies: A string representing the cookie header or a list of &quot;Cookie&quot; instances.</span>
-</span><span data-line="260"><span class="sd">                This value can include multiple cookies.</span>
-</span><span data-line="261"><span class="sd">            session: A dictionary of session data.</span>
-</span><span data-line="262"><span class="sd">            user: A value for `request.scope[&quot;user&quot;]`</span>
-</span><span data-line="263"><span class="sd">            auth: A value for `request.scope[&quot;auth&quot;]`</span>
-</span><span data-line="264"><span class="sd">            request_media_type: The &#39;Content-Type&#39; header of the request.</span>
-</span><span data-line="265"><span class="sd">            data: A value for the request&#39;s body. Can be any supported serializable type.</span>
-</span><span data-line="266"><span class="sd">            files: A dictionary of files to be sent with the request.</span>
-</span><span data-line="267"><span class="sd">            query_params: A dictionary of values from which the request&#39;s query will be generated.</span>
-</span><span data-line="268"><span class="sd">            state: Arbitrary request state.</span>
-</span><span data-line="269"><span class="sd">            path_params: A string keyed dictionary of path parameter values.</span>
-</span><span data-line="270"><span class="sd">            http_version: HTTP version. Defaults to &quot;1.1&quot;.</span>
-</span><span data-line="271"><span class="sd">            route_handler: A route handler instance or method. If not provided a default handler is set.</span>
-</span><span data-line="272">
-</span><span data-line="273"><span class="sd">        Returns:</span>
-</span><span data-line="274"><span class="sd">            A :class:`Request &lt;litestar.connection.Request&gt;` instance</span>
-</span><span data-line="275"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="276">        <span class="n">scope</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_scope</span><span class="p">(</span>
-</span><span data-line="277">            <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span>
-</span><span data-line="278">            <span class="n">http_method</span><span class="o">=</span><span class="n">http_method</span><span class="p">,</span>
-</span><span data-line="279">            <span class="n">session</span><span class="o">=</span><span class="n">session</span><span class="p">,</span>
-</span><span data-line="280">            <span class="n">user</span><span class="o">=</span><span class="n">user</span><span class="p">,</span>
-</span><span data-line="281">            <span class="n">auth</span><span class="o">=</span><span class="n">auth</span><span class="p">,</span>
-</span><span data-line="282">            <span class="n">query_params</span><span class="o">=</span><span class="n">query_params</span><span class="p">,</span>
-</span><span data-line="283">            <span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span>
-</span><span data-line="284">            <span class="n">path_params</span><span class="o">=</span><span class="n">path_params</span><span class="p">,</span>
-</span><span data-line="285">            <span class="n">http_version</span><span class="o">=</span><span class="n">http_version</span><span class="p">,</span>
-</span><span data-line="286">            <span class="n">route_handler</span><span class="o">=</span><span class="n">route_handler</span><span class="p">,</span>
-</span><span data-line="287">        <span class="p">)</span>
-</span><span data-line="288">
-</span><span data-line="289">        <span class="n">headers</span> <span class="o">=</span> <span class="n">headers</span> <span class="ow">or</span> <span class="p">{}</span>
-</span><span data-line="290">        <span class="n">body</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">&quot;&quot;</span>
-</span><span data-line="291">        <span class="k">if</span> <span class="n">data</span><span class="p">:</span>
-</span><span data-line="292">            <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">encode_json</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">serializer</span><span class="o">=</span><span class="n">get_serializer_from_scope</span><span class="p">(</span><span class="n">scope</span><span class="p">)))</span>
-</span><span data-line="293">
-</span><span data-line="294">            <span class="k">if</span> <span class="n">request_media_type</span> <span class="o">==</span> <span class="n">RequestEncodingType</span><span class="o">.</span><span class="n">JSON</span><span class="p">:</span>
-</span><span data-line="295">                <span class="n">encoding_headers</span><span class="p">,</span> <span class="n">stream</span> <span class="o">=</span> <span class="n">httpx_encode_json</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
-</span><span data-line="296">            <span class="k">elif</span> <span class="n">request_media_type</span> <span class="o">==</span> <span class="n">RequestEncodingType</span><span class="o">.</span><span class="n">MULTI_PART</span><span class="p">:</span>
-</span><span data-line="297">                <span class="n">encoding_headers</span><span class="p">,</span> <span class="n">stream</span> <span class="o">=</span> <span class="n">encode_multipart_data</span><span class="p">(</span>  <span class="c1"># type: ignore[assignment]</span>
-</span><span data-line="298">                    <span class="n">cast</span><span class="p">(</span><span class="s2">&quot;dict[str, Any]&quot;</span><span class="p">,</span> <span class="n">data</span><span class="p">),</span> <span class="n">files</span><span class="o">=</span><span class="n">files</span> <span class="ow">or</span> <span class="p">[],</span> <span class="n">boundary</span><span class="o">=</span><span class="kc">None</span>
-</span><span data-line="299">                <span class="p">)</span>
-</span><span data-line="300">            <span class="k">else</span><span class="p">:</span>
-</span><span data-line="301">                <span class="n">encoding_headers</span><span class="p">,</span> <span class="n">stream</span> <span class="o">=</span> <span class="n">encode_urlencoded_data</span><span class="p">(</span><span class="n">decode_json</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">encode_json</span><span class="p">(</span><span class="n">data</span><span class="p">)))</span>
-</span><span data-line="302">            <span class="n">headers</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">encoding_headers</span><span class="p">)</span>
-</span><span data-line="303">            <span class="k">for</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="n">stream</span><span class="p">:</span>
-</span><span data-line="304">                <span class="n">body</span> <span class="o">+=</span> <span class="n">chunk</span>
-</span><span data-line="305">        <span class="n">scope_state</span> <span class="o">=</span> <span class="n">ScopeState</span><span class="o">.</span><span class="n">from_scope</span><span class="p">(</span><span class="n">scope</span><span class="p">)</span>
-</span><span data-line="306">        <span class="n">scope_state</span><span class="o">.</span><span class="n">body</span> <span class="o">=</span> <span class="n">body</span>
-</span><span data-line="307">        <span class="n">scope_state</span><span class="o">.</span><span class="n">exception_handlers</span> <span class="o">=</span> <span class="n">scope</span><span class="p">[</span><span class="s2">&quot;route_handler&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">exception_handlers</span>
-</span><span data-line="308">        <span class="bp">self</span><span class="o">.</span><span class="n">_create_cookie_header</span><span class="p">(</span><span class="n">headers</span><span class="p">,</span> <span class="n">cookies</span><span class="p">)</span>
-</span><span data-line="309">        <span class="n">scope</span><span class="p">[</span><span class="s2">&quot;headers&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_build_headers</span><span class="p">(</span><span class="n">headers</span><span class="p">)</span>
-</span><span data-line="310">        <span class="k">return</span> <span class="n">Request</span><span class="p">(</span><span class="n">scope</span><span class="o">=</span><span class="n">scope</span><span class="p">)</span>
-</span><span data-line="311">
+</span><span data-line="127">
+</span><span data-line="128">    <span class="k">def</span><span class="w"> </span><span class="nf">_create_scope</span><span class="p">(</span>
+</span><span data-line="129">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="130">        <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="131">        <span class="n">http_method</span><span class="p">:</span> <span class="n">HttpMethod</span><span class="p">,</span>
+</span><span data-line="132">        <span class="n">session</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="133">        <span class="n">user</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="134">        <span class="n">auth</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="135">        <span class="n">query_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="136">        <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="137">        <span class="n">path_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="138">        <span class="n">http_version</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">&quot;1.1&quot;</span><span class="p">,</span>
+</span><span data-line="139">        <span class="n">route_handler</span><span class="p">:</span> <span class="n">RouteHandlerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="140">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">HTTPScope</span><span class="p">:</span>
+</span><span data-line="141"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create the scope for the :class:`Request &lt;litestar.connection.Request&gt;`.</span>
+</span><span data-line="142">
+</span><span data-line="143"><span class="sd">        Args:</span>
+</span><span data-line="144"><span class="sd">            path: The request&#39;s path.</span>
+</span><span data-line="145"><span class="sd">            http_method: The request&#39;s HTTP method.</span>
+</span><span data-line="146"><span class="sd">            session: A dictionary of session data.</span>
+</span><span data-line="147"><span class="sd">            user: A value for ``request.scope[&quot;user&quot;]``.</span>
+</span><span data-line="148"><span class="sd">            auth: A value for ``request.scope[&quot;auth&quot;]``.</span>
+</span><span data-line="149"><span class="sd">            query_params: A dictionary of values from which the request&#39;s query will be generated.</span>
+</span><span data-line="150"><span class="sd">            state: Arbitrary request state.</span>
+</span><span data-line="151"><span class="sd">            path_params: A string keyed dictionary of path parameter values.</span>
+</span><span data-line="152"><span class="sd">            http_version: HTTP version. Defaults to &quot;1.1&quot;.</span>
+</span><span data-line="153"><span class="sd">            route_handler: A route handler instance or method. If not provided a default handler is set.</span>
+</span><span data-line="154">
+</span><span data-line="155"><span class="sd">        Returns:</span>
+</span><span data-line="156"><span class="sd">            A dictionary that can be passed as a scope to the :class:`Request &lt;litestar.connection.Request&gt;` ctor.</span>
+</span><span data-line="157"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="158">        <span class="k">if</span> <span class="n">session</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="159">            <span class="n">session</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="160">
+</span><span data-line="161">        <span class="k">if</span> <span class="n">state</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="162">            <span class="n">state</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="163">
+</span><span data-line="164">        <span class="k">if</span> <span class="n">path_params</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="165">            <span class="n">path_params</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="166">
+</span><span data-line="167">        <span class="k">return</span> <span class="n">HTTPScope</span><span class="p">(</span>
+</span><span data-line="168">            <span class="nb">type</span><span class="o">=</span><span class="n">ScopeType</span><span class="o">.</span><span class="n">HTTP</span><span class="p">,</span>
+</span><span data-line="169">            <span class="n">method</span><span class="o">=</span><span class="n">http_method</span><span class="o">.</span><span class="n">value</span><span class="p">,</span>
+</span><span data-line="170">            <span class="n">scheme</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">scheme</span><span class="p">,</span>
+</span><span data-line="171">            <span class="n">server</span><span class="o">=</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">server</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">port</span><span class="p">),</span>
+</span><span data-line="172">            <span class="n">root_path</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">root_path</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">&quot;/&quot;</span><span class="p">),</span>
+</span><span data-line="173">            <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span>
+</span><span data-line="174">            <span class="n">headers</span><span class="o">=</span><span class="p">[],</span>
+</span><span data-line="175">            <span class="n">app</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="p">,</span>
+</span><span data-line="176">            <span class="n">litestar_app</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="p">,</span>
+</span><span data-line="177">            <span class="n">session</span><span class="o">=</span><span class="n">session</span><span class="p">,</span>
+</span><span data-line="178">            <span class="n">user</span><span class="o">=</span><span class="n">user</span><span class="p">,</span>
+</span><span data-line="179">            <span class="n">auth</span><span class="o">=</span><span class="n">auth</span><span class="p">,</span>
+</span><span data-line="180">            <span class="n">query_string</span><span class="o">=</span><span class="n">urlencode</span><span class="p">(</span><span class="n">query_params</span><span class="p">,</span> <span class="n">doseq</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span> <span class="k">if</span> <span class="n">query_params</span> <span class="k">else</span> <span class="sa">b</span><span class="s2">&quot;&quot;</span><span class="p">,</span>
+</span><span data-line="181">            <span class="n">path_params</span><span class="o">=</span><span class="n">path_params</span><span class="p">,</span>
+</span><span data-line="182">            <span class="n">client</span><span class="o">=</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">server</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">port</span><span class="p">),</span>
+</span><span data-line="183">            <span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span>
+</span><span data-line="184">            <span class="n">asgi</span><span class="o">=</span><span class="n">ASGIVersion</span><span class="p">(</span><span class="n">spec_version</span><span class="o">=</span><span class="s2">&quot;3.0&quot;</span><span class="p">,</span> <span class="n">version</span><span class="o">=</span><span class="s2">&quot;3.0&quot;</span><span class="p">),</span>
+</span><span data-line="185">            <span class="n">http_version</span><span class="o">=</span><span class="n">http_version</span> <span class="ow">or</span> <span class="s2">&quot;1.1&quot;</span><span class="p">,</span>
+</span><span data-line="186">            <span class="n">raw_path</span><span class="o">=</span><span class="n">path</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">&quot;ascii&quot;</span><span class="p">),</span>
+</span><span data-line="187">            <span class="n">route_handler</span><span class="o">=</span><span class="n">route_handler</span>
+</span><span data-line="188">            <span class="ow">or</span> <span class="n">_create_default_route_handler</span><span class="p">(</span><span class="n">http_method</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">handler_kwargs</span><span class="p">,</span> <span class="n">app</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">app</span><span class="p">),</span>
+</span><span data-line="189">            <span class="n">extensions</span><span class="o">=</span><span class="p">{},</span>
+</span><span data-line="190">            <span class="n">path_template</span><span class="o">=</span><span class="s2">&quot;&quot;</span><span class="p">,</span>
+</span><span data-line="191">        <span class="p">)</span>
+</span><span data-line="192">
+</span><span data-line="193">    <span class="nd">@classmethod</span>
+</span><span data-line="194">    <span class="k">def</span><span class="w"> </span><span class="nf">_create_cookie_header</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">headers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">cookies</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Cookie</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="195"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create the cookie header and add it to the ``headers`` dictionary.</span>
+</span><span data-line="196">
+</span><span data-line="197"><span class="sd">        Args:</span>
+</span><span data-line="198"><span class="sd">            headers: A dictionary of headers, the cookie header will be added to it.</span>
+</span><span data-line="199"><span class="sd">            cookies: A string representing the cookie header or a list of &quot;Cookie&quot; instances.</span>
+</span><span data-line="200"><span class="sd">                This value can include multiple cookies.</span>
+</span><span data-line="201"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="202">        <span class="k">if</span> <span class="ow">not</span> <span class="n">cookies</span><span class="p">:</span>
+</span><span data-line="203">            <span class="k">return</span>
+</span><span data-line="204">
+</span><span data-line="205">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">cookies</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+</span><span data-line="206">            <span class="n">cookie_header</span> <span class="o">=</span> <span class="s2">&quot;; &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">cookie</span><span class="o">.</span><span class="n">to_header</span><span class="p">(</span><span class="n">header</span><span class="o">=</span><span class="s2">&quot;&quot;</span><span class="p">)</span> <span class="k">for</span> <span class="n">cookie</span> <span class="ow">in</span> <span class="n">cookies</span><span class="p">)</span>
+</span><span data-line="207">            <span class="n">headers</span><span class="p">[</span><span class="n">ParamType</span><span class="o">.</span><span class="n">COOKIE</span><span class="p">]</span> <span class="o">=</span> <span class="n">cookie_header</span>
+</span><span data-line="208">        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">cookies</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+</span><span data-line="209">            <span class="n">headers</span><span class="p">[</span><span class="n">ParamType</span><span class="o">.</span><span class="n">COOKIE</span><span class="p">]</span> <span class="o">=</span> <span class="n">cookies</span>
+</span><span data-line="210">
+</span><span data-line="211">    <span class="k">def</span><span class="w"> </span><span class="nf">_build_headers</span><span class="p">(</span>
+</span><span data-line="212">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="213">        <span class="n">headers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="214">        <span class="n">cookies</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Cookie</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="215">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">bytes</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">]]:</span>
+</span><span data-line="216"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Build a list of encoded headers that can be passed to the request scope.</span>
+</span><span data-line="217">
+</span><span data-line="218"><span class="sd">        Args:</span>
+</span><span data-line="219"><span class="sd">            headers: A dictionary of headers.</span>
+</span><span data-line="220"><span class="sd">            cookies: A string representing the cookie header or a list of &quot;Cookie&quot; instances.</span>
+</span><span data-line="221"><span class="sd">                This value can include multiple cookies.</span>
+</span><span data-line="222">
+</span><span data-line="223"><span class="sd">        Returns:</span>
+</span><span data-line="224"><span class="sd">            A list of encoded headers that can be passed to the request scope.</span>
+</span><span data-line="225"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="226">        <span class="n">headers</span> <span class="o">=</span> <span class="n">headers</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span data-line="227">        <span class="bp">self</span><span class="o">.</span><span class="n">_create_cookie_header</span><span class="p">(</span><span class="n">headers</span><span class="p">,</span> <span class="n">cookies</span><span class="p">)</span>
+</span><span data-line="228">        <span class="k">return</span> <span class="p">[</span>
+</span><span data-line="229">            <span class="p">((</span><span class="n">key</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">&quot;latin-1&quot;</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">&quot;ignore&quot;</span><span class="p">),</span> <span class="n">value</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">&quot;latin-1&quot;</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">&quot;ignore&quot;</span><span class="p">))</span>
+</span><span data-line="230">            <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">headers</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+</span><span data-line="231">        <span class="p">]</span>
+</span><span data-line="232">
+</span><span data-line="233">    <span class="k">def</span><span class="w"> </span><span class="nf">_create_request_with_data</span><span class="p">(</span>
+</span><span data-line="234">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="235">        <span class="n">http_method</span><span class="p">:</span> <span class="n">HttpMethod</span><span class="p">,</span>
+</span><span data-line="236">        <span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="237">        <span class="n">headers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="238">        <span class="n">cookies</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Cookie</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="239">        <span class="n">session</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="240">        <span class="n">user</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="241">        <span class="n">auth</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="242">        <span class="n">request_media_type</span><span class="p">:</span> <span class="n">RequestEncodingType</span> <span class="o">=</span> <span class="n">RequestEncodingType</span><span class="o">.</span><span class="n">JSON</span><span class="p">,</span>
+</span><span data-line="243">        <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="n">DataContainerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="244">        <span class="n">files</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">FileTypes</span><span class="p">]</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">FileTypes</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="245">        <span class="n">query_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="246">        <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="247">        <span class="n">path_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="248">        <span class="n">http_version</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">&quot;1.1&quot;</span><span class="p">,</span>
+</span><span data-line="249">        <span class="n">route_handler</span><span class="p">:</span> <span class="n">RouteHandlerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="250">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Request</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span data-line="251"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a :class:`Request &lt;litestar.connection.Request&gt;` instance that has body (data)</span>
+</span><span data-line="252">
+</span><span data-line="253"><span class="sd">        Args:</span>
+</span><span data-line="254"><span class="sd">            http_method: The request&#39;s HTTP method.</span>
+</span><span data-line="255"><span class="sd">            path: The request&#39;s path.</span>
+</span><span data-line="256"><span class="sd">            headers: A dictionary of headers.</span>
+</span><span data-line="257"><span class="sd">            cookies: A string representing the cookie header or a list of &quot;Cookie&quot; instances.</span>
+</span><span data-line="258"><span class="sd">                This value can include multiple cookies.</span>
+</span><span data-line="259"><span class="sd">            session: A dictionary of session data.</span>
+</span><span data-line="260"><span class="sd">            user: A value for ``request.scope[&quot;user&quot;]``</span>
+</span><span data-line="261"><span class="sd">            auth: A value for ``request.scope[&quot;auth&quot;]``</span>
+</span><span data-line="262"><span class="sd">            request_media_type: The &#39;Content-Type&#39; header of the request.</span>
+</span><span data-line="263"><span class="sd">            data: A value for the request&#39;s body. Can be any supported serializable type.</span>
+</span><span data-line="264"><span class="sd">            files: A dictionary of files to be sent with the request.</span>
+</span><span data-line="265"><span class="sd">            query_params: A dictionary of values from which the request&#39;s query will be generated.</span>
+</span><span data-line="266"><span class="sd">            state: Arbitrary request state.</span>
+</span><span data-line="267"><span class="sd">            path_params: A string keyed dictionary of path parameter values.</span>
+</span><span data-line="268"><span class="sd">            http_version: HTTP version. Defaults to &quot;1.1&quot;.</span>
+</span><span data-line="269"><span class="sd">            route_handler: A route handler instance or method. If not provided a default handler is set.</span>
+</span><span data-line="270">
+</span><span data-line="271"><span class="sd">        Returns:</span>
+</span><span data-line="272"><span class="sd">            A :class:`Request &lt;litestar.connection.Request&gt;` instance</span>
+</span><span data-line="273"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="274">        <span class="n">scope</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_scope</span><span class="p">(</span>
+</span><span data-line="275">            <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span>
+</span><span data-line="276">            <span class="n">http_method</span><span class="o">=</span><span class="n">http_method</span><span class="p">,</span>
+</span><span data-line="277">            <span class="n">session</span><span class="o">=</span><span class="n">session</span><span class="p">,</span>
+</span><span data-line="278">            <span class="n">user</span><span class="o">=</span><span class="n">user</span><span class="p">,</span>
+</span><span data-line="279">            <span class="n">auth</span><span class="o">=</span><span class="n">auth</span><span class="p">,</span>
+</span><span data-line="280">            <span class="n">query_params</span><span class="o">=</span><span class="n">query_params</span><span class="p">,</span>
+</span><span data-line="281">            <span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span>
+</span><span data-line="282">            <span class="n">path_params</span><span class="o">=</span><span class="n">path_params</span><span class="p">,</span>
+</span><span data-line="283">            <span class="n">http_version</span><span class="o">=</span><span class="n">http_version</span><span class="p">,</span>
+</span><span data-line="284">            <span class="n">route_handler</span><span class="o">=</span><span class="n">route_handler</span><span class="p">,</span>
+</span><span data-line="285">        <span class="p">)</span>
+</span><span data-line="286">
+</span><span data-line="287">        <span class="n">headers</span> <span class="o">=</span> <span class="n">headers</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span data-line="288">        <span class="n">body</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">&quot;&quot;</span>
+</span><span data-line="289">        <span class="k">if</span> <span class="n">data</span><span class="p">:</span>
+</span><span data-line="290">            <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">encode_json</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">serializer</span><span class="o">=</span><span class="n">get_serializer_from_scope</span><span class="p">(</span><span class="n">scope</span><span class="p">)))</span>
+</span><span data-line="291">
+</span><span data-line="292">            <span class="k">if</span> <span class="n">request_media_type</span> <span class="o">==</span> <span class="n">RequestEncodingType</span><span class="o">.</span><span class="n">JSON</span><span class="p">:</span>
+</span><span data-line="293">                <span class="n">encoding_headers</span><span class="p">,</span> <span class="n">stream</span> <span class="o">=</span> <span class="n">httpx_encode_json</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+</span><span data-line="294">            <span class="k">elif</span> <span class="n">request_media_type</span> <span class="o">==</span> <span class="n">RequestEncodingType</span><span class="o">.</span><span class="n">MULTI_PART</span><span class="p">:</span>
+</span><span data-line="295">                <span class="n">encoding_headers</span><span class="p">,</span> <span class="n">stream</span> <span class="o">=</span> <span class="n">encode_multipart_data</span><span class="p">(</span>  <span class="c1"># type: ignore[assignment]</span>
+</span><span data-line="296">                    <span class="n">cast</span><span class="p">(</span><span class="s2">&quot;dict[str, Any]&quot;</span><span class="p">,</span> <span class="n">data</span><span class="p">),</span> <span class="n">files</span><span class="o">=</span><span class="n">files</span> <span class="ow">or</span> <span class="p">[],</span> <span class="n">boundary</span><span class="o">=</span><span class="kc">None</span>
+</span><span data-line="297">                <span class="p">)</span>
+</span><span data-line="298">            <span class="k">else</span><span class="p">:</span>
+</span><span data-line="299">                <span class="n">encoding_headers</span><span class="p">,</span> <span class="n">stream</span> <span class="o">=</span> <span class="n">encode_urlencoded_data</span><span class="p">(</span><span class="n">decode_json</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">encode_json</span><span class="p">(</span><span class="n">data</span><span class="p">)))</span>
+</span><span data-line="300">            <span class="n">headers</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">encoding_headers</span><span class="p">)</span>
+</span><span data-line="301">            <span class="k">for</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="n">stream</span><span class="p">:</span>
+</span><span data-line="302">                <span class="n">body</span> <span class="o">+=</span> <span class="n">chunk</span>
+</span><span data-line="303">        <span class="n">scope_state</span> <span class="o">=</span> <span class="n">ScopeState</span><span class="o">.</span><span class="n">from_scope</span><span class="p">(</span><span class="n">scope</span><span class="p">)</span>
+</span><span data-line="304">        <span class="n">scope_state</span><span class="o">.</span><span class="n">body</span> <span class="o">=</span> <span class="n">body</span>
+</span><span data-line="305">        <span class="n">scope_state</span><span class="o">.</span><span class="n">exception_handlers</span> <span class="o">=</span> <span class="n">scope</span><span class="p">[</span><span class="s2">&quot;route_handler&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">exception_handlers</span>
+</span><span data-line="306">        <span class="bp">self</span><span class="o">.</span><span class="n">_create_cookie_header</span><span class="p">(</span><span class="n">headers</span><span class="p">,</span> <span class="n">cookies</span><span class="p">)</span>
+</span><span data-line="307">        <span class="n">scope</span><span class="p">[</span><span class="s2">&quot;headers&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_build_headers</span><span class="p">(</span><span class="n">headers</span><span class="p">)</span>
+</span><span data-line="308">        <span class="k">return</span> <span class="n">Request</span><span class="p">(</span><span class="n">scope</span><span class="o">=</span><span class="n">scope</span><span class="p">)</span>
+</span><span data-line="309">
 <div class="viewcode-block" id="RequestFactory.get">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.RequestFactory.get">[docs]</a>
-</span><span data-line="312">    <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span>
-</span><span data-line="313">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="314">        <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;/&quot;</span><span class="p">,</span>
-</span><span data-line="315">        <span class="n">headers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="316">        <span class="n">cookies</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Cookie</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="317">        <span class="n">session</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="318">        <span class="n">user</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="319">        <span class="n">auth</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="320">        <span class="n">query_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="321">        <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="322">        <span class="n">path_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="323">        <span class="n">http_version</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">&quot;1.1&quot;</span><span class="p">,</span>
-</span><span data-line="324">        <span class="n">route_handler</span><span class="p">:</span> <span class="n">RouteHandlerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="325">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Request</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span data-line="326"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a GET :class:`Request &lt;litestar.connection.Request&gt;` instance.</span>
-</span><span data-line="327">
-</span><span data-line="328"><span class="sd">        Args:</span>
-</span><span data-line="329"><span class="sd">            path: The request&#39;s path.</span>
-</span><span data-line="330"><span class="sd">            headers: A dictionary of headers.</span>
-</span><span data-line="331"><span class="sd">            cookies: A string representing the cookie header or a list of &quot;Cookie&quot; instances.</span>
-</span><span data-line="332"><span class="sd">                This value can include multiple cookies.</span>
-</span><span data-line="333"><span class="sd">            session: A dictionary of session data.</span>
-</span><span data-line="334"><span class="sd">            user: A value for `request.scope[&quot;user&quot;]`.</span>
-</span><span data-line="335"><span class="sd">            auth: A value for `request.scope[&quot;auth&quot;]`.</span>
-</span><span data-line="336"><span class="sd">            query_params: A dictionary of values from which the request&#39;s query will be generated.</span>
-</span><span data-line="337"><span class="sd">            state: Arbitrary request state.</span>
-</span><span data-line="338"><span class="sd">            path_params: A string keyed dictionary of path parameter values.</span>
-</span><span data-line="339"><span class="sd">            http_version: HTTP version. Defaults to &quot;1.1&quot;.</span>
-</span><span data-line="340"><span class="sd">            route_handler: A route handler instance or method. If not provided a default handler is set.</span>
-</span><span data-line="341">
-</span><span data-line="342"><span class="sd">        Returns:</span>
-</span><span data-line="343"><span class="sd">            A :class:`Request &lt;litestar.connection.Request&gt;` instance</span>
-</span><span data-line="344"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="345">        <span class="n">scope</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_scope</span><span class="p">(</span>
-</span><span data-line="346">            <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span>
-</span><span data-line="347">            <span class="n">http_method</span><span class="o">=</span><span class="n">HttpMethod</span><span class="o">.</span><span class="n">GET</span><span class="p">,</span>
-</span><span data-line="348">            <span class="n">session</span><span class="o">=</span><span class="n">session</span><span class="p">,</span>
-</span><span data-line="349">            <span class="n">user</span><span class="o">=</span><span class="n">user</span><span class="p">,</span>
-</span><span data-line="350">            <span class="n">auth</span><span class="o">=</span><span class="n">auth</span><span class="p">,</span>
-</span><span data-line="351">            <span class="n">query_params</span><span class="o">=</span><span class="n">query_params</span><span class="p">,</span>
-</span><span data-line="352">            <span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span>
-</span><span data-line="353">            <span class="n">path_params</span><span class="o">=</span><span class="n">path_params</span><span class="p">,</span>
-</span><span data-line="354">            <span class="n">http_version</span><span class="o">=</span><span class="n">http_version</span><span class="p">,</span>
-</span><span data-line="355">            <span class="n">route_handler</span><span class="o">=</span><span class="n">route_handler</span><span class="p">,</span>
-</span><span data-line="356">        <span class="p">)</span>
-</span><span data-line="357">
-</span><span data-line="358">        <span class="n">scope</span><span class="p">[</span><span class="s2">&quot;headers&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_build_headers</span><span class="p">(</span><span class="n">headers</span><span class="p">,</span> <span class="n">cookies</span><span class="p">)</span>
-</span><span data-line="359">        <span class="k">return</span> <span class="n">Request</span><span class="p">(</span><span class="n">scope</span><span class="o">=</span><span class="n">scope</span><span class="p">)</span></div>
+</span><span data-line="310">    <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span>
+</span><span data-line="311">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="312">        <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;/&quot;</span><span class="p">,</span>
+</span><span data-line="313">        <span class="n">headers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="314">        <span class="n">cookies</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Cookie</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="315">        <span class="n">session</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="316">        <span class="n">user</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="317">        <span class="n">auth</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="318">        <span class="n">query_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="319">        <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="320">        <span class="n">path_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="321">        <span class="n">http_version</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">&quot;1.1&quot;</span><span class="p">,</span>
+</span><span data-line="322">        <span class="n">route_handler</span><span class="p">:</span> <span class="n">RouteHandlerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="323">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Request</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span data-line="324"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a GET :class:`Request &lt;litestar.connection.Request&gt;` instance.</span>
+</span><span data-line="325">
+</span><span data-line="326"><span class="sd">        Args:</span>
+</span><span data-line="327"><span class="sd">            path: The request&#39;s path.</span>
+</span><span data-line="328"><span class="sd">            headers: A dictionary of headers.</span>
+</span><span data-line="329"><span class="sd">            cookies: A string representing the cookie header or a list of &quot;Cookie&quot; instances.</span>
+</span><span data-line="330"><span class="sd">                This value can include multiple cookies.</span>
+</span><span data-line="331"><span class="sd">            session: A dictionary of session data.</span>
+</span><span data-line="332"><span class="sd">            user: A value for ``request.scope[&quot;user&quot;]``.</span>
+</span><span data-line="333"><span class="sd">            auth: A value for ``request.scope[&quot;auth&quot;]``.</span>
+</span><span data-line="334"><span class="sd">            query_params: A dictionary of values from which the request&#39;s query will be generated.</span>
+</span><span data-line="335"><span class="sd">            state: Arbitrary request state.</span>
+</span><span data-line="336"><span class="sd">            path_params: A string keyed dictionary of path parameter values.</span>
+</span><span data-line="337"><span class="sd">            http_version: HTTP version. Defaults to &quot;1.1&quot;.</span>
+</span><span data-line="338"><span class="sd">            route_handler: A route handler instance or method. If not provided a default handler is set.</span>
+</span><span data-line="339">
+</span><span data-line="340"><span class="sd">        Returns:</span>
+</span><span data-line="341"><span class="sd">            A :class:`Request &lt;litestar.connection.Request&gt;` instance</span>
+</span><span data-line="342"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="343">        <span class="n">scope</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_scope</span><span class="p">(</span>
+</span><span data-line="344">            <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span>
+</span><span data-line="345">            <span class="n">http_method</span><span class="o">=</span><span class="n">HttpMethod</span><span class="o">.</span><span class="n">GET</span><span class="p">,</span>
+</span><span data-line="346">            <span class="n">session</span><span class="o">=</span><span class="n">session</span><span class="p">,</span>
+</span><span data-line="347">            <span class="n">user</span><span class="o">=</span><span class="n">user</span><span class="p">,</span>
+</span><span data-line="348">            <span class="n">auth</span><span class="o">=</span><span class="n">auth</span><span class="p">,</span>
+</span><span data-line="349">            <span class="n">query_params</span><span class="o">=</span><span class="n">query_params</span><span class="p">,</span>
+</span><span data-line="350">            <span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span>
+</span><span data-line="351">            <span class="n">path_params</span><span class="o">=</span><span class="n">path_params</span><span class="p">,</span>
+</span><span data-line="352">            <span class="n">http_version</span><span class="o">=</span><span class="n">http_version</span><span class="p">,</span>
+</span><span data-line="353">            <span class="n">route_handler</span><span class="o">=</span><span class="n">route_handler</span><span class="p">,</span>
+</span><span data-line="354">        <span class="p">)</span>
+</span><span data-line="355">
+</span><span data-line="356">        <span class="n">scope</span><span class="p">[</span><span class="s2">&quot;headers&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_build_headers</span><span class="p">(</span><span class="n">headers</span><span class="p">,</span> <span class="n">cookies</span><span class="p">)</span>
+</span><span data-line="357">        <span class="k">return</span> <span class="n">Request</span><span class="p">(</span><span class="n">scope</span><span class="o">=</span><span class="n">scope</span><span class="p">)</span></div>
 
-</span><span data-line="360">
+</span><span data-line="358">
 <div class="viewcode-block" id="RequestFactory.post">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.RequestFactory.post">[docs]</a>
-</span><span data-line="361">    <span class="k">def</span><span class="w"> </span><span class="nf">post</span><span class="p">(</span>
-</span><span data-line="362">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="363">        <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;/&quot;</span><span class="p">,</span>
-</span><span data-line="364">        <span class="n">headers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="365">        <span class="n">cookies</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Cookie</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="366">        <span class="n">session</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="367">        <span class="n">user</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="368">        <span class="n">auth</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="369">        <span class="n">request_media_type</span><span class="p">:</span> <span class="n">RequestEncodingType</span> <span class="o">=</span> <span class="n">RequestEncodingType</span><span class="o">.</span><span class="n">JSON</span><span class="p">,</span>
-</span><span data-line="370">        <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="n">DataContainerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="371">        <span class="n">query_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="372">        <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="373">        <span class="n">path_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="374">        <span class="n">http_version</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">&quot;1.1&quot;</span><span class="p">,</span>
-</span><span data-line="375">        <span class="n">route_handler</span><span class="p">:</span> <span class="n">RouteHandlerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="376">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Request</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span data-line="377"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a POST :class:`Request &lt;litestar.connection.Request&gt;` instance.</span>
-</span><span data-line="378">
-</span><span data-line="379"><span class="sd">        Args:</span>
-</span><span data-line="380"><span class="sd">            path: The request&#39;s path.</span>
-</span><span data-line="381"><span class="sd">            headers: A dictionary of headers.</span>
-</span><span data-line="382"><span class="sd">            cookies: A string representing the cookie header or a list of &quot;Cookie&quot; instances.</span>
-</span><span data-line="383"><span class="sd">                This value can include multiple cookies.</span>
-</span><span data-line="384"><span class="sd">            session: A dictionary of session data.</span>
-</span><span data-line="385"><span class="sd">            user: A value for `request.scope[&quot;user&quot;]`.</span>
-</span><span data-line="386"><span class="sd">            auth: A value for `request.scope[&quot;auth&quot;]`.</span>
-</span><span data-line="387"><span class="sd">            request_media_type: The &#39;Content-Type&#39; header of the request.</span>
-</span><span data-line="388"><span class="sd">            data: A value for the request&#39;s body. Can be any supported serializable type.</span>
-</span><span data-line="389"><span class="sd">            query_params: A dictionary of values from which the request&#39;s query will be generated.</span>
-</span><span data-line="390"><span class="sd">            state: Arbitrary request state.</span>
-</span><span data-line="391"><span class="sd">            path_params: A string keyed dictionary of path parameter values.</span>
-</span><span data-line="392"><span class="sd">            http_version: HTTP version. Defaults to &quot;1.1&quot;.</span>
-</span><span data-line="393"><span class="sd">            route_handler: A route handler instance or method. If not provided a default handler is set.</span>
-</span><span data-line="394">
-</span><span data-line="395"><span class="sd">        Returns:</span>
-</span><span data-line="396"><span class="sd">            A :class:`Request &lt;litestar.connection.Request&gt;` instance</span>
-</span><span data-line="397"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="398">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_request_with_data</span><span class="p">(</span>
-</span><span data-line="399">            <span class="n">auth</span><span class="o">=</span><span class="n">auth</span><span class="p">,</span>
-</span><span data-line="400">            <span class="n">cookies</span><span class="o">=</span><span class="n">cookies</span><span class="p">,</span>
-</span><span data-line="401">            <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span>
-</span><span data-line="402">            <span class="n">headers</span><span class="o">=</span><span class="n">headers</span><span class="p">,</span>
-</span><span data-line="403">            <span class="n">http_method</span><span class="o">=</span><span class="n">HttpMethod</span><span class="o">.</span><span class="n">POST</span><span class="p">,</span>
-</span><span data-line="404">            <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span>
-</span><span data-line="405">            <span class="n">query_params</span><span class="o">=</span><span class="n">query_params</span><span class="p">,</span>
-</span><span data-line="406">            <span class="n">request_media_type</span><span class="o">=</span><span class="n">request_media_type</span><span class="p">,</span>
-</span><span data-line="407">            <span class="n">session</span><span class="o">=</span><span class="n">session</span><span class="p">,</span>
-</span><span data-line="408">            <span class="n">user</span><span class="o">=</span><span class="n">user</span><span class="p">,</span>
-</span><span data-line="409">            <span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span>
-</span><span data-line="410">            <span class="n">path_params</span><span class="o">=</span><span class="n">path_params</span><span class="p">,</span>
-</span><span data-line="411">            <span class="n">http_version</span><span class="o">=</span><span class="n">http_version</span><span class="p">,</span>
-</span><span data-line="412">            <span class="n">route_handler</span><span class="o">=</span><span class="n">route_handler</span><span class="p">,</span>
-</span><span data-line="413">        <span class="p">)</span></div>
+</span><span data-line="359">    <span class="k">def</span><span class="w"> </span><span class="nf">post</span><span class="p">(</span>
+</span><span data-line="360">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="361">        <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;/&quot;</span><span class="p">,</span>
+</span><span data-line="362">        <span class="n">headers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="363">        <span class="n">cookies</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Cookie</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="364">        <span class="n">session</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="365">        <span class="n">user</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="366">        <span class="n">auth</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="367">        <span class="n">request_media_type</span><span class="p">:</span> <span class="n">RequestEncodingType</span> <span class="o">=</span> <span class="n">RequestEncodingType</span><span class="o">.</span><span class="n">JSON</span><span class="p">,</span>
+</span><span data-line="368">        <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="n">DataContainerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="369">        <span class="n">query_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="370">        <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="371">        <span class="n">path_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="372">        <span class="n">http_version</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">&quot;1.1&quot;</span><span class="p">,</span>
+</span><span data-line="373">        <span class="n">route_handler</span><span class="p">:</span> <span class="n">RouteHandlerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="374">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Request</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span data-line="375"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a POST :class:`Request &lt;litestar.connection.Request&gt;` instance.</span>
+</span><span data-line="376">
+</span><span data-line="377"><span class="sd">        Args:</span>
+</span><span data-line="378"><span class="sd">            path: The request&#39;s path.</span>
+</span><span data-line="379"><span class="sd">            headers: A dictionary of headers.</span>
+</span><span data-line="380"><span class="sd">            cookies: A string representing the cookie header or a list of &quot;Cookie&quot; instances.</span>
+</span><span data-line="381"><span class="sd">                This value can include multiple cookies.</span>
+</span><span data-line="382"><span class="sd">            session: A dictionary of session data.</span>
+</span><span data-line="383"><span class="sd">            user: A value for ``request.scope[&quot;user&quot;]``.</span>
+</span><span data-line="384"><span class="sd">            auth: A value for ``request.scope[&quot;auth&quot;]``.</span>
+</span><span data-line="385"><span class="sd">            request_media_type: The &#39;Content-Type&#39; header of the request.</span>
+</span><span data-line="386"><span class="sd">            data: A value for the request&#39;s body. Can be any supported serializable type.</span>
+</span><span data-line="387"><span class="sd">            query_params: A dictionary of values from which the request&#39;s query will be generated.</span>
+</span><span data-line="388"><span class="sd">            state: Arbitrary request state.</span>
+</span><span data-line="389"><span class="sd">            path_params: A string keyed dictionary of path parameter values.</span>
+</span><span data-line="390"><span class="sd">            http_version: HTTP version. Defaults to &quot;1.1&quot;.</span>
+</span><span data-line="391"><span class="sd">            route_handler: A route handler instance or method. If not provided a default handler is set.</span>
+</span><span data-line="392">
+</span><span data-line="393"><span class="sd">        Returns:</span>
+</span><span data-line="394"><span class="sd">            A :class:`Request &lt;litestar.connection.Request&gt;` instance</span>
+</span><span data-line="395"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="396">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_request_with_data</span><span class="p">(</span>
+</span><span data-line="397">            <span class="n">auth</span><span class="o">=</span><span class="n">auth</span><span class="p">,</span>
+</span><span data-line="398">            <span class="n">cookies</span><span class="o">=</span><span class="n">cookies</span><span class="p">,</span>
+</span><span data-line="399">            <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span>
+</span><span data-line="400">            <span class="n">headers</span><span class="o">=</span><span class="n">headers</span><span class="p">,</span>
+</span><span data-line="401">            <span class="n">http_method</span><span class="o">=</span><span class="n">HttpMethod</span><span class="o">.</span><span class="n">POST</span><span class="p">,</span>
+</span><span data-line="402">            <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span>
+</span><span data-line="403">            <span class="n">query_params</span><span class="o">=</span><span class="n">query_params</span><span class="p">,</span>
+</span><span data-line="404">            <span class="n">request_media_type</span><span class="o">=</span><span class="n">request_media_type</span><span class="p">,</span>
+</span><span data-line="405">            <span class="n">session</span><span class="o">=</span><span class="n">session</span><span class="p">,</span>
+</span><span data-line="406">            <span class="n">user</span><span class="o">=</span><span class="n">user</span><span class="p">,</span>
+</span><span data-line="407">            <span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span>
+</span><span data-line="408">            <span class="n">path_params</span><span class="o">=</span><span class="n">path_params</span><span class="p">,</span>
+</span><span data-line="409">            <span class="n">http_version</span><span class="o">=</span><span class="n">http_version</span><span class="p">,</span>
+</span><span data-line="410">            <span class="n">route_handler</span><span class="o">=</span><span class="n">route_handler</span><span class="p">,</span>
+</span><span data-line="411">        <span class="p">)</span></div>
 
-</span><span data-line="414">
+</span><span data-line="412">
 <div class="viewcode-block" id="RequestFactory.put">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.RequestFactory.put">[docs]</a>
-</span><span data-line="415">    <span class="k">def</span><span class="w"> </span><span class="nf">put</span><span class="p">(</span>
-</span><span data-line="416">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="417">        <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;/&quot;</span><span class="p">,</span>
-</span><span data-line="418">        <span class="n">headers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="419">        <span class="n">cookies</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Cookie</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="420">        <span class="n">session</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="421">        <span class="n">user</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="422">        <span class="n">auth</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="423">        <span class="n">request_media_type</span><span class="p">:</span> <span class="n">RequestEncodingType</span> <span class="o">=</span> <span class="n">RequestEncodingType</span><span class="o">.</span><span class="n">JSON</span><span class="p">,</span>
-</span><span data-line="424">        <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="n">DataContainerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="425">        <span class="n">query_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="426">        <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="427">        <span class="n">path_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="428">        <span class="n">http_version</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">&quot;1.1&quot;</span><span class="p">,</span>
-</span><span data-line="429">        <span class="n">route_handler</span><span class="p">:</span> <span class="n">RouteHandlerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="430">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Request</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span data-line="431"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a PUT :class:`Request &lt;litestar.connection.Request&gt;` instance.</span>
-</span><span data-line="432">
-</span><span data-line="433"><span class="sd">        Args:</span>
-</span><span data-line="434"><span class="sd">            path: The request&#39;s path.</span>
-</span><span data-line="435"><span class="sd">            headers: A dictionary of headers.</span>
-</span><span data-line="436"><span class="sd">            cookies: A string representing the cookie header or a list of &quot;Cookie&quot; instances.</span>
-</span><span data-line="437"><span class="sd">                This value can include multiple cookies.</span>
-</span><span data-line="438"><span class="sd">            session: A dictionary of session data.</span>
-</span><span data-line="439"><span class="sd">            user: A value for `request.scope[&quot;user&quot;]`.</span>
-</span><span data-line="440"><span class="sd">            auth: A value for `request.scope[&quot;auth&quot;]`.</span>
-</span><span data-line="441"><span class="sd">            request_media_type: The &#39;Content-Type&#39; header of the request.</span>
-</span><span data-line="442"><span class="sd">            data: A value for the request&#39;s body. Can be any supported serializable type.</span>
-</span><span data-line="443"><span class="sd">            query_params: A dictionary of values from which the request&#39;s query will be generated.</span>
-</span><span data-line="444"><span class="sd">            state: Arbitrary request state.</span>
-</span><span data-line="445"><span class="sd">            path_params: A string keyed dictionary of path parameter values.</span>
-</span><span data-line="446"><span class="sd">            http_version: HTTP version. Defaults to &quot;1.1&quot;.</span>
-</span><span data-line="447"><span class="sd">            route_handler: A route handler instance or method. If not provided a default handler is set.</span>
-</span><span data-line="448">
-</span><span data-line="449"><span class="sd">        Returns:</span>
-</span><span data-line="450"><span class="sd">            A :class:`Request &lt;litestar.connection.Request&gt;` instance</span>
-</span><span data-line="451"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="452">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_request_with_data</span><span class="p">(</span>
-</span><span data-line="453">            <span class="n">auth</span><span class="o">=</span><span class="n">auth</span><span class="p">,</span>
-</span><span data-line="454">            <span class="n">cookies</span><span class="o">=</span><span class="n">cookies</span><span class="p">,</span>
-</span><span data-line="455">            <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span>
-</span><span data-line="456">            <span class="n">headers</span><span class="o">=</span><span class="n">headers</span><span class="p">,</span>
-</span><span data-line="457">            <span class="n">http_method</span><span class="o">=</span><span class="n">HttpMethod</span><span class="o">.</span><span class="n">PUT</span><span class="p">,</span>
-</span><span data-line="458">            <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span>
-</span><span data-line="459">            <span class="n">query_params</span><span class="o">=</span><span class="n">query_params</span><span class="p">,</span>
-</span><span data-line="460">            <span class="n">request_media_type</span><span class="o">=</span><span class="n">request_media_type</span><span class="p">,</span>
-</span><span data-line="461">            <span class="n">session</span><span class="o">=</span><span class="n">session</span><span class="p">,</span>
-</span><span data-line="462">            <span class="n">user</span><span class="o">=</span><span class="n">user</span><span class="p">,</span>
-</span><span data-line="463">            <span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span>
-</span><span data-line="464">            <span class="n">path_params</span><span class="o">=</span><span class="n">path_params</span><span class="p">,</span>
-</span><span data-line="465">            <span class="n">http_version</span><span class="o">=</span><span class="n">http_version</span><span class="p">,</span>
-</span><span data-line="466">            <span class="n">route_handler</span><span class="o">=</span><span class="n">route_handler</span><span class="p">,</span>
-</span><span data-line="467">        <span class="p">)</span></div>
+</span><span data-line="413">    <span class="k">def</span><span class="w"> </span><span class="nf">put</span><span class="p">(</span>
+</span><span data-line="414">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="415">        <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;/&quot;</span><span class="p">,</span>
+</span><span data-line="416">        <span class="n">headers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="417">        <span class="n">cookies</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Cookie</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="418">        <span class="n">session</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="419">        <span class="n">user</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="420">        <span class="n">auth</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="421">        <span class="n">request_media_type</span><span class="p">:</span> <span class="n">RequestEncodingType</span> <span class="o">=</span> <span class="n">RequestEncodingType</span><span class="o">.</span><span class="n">JSON</span><span class="p">,</span>
+</span><span data-line="422">        <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="n">DataContainerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="423">        <span class="n">query_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="424">        <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="425">        <span class="n">path_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="426">        <span class="n">http_version</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">&quot;1.1&quot;</span><span class="p">,</span>
+</span><span data-line="427">        <span class="n">route_handler</span><span class="p">:</span> <span class="n">RouteHandlerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="428">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Request</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span data-line="429"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a PUT :class:`Request &lt;litestar.connection.Request&gt;` instance.</span>
+</span><span data-line="430">
+</span><span data-line="431"><span class="sd">        Args:</span>
+</span><span data-line="432"><span class="sd">            path: The request&#39;s path.</span>
+</span><span data-line="433"><span class="sd">            headers: A dictionary of headers.</span>
+</span><span data-line="434"><span class="sd">            cookies: A string representing the cookie header or a list of &quot;Cookie&quot; instances.</span>
+</span><span data-line="435"><span class="sd">                This value can include multiple cookies.</span>
+</span><span data-line="436"><span class="sd">            session: A dictionary of session data.</span>
+</span><span data-line="437"><span class="sd">            user: A value for ``request.scope[&quot;user&quot;]``.</span>
+</span><span data-line="438"><span class="sd">            auth: A value for ``request.scope[&quot;auth&quot;]``.</span>
+</span><span data-line="439"><span class="sd">            request_media_type: The &#39;Content-Type&#39; header of the request.</span>
+</span><span data-line="440"><span class="sd">            data: A value for the request&#39;s body. Can be any supported serializable type.</span>
+</span><span data-line="441"><span class="sd">            query_params: A dictionary of values from which the request&#39;s query will be generated.</span>
+</span><span data-line="442"><span class="sd">            state: Arbitrary request state.</span>
+</span><span data-line="443"><span class="sd">            path_params: A string keyed dictionary of path parameter values.</span>
+</span><span data-line="444"><span class="sd">            http_version: HTTP version. Defaults to &quot;1.1&quot;.</span>
+</span><span data-line="445"><span class="sd">            route_handler: A route handler instance or method. If not provided a default handler is set.</span>
+</span><span data-line="446">
+</span><span data-line="447"><span class="sd">        Returns:</span>
+</span><span data-line="448"><span class="sd">            A :class:`Request &lt;litestar.connection.Request&gt;` instance</span>
+</span><span data-line="449"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="450">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_request_with_data</span><span class="p">(</span>
+</span><span data-line="451">            <span class="n">auth</span><span class="o">=</span><span class="n">auth</span><span class="p">,</span>
+</span><span data-line="452">            <span class="n">cookies</span><span class="o">=</span><span class="n">cookies</span><span class="p">,</span>
+</span><span data-line="453">            <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span>
+</span><span data-line="454">            <span class="n">headers</span><span class="o">=</span><span class="n">headers</span><span class="p">,</span>
+</span><span data-line="455">            <span class="n">http_method</span><span class="o">=</span><span class="n">HttpMethod</span><span class="o">.</span><span class="n">PUT</span><span class="p">,</span>
+</span><span data-line="456">            <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span>
+</span><span data-line="457">            <span class="n">query_params</span><span class="o">=</span><span class="n">query_params</span><span class="p">,</span>
+</span><span data-line="458">            <span class="n">request_media_type</span><span class="o">=</span><span class="n">request_media_type</span><span class="p">,</span>
+</span><span data-line="459">            <span class="n">session</span><span class="o">=</span><span class="n">session</span><span class="p">,</span>
+</span><span data-line="460">            <span class="n">user</span><span class="o">=</span><span class="n">user</span><span class="p">,</span>
+</span><span data-line="461">            <span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span>
+</span><span data-line="462">            <span class="n">path_params</span><span class="o">=</span><span class="n">path_params</span><span class="p">,</span>
+</span><span data-line="463">            <span class="n">http_version</span><span class="o">=</span><span class="n">http_version</span><span class="p">,</span>
+</span><span data-line="464">            <span class="n">route_handler</span><span class="o">=</span><span class="n">route_handler</span><span class="p">,</span>
+</span><span data-line="465">        <span class="p">)</span></div>
 
-</span><span data-line="468">
+</span><span data-line="466">
 <div class="viewcode-block" id="RequestFactory.patch">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.RequestFactory.patch">[docs]</a>
-</span><span data-line="469">    <span class="k">def</span><span class="w"> </span><span class="nf">patch</span><span class="p">(</span>
-</span><span data-line="470">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="471">        <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;/&quot;</span><span class="p">,</span>
-</span><span data-line="472">        <span class="n">headers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="473">        <span class="n">cookies</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Cookie</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="474">        <span class="n">session</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="475">        <span class="n">user</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="476">        <span class="n">auth</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="477">        <span class="n">request_media_type</span><span class="p">:</span> <span class="n">RequestEncodingType</span> <span class="o">=</span> <span class="n">RequestEncodingType</span><span class="o">.</span><span class="n">JSON</span><span class="p">,</span>
-</span><span data-line="478">        <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="n">DataContainerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="479">        <span class="n">query_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="480">        <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="481">        <span class="n">path_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="482">        <span class="n">http_version</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">&quot;1.1&quot;</span><span class="p">,</span>
-</span><span data-line="483">        <span class="n">route_handler</span><span class="p">:</span> <span class="n">RouteHandlerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="484">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Request</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span data-line="485"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a PATCH :class:`Request &lt;litestar.connection.Request&gt;` instance.</span>
-</span><span data-line="486">
-</span><span data-line="487"><span class="sd">        Args:</span>
-</span><span data-line="488"><span class="sd">            path: The request&#39;s path.</span>
-</span><span data-line="489"><span class="sd">            headers: A dictionary of headers.</span>
-</span><span data-line="490"><span class="sd">            cookies: A string representing the cookie header or a list of &quot;Cookie&quot; instances.</span>
-</span><span data-line="491"><span class="sd">                This value can include multiple cookies.</span>
-</span><span data-line="492"><span class="sd">            session: A dictionary of session data.</span>
-</span><span data-line="493"><span class="sd">            user: A value for `request.scope[&quot;user&quot;]`.</span>
-</span><span data-line="494"><span class="sd">            auth: A value for `request.scope[&quot;auth&quot;]`.</span>
-</span><span data-line="495"><span class="sd">            request_media_type: The &#39;Content-Type&#39; header of the request.</span>
-</span><span data-line="496"><span class="sd">            data: A value for the request&#39;s body. Can be any supported serializable type.</span>
-</span><span data-line="497"><span class="sd">            query_params: A dictionary of values from which the request&#39;s query will be generated.</span>
-</span><span data-line="498"><span class="sd">            state: Arbitrary request state.</span>
-</span><span data-line="499"><span class="sd">            path_params: A string keyed dictionary of path parameter values.</span>
-</span><span data-line="500"><span class="sd">            http_version: HTTP version. Defaults to &quot;1.1&quot;.</span>
-</span><span data-line="501"><span class="sd">            route_handler: A route handler instance or method. If not provided a default handler is set.</span>
-</span><span data-line="502">
-</span><span data-line="503"><span class="sd">        Returns:</span>
-</span><span data-line="504"><span class="sd">            A :class:`Request &lt;litestar.connection.Request&gt;` instance</span>
-</span><span data-line="505"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="506">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_request_with_data</span><span class="p">(</span>
-</span><span data-line="507">            <span class="n">auth</span><span class="o">=</span><span class="n">auth</span><span class="p">,</span>
-</span><span data-line="508">            <span class="n">cookies</span><span class="o">=</span><span class="n">cookies</span><span class="p">,</span>
-</span><span data-line="509">            <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span>
-</span><span data-line="510">            <span class="n">headers</span><span class="o">=</span><span class="n">headers</span><span class="p">,</span>
-</span><span data-line="511">            <span class="n">http_method</span><span class="o">=</span><span class="n">HttpMethod</span><span class="o">.</span><span class="n">PATCH</span><span class="p">,</span>
-</span><span data-line="512">            <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span>
-</span><span data-line="513">            <span class="n">query_params</span><span class="o">=</span><span class="n">query_params</span><span class="p">,</span>
-</span><span data-line="514">            <span class="n">request_media_type</span><span class="o">=</span><span class="n">request_media_type</span><span class="p">,</span>
-</span><span data-line="515">            <span class="n">session</span><span class="o">=</span><span class="n">session</span><span class="p">,</span>
-</span><span data-line="516">            <span class="n">user</span><span class="o">=</span><span class="n">user</span><span class="p">,</span>
-</span><span data-line="517">            <span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span>
-</span><span data-line="518">            <span class="n">path_params</span><span class="o">=</span><span class="n">path_params</span><span class="p">,</span>
-</span><span data-line="519">            <span class="n">http_version</span><span class="o">=</span><span class="n">http_version</span><span class="p">,</span>
-</span><span data-line="520">            <span class="n">route_handler</span><span class="o">=</span><span class="n">route_handler</span><span class="p">,</span>
-</span><span data-line="521">        <span class="p">)</span></div>
+</span><span data-line="467">    <span class="k">def</span><span class="w"> </span><span class="nf">patch</span><span class="p">(</span>
+</span><span data-line="468">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="469">        <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;/&quot;</span><span class="p">,</span>
+</span><span data-line="470">        <span class="n">headers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="471">        <span class="n">cookies</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Cookie</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="472">        <span class="n">session</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="473">        <span class="n">user</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="474">        <span class="n">auth</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="475">        <span class="n">request_media_type</span><span class="p">:</span> <span class="n">RequestEncodingType</span> <span class="o">=</span> <span class="n">RequestEncodingType</span><span class="o">.</span><span class="n">JSON</span><span class="p">,</span>
+</span><span data-line="476">        <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="n">DataContainerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="477">        <span class="n">query_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="478">        <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="479">        <span class="n">path_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="480">        <span class="n">http_version</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">&quot;1.1&quot;</span><span class="p">,</span>
+</span><span data-line="481">        <span class="n">route_handler</span><span class="p">:</span> <span class="n">RouteHandlerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="482">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Request</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span data-line="483"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a PATCH :class:`Request &lt;litestar.connection.Request&gt;` instance.</span>
+</span><span data-line="484">
+</span><span data-line="485"><span class="sd">        Args:</span>
+</span><span data-line="486"><span class="sd">            path: The request&#39;s path.</span>
+</span><span data-line="487"><span class="sd">            headers: A dictionary of headers.</span>
+</span><span data-line="488"><span class="sd">            cookies: A string representing the cookie header or a list of &quot;Cookie&quot; instances.</span>
+</span><span data-line="489"><span class="sd">                This value can include multiple cookies.</span>
+</span><span data-line="490"><span class="sd">            session: A dictionary of session data.</span>
+</span><span data-line="491"><span class="sd">            user: A value for ``request.scope[&quot;user&quot;]``.</span>
+</span><span data-line="492"><span class="sd">            auth: A value for ``request.scope[&quot;auth&quot;]``.</span>
+</span><span data-line="493"><span class="sd">            request_media_type: The &#39;Content-Type&#39; header of the request.</span>
+</span><span data-line="494"><span class="sd">            data: A value for the request&#39;s body. Can be any supported serializable type.</span>
+</span><span data-line="495"><span class="sd">            query_params: A dictionary of values from which the request&#39;s query will be generated.</span>
+</span><span data-line="496"><span class="sd">            state: Arbitrary request state.</span>
+</span><span data-line="497"><span class="sd">            path_params: A string keyed dictionary of path parameter values.</span>
+</span><span data-line="498"><span class="sd">            http_version: HTTP version. Defaults to &quot;1.1&quot;.</span>
+</span><span data-line="499"><span class="sd">            route_handler: A route handler instance or method. If not provided a default handler is set.</span>
+</span><span data-line="500">
+</span><span data-line="501"><span class="sd">        Returns:</span>
+</span><span data-line="502"><span class="sd">            A :class:`Request &lt;litestar.connection.Request&gt;` instance</span>
+</span><span data-line="503"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="504">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_request_with_data</span><span class="p">(</span>
+</span><span data-line="505">            <span class="n">auth</span><span class="o">=</span><span class="n">auth</span><span class="p">,</span>
+</span><span data-line="506">            <span class="n">cookies</span><span class="o">=</span><span class="n">cookies</span><span class="p">,</span>
+</span><span data-line="507">            <span class="n">data</span><span class="o">=</span><span class="n">data</span><span class="p">,</span>
+</span><span data-line="508">            <span class="n">headers</span><span class="o">=</span><span class="n">headers</span><span class="p">,</span>
+</span><span data-line="509">            <span class="n">http_method</span><span class="o">=</span><span class="n">HttpMethod</span><span class="o">.</span><span class="n">PATCH</span><span class="p">,</span>
+</span><span data-line="510">            <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span>
+</span><span data-line="511">            <span class="n">query_params</span><span class="o">=</span><span class="n">query_params</span><span class="p">,</span>
+</span><span data-line="512">            <span class="n">request_media_type</span><span class="o">=</span><span class="n">request_media_type</span><span class="p">,</span>
+</span><span data-line="513">            <span class="n">session</span><span class="o">=</span><span class="n">session</span><span class="p">,</span>
+</span><span data-line="514">            <span class="n">user</span><span class="o">=</span><span class="n">user</span><span class="p">,</span>
+</span><span data-line="515">            <span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span>
+</span><span data-line="516">            <span class="n">path_params</span><span class="o">=</span><span class="n">path_params</span><span class="p">,</span>
+</span><span data-line="517">            <span class="n">http_version</span><span class="o">=</span><span class="n">http_version</span><span class="p">,</span>
+</span><span data-line="518">            <span class="n">route_handler</span><span class="o">=</span><span class="n">route_handler</span><span class="p">,</span>
+</span><span data-line="519">        <span class="p">)</span></div>
 
-</span><span data-line="522">
+</span><span data-line="520">
 <div class="viewcode-block" id="RequestFactory.delete">
 <a class="viewcode-back" href="../../../reference/testing.html#litestar.testing.RequestFactory.delete">[docs]</a>
-</span><span data-line="523">    <span class="k">def</span><span class="w"> </span><span class="nf">delete</span><span class="p">(</span>
-</span><span data-line="524">        <span class="bp">self</span><span class="p">,</span>
-</span><span data-line="525">        <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;/&quot;</span><span class="p">,</span>
-</span><span data-line="526">        <span class="n">headers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="527">        <span class="n">cookies</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Cookie</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="528">        <span class="n">session</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="529">        <span class="n">user</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="530">        <span class="n">auth</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="531">        <span class="n">query_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="532">        <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="533">        <span class="n">path_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="534">        <span class="n">http_version</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">&quot;1.1&quot;</span><span class="p">,</span>
-</span><span data-line="535">        <span class="n">route_handler</span><span class="p">:</span> <span class="n">RouteHandlerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="536">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Request</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span data-line="537"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a POST :class:`Request &lt;litestar.connection.Request&gt;` instance.</span>
-</span><span data-line="538">
-</span><span data-line="539"><span class="sd">        Args:</span>
-</span><span data-line="540"><span class="sd">            path: The request&#39;s path.</span>
-</span><span data-line="541"><span class="sd">            headers: A dictionary of headers.</span>
-</span><span data-line="542"><span class="sd">            cookies: A string representing the cookie header or a list of &quot;Cookie&quot; instances.</span>
-</span><span data-line="543"><span class="sd">                This value can include multiple cookies.</span>
-</span><span data-line="544"><span class="sd">            session: A dictionary of session data.</span>
-</span><span data-line="545"><span class="sd">            user: A value for `request.scope[&quot;user&quot;]`.</span>
-</span><span data-line="546"><span class="sd">            auth: A value for `request.scope[&quot;auth&quot;]`.</span>
-</span><span data-line="547"><span class="sd">            query_params: A dictionary of values from which the request&#39;s query will be generated.</span>
-</span><span data-line="548"><span class="sd">            state: Arbitrary request state.</span>
-</span><span data-line="549"><span class="sd">            path_params: A string keyed dictionary of path parameter values.</span>
-</span><span data-line="550"><span class="sd">            http_version: HTTP version. Defaults to &quot;1.1&quot;.</span>
-</span><span data-line="551"><span class="sd">            route_handler: A route handler instance or method. If not provided a default handler is set.</span>
-</span><span data-line="552">
-</span><span data-line="553"><span class="sd">        Returns:</span>
-</span><span data-line="554"><span class="sd">            A :class:`Request &lt;litestar.connection.Request&gt;` instance</span>
-</span><span data-line="555"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="556">        <span class="n">scope</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_scope</span><span class="p">(</span>
-</span><span data-line="557">            <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span>
-</span><span data-line="558">            <span class="n">http_method</span><span class="o">=</span><span class="n">HttpMethod</span><span class="o">.</span><span class="n">DELETE</span><span class="p">,</span>
-</span><span data-line="559">            <span class="n">session</span><span class="o">=</span><span class="n">session</span><span class="p">,</span>
-</span><span data-line="560">            <span class="n">user</span><span class="o">=</span><span class="n">user</span><span class="p">,</span>
-</span><span data-line="561">            <span class="n">auth</span><span class="o">=</span><span class="n">auth</span><span class="p">,</span>
-</span><span data-line="562">            <span class="n">query_params</span><span class="o">=</span><span class="n">query_params</span><span class="p">,</span>
-</span><span data-line="563">            <span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span>
-</span><span data-line="564">            <span class="n">path_params</span><span class="o">=</span><span class="n">path_params</span><span class="p">,</span>
-</span><span data-line="565">            <span class="n">http_version</span><span class="o">=</span><span class="n">http_version</span><span class="p">,</span>
-</span><span data-line="566">            <span class="n">route_handler</span><span class="o">=</span><span class="n">route_handler</span><span class="p">,</span>
-</span><span data-line="567">        <span class="p">)</span>
-</span><span data-line="568">        <span class="n">scope</span><span class="p">[</span><span class="s2">&quot;headers&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_build_headers</span><span class="p">(</span><span class="n">headers</span><span class="p">,</span> <span class="n">cookies</span><span class="p">)</span>
-</span><span data-line="569">        <span class="k">return</span> <span class="n">Request</span><span class="p">(</span><span class="n">scope</span><span class="o">=</span><span class="n">scope</span><span class="p">)</span></div>
+</span><span data-line="521">    <span class="k">def</span><span class="w"> </span><span class="nf">delete</span><span class="p">(</span>
+</span><span data-line="522">        <span class="bp">self</span><span class="p">,</span>
+</span><span data-line="523">        <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;/&quot;</span><span class="p">,</span>
+</span><span data-line="524">        <span class="n">headers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="525">        <span class="n">cookies</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Cookie</span><span class="p">]</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="526">        <span class="n">session</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="527">        <span class="n">user</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="528">        <span class="n">auth</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="529">        <span class="n">query_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="530">        <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="531">        <span class="n">path_params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="532">        <span class="n">http_version</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">&quot;1.1&quot;</span><span class="p">,</span>
+</span><span data-line="533">        <span class="n">route_handler</span><span class="p">:</span> <span class="n">RouteHandlerType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="534">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Request</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span data-line="535"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a POST :class:`Request &lt;litestar.connection.Request&gt;` instance.</span>
+</span><span data-line="536">
+</span><span data-line="537"><span class="sd">        Args:</span>
+</span><span data-line="538"><span class="sd">            path: The request&#39;s path.</span>
+</span><span data-line="539"><span class="sd">            headers: A dictionary of headers.</span>
+</span><span data-line="540"><span class="sd">            cookies: A string representing the cookie header or a list of &quot;Cookie&quot; instances.</span>
+</span><span data-line="541"><span class="sd">                This value can include multiple cookies.</span>
+</span><span data-line="542"><span class="sd">            session: A dictionary of session data.</span>
+</span><span data-line="543"><span class="sd">            user: A value for ``request.scope[&quot;user&quot;]``.</span>
+</span><span data-line="544"><span class="sd">            auth: A value for ``request.scope[&quot;auth&quot;]``.</span>
+</span><span data-line="545"><span class="sd">            query_params: A dictionary of values from which the request&#39;s query will be generated.</span>
+</span><span data-line="546"><span class="sd">            state: Arbitrary request state.</span>
+</span><span data-line="547"><span class="sd">            path_params: A string keyed dictionary of path parameter values.</span>
+</span><span data-line="548"><span class="sd">            http_version: HTTP version. Defaults to &quot;1.1&quot;.</span>
+</span><span data-line="549"><span class="sd">            route_handler: A route handler instance or method. If not provided a default handler is set.</span>
+</span><span data-line="550">
+</span><span data-line="551"><span class="sd">        Returns:</span>
+</span><span data-line="552"><span class="sd">            A :class:`Request &lt;litestar.connection.Request&gt;` instance</span>
+</span><span data-line="553"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="554">        <span class="n">scope</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_create_scope</span><span class="p">(</span>
+</span><span data-line="555">            <span class="n">path</span><span class="o">=</span><span class="n">path</span><span class="p">,</span>
+</span><span data-line="556">            <span class="n">http_method</span><span class="o">=</span><span class="n">HttpMethod</span><span class="o">.</span><span class="n">DELETE</span><span class="p">,</span>
+</span><span data-line="557">            <span class="n">session</span><span class="o">=</span><span class="n">session</span><span class="p">,</span>
+</span><span data-line="558">            <span class="n">user</span><span class="o">=</span><span class="n">user</span><span class="p">,</span>
+</span><span data-line="559">            <span class="n">auth</span><span class="o">=</span><span class="n">auth</span><span class="p">,</span>
+</span><span data-line="560">            <span class="n">query_params</span><span class="o">=</span><span class="n">query_params</span><span class="p">,</span>
+</span><span data-line="561">            <span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span>
+</span><span data-line="562">            <span class="n">path_params</span><span class="o">=</span><span class="n">path_params</span><span class="p">,</span>
+</span><span data-line="563">            <span class="n">http_version</span><span class="o">=</span><span class="n">http_version</span><span class="p">,</span>
+</span><span data-line="564">            <span class="n">route_handler</span><span class="o">=</span><span class="n">route_handler</span><span class="p">,</span>
+</span><span data-line="565">        <span class="p">)</span>
+</span><span data-line="566">        <span class="n">scope</span><span class="p">[</span><span class="s2">&quot;headers&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_build_headers</span><span class="p">(</span><span class="n">headers</span><span class="p">,</span> <span class="n">cookies</span><span class="p">)</span>
+</span><span data-line="567">        <span class="k">return</span> <span class="n">Request</span><span class="p">(</span><span class="n">scope</span><span class="o">=</span><span class="n">scope</span><span class="p">)</span></div>
 </div>
 
 </span></pre></div>

@@ -1329,11 +1329,11 @@ will be: <code class="docutils literal notranslate"><span class="pre">&lt;header
 <dt class="sig sig-object py" id="litestar.datastructures.ImmutableMultiDict">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">litestar.datastructures.</span></span><span class="sig-name descname"><span class="pre">ImmutableMultiDict</span></span><a class="reference internal" href="../../_modules/litestar/datastructures/multi_dicts.html#ImmutableMultiDict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.datastructures.ImmutableMultiDict" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">MultiDictProxy</span></code>[<code class="xref py py-obj docutils literal notranslate"><span class="pre">T</span></code>], <a class="reference internal" href="#litestar.datastructures.MultiMixin" title="litestar.datastructures.multi_dicts.MultiMixin"><code class="xref py py-class docutils literal notranslate"><span class="pre">MultiMixin</span></code></a>[<code class="xref py py-obj docutils literal notranslate"><span class="pre">T</span></code>], <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Generic" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Generic</span></code></a>[<code class="xref py py-obj docutils literal notranslate"><span class="pre">T</span></code>]</p>
-<p>Immutable MultiDict, using class:<cite>MultiDictProxy &lt;multidict.MultiDictProxy&gt;</cite>.</p>
+<p>Immutable MultiDict, using <a class="reference external" href="https://multidict.aio-libs.org/en/stable/multidict/#multidict.MultiDictProxy" title="(in multidict v7.3)"><code class="xref py py-class docutils literal notranslate"><span class="pre">MultiDictProxy</span></code></a>.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="litestar.datastructures.ImmutableMultiDict.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">args</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">MultiMapping</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../../_modules/litestar/datastructures/multi_dicts.html#ImmutableMultiDict.__init__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.datastructures.ImmutableMultiDict.__init__" title="Link to this definition">¶</a></dt>
-<dd><p>Initialize <code class="docutils literal notranslate"><span class="pre">ImmutableMultiDict</span></code> from a <cite>MultiMapping`</cite>,
+<dd><p>Initialize <code class="docutils literal notranslate"><span class="pre">ImmutableMultiDict</span></code> from a <code class="docutils literal notranslate"><span class="pre">MultiMapping</span></code>,
 <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Mapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Mapping</span></code></a> or an iterable of tuples.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1388,15 +1388,15 @@ of key value paris.</p></li>
 </span><span data-line="4"><span class="n">state</span> <span class="o">=</span> <span class="n">ImmutableState</span><span class="p">(</span><span class="n">state_dict</span><span class="p">)</span>
 </span><span data-line="5">
 </span><span data-line="6"><span class="c1"># state implements the Mapping type:</span>
-</span><span data-line="7"><span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">state</span><span class="p">)</span> <span class="o">==</span> <span class="mi">3</span>
+</span><span data-line="7"><span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">state</span><span class="p">)</span> <span class="o">==</span> <span class="mi">4</span>
 </span><span data-line="8"><span class="k">assert</span> <span class="s2">&quot;first&quot;</span> <span class="ow">in</span> <span class="n">state</span>
-</span><span data-line="9"><span class="k">assert</span> <span class="ow">not</span> <span class="s2">&quot;fourth&quot;</span> <span class="ow">in</span> <span class="n">state</span>
+</span><span data-line="9"><span class="k">assert</span> <span class="s2">&quot;fifth&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">state</span>
 </span><span data-line="10"><span class="k">assert</span> <span class="n">state</span><span class="p">[</span><span class="s2">&quot;first&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="mi">1</span>
-</span><span data-line="11"><span class="k">assert</span> <span class="p">[(</span><span class="n">k</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">state</span><span class="o">.</span><span class="n">items</span><span class="p">()]</span> <span class="o">==</span> <span class="p">[(</span><span class="s2">&quot;first&quot;</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;second&quot;</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;third&quot;</span><span class="p">,</span> <span class="mi">3</span><span class="p">)]</span>
+</span><span data-line="11"><span class="k">assert</span> <span class="nb">dict</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">items</span><span class="p">())</span> <span class="o">==</span> <span class="n">state_dict</span>
 </span><span data-line="12">
 </span><span data-line="13"><span class="c1"># state implements __bool__</span>
 </span><span data-line="14"><span class="k">assert</span> <span class="n">state</span>  <span class="c1"># state is true when it has values.</span>
-</span><span data-line="15"><span class="k">assert</span> <span class="ow">not</span> <span class="n">State</span><span class="p">()</span>  <span class="c1"># state is empty when it has no values.</span>
+</span><span data-line="15"><span class="k">assert</span> <span class="ow">not</span> <span class="n">ImmutableState</span><span class="p">({})</span>  <span class="c1"># state is empty when it has no values.</span>
 </span><span data-line="16">
 </span><span data-line="17"><span class="c1"># it has a &#39;dict&#39; method to retrieve a shallow copy of the underlying dict</span>
 </span><span data-line="18"><span class="n">inner_dict</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">dict</span><span class="p">()</span>
@@ -1404,8 +1404,8 @@ of key value paris.</p></li>
 </span><span data-line="20">
 </span><span data-line="21"><span class="c1"># you can also retrieve a mutable State by calling &#39;mutable_copy&#39;</span>
 </span><span data-line="22"><span class="n">mutable_state</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">mutable_copy</span><span class="p">()</span>
-</span><span data-line="23"><span class="k">del</span> <span class="n">state</span><span class="p">[</span><span class="s2">&quot;first&quot;</span><span class="p">]</span>
-</span><span data-line="24"><span class="k">assert</span> <span class="s2">&quot;first&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">state</span>
+</span><span data-line="23"><span class="k">del</span> <span class="n">mutable_state</span><span class="p">[</span><span class="s2">&quot;first&quot;</span><span class="p">]</span>
+</span><span data-line="24"><span class="k">assert</span> <span class="s2">&quot;first&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">mutable_state</span>
 </span></pre></div>
 </div>
 </div>
@@ -1533,7 +1533,7 @@ state, as well as allows users to decide whether state is mutable or immutable.<
 <dl class="py method">
 <dt class="sig sig-object py" id="litestar.datastructures.MultiDict.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">args</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">MultiMapping</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">T</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">T</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../../_modules/litestar/datastructures/multi_dicts.html#MultiDict.__init__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.datastructures.MultiDict.__init__" title="Link to this definition">¶</a></dt>
-<dd><p>Initialize <code class="docutils literal notranslate"><span class="pre">MultiDict</span></code> from a`MultiMapping``,
+<dd><p>Initialize <code class="docutils literal notranslate"><span class="pre">MultiDict</span></code> from a <code class="docutils literal notranslate"><span class="pre">MultiMapping</span></code>,
 <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Mapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Mapping</span></code></a> or an iterable of tuples.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1766,7 +1766,7 @@ state, as well as allows users to decide whether state is mutable or immutable.<
 <span class="sig-name descname"><span class="pre">description</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#litestar.datastructures.ResponseHeader.description" title="Link to this definition">¶</a></dt>
 <dd><p>A brief description of the parameter. This could contain examples of
 use.</p>
-<p>[CommonMark syntax](<a class="reference external" href="https://spec.commonmark.org/">https://spec.commonmark.org/</a>) MAY be used for
+<p><a class="reference external" href="https://spec.commonmark.org/">CommonMark syntax</a> MAY be used for
 rich text representation.</p>
 </dd></dl>
 
@@ -1774,8 +1774,8 @@ rich text representation.</p>
 <dt class="sig sig-object py" id="litestar.datastructures.ResponseHeader.required">
 <span class="sig-name descname"><span class="pre">required</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#litestar.datastructures.ResponseHeader.required" title="Link to this definition">¶</a></dt>
 <dd><p>Determines whether this parameter is mandatory.</p>
-<p>If the [parameter location](<a class="reference external" href="https://spec.openapis.org/oas/v3.1.0#parameterIn">https://spec.openapis.org/oas/v3.1.0#parameterIn</a>) is <cite>“path”</cite>, this property is <strong>REQUIRED</strong> and its value MUST be <cite>true</cite>.
-Otherwise, the property MAY be included and its default value is <cite>false</cite>.</p>
+<p>If the <a class="reference external" href="https://spec.openapis.org/oas/v3.1.0#parameterIn">parameter location</a> is <code class="docutils literal notranslate"><span class="pre">&quot;path&quot;</span></code>, this property is <strong>REQUIRED</strong> and its value MUST be <code class="docutils literal notranslate"><span class="pre">true</span></code>.
+Otherwise, the property MAY be included and its default value is <code class="docutils literal notranslate"><span class="pre">false</span></code>.</p>
 </dd></dl>
 
 <dl class="py attribute">
@@ -1783,7 +1783,7 @@ Otherwise, the property MAY be included and its default value is <cite>false</ci
 <span class="sig-name descname"><span class="pre">deprecated</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#litestar.datastructures.ResponseHeader.deprecated" title="Link to this definition">¶</a></dt>
 <dd><p>Specifies that a parameter is deprecated and SHOULD be transitioned out
 of usage.</p>
-<p>Default value is <cite>false</cite>.</p>
+<p>Default value is <code class="docutils literal notranslate"><span class="pre">false</span></code>.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1795,24 +1795,24 @@ of usage.</p>
 <dt class="sig sig-object py" id="litestar.datastructures.ResponseHeader.style">
 <span class="sig-name descname"><span class="pre">style</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#litestar.datastructures.ResponseHeader.style" title="Link to this definition">¶</a></dt>
 <dd><p>Describes how the parameter value will be serialized depending on the
-type of the parameter value. Default values (based on value of <cite>in</cite>):</p>
+type of the parameter value. Default values (based on value of <code class="docutils literal notranslate"><span class="pre">in</span></code>):</p>
 <ul class="simple">
-<li><p>for <cite>query</cite> - <cite>form</cite>;</p></li>
-<li><p>for <cite>path</cite> - <cite>simple</cite>;</p></li>
-<li><p>for <cite>header</cite> - <cite>simple</cite>;</p></li>
-<li><p>for <cite>cookie</cite> - <cite>form</cite>.</p></li>
+<li><p>for <code class="docutils literal notranslate"><span class="pre">query</span></code> - <code class="docutils literal notranslate"><span class="pre">form</span></code>;</p></li>
+<li><p>for <code class="docutils literal notranslate"><span class="pre">path</span></code> - <code class="docutils literal notranslate"><span class="pre">simple</span></code>;</p></li>
+<li><p>for <code class="docutils literal notranslate"><span class="pre">header</span></code> - <code class="docutils literal notranslate"><span class="pre">simple</span></code>;</p></li>
+<li><p>for <code class="docutils literal notranslate"><span class="pre">cookie</span></code> - <code class="docutils literal notranslate"><span class="pre">form</span></code>.</p></li>
 </ul>
 </dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="litestar.datastructures.ResponseHeader.explode">
 <span class="sig-name descname"><span class="pre">explode</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#litestar.datastructures.ResponseHeader.explode" title="Link to this definition">¶</a></dt>
-<dd><p>When this is true, parameter values of type <cite>array</cite> or <cite>object</cite> generate
+<dd><p>When this is true, parameter values of type <code class="docutils literal notranslate"><span class="pre">array</span></code> or <code class="docutils literal notranslate"><span class="pre">object</span></code> generate
 separate parameters for each value of the array or key-value pair of the
 map.</p>
 <p>For other types of parameters this property has no effect.
-When [style](<a class="reference external" href="https://spec.openapis.org/oas/v3.1.0#parameterStyle">https://spec.openapis.org/oas/v3.1.0#parameterStyle</a>) is <cite>form</cite>, the default value is <cite>true</cite>.
-For all other styles, the default value is <cite>false</cite>.</p>
+When <a class="reference external" href="https://spec.openapis.org/oas/v3.1.0#parameterStyle">style</a> is <code class="docutils literal notranslate"><span class="pre">form</span></code>, the default value is <code class="docutils literal notranslate"><span class="pre">true</span></code>.
+For all other styles, the default value is <code class="docutils literal notranslate"><span class="pre">false</span></code>.</p>
 </dd></dl>
 
 <dl class="py attribute">
@@ -1820,9 +1820,9 @@ For all other styles, the default value is <cite>false</cite>.</p>
 <span class="sig-name descname"><span class="pre">example</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Any</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#litestar.datastructures.ResponseHeader.example" title="Link to this definition">¶</a></dt>
 <dd><p>Example of the parameter’s potential value.</p>
 <p>The example SHOULD match the specified schema and encoding
-properties if present. The <cite>example</cite> field is mutually exclusive of
-the <cite>examples</cite> field. Furthermore, if referencing a <cite>schema</cite> that
-contains an example, the <cite>example</cite> value SHALL _override_ the
+properties if present. The <code class="docutils literal notranslate"><span class="pre">example</span></code> field is mutually exclusive of
+the <code class="docutils literal notranslate"><span class="pre">examples</span></code> field. Furthermore, if referencing a <code class="docutils literal notranslate"><span class="pre">schema</span></code> that
+contains an example, the <code class="docutils literal notranslate"><span class="pre">example</span></code> value SHALL _override_ the
 example provided by the schema. To represent examples of media types
 that cannot naturally be represented in JSON or YAML, a string value
 can contain the example with escaping where necessary.</p>
@@ -1833,13 +1833,13 @@ can contain the example with escaping where necessary.</p>
 <span class="sig-name descname"><span class="pre">examples</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#litestar.datastructures.Cookie.dict" title="litestar.datastructures.Cookie.dict"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="../openapi/spec.html#litestar.openapi.spec.Example" title="litestar.openapi.spec.Example"><span class="pre">Example</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#litestar.datastructures.ResponseHeader.examples" title="Link to this definition">¶</a></dt>
 <dd><p>Examples of the parameter’s potential value. Each example SHOULD contain
 a value in the correct format as specified in the parameter encoding. The
-<cite>examples</cite> field is mutually exclusive of the <cite>example</cite> field. Furthermore,
-if referencing a <cite>schema</cite> that contains an example, the <cite>examples</cite> value
+<code class="docutils literal notranslate"><span class="pre">examples</span></code> field is mutually exclusive of the <code class="docutils literal notranslate"><span class="pre">example</span></code> field. Furthermore,
+if referencing a <code class="docutils literal notranslate"><span class="pre">schema</span></code> that contains an example, the <code class="docutils literal notranslate"><span class="pre">examples</span></code> value
 SHALL _override_ the example provided by the schema.</p>
-<p>For more complex scenarios, the [content](<a class="reference external" href="https://spec.openapis.org/oas/v3.1.0#parameterContent">https://spec.openapis.org/oas/v3.1.0#parameterContent</a>) property
+<p>For more complex scenarios, the <a class="reference external" href="https://spec.openapis.org/oas/v3.1.0#parameterContent">content</a> property
 can define the media type and schema of the parameter.
-A parameter MUST contain either a <cite>schema</cite> property, or a <cite>content</cite> property, but not both.
-When <cite>example</cite> or <cite>examples</cite> are provided in conjunction with the <cite>schema</cite> object,
+A parameter MUST contain either a <code class="docutils literal notranslate"><span class="pre">schema</span></code> property, or a <code class="docutils literal notranslate"><span class="pre">content</span></code> property, but not both.
+When <code class="docutils literal notranslate"><span class="pre">example</span></code> or <code class="docutils literal notranslate"><span class="pre">examples</span></code> are provided in conjunction with the <code class="docutils literal notranslate"><span class="pre">schema</span></code> object,
 the example MUST follow the prescribed serialization strategy for the parameter.</p>
 </dd></dl>
 

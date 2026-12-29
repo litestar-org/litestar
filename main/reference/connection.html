@@ -482,6 +482,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#litestar.connection.Request.accept"><code class="docutils literal notranslate">accept</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.Request.json"><code class="docutils literal notranslate">json()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.Request.msgpack"><code class="docutils literal notranslate">msgpack()</span></code></a></li>
+<li><a class="reference internal" href="#litestar.connection.Request.content_length"><code class="docutils literal notranslate">content_length</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.Request.stream"><code class="docutils literal notranslate">stream()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.Request.body"><code class="docutils literal notranslate">body()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.connection.Request.form"><code class="docutils literal notranslate">form()</span></code></a></li>
@@ -911,6 +912,9 @@ the session data to be cleared.</p>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>An arbitrary value</p>
 </dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="exceptions.html#litestar.exceptions.SerializationException" title="litestar.exceptions.SerializationException"><strong>SerializationException</strong></a> – If the body is not valid JSON.</p>
+</dd>
 </dl>
 </dd></dl>
 
@@ -921,6 +925,20 @@ the session data to be cleared.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>An arbitrary value</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="exceptions.html#litestar.exceptions.SerializationException" title="litestar.exceptions.SerializationException"><strong>SerializationException</strong></a> – If the body is not valid MessagePack.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="litestar.connection.Request.content_length">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">content_length</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><a class="headerlink" href="#litestar.connection.Request.content_length" title="Link to this definition">¶</a></dt>
+<dd><p>The value of the <code class="docutils literal notranslate"><span class="pre">Content-Length</span></code> header, or <code class="docutils literal notranslate"><span class="pre">None</span></code> if the header is not set.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="exceptions.html#litestar.exceptions.ClientException" title="litestar.exceptions.ClientException"><strong>ClientException</strong></a> – If the value is not an integer.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -934,7 +952,10 @@ the session data to be cleared.</p>
 <dd class="field-odd"><p>An async generator.</p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(in Python v3.15)"><strong>RuntimeError</strong></a> – if the stream is already consumed</p>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions.html#litestar.exceptions.InternalServerException" title="litestar.exceptions.InternalServerException"><strong>InternalServerException</strong></a> – If the stream is already consumed, or the client disconnected.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#litestar.exceptions.http_exceptions.RequestEntityTooLarge" title="litestar.exceptions.http_exceptions.RequestEntityTooLarge"><strong>RequestEntityTooLarge</strong></a> – If the body exceeds <code class="docutils literal notranslate"><span class="pre">request_max_body_size</span></code>.</p></li>
+</ul>
 </dd>
 </dl>
 </dd></dl>
@@ -960,6 +981,12 @@ request, otherwise, an empty instance.</p>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>A FormMultiDict instance</p>
 </dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions.html#litestar.exceptions.ValidationException" title="litestar.exceptions.ValidationException"><strong>ValidationException</strong></a> – If the <code class="docutils literal notranslate"><span class="pre">Content-Type</span></code> header of a multipart request has no boundary.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#litestar.exceptions.ClientException" title="litestar.exceptions.ClientException"><strong>ClientException</strong></a> – If the body is not valid multipart/form-data.</p></li>
+</ul>
+</dd>
 </dl>
 </dd></dl>
 
@@ -967,7 +994,7 @@ request, otherwise, an empty instance.</p>
 <dt class="sig sig-object py" id="litestar.connection.Request.send_push_promise">
 <span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">send_push_promise</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">raise_if_unavailable</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/litestar/connection/request.html#Request.send_push_promise"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.connection.Request.send_push_promise" title="Link to this definition">¶</a></dt>
 <dd><p>Send a push promise.</p>
-<p>This method requires the <cite>http.response.push</cite> extension to be sent from the ASGI server.</p>
+<p>This method requires the <code class="docutils literal notranslate"><span class="pre">http.response.push</span></code> extension to be sent from the ASGI server.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

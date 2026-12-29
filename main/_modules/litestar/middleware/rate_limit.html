@@ -861,37 +861,40 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="321">    <span class="k">def</span><span class="w"> </span><span class="nf">middleware</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">RateLimitMiddleware</span><span class="p">:</span>
 </span><span data-line="322"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create an instance of :attr:`middleware_class`, configured from this config instance.</span>
 </span><span data-line="323">
-</span><span data-line="324"><span class="sd">        Returns:</span>
-</span><span data-line="325"><span class="sd">            An instance of :attr:`middleware_class`, configured from this config instance.</span>
-</span><span data-line="326"><span class="sd">        &quot;&quot;&quot;</span>
-</span><span data-line="327">        <span class="n">warn_deprecation</span><span class="p">(</span>
-</span><span data-line="328">            <span class="n">version</span><span class="o">=</span><span class="s2">&quot;3.0&quot;</span><span class="p">,</span>
-</span><span data-line="329">            <span class="n">deprecated_name</span><span class="o">=</span><span class="s2">&quot;RateLimitConfig.middleware&quot;</span><span class="p">,</span>
-</span><span data-line="330">            <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;property&quot;</span><span class="p">,</span>
-</span><span data-line="331">            <span class="n">removal_in</span><span class="o">=</span><span class="s2">&quot;4.0&quot;</span><span class="p">,</span>
-</span><span data-line="332">            <span class="n">alternative</span><span class="o">=</span><span class="s2">&quot;RateLimitMiddleware&quot;</span><span class="p">,</span>
-</span><span data-line="333">            <span class="n">info</span><span class="o">=</span><span class="s2">&quot;Construct a RateLimitMiddleware instance directly and pass it to the middleware list&quot;</span><span class="p">,</span>
-</span><span data-line="334">        <span class="p">)</span>
-</span><span data-line="335">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">middleware_class</span><span class="p">(</span>
-</span><span data-line="336">            <span class="n">rate_limit</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rate_limit</span><span class="p">,</span>
-</span><span data-line="337">            <span class="n">store</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">store</span><span class="p">,</span>
-</span><span data-line="338">            <span class="n">identifier_for_request</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">identifier_for_request</span><span class="p">,</span>
-</span><span data-line="339">            <span class="n">check_throttle_handler</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">check_throttle_handler</span><span class="p">,</span>
-</span><span data-line="340">            <span class="n">set_rate_limit_headers</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">set_rate_limit_headers</span><span class="p">,</span>
-</span><span data-line="341">            <span class="n">rate_limit_policy_header_key</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rate_limit_policy_header_key</span><span class="p">,</span>
-</span><span data-line="342">            <span class="n">rate_limit_limit_header_key</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rate_limit_limit_header_key</span><span class="p">,</span>
-</span><span data-line="343">            <span class="n">rate_limit_remaining_header_key</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rate_limit_remaining_header_key</span><span class="p">,</span>
-</span><span data-line="344">            <span class="n">rate_limit_reset_header_key</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rate_limit_reset_header_key</span><span class="p">,</span>
-</span><span data-line="345">            <span class="n">exclude</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">exclude</span><span class="p">,</span>
-</span><span data-line="346">            <span class="n">exclude_path_pattern</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">exclude_path_pattern</span><span class="p">,</span>
-</span><span data-line="347">            <span class="n">exclude_opt_key</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">exclude_opt_key</span><span class="p">,</span>
-</span><span data-line="348">        <span class="p">)</span>
-</span><span data-line="349">
+</span><span data-line="324"><span class="sd">        .. deprecated:: 3.0</span>
+</span><span data-line="325"><span class="sd">            Construct a :class:`RateLimitMiddleware` instead</span>
+</span><span data-line="326">
+</span><span data-line="327"><span class="sd">        Returns:</span>
+</span><span data-line="328"><span class="sd">            An instance of :attr:`middleware_class`, configured from this config instance.</span>
+</span><span data-line="329"><span class="sd">        &quot;&quot;&quot;</span>
+</span><span data-line="330">        <span class="n">warn_deprecation</span><span class="p">(</span>
+</span><span data-line="331">            <span class="n">version</span><span class="o">=</span><span class="s2">&quot;3.0&quot;</span><span class="p">,</span>
+</span><span data-line="332">            <span class="n">deprecated_name</span><span class="o">=</span><span class="s2">&quot;RateLimitConfig.middleware&quot;</span><span class="p">,</span>
+</span><span data-line="333">            <span class="n">kind</span><span class="o">=</span><span class="s2">&quot;property&quot;</span><span class="p">,</span>
+</span><span data-line="334">            <span class="n">removal_in</span><span class="o">=</span><span class="s2">&quot;4.0&quot;</span><span class="p">,</span>
+</span><span data-line="335">            <span class="n">alternative</span><span class="o">=</span><span class="s2">&quot;RateLimitMiddleware&quot;</span><span class="p">,</span>
+</span><span data-line="336">            <span class="n">info</span><span class="o">=</span><span class="s2">&quot;Construct a RateLimitMiddleware instance directly and pass it to the middleware list&quot;</span><span class="p">,</span>
+</span><span data-line="337">        <span class="p">)</span>
+</span><span data-line="338">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">middleware_class</span><span class="p">(</span>
+</span><span data-line="339">            <span class="n">rate_limit</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rate_limit</span><span class="p">,</span>
+</span><span data-line="340">            <span class="n">store</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">store</span><span class="p">,</span>
+</span><span data-line="341">            <span class="n">identifier_for_request</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">identifier_for_request</span><span class="p">,</span>
+</span><span data-line="342">            <span class="n">check_throttle_handler</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">check_throttle_handler</span><span class="p">,</span>
+</span><span data-line="343">            <span class="n">set_rate_limit_headers</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">set_rate_limit_headers</span><span class="p">,</span>
+</span><span data-line="344">            <span class="n">rate_limit_policy_header_key</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rate_limit_policy_header_key</span><span class="p">,</span>
+</span><span data-line="345">            <span class="n">rate_limit_limit_header_key</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rate_limit_limit_header_key</span><span class="p">,</span>
+</span><span data-line="346">            <span class="n">rate_limit_remaining_header_key</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rate_limit_remaining_header_key</span><span class="p">,</span>
+</span><span data-line="347">            <span class="n">rate_limit_reset_header_key</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rate_limit_reset_header_key</span><span class="p">,</span>
+</span><span data-line="348">            <span class="n">exclude</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">exclude</span><span class="p">,</span>
+</span><span data-line="349">            <span class="n">exclude_path_pattern</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">exclude_path_pattern</span><span class="p">,</span>
+</span><span data-line="350">            <span class="n">exclude_opt_key</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">exclude_opt_key</span><span class="p">,</span>
+</span><span data-line="351">        <span class="p">)</span>
+</span><span data-line="352">
 <div class="viewcode-block" id="RateLimitConfig.get_store_from_app">
 <a class="viewcode-back" href="../../../reference/middleware/rate_limit.html#litestar.middleware.rate_limit.RateLimitConfig.get_store_from_app">[docs]</a>
-</span><span data-line="350">    <span class="k">def</span><span class="w"> </span><span class="nf">get_store_from_app</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">app</span><span class="p">:</span> <span class="n">Litestar</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Store</span><span class="p">:</span>
-</span><span data-line="351"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Get the store defined in :attr:`store` from an :class:`Litestar &lt;.app.Litestar&gt;` instance.&quot;&quot;&quot;</span>
-</span><span data-line="352">        <span class="k">return</span> <span class="n">app</span><span class="o">.</span><span class="n">stores</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">store</span><span class="p">)</span></div>
+</span><span data-line="353">    <span class="k">def</span><span class="w"> </span><span class="nf">get_store_from_app</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">app</span><span class="p">:</span> <span class="n">Litestar</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Store</span><span class="p">:</span>
+</span><span data-line="354"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Get the store defined in :attr:`store` from an :class:`Litestar &lt;.app.Litestar&gt;` instance.&quot;&quot;&quot;</span>
+</span><span data-line="355">        <span class="k">return</span> <span class="n">app</span><span class="o">.</span><span class="n">stores</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">store</span><span class="p">)</span></div>
 </div>
 
 </span></pre></div>

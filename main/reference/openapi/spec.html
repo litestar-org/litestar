@@ -1589,8 +1589,8 @@ declared MAY be organized randomly or based on the tools’ logic. Each tag name
 <dt class="sig sig-object py" id="litestar.openapi.spec.OpenAPIHeader">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">litestar.openapi.spec.</span></span><span class="sig-name descname"><span class="pre">OpenAPIHeader</span></span><a class="reference internal" href="../../_modules/litestar/openapi/spec/header.html#OpenAPIHeader"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.openapi.spec.OpenAPIHeader" title="Link to this definition">¶</a></dt>
 <dd><p>Bases: <a class="reference internal" href="#litestar.openapi.spec.BaseSchemaObject" title="litestar.openapi.spec.base.BaseSchemaObject"><code class="xref py py-class docutils literal notranslate"><span class="pre">BaseSchemaObject</span></code></a></p>
-<p>The Header Object follows the structure of the [Parameter
-Object](<a class="reference external" href="https://spec.openapis.org/oas/v3.1.0#parameterObject">https://spec.openapis.org/oas/v3.1.0#parameterObject</a>) with the
+<p>The Header Object follows the structure of the <a class="reference external" href="https://spec.openapis.org/oas/v3.1.0#parameterObject">Parameter
+Object</a> with the
 following changes:</p>
 <ol class="arabic simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">name</span></code> MUST NOT be specified, it is given in the corresponding <code class="docutils literal notranslate"><span class="pre">headers</span></code> map.</p></li>
@@ -2059,7 +2059,7 @@ available.</p>
 <dt class="sig sig-object py" id="litestar.openapi.spec.PathItem.ref">
 <span class="sig-name descname"><span class="pre">ref</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#litestar.openapi.spec.PathItem.ref" title="Link to this definition">¶</a></dt>
 <dd><p>Allows for an external definition of this path item. The referenced structure MUST be in the format of a
-<cite>Path Item Object &lt;https://spec.openapis.org/oas/v3.1.0#pathItemObject&gt;</cite>.</p>
+<a class="reference external" href="https://spec.openapis.org/oas/v3.1.0#pathItemObject">Path Item Object</a>.</p>
 <p>In case a Path Item Object field appears both in the defined object and the referenced object, the behavior is
 undefined. See the rules for resolving
 <a class="reference external" href="https://spec.openapis.org/oas/v3.1.0#relativeReferencesURI">Relative References</a>.</p>

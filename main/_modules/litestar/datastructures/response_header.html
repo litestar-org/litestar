@@ -538,51 +538,51 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="28"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A brief description of the parameter. This could contain examples of</span>
 </span><span data-line="29"><span class="sd">    use.</span>
 </span><span data-line="30">
-</span><span data-line="31"><span class="sd">    [CommonMark syntax](https://spec.commonmark.org/) MAY be used for</span>
+</span><span data-line="31"><span class="sd">    `CommonMark syntax &lt;https://spec.commonmark.org/&gt;`__ MAY be used for</span>
 </span><span data-line="32"><span class="sd">    rich text representation.</span>
 </span><span data-line="33"><span class="sd">    &quot;&quot;&quot;</span>
 </span><span data-line="34">
 </span><span data-line="35">    <span class="n">required</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 </span><span data-line="36"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Determines whether this parameter is mandatory.</span>
 </span><span data-line="37">
-</span><span data-line="38"><span class="sd">    If the [parameter location](https://spec.openapis.org/oas/v3.1.0#parameterIn) is `&quot;path&quot;`, this property is **REQUIRED** and its value MUST be `true`.</span>
-</span><span data-line="39"><span class="sd">    Otherwise, the property MAY be included and its default value is `false`.</span>
+</span><span data-line="38"><span class="sd">    If the `parameter location &lt;https://spec.openapis.org/oas/v3.1.0#parameterIn&gt;`__ is ``&quot;path&quot;``, this property is **REQUIRED** and its value MUST be ``true``.</span>
+</span><span data-line="39"><span class="sd">    Otherwise, the property MAY be included and its default value is ``false``.</span>
 </span><span data-line="40"><span class="sd">    &quot;&quot;&quot;</span>
 </span><span data-line="41">
 </span><span data-line="42">    <span class="n">deprecated</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 </span><span data-line="43"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Specifies that a parameter is deprecated and SHOULD be transitioned out</span>
 </span><span data-line="44"><span class="sd">    of usage.</span>
 </span><span data-line="45">
-</span><span data-line="46"><span class="sd">    Default value is `false`.</span>
+</span><span data-line="46"><span class="sd">    Default value is ``false``.</span>
 </span><span data-line="47"><span class="sd">    &quot;&quot;&quot;</span>
 </span><span data-line="48">
 </span><span data-line="49">    <span class="n">style</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 </span><span data-line="50"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Describes how the parameter value will be serialized depending on the</span>
-</span><span data-line="51"><span class="sd">    type of the parameter value. Default values (based on value of `in`):</span>
+</span><span data-line="51"><span class="sd">    type of the parameter value. Default values (based on value of ``in``):</span>
 </span><span data-line="52">
-</span><span data-line="53"><span class="sd">    - for `query` - `form`;</span>
-</span><span data-line="54"><span class="sd">    - for `path` - `simple`;</span>
-</span><span data-line="55"><span class="sd">    - for `header` - `simple`;</span>
-</span><span data-line="56"><span class="sd">    - for `cookie` - `form`.</span>
+</span><span data-line="53"><span class="sd">    - for ``query`` - ``form``;</span>
+</span><span data-line="54"><span class="sd">    - for ``path`` - ``simple``;</span>
+</span><span data-line="55"><span class="sd">    - for ``header`` - ``simple``;</span>
+</span><span data-line="56"><span class="sd">    - for ``cookie`` - ``form``.</span>
 </span><span data-line="57"><span class="sd">    &quot;&quot;&quot;</span>
 </span><span data-line="58">
 </span><span data-line="59">    <span class="n">explode</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="60"><span class="w">    </span><span class="sd">&quot;&quot;&quot;When this is true, parameter values of type `array` or `object` generate</span>
+</span><span data-line="60"><span class="w">    </span><span class="sd">&quot;&quot;&quot;When this is true, parameter values of type ``array`` or ``object`` generate</span>
 </span><span data-line="61"><span class="sd">    separate parameters for each value of the array or key-value pair of the</span>
 </span><span data-line="62"><span class="sd">    map.</span>
 </span><span data-line="63">
 </span><span data-line="64"><span class="sd">    For other types of parameters this property has no effect.</span>
-</span><span data-line="65"><span class="sd">    When [style](https://spec.openapis.org/oas/v3.1.0#parameterStyle) is `form`, the default value is `true`.</span>
-</span><span data-line="66"><span class="sd">    For all other styles, the default value is `false`.</span>
+</span><span data-line="65"><span class="sd">    When `style &lt;https://spec.openapis.org/oas/v3.1.0#parameterStyle&gt;`__ is ``form``, the default value is ``true``.</span>
+</span><span data-line="66"><span class="sd">    For all other styles, the default value is ``false``.</span>
 </span><span data-line="67"><span class="sd">    &quot;&quot;&quot;</span>
 </span><span data-line="68">
 </span><span data-line="69">    <span class="n">example</span><span class="p">:</span> <span class="n">Any</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 </span><span data-line="70"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Example of the parameter&#39;s potential value.</span>
 </span><span data-line="71">
 </span><span data-line="72"><span class="sd">    The example SHOULD match the specified schema and encoding</span>
-</span><span data-line="73"><span class="sd">    properties if present. The `example` field is mutually exclusive of</span>
-</span><span data-line="74"><span class="sd">    the `examples` field. Furthermore, if referencing a `schema` that</span>
-</span><span data-line="75"><span class="sd">    contains an example, the `example` value SHALL _override_ the</span>
+</span><span data-line="73"><span class="sd">    properties if present. The ``example`` field is mutually exclusive of</span>
+</span><span data-line="74"><span class="sd">    the ``examples`` field. Furthermore, if referencing a ``schema`` that</span>
+</span><span data-line="75"><span class="sd">    contains an example, the ``example`` value SHALL _override_ the</span>
 </span><span data-line="76"><span class="sd">    example provided by the schema. To represent examples of media types</span>
 </span><span data-line="77"><span class="sd">    that cannot naturally be represented in JSON or YAML, a string value</span>
 </span><span data-line="78"><span class="sd">    can contain the example with escaping where necessary.</span>
@@ -591,14 +591,14 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="81">    <span class="n">examples</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Example</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 </span><span data-line="82"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Examples of the parameter&#39;s potential value. Each example SHOULD contain</span>
 </span><span data-line="83"><span class="sd">    a value in the correct format as specified in the parameter encoding. The</span>
-</span><span data-line="84"><span class="sd">    `examples` field is mutually exclusive of the `example` field. Furthermore,</span>
-</span><span data-line="85"><span class="sd">    if referencing a `schema` that contains an example, the `examples` value</span>
+</span><span data-line="84"><span class="sd">    ``examples`` field is mutually exclusive of the ``example`` field. Furthermore,</span>
+</span><span data-line="85"><span class="sd">    if referencing a ``schema`` that contains an example, the ``examples`` value</span>
 </span><span data-line="86"><span class="sd">    SHALL _override_ the example provided by the schema.</span>
 </span><span data-line="87">
-</span><span data-line="88"><span class="sd">    For more complex scenarios, the [content](https://spec.openapis.org/oas/v3.1.0#parameterContent) property</span>
+</span><span data-line="88"><span class="sd">    For more complex scenarios, the `content &lt;https://spec.openapis.org/oas/v3.1.0#parameterContent&gt;`__ property</span>
 </span><span data-line="89"><span class="sd">    can define the media type and schema of the parameter.</span>
-</span><span data-line="90"><span class="sd">    A parameter MUST contain either a `schema` property, or a `content` property, but not both.</span>
-</span><span data-line="91"><span class="sd">    When `example` or `examples` are provided in conjunction with the `schema` object,</span>
+</span><span data-line="90"><span class="sd">    A parameter MUST contain either a ``schema`` property, or a ``content`` property, but not both.</span>
+</span><span data-line="91"><span class="sd">    When ``example`` or ``examples`` are provided in conjunction with the ``schema`` object,</span>
 </span><span data-line="92"><span class="sd">    the example MUST follow the prescribed serialization strategy for the parameter.</span>
 </span><span data-line="93"><span class="sd">    &quot;&quot;&quot;</span>
 </span><span data-line="94">

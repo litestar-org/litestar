@@ -559,15 +559,15 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="47"><span class="sd">                state = ImmutableState(state_dict)</span>
 </span><span data-line="48">
 </span><span data-line="49"><span class="sd">                # state implements the Mapping type:</span>
-</span><span data-line="50"><span class="sd">                assert len(state) == 3</span>
+</span><span data-line="50"><span class="sd">                assert len(state) == 4</span>
 </span><span data-line="51"><span class="sd">                assert &quot;first&quot; in state</span>
-</span><span data-line="52"><span class="sd">                assert not &quot;fourth&quot; in state</span>
+</span><span data-line="52"><span class="sd">                assert &quot;fifth&quot; not in state</span>
 </span><span data-line="53"><span class="sd">                assert state[&quot;first&quot;] == 1</span>
-</span><span data-line="54"><span class="sd">                assert [(k, v) for k, v in state.items()] == [(&quot;first&quot;, 1), (&quot;second&quot;, 2), (&quot;third&quot;, 3)]</span>
+</span><span data-line="54"><span class="sd">                assert dict(state.items()) == state_dict</span>
 </span><span data-line="55">
 </span><span data-line="56"><span class="sd">                # state implements __bool__</span>
 </span><span data-line="57"><span class="sd">                assert state  # state is true when it has values.</span>
-</span><span data-line="58"><span class="sd">                assert not State()  # state is empty when it has no values.</span>
+</span><span data-line="58"><span class="sd">                assert not ImmutableState({})  # state is empty when it has no values.</span>
 </span><span data-line="59">
 </span><span data-line="60"><span class="sd">                # it has a &#39;dict&#39; method to retrieve a shallow copy of the underlying dict</span>
 </span><span data-line="61"><span class="sd">                inner_dict = state.dict()</span>
@@ -575,8 +575,8 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="63">
 </span><span data-line="64"><span class="sd">                # you can also retrieve a mutable State by calling &#39;mutable_copy&#39;</span>
 </span><span data-line="65"><span class="sd">                mutable_state = state.mutable_copy()</span>
-</span><span data-line="66"><span class="sd">                del state[&quot;first&quot;]</span>
-</span><span data-line="67"><span class="sd">                assert &quot;first&quot; not in state</span>
+</span><span data-line="66"><span class="sd">                del mutable_state[&quot;first&quot;]</span>
+</span><span data-line="67"><span class="sd">                assert &quot;first&quot; not in mutable_state</span>
 </span><span data-line="68">
 </span><span data-line="69"><span class="sd">        &quot;&quot;&quot;</span>
 </span><span data-line="70">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">ImmutableState</span><span class="p">):</span>

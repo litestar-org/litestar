@@ -469,6 +469,7 @@ data-aria-dark="Switch to auto color mode">
 </li>
 <li><a class="reference internal" href="#litestar.data_extractors.ExtractedRequestData"><code class="docutils literal notranslate"><span class="pre">ExtractedRequestData</span></code></a></li>
 <li><a class="reference internal" href="#litestar.data_extractors.ExtractedResponseData"><code class="docutils literal notranslate"><span class="pre">ExtractedResponseData</span></code></a></li>
+<li><a class="reference internal" href="#litestar.data_extractors.RequestExtractorField"><code class="docutils literal notranslate"><span class="pre">RequestExtractorField</span></code></a></li>
 <li><a class="reference internal" href="#litestar.data_extractors.ResponseDataExtractor"><code class="docutils literal notranslate"><span class="pre">ResponseDataExtractor</span></code></a><ul>
 <li><a class="reference internal" href="#litestar.data_extractors.ResponseDataExtractor.__init__"><code class="docutils literal notranslate">__init__()</span></code></a></li>
 <li><a class="reference internal" href="#litestar.data_extractors.ResponseDataExtractor.__call__"><code class="docutils literal notranslate">__call__()</span></code></a></li>
@@ -478,6 +479,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#litestar.data_extractors.ResponseDataExtractor.extract_cookies"><code class="docutils literal notranslate">extract_cookies()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#litestar.data_extractors.ResponseExtractorField"><code class="docutils literal notranslate"><span class="pre">ResponseExtractorField</span></code></a></li>
 </ul>
 </div><a class="js-repo-stats repo-stats flex items-center" href="https://github.com/litestar-org/litestar"
   data-type="github" data-user="litestar-org" data-repo="litestar">
@@ -781,6 +783,13 @@ data-aria-dark="Switch to auto color mode">
 <p>Dictionary representing extracted response data.</p>
 </dd></dl>
 
+<dl class="py data">
+<dt class="sig sig-object py" id="litestar.data_extractors.RequestExtractorField">
+<span class="sig-prename descclassname"><span class="pre">litestar.data_extractors.</span></span><span class="sig-name descname"><span class="pre">RequestExtractorField</span></span><a class="headerlink" href="#litestar.data_extractors.RequestExtractorField" title="Link to this definition">¶</a></dt>
+<dd><p>The values that can be extracted from a request.</p>
+<p>alias of <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Literal</span></code></a>[‘path’, ‘method’, ‘content_type’, ‘headers’, ‘cookies’, ‘query’, ‘path_params’, ‘body’, ‘scheme’, ‘client’]</p>
+</dd></dl>
+
 <dl class="py class">
 <dt class="sig sig-object py" id="litestar.data_extractors.ResponseDataExtractor">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">litestar.data_extractors.</span></span><span class="sig-name descname"><span class="pre">ResponseDataExtractor</span></span><a class="reference internal" href="../_modules/litestar/data_extractors.html#ResponseDataExtractor"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#litestar.data_extractors.ResponseDataExtractor" title="Link to this definition">¶</a></dt>
@@ -884,6 +893,13 @@ and <a class="reference internal" href="types.html#litestar.types.HTTPResponseBo
 </dl>
 </dd></dl>
 
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="litestar.data_extractors.ResponseExtractorField">
+<span class="sig-prename descclassname"><span class="pre">litestar.data_extractors.</span></span><span class="sig-name descname"><span class="pre">ResponseExtractorField</span></span><a class="headerlink" href="#litestar.data_extractors.ResponseExtractorField" title="Link to this definition">¶</a></dt>
+<dd><p>The values that can be extracted from a response.</p>
+<p>alias of <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Literal</span></code></a>[‘status_code’, ‘headers’, ‘body’, ‘cookies’]</p>
 </dd></dl>
 
 </section>

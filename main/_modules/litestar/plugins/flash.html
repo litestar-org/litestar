@@ -583,16 +583,37 @@ data-aria-dark="Switch to auto color mode">
 
 </span><span data-line="64">
 </span><span data-line="65">
+<div class="viewcode-block" id="flash">
+<a class="viewcode-back" href="../../../reference/plugins/flash_messages.html#litestar.plugins.flash.flash">[docs]</a>
 </span><span data-line="66"><span class="k">def</span><span class="w"> </span><span class="nf">flash</span><span class="p">(</span>
 </span><span data-line="67">    <span class="n">request</span><span class="p">:</span> <span class="n">ASGIConnection</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
 </span><span data-line="68">    <span class="n">message</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
 </span><span data-line="69">    <span class="n">category</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
 </span><span data-line="70"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="71">    <span class="n">request</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">&quot;_messages&quot;</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">&quot;message&quot;</span><span class="p">:</span> <span class="n">message</span><span class="p">,</span> <span class="s2">&quot;category&quot;</span><span class="p">:</span> <span class="n">category</span><span class="p">})</span>
+</span><span data-line="71"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Add a flash message to the session.</span>
 </span><span data-line="72">
-</span><span data-line="73">
-</span><span data-line="74"><span class="k">def</span><span class="w"> </span><span class="nf">get_flashes</span><span class="p">(</span><span class="n">context</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-</span><span data-line="75">    <span class="k">return</span> <span class="n">_get_request_from_context</span><span class="p">(</span><span class="n">context</span><span class="p">)</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;_messages&quot;</span><span class="p">,</span> <span class="p">[])</span>
+</span><span data-line="73"><span class="sd">    Args:</span>
+</span><span data-line="74"><span class="sd">        request: The connection whose session stores the message.</span>
+</span><span data-line="75"><span class="sd">        message: The message to display.</span>
+</span><span data-line="76"><span class="sd">        category: The category of the message, e.g. ``&quot;success&quot;``.</span>
+</span><span data-line="77"><span class="sd">    &quot;&quot;&quot;</span>
+</span><span data-line="78">    <span class="n">request</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">&quot;_messages&quot;</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">&quot;message&quot;</span><span class="p">:</span> <span class="n">message</span><span class="p">,</span> <span class="s2">&quot;category&quot;</span><span class="p">:</span> <span class="n">category</span><span class="p">})</span></div>
+
+</span><span data-line="79">
+</span><span data-line="80">
+<div class="viewcode-block" id="get_flashes">
+<a class="viewcode-back" href="../../../reference/plugins/flash_messages.html#litestar.plugins.flash.get_flashes">[docs]</a>
+</span><span data-line="81"><span class="k">def</span><span class="w"> </span><span class="nf">get_flashes</span><span class="p">(</span><span class="n">context</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+</span><span data-line="82"><span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the flash messages of the session and remove them from it. Available in templates as ``get_flashes``.</span>
+</span><span data-line="83">
+</span><span data-line="84"><span class="sd">    Args:</span>
+</span><span data-line="85"><span class="sd">        context: The template context.</span>
+</span><span data-line="86">
+</span><span data-line="87"><span class="sd">    Returns:</span>
+</span><span data-line="88"><span class="sd">        A list of dictionaries with the keys ``message`` and ``category``.</span>
+</span><span data-line="89"><span class="sd">    &quot;&quot;&quot;</span>
+</span><span data-line="90">    <span class="k">return</span> <span class="n">_get_request_from_context</span><span class="p">(</span><span class="n">context</span><span class="p">)</span><span class="o">.</span><span class="n">session</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;_messages&quot;</span><span class="p">,</span> <span class="p">[])</span></div>
+
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
