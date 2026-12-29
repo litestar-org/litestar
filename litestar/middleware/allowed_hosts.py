@@ -44,7 +44,7 @@ class AllowedHostsMiddleware(AbstractMiddleware):
         self.allowed_hosts_regex = re.compile("|".join(sorted(allowed_hosts)))  # pyright: ignore
 
         if config.www_redirect and (
-            redirect_domains := {host.replace("www.", "") for host in config.allowed_hosts if host.startswith("www.")}
+            redirect_domains := {re.escape(host[4:]) for host in config.allowed_hosts if host.startswith("www.")}
         ):
             self.redirect_domains = re.compile("|".join(sorted(redirect_domains)))  # pyright: ignore
 
