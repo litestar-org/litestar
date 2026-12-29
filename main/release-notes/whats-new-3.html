@@ -326,14 +326,6 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../reference/plugins/pydantic.html">pydantic</a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="../reference/repository/index.html">repository</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="../reference/repository/abc.html">abc</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../reference/repository/filters.html">filters</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../reference/repository/exceptions.html">exceptions</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../reference/repository/testing.html">testing</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../reference/repository/handlers.html">handlers</a></li>
-</ul>
-</li>
 <li class="toctree-l2"><a class="reference internal" href="../reference/response/index.html">response</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../reference/response/base.html">base</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../reference/response/file.html">file</a></li>
@@ -636,13 +628,42 @@ For a detailed list of all changes, including changes between versions leading u
 <td><p><code class="docutils literal notranslate"><span class="pre">litestar.plugins.pydantic</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">litestar.contrib.repository</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">litestar.repository</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">advanced_alchemy.repository</span></code> / <code class="docutils literal notranslate"><span class="pre">.exceptions</span></code> / <code class="docutils literal notranslate"><span class="pre">.filters</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">litestar.contrib.sqlalchemy</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">advanced_alchemy.extensions.litestar</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">litestar.pagination.OffsetPagination</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">advanced_alchemy.service.OffsetPagination</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">litestar.repository.AbstractAsyncRepository</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">advanced_alchemy.repository.SQLAlchemyAsyncRepository</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">litestar.repository.AbstractSyncRepository</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">advanced_alchemy.repository.SQLAlchemySyncRepository</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">litestar.repository.exceptions.ConflictError</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">advanced_alchemy.exceptions.IntegrityError</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">litestar.repository.exceptions.NotFoundError</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">advanced_alchemy.exceptions.NotFoundError</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">litestar.repository.exceptions.RepositoryError</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">advanced_alchemy.exceptions.RepositoryError</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">litestar.repository.filters</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">advanced_alchemy.filters</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">litestar.repository.handlers</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">advanced_alchemy.extensions.litestar.SQLAlchemyPlugin</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">litestar.repository.testing</span></code>
+(<code class="docutils literal notranslate"><span class="pre">GenericAsyncMockRepository</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">advanced_alchemy.repository.memory.SQLAlchemyAsyncMockRepository</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">litestar.repository.testing</span></code>
+(<code class="docutils literal notranslate"><span class="pre">GenericSyncMockRepository</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">advanced_alchemy.repository.memory.SQLAlchemySyncMockRepository</span></code></p></td>
 </tr>
 </tbody>
 </table>

@@ -326,14 +326,6 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../../reference/plugins/pydantic.html">pydantic</a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="../../../reference/repository/index.html">repository</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="../../../reference/repository/abc.html">abc</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../../reference/repository/filters.html">filters</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../../reference/repository/exceptions.html">exceptions</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../../reference/repository/testing.html">testing</a></li>
-<li class="toctree-l3"><a class="reference internal" href="../../../reference/repository/handlers.html">handlers</a></li>
-</ul>
-</li>
 <li class="toctree-l2"><a class="reference internal" href="../../../reference/response/index.html">response</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../../reference/response/base.html">base</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../../reference/response/file.html">file</a></li>
@@ -525,14 +517,14 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="17">
 </span><span data-line="18">
 <div class="viewcode-block" id="ComposableGuard">
-<a class="viewcode-back" href="../../../reference/security/guards.html#litestar.security.guards.ComposableGuard">[docs]</a>
+<a class="viewcode-back" href="../../../reference/security/index.html#litestar.security.guards.ComposableGuard">[docs]</a>
 </span><span data-line="19"><span class="k">class</span><span class="w"> </span><span class="nc">ComposableGuard</span><span class="p">(</span><span class="n">Generic</span><span class="p">[</span><span class="n">P</span><span class="p">]):</span>
 </span><span data-line="20"><span class="w">    </span><span class="sd">&quot;&quot;&quot;A guard whose callable takes dependencies&quot;&quot;&quot;</span>
 </span><span data-line="21">
 </span><span data-line="22">    <span class="vm">__slots__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;__dict__&quot;</span><span class="p">,</span> <span class="s2">&quot;_call&quot;</span><span class="p">,</span> <span class="s2">&quot;_fn&quot;</span><span class="p">)</span>
 </span><span data-line="23">
 <div class="viewcode-block" id="ComposableGuard.__init__">
-<a class="viewcode-back" href="../../../reference/security/guards.html#litestar.security.guards.ComposableGuard.__init__">[docs]</a>
+<a class="viewcode-back" href="../../../reference/security/index.html#litestar.security.guards.ComposableGuard.__init__">[docs]</a>
 </span><span data-line="24">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">fn</span><span class="p">:</span> <span class="s2">&quot;Callable[P, Awaitable[None] | None]&quot;</span><span class="p">,</span> <span class="n">sync_to_thread</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="25"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Create a guard from ``fn``.</span>
 </span><span data-line="26">
@@ -572,7 +564,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="59">        <span class="k">return</span> <span class="n">InjectionTarget</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_fn</span><span class="p">)</span>
 </span><span data-line="60">
 <div class="viewcode-block" id="ComposableGuard.__call__">
-<a class="viewcode-back" href="../../../reference/security/guards.html#litestar.security.guards.ComposableGuard.__call__">[docs]</a>
+<a class="viewcode-back" href="../../../reference/security/index.html#litestar.security.guards.ComposableGuard.__call__">[docs]</a>
 </span><span data-line="61">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">P</span><span class="o">.</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">P</span><span class="o">.</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span data-line="62"><span class="w">        </span><span class="sd">&quot;&quot;&quot;Call the guard&#39;s callable&quot;&quot;&quot;</span>
 </span><span data-line="63">        <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_call</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
@@ -581,7 +573,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="64">
 </span><span data-line="65">
 <div class="viewcode-block" id="guard">
-<a class="viewcode-back" href="../../../reference/security/guards.html#litestar.security.guards.guard">[docs]</a>
+<a class="viewcode-back" href="../../../reference/security/index.html#litestar.security.guards.guard">[docs]</a>
 </span><span data-line="66"><span class="k">def</span><span class="w"> </span><span class="nf">guard</span><span class="p">(</span>
 </span><span data-line="67">    <span class="o">*</span><span class="p">,</span> <span class="n">sync_to_thread</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 </span><span data-line="68"><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">&quot;Callable[[Callable[P, Awaitable[None] | None]], ComposableGuard[P]]&quot;</span><span class="p">:</span>

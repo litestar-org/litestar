@@ -27,7 +27,6 @@ API reference
     openapi/index
     params
     plugins/index
-    repository/index
     response/index
     router
     routes
