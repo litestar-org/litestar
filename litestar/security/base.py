@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from copy import copy
 from dataclasses import field
 from typing import TYPE_CHECKING, Any, Generic, TypeVar, cast
 
 from litestar import Response
 from litestar._layers.utils import narrow_dependencies
+from litestar.middleware._utils import build_exclude_path_pattern, should_bypass_operation
+from litestar.openapi.spec import Operation
+from litestar.plugins import OpenAPIDocumentPlugin
 from litestar.utils.sync import ensure_async_callable
 
 if TYPE_CHECKING:
@@ -15,6 +17,7 @@ if TYPE_CHECKING:
     from litestar.config.app import AppConfig
     from litestar.connection import ASGIConnection
     from litestar.enums import MediaType, OpenAPIMediaType
+    from litestar.handlers import HTTPRouteHandler
     from litestar.middleware.authentication import AbstractAuthenticationMiddleware
     from litestar.openapi.spec import Components, SecurityRequirement
     from litestar.types import (
@@ -92,16 +95,7 @@ class AbstractSecurityConfig(ABC, Generic[UserType, AuthType]):
         app_config.middleware.insert(0, self.middleware)
 
         if app_config.openapi_config:
-            app_config.openapi_config = copy(app_config.openapi_config)
-            if isinstance(app_config.openapi_config.components, list):
-                app_config.openapi_config.components.append(self.openapi_components)
-            else:
-                app_config.openapi_config.components = [self.openapi_components, app_config.openapi_config.components]
-
-            if isinstance(app_config.openapi_config.security, list):
-                app_config.openapi_config.security.append(self.security_requirement)
-            else:
-                app_config.openapi_config.security = [self.security_requirement]
+            app_config.plugins.append(SecurityOpenAPIPlugin(self))
 
         if self.guards:
             app_config.guards.extend(self.guards)
@@ -184,3 +178,35 @@ class AbstractSecurityConfig(ABC, Generic[UserType, AuthType]):
             An instance of the config's ``authentication_middleware_class``.
         """
         raise NotImplementedError
+
+
+class SecurityOpenAPIPlugin(OpenAPIDocumentPlugin):
+    """Contribute a security config's scheme and per-operation requirement."""
+
+    __slots__ = ("config", "exclude_pattern", "handler_exclude_pattern")
+
+    def __init__(self, config: AbstractSecurityConfig[Any, Any]) -> None:
+        self.config = config
+        self.exclude_pattern = build_exclude_path_pattern(exclude=config.exclude, warn=False)
+        self.handler_exclude_pattern = build_exclude_path_pattern(exclude=config.exclude_path_pattern, warn=False)
+
+    def get_openapi_components(self) -> Components | None:
+        return self.config.openapi_components
+
+    def get_openapi_operation(self, route_handler: HTTPRouteHandler, http_method: str, path: str) -> Operation | None:
+        config = self.config
+        if route_handler.security:
+            return None
+        if self.handler_exclude_pattern and any(self.handler_exclude_pattern.search(p) for p in route_handler.paths):
+            return None
+        if should_bypass_operation(
+            http_method=http_method,
+            path=path,
+            opt=route_handler.opt,
+            exclude_http_methods=config.exclude_http_methods,
+            exclude_opt_key=config.exclude_opt_key,
+            exclude_path_pattern=self.exclude_pattern,
+            scopes=config.scopes,
+        ):
+            return None
+        return Operation(security=[config.security_requirement])
