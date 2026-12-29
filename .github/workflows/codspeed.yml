@@ -10,13 +10,8 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/codspeed.yml"
-  pull_request:
-    paths:
-      - "litestar/**"
-      - "tests/benchmarks/**"
-      - "pyproject.toml"
-      - "uv.lock"
-      - ".github/workflows/codspeed.yml"
+  # called by ci.yml for pull requests, once the tests pass
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -33,37 +28,9 @@ env:
   PYTHONHASHSEED: "0"
 
 jobs:
-  wait-for-tests:
-    name: Wait for the tests
-    if: github.event_name == 'pull_request' && github.repository == 'litestar-org/litestar'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      checks: read
-    outputs:
-      conclusion: ${{ steps.wait.outputs.conclusion }}
-    steps:
-      - name: Wait for test_success
-        id: wait
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          conclusion=""
-          while [ -z "$conclusion" ]; do
-            sleep 20
-            conclusion=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs?check_name=test_success" \
-              --jq '.check_runs[0].conclusion // ""') || conclusion=""
-          done
-          echo "test_success: $conclusion"
-          echo "conclusion=$conclusion" >> "$GITHUB_OUTPUT"
-
   benchmarks:
     name: Run benchmarks
-    needs: wait-for-tests
-    if: >-
-      !cancelled() && github.repository == 'litestar-org/litestar' &&
-      (github.event_name != 'pull_request' || needs.wait-for-tests.outputs.conclusion == 'success')
+    if: github.repository == 'litestar-org/litestar'
     runs-on: codspeed-macro-arm64-graviton-ubuntu-22-04
     timeout-minutes: 30
     steps:
