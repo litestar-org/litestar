@@ -1,0 +1,29 @@
+.. change:: Remove deprecated ``litestar.repository`` package
+    :type: feature
+    :breaking:
+
+    Remove ``litestar.repository`` following its deprecation in 2.22.0. Update
+    imports to the corresponding ``advanced_alchemy`` submodules:
+
+    - ``AbstractAsyncRepository`` / ``AbstractSyncRepository``
+      (``litestar.repository`` or ``litestar.repository.abc``): import
+      ``SQLAlchemyAsyncRepository`` / ``SQLAlchemySyncRepository`` from
+      ``advanced_alchemy.repository``.
+    - ``ConflictError`` (``litestar.repository`` or
+      ``litestar.repository.exceptions``): import ``IntegrityError`` from
+      ``advanced_alchemy.exceptions``.
+    - ``NotFoundError`` / ``RepositoryError`` (``litestar.repository`` or
+      ``litestar.repository.exceptions``): import from
+      ``advanced_alchemy.exceptions``.
+    - ``litestar.repository.filters``: import from ``advanced_alchemy.filters``
+      (``advanced-alchemy>=1.13`` renames ``BeforeAfter``, ``OnBeforeAfter``,
+      ``CollectionFilter``, ``LimitOffset``, and ``OrderBy`` to
+      ``BeforeAfterFilter``, ``OnBeforeAfterFilter``, ``InCollectionFilter``,
+      ``LimitOffsetFilter``, and ``OrderByFilter``).
+    - ``GenericAsyncMockRepository`` / ``GenericSyncMockRepository``
+      (``litestar.repository.testing.generic_mock_repository``): import
+      ``SQLAlchemyAsyncMockRepository`` / ``SQLAlchemySyncMockRepository`` from
+      ``advanced_alchemy.repository.memory``.
+    - ``litestar.repository.handlers``: filter signature namespace registration
+      is handled automatically by
+      ``advanced_alchemy.extensions.litestar.SQLAlchemyPlugin``.
