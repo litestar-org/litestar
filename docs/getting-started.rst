@@ -75,6 +75,12 @@ Installation
     :ref:`OpenAPI YAML rendering <usage/openapi/ui_plugins:Using OpenAPI UI Plugins>`
         :code:`pip install 'litestar[yaml]'`
 
+    :doc:`CLI </usage/cli>` (without an ASGI server):
+        :code:`pip install 'litestar[cli]'`
+
+    CLI with `Uvicorn <https://uvicorn.dev/>`_:
+        :code:`pip install 'litestar[uvicorn]'`
+
     Standard Installation (includes CLI, Uvicorn, and Jinja2 templating):
         :code:`pip install 'litestar[standard]'`
 

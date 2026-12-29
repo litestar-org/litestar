@@ -326,7 +326,8 @@ def run_command(
 
     if not UVICORN_INSTALLED:
         console.print(
-            r"uvicorn is not installed. Please install the standard group, litestar\[standard], to use this command."
+            r"uvicorn is not installed. Please install litestar\[uvicorn], litestar\[standard], "
+            r"or register a CLI server plugin to use this command."
         )
         sys.exit(1)
 

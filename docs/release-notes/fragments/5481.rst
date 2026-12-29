@@ -1,0 +1,9 @@
+.. change:: Split ``uvicorn`` out of ``cli`` and add ``python-dotenv``
+    :type: feature
+    :breaking:
+
+    ``uvicorn[standard]`` has been removed from ``litestar[cli]``, and
+    ``python-dotenv`` has been added to ``litestar[cli]`` so ``.env`` loading
+    and ``--env-file`` keep working without Uvicorn installed. Install
+    ``litestar[uvicorn]`` for the CLI with Uvicorn, or ``litestar[standard]``
+    for the CLI, Uvicorn, and ``jinja2``.
