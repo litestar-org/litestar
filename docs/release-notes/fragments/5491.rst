@@ -1,0 +1,6 @@
+.. change:: Pin ``sqlalchemy`` extra to ``advanced-alchemy>=1.12.0``
+    :type: bugfix
+
+    Replace the direct ``git+`` reference in ``litestar[sqlalchemy]`` with the
+    published ``advanced-alchemy>=1.12.0`` specifier and update ``uv.lock``
+    from ``1.10.0`` to ``1.12.0``.
