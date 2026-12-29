@@ -77,6 +77,7 @@ full = [
     yaml, \
     zstd]""",
 ]
+granian = ["litestar[cli]", "litestar-granian>=0.18.1"]
 htmx = ["litestar-htmx>=0.4.0"]
 jinja = ["jinja2>=3.1.2"]
 jwt = ["cryptography", "pyjwt>=2.9.0"]
