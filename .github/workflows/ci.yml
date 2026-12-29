@@ -265,33 +265,6 @@ jobs:
             .pr_number
           include-hidden-files: true
 
-  changes:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      pull-requests: read
-    outputs:
-      benchmarks: ${{ steps.filter.outputs.benchmarks }}
-    steps:
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: filter
-        with:
-          filters: |
-            benchmarks:
-              - "litestar/**"
-              - "tests/benchmarks/**"
-              - "pyproject.toml"
-              - "uv.lock"
-              - ".github/workflows/codspeed.yml"
-
-  # only for pull requests, codspeed.yml runs by itself on main
-  benchmarks:
-    needs:
-      - test_success
-      - changes
-    if: needs.changes.outputs.benchmarks == 'true'
-    uses: $/.github/workflows/codspeed.yml
-
   test_minimal_app:
     name: Test Minimal Application with Base Dependencies
     runs-on: ubuntu-latest

@@ -10,8 +10,13 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/codspeed.yml"
-  # called by ci.yml for pull requests, once the tests pass
-  workflow_call:
+  pull_request:
+    paths:
+      - "litestar/**"
+      - "tests/benchmarks/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/codspeed.yml"
   workflow_dispatch:
 
 permissions:
