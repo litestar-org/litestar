@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import sys
 from collections import abc, defaultdict, deque
+from functools import partial
 from typing import (
     AbstractSet,
     Any,
@@ -8,12 +10,15 @@ from typing import (
     AsyncIterable,
     AsyncIterator,
     Awaitable,
+    Callable,
     Collection,
     Container,
     Coroutine,
     DefaultDict,
     Deque,
     Dict,
+    Final,
+    ForwardRef,
     FrozenSet,
     Generator,
     ItemsView,
@@ -21,6 +26,7 @@ from typing import (
     Iterator,
     KeysView,
     List,
+    Literal,
     Mapping,
     MappingView,
     MutableMapping,
@@ -38,15 +44,24 @@ from typing import (
 
 from typing_extensions import (
     Annotated,
-    NewType,
     NotRequired,
     ReadOnly,
     Required,
+    evaluate_forward_ref,
     get_args,
     get_origin,
     get_type_hints,
 )
+from typing_extensions import TypeAliasType as TeTypeAliasType
 
+if sys.version_info >= (3, 12):
+    from typing import TypeAliasType
+
+    TypeAliasTypes: tuple[type, ...] = (TypeAliasType, TeTypeAliasType)
+else:
+    TypeAliasTypes = (TeTypeAliasType,)
+
+from litestar.exceptions import ImproperlyConfiguredException
 from litestar.types.builtin_types import NoneType, UnionTypes
 
 __all__ = (
@@ -55,6 +70,7 @@ __all__ = (
     "get_safe_generic_origin",
     "instantiable_type_mapping",
     "make_non_optional_union",
+    "resolve_aliases",
     "safe_generic_origin_map",
     "unwrap_annotation",
 )
@@ -129,7 +145,7 @@ This is necessary because occasionally we want to rebuild a generic outer type w
 different args, and types.
 """
 
-wrapper_type_set = {Annotated, Required, NotRequired, ReadOnly}
+wrapper_type_set = {Annotated, Final, Required, NotRequired, ReadOnly}
 """Types that always contain a wrapped type annotation as their first arg."""
 
 
@@ -154,7 +170,7 @@ def make_non_optional_union(annotation: UnionT | None) -> UnionT:
 def unwrap_annotation(annotation: Any) -> tuple[Any, tuple[Any, ...], set[Any]]:
     """Remove "wrapper" annotation types.
 
-    Such as ``Annotated``, ``ReadOnly``, ``Required``, and ``NotRequired``.
+    Such as ``Annotated``, ``Final``, ``ReadOnly``, ``Required``, and ``NotRequired``.
 
     Note:
         ``annotation`` should have been retrieved from :func:`get_type_hints()` with ``include_extras=True``. This
@@ -168,21 +184,99 @@ def unwrap_annotation(annotation: Any) -> tuple[Any, tuple[Any, ...], set[Any]]:
     """
     origin = get_origin(annotation)
     wrappers = set()
-    metadata = []
+    metadata: list[Any] = []
     while origin in wrapper_type_set:
         wrappers.add(origin)
         annotation, *meta = get_args(annotation)
-        metadata.extend(meta)
+        metadata[:0] = meta
         origin = get_origin(annotation)
     return annotation, tuple(metadata), wrappers
 
 
-def unwrap_new_type(new_type: Any) -> Any:
-    """Unwrap a (nested) ``typing.NewType``"""
-    inner = new_type
-    while isinstance(inner, NewType):
-        inner = inner.__supertype__
-    return inner
+def resolve_aliases(
+    annotation: Any,
+    *,
+    namespace: dict[str, Any] | None = None,
+    strict: bool = False,
+    _resolving: tuple[Any, ...] = (),
+) -> Any:
+    """Replace each type alias in ``annotation`` with its value, at any depth.
+
+    An alias inside its own value is kept there.
+
+    Args:
+        annotation: A type annotation.
+        namespace: Names for forward references in the value of an alias. A name of the alias' module takes
+            precedence.
+        strict: Raise for an alias that cannot be resolved. Otherwise, it is kept.
+
+    Returns:
+        The annotation without type aliases.
+
+    Raises:
+        ImproperlyConfiguredException: If ``strict`` is set, for an alias that cannot be resolved.
+    """
+
+    def resolve(inner: Any, resolving: tuple[Any, ...] = _resolving) -> Any:
+        return resolve_aliases(inner, namespace=namespace, strict=strict, _resolving=resolving)
+
+    origin = get_origin(annotation)
+    if isinstance(alias := annotation if origin is None else origin, TypeAliasTypes):
+        if alias in _resolving:
+            return annotation
+        try:
+            return _resolve_alias(
+                alias, get_args(annotation), resolve, partial(resolve, resolving=(*_resolving, alias))
+            )
+        except ImproperlyConfiguredException:
+            raise
+        except Exception as exc:
+            if strict:
+                raise ImproperlyConfiguredException(
+                    f"Cannot resolve the type alias {annotation!r}: {type(exc).__name__}: {exc}"
+                ) from exc
+            if _resolving:
+                raise
+            return annotation
+
+    if _resolving and isinstance(annotation, (str, ForwardRef)):
+        alias = _resolving[-1]
+        return resolve(
+            evaluate_forward_ref(
+                ForwardRef(annotation) if isinstance(annotation, str) else annotation,
+                globals={**(namespace or {}), **getattr(sys.modules.get(alias.__module__), "__dict__", {})},
+                type_params=alias.__type_params__,
+            )
+        )
+
+    if origin is None or origin is abc.Callable:
+        return annotation
+
+    args = get_args(annotation)
+    if origin is Annotated:
+        resolved = (resolve(args[0]), *args[1:])
+    else:
+        # a string in a 'Literal' is a value, not a forward reference
+        resolved = tuple(arg if origin is Literal and isinstance(arg, str) else resolve(arg) for arg in args)
+    if all(a is b for a, b in zip(resolved, args, strict=True)):
+        return annotation
+    return cast("Any", safe_generic_origin_map.get(origin, origin))[resolved]
+
+
+def _resolve_alias(
+    alias: Any, args: tuple[Any, ...], resolve: Callable[[Any], Any], resolve_value: Callable[[Any], Any]
+) -> Any:
+    params = alias.__type_params__
+    if args == params:
+        args = ()
+    args += tuple(p.__default__ for p in params[len(args) :] if hasattr(p, "has_default") and p.has_default())
+    if len(params) != len(args) or not all(isinstance(p, TypeVar) for p in params):
+        raise TypeError(f"each of its type parameters {params!r} needs one type argument")
+    if not params:
+        return resolve_value(alias.__value__)
+    type_arguments = dict(zip(params, map(resolve, args), strict=True))
+    # once for the type parameters in the value, and once for those a forward reference in it resolves to
+    return _substitute_typevars(resolve_value(_substitute_typevars(alias.__value__, type_arguments)), type_arguments)
 
 
 def get_origin_or_inner_type(annotation: Any) -> Any:

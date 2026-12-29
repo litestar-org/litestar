@@ -11,7 +11,7 @@ from litestar import connection, datastructures, params, types
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.types import Empty
 from litestar.typing import FieldDefinition
-from litestar.utils.typing import expand_type_var_in_type_hint
+from litestar.utils.typing import expand_type_var_in_type_hint, resolve_aliases
 from litestar.utils.warnings import warn_signature_namespace_override
 
 if TYPE_CHECKING:
@@ -52,7 +52,10 @@ def get_fn_type_hints(fn: Any, namespace: dict[str, Any] | None = None) -> dict[
         namespace: Extra names for resolution of forward references.
 
     Returns:
-        Mapping of names to types.
+        Mapping of names to types, with each type alias replaced with its value.
+
+    Raises:
+        ImproperlyConfiguredException: If a type alias cannot be resolved.
     """
     fn_to_inspect: Any = fn
 
@@ -78,7 +81,7 @@ def get_fn_type_hints(fn: Any, namespace: dict[str, Any] | None = None) -> dict[
     }
     hints = get_type_hints(fn_to_inspect, globalns=namespace, include_extras=True)
 
-    return hints
+    return {name: resolve_aliases(hint, namespace=namespace, strict=True) for name, hint in hints.items()}
 
 
 @dataclass(frozen=True)

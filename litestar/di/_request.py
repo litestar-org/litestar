@@ -65,9 +65,9 @@ def _reserved_request_value_key(field: FieldDefinition) -> DependencyKey | None:
     parameterised class keyed by its class (``Request[Any, Any, State]`` by ``Request``). ``None``
     if it names none
     """
-    if field.annotation in _RESERVED_REQUEST_VALUE_TYPES:
-        return field.annotation  # type: ignore[no-any-return]
-    if not field.is_union and field.is_subclass_of((ASGIConnection, ImmutableState)):
+    if field.declared_type in _RESERVED_REQUEST_VALUE_TYPES:
+        return field.declared_type  # type: ignore[no-any-return]
+    if not (field.is_union or field.is_new_type) and field.is_subclass_of((ASGIConnection, ImmutableState)):
         return field.type_  # type: ignore[no-any-return]
     return None
 

@@ -1,7 +1,8 @@
 from enum import Enum, StrEnum
-from typing import Any, AnyStr, Literal
+from typing import Any, AnyStr, Literal, NewType
 
 import pytest
+from typing_extensions import TypeAliasType
 
 from litestar import Litestar, MediaType, get
 from litestar.testing import create_test_client
@@ -23,6 +24,8 @@ class CustomStrEnum(StrEnum):
     "annotation, expected_media_type",
     (
         (str, MediaType.TEXT),
+        (NewType("Text", str), MediaType.TEXT),
+        (TypeAliasType("Text", str), MediaType.TEXT),  # pyright: ignore[reportGeneralTypeIssues]
         (bytes, MediaType.TEXT),
         (AnyStr, MediaType.TEXT),
         (MyBytes, MediaType.TEXT),

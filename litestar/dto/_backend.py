@@ -408,6 +408,10 @@ class DTOBackend:
         if field_definition.is_union:
             return self._create_union_type
 
+        if field_definition.safe_generic_origin is None:
+            # a class that takes no type arguments, such as a 'TypedDict', a 'NamedTuple' or a subclass of 'dict'
+            return None
+
         if field_definition.is_tuple:
             if len(field_definition.inner_types) == 2 and field_definition.inner_types[1].annotation is Ellipsis:
                 return self._create_collection_type

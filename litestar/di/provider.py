@@ -348,10 +348,12 @@ def _dependency_key_for_marker(marker: Dependency, name: str, marked: FieldDefin
         return name
     # treat 'TypeDependency[T] | None' and 'TypeDependency[T | None]' as equivalent
     keyed = (
-        FieldDefinition.from_annotation(make_non_optional_union(marked.annotation)) if marked.is_optional else marked
+        FieldDefinition.from_annotation(make_non_optional_union(marked.annotation))
+        if marked.is_optional and not marked.is_new_type
+        else marked
     )
     # a reserved request value is keyed as its implicit marker keys it
-    return _reserved_request_value_key(keyed) or keyed.annotation
+    return _reserved_request_value_key(keyed) or keyed.declared_type
 
 
 def _bound_keywords_of_partial(fn: Any) -> frozenset[str]:
@@ -708,14 +710,14 @@ class Provider:
             raise DIRegistrationError(
                 f"Cannot infer a type key for {_describe_callable(self.fn)} with constant return annotation '{field.annotation!r}'"
             )
-        if field.is_union:
+        if field.is_union and not field.is_new_type:
             raise DIRegistrationError(
                 f"Cannot infer a type key for {_describe_callable(self.fn)} with union return annotation: "
                 f"{field.annotation!r}. A provider can only provide one key. Change the return annotation to "
                 f"a single type, or provide a key explicitly, e.g. provide(kind='type', key=T)."
             )
 
-        return field.annotation  # type: ignore[no-any-return]
+        return field.declared_type  # type: ignore[no-any-return]
 
     def __call__(self, *args: Any, **kwargs: Any) -> Any:
         """Call underlying factory as-is"""

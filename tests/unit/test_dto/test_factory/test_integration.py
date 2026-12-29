@@ -5,12 +5,25 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from types import ModuleType
-from typing import TYPE_CHECKING, Annotated, Generic, Optional, TypeVar, cast
+from typing import (
+    TYPE_CHECKING,
+    Annotated,
+    Any,
+    Final,
+    Generic,
+    NamedTuple,
+    NewType,
+    Optional,
+    TypedDict,
+    TypeVar,
+    cast,
+)
 from unittest.mock import MagicMock
 
 import msgspec
 import pytest
 from msgspec import Struct
+from typing_extensions import TypeAliasType
 
 from litestar import Controller, Response, get, patch, post
 from litestar.connection.request import Request
@@ -24,8 +37,6 @@ from litestar.testing import create_test_client
 from tests.helpers import not_none
 
 if TYPE_CHECKING:
-    from typing import Any
-
     from litestar import Litestar
 
 
@@ -592,6 +603,56 @@ def test_dto_concrete_builtin_collection_types() -> None:
         assert response.json() == {"bar": {"a": 1, "b": [1, 2, 3]}, "baz": [4, 5, 6]}
 
 
+class Movie(TypedDict):
+    title: str
+
+
+class Point(NamedTuple):
+    x: int
+    y: int
+
+
+@dataclass
+class WithTypedDictAndNamedTuple:
+    movie: Movie
+    point: Point
+    movies: list[Movie]
+
+
+def test_dto_field_of_typed_dict_and_named_tuple() -> None:
+    @post(dto=DataclassDTO[WithTypedDictAndNamedTuple])
+    def handler(data: JSONBody[WithTypedDictAndNamedTuple]) -> WithTypedDictAndNamedTuple:
+        return data
+
+    with create_test_client(route_handlers=[handler]) as client:
+        response = client.post("/", json={"movie": {"title": "a"}, "point": [1, 2], "movies": [{"title": "b"}]})
+        assert response.status_code == 201
+        assert response.json() == {"movie": {"title": "a"}, "point": [1, 2], "movies": [{"title": "b"}]}
+
+        response = client.post("/", json={"movie": {"title": 1}, "point": [1, 2], "movies": []})
+        assert response.status_code == 400
+
+
+class Scores(dict[str, int]):
+    pass
+
+
+@dataclass
+class WithDictSubclass:
+    scores: Scores
+
+
+def test_return_dto_field_of_dict_subclass() -> None:
+    @get(return_dto=DataclassDTO[WithDictSubclass])
+    def handler() -> WithDictSubclass:
+        return WithDictSubclass(scores=Scores(a=1))
+
+    with create_test_client(route_handlers=[handler]) as client:
+        response = client.get("/")
+        assert response.status_code == 200
+        assert response.json() == {"scores": {"a": 1}}
+
+
 @dataclass
 class WrappedUser:
     name: str
@@ -752,6 +813,20 @@ def test_schema_required_fields_with_dataclass_dto() -> None:
         )
         required = next(iter(received.json()["components"]["schemas"].values()))["required"]
         assert len(required) == 2
+
+
+def test_schema_of_dataclass_dto_with_final_field() -> None:
+    @dataclass
+    class WithFinal:
+        value: Final[int] = 1
+
+    @post(dto=DataclassDTO[WithFinal], return_dto=None, signature_types=[WithFinal])
+    def handler(data: JSONBody[WithFinal]) -> None:
+        return None
+
+    with create_test_client(handler) as client:
+        (schema,) = not_none(client.app.openapi_schema.components.schemas).values()
+        assert not_none(schema.properties)["value"].to_schema() == {"type": "integer", "default": 1}
 
 
 def test_schema_required_fields_with_msgspec_dto_and_default_fields() -> None:
@@ -1060,3 +1135,44 @@ def test_forbid_unknown_fields(forbid_unknown_fields: bool, expected_status_code
     with create_test_client(route_handlers=[handler]) as client:
         response = client.post("/", json={"bar": "hello", "baz": "given"})
         assert response.status_code == expected_status_code
+
+
+@dataclass
+class WithSecret:
+    name: str
+    secret: str = "default"
+
+
+WithSecretAlias: Any = TypeAliasType("WithSecretAlias", WithSecret)  # pyright: ignore[reportGeneralTypeIssues]
+WithSecretNewType = NewType("WithSecretNewType", WithSecret)
+WithSecretDTO = DataclassDTO[Annotated[WithSecret, DTOConfig(exclude={"secret"})]]
+
+type_alias_and_new_type_annotations = pytest.mark.parametrize(
+    "annotation",
+    [
+        pytest.param(WithSecretAlias, id="alias"),
+        pytest.param(Optional[WithSecretAlias], id="optional-alias"),
+        pytest.param(WithSecretNewType, id="new-type"),
+        pytest.param(Optional[WithSecretNewType], id="optional-new-type"),
+    ],
+)
+
+
+@type_alias_and_new_type_annotations
+def test_dto_for_type_alias_and_new_type(annotation: Any) -> None:
+    @post("/", dto=WithSecretDTO, return_dto=None, signature_namespace={"annotation": annotation})
+    def handler(data: JSONBody[annotation]) -> str:  # pyright: ignore[reportInvalidTypeForm]
+        return cast("WithSecret", data).secret
+
+    with create_test_client([handler]) as client:
+        assert client.post("/", json={"name": "a", "secret": "sent"}).text == "default"
+
+
+@type_alias_and_new_type_annotations
+def test_return_dto_for_type_alias_and_new_type(annotation: Any) -> None:
+    @get("/", return_dto=WithSecretDTO, signature_namespace={"annotation": annotation})
+    def handler() -> annotation:  # pyright: ignore[reportInvalidTypeForm]
+        return WithSecret(name="a")
+
+    with create_test_client([handler]) as client:
+        assert client.get("/").json() == {"name": "a"}

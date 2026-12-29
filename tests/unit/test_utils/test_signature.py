@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import sys
 import warnings
 from collections.abc import Callable
 from inspect import Parameter
@@ -84,6 +85,82 @@ def fn(plain: {hint} = None, annotated: Annotated[{hint}, ...] = None) -> None: 
     )
     hints = get_fn_type_hints(mod.fn)
     assert hints["plain"] == get_args(hints["annotated"])[0]
+
+
+def test_get_fn_type_hints_replaces_type_aliases(create_module: Callable[[str], ModuleType]) -> None:
+    mod = create_module(
+        """
+from typing import Optional
+from typing_extensions import TypeAliasType
+
+class InModule: ...
+
+Alias = TypeAliasType("Alias", dict["InModule", "InNamespace"])
+
+def fn(plain: Alias, nested: Optional[list[Alias]]) -> Alias: ...
+    """
+    )
+
+    class InNamespace: ...
+
+    in_module: Any = mod.InModule
+
+    hints = get_fn_type_hints(mod.fn, namespace={"InNamespace": InNamespace, "InModule": int})
+
+    assert hints == {
+        "plain": dict[in_module, InNamespace],
+        "nested": Optional[list[dict[in_module, InNamespace]]],
+        "return": dict[in_module, InNamespace],
+    }
+
+
+@pytest.mark.parametrize(
+    ("alias", "reason"),
+    [
+        pytest.param('TypeAliasType("Alias", list["NotDefined"])', "NameError: .*NotDefined", id="undefined-name"),
+        pytest.param(
+            'TypeAliasType("Alias", list[T], type_params=(T,))',
+            "TypeError: each of its type parameters .* needs one type argument",
+            id="generic-without-argument",
+        ),
+    ],
+)
+def test_get_fn_type_hints_type_alias_that_cannot_be_resolved_raises(
+    alias: str, reason: str, create_module: Callable[[str], ModuleType]
+) -> None:
+    mod = create_module(
+        f"""
+from typing import TypeVar
+from typing_extensions import TypeAliasType
+
+T = TypeVar("T")
+Alias = {alias}
+
+def fn(param: list[Alias]) -> None: ...
+    """
+    )
+
+    with pytest.raises(ImproperlyConfiguredException, match=f"Cannot resolve the type alias Alias: {reason}"):
+        get_fn_type_hints(mod.fn)
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="type keyword not available before 3.12")
+def test_get_fn_type_hints_type_alias_of_type_keyword_that_cannot_be_resolved_raises(
+    create_module: Callable[[str], ModuleType],
+) -> None:
+    mod = create_module(
+        """
+type Alias = list[NotDefined]
+
+def fn(param: Alias) -> None: ...
+    """
+    )
+
+    with pytest.raises(
+        ImproperlyConfiguredException,
+        match="Cannot resolve the type alias Alias: NameError: name 'NotDefined' is not defined",
+    ):
+        get_fn_type_hints(mod.fn, namespace={"NotDefined": int})
 
 
 class _TD(TypedDict):

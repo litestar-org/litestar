@@ -3,8 +3,10 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from typing_extensions import TypeAliasType
 
-from litestar import Controller, Router, delete, get, patch, post, put
+from litestar import Controller, Litestar, Router, delete, get, patch, post, put
+from litestar.exceptions import ImproperlyConfiguredException
 from litestar.params import FromQuery
 from litestar.testing import create_test_client
 from litestar.types import HTTPHandlerDecorator
@@ -67,3 +69,26 @@ def test_signature_namespace_merge_order(monkeypatch: pytest.MonkeyPatch) -> Non
         assert client.get("/router/controller/handler?value=1").text == "int"
         assert client.get("/router/controller?value=1").text == "bool"
         assert client.get("/router?value=1").text == "float"
+
+
+Numbers: Any = TypeAliasType("Numbers", list["Number"])  # type: ignore[name-defined]  # noqa: F821
+
+
+def test_signature_namespace_for_forward_reference_in_type_alias() -> None:
+    @get("/", signature_namespace={"Number": int})
+    async def handler(value: FromQuery[Numbers]) -> Numbers:  # pyright: ignore[reportInvalidTypeForm]
+        return value
+
+    with create_test_client([handler]) as client:
+        assert client.get("/?value=1&value=2").json() == [1, 2]
+
+
+def test_type_alias_that_cannot_be_resolved_raises_at_startup() -> None:
+    @get("/")
+    async def handler() -> Numbers:  # pyright: ignore[reportInvalidTypeForm]
+        return []
+
+    with pytest.raises(
+        ImproperlyConfiguredException, match="Cannot resolve the type alias Numbers: NameError: .*Number"
+    ):
+        Litestar([handler])

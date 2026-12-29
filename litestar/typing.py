@@ -32,18 +32,8 @@ from typing import NewType, NotRequired, Required, get_args, get_origin, get_typ
 
 from msgspec import UnsetType
 from typing_extensions import (
-    TypeAliasType as TeTypeAliasType,
-)
-from typing_extensions import (
     is_typeddict,
 )
-
-try:
-    from typing import TypeAliasType  # type: ignore[attr-defined]
-
-    TypeAliasTypes = (TypeAliasType, TeTypeAliasType)
-except ImportError:
-    TypeAliasTypes = (TeTypeAliasType,)  # type: ignore[assignment]
 
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.params import KwargDefinition, ParameterKwarg, ParameterMarker
@@ -57,10 +47,12 @@ from litestar.utils.predicates import (
     is_union,
 )
 from litestar.utils.typing import (
+    TypeAliasTypes,
     get_instantiable_origin,
     get_safe_generic_origin,
     get_type_hints_with_generics_resolved,
     make_non_optional_union,
+    resolve_aliases,
     unwrap_annotation,
 )
 
@@ -133,7 +125,8 @@ class FieldDefinition:
     raw: Any
     """The annotation exactly as received."""
     annotation: Any
-    """The annotation with any "wrapper" types removed, e.g. Annotated."""
+    """The annotation with any "wrapper" types removed, e.g. Annotated, each type alias in it replaced with its value,
+    and a ``NewType`` replaced with its supertype. A ``NewType`` in a type argument is replaced in ``inner_types``."""
     type_wrappers: tuple[type, ...]
     """A set of all "wrapper" types, e.g. Annotated."""
     origin: Any
@@ -179,6 +172,13 @@ class FieldDefinition:
     def has_metadata(self, type_: Any) -> bool:
         """Whether the field has any ``type_`` in its metadata"""
         return self.get_from_metadata(type_) is not None
+
+    @property
+    def declared_type(self) -> Any:
+        """The declared annotation with any "wrapper" types removed, and each type alias in it replaced with its
+        value. A ``NewType`` is kept.
+        """
+        return unwrap_annotation(resolve_aliases(self.raw))[0]
 
     @property
     def is_di_field(self) -> bool:
@@ -235,12 +235,7 @@ class FieldDefinition:
     def is_simple_type(self) -> bool:
         """Check if the field type is a singleton value (e.g. int, str etc.)."""
         return not (
-            self.is_generic
-            or self.is_optional
-            or self.is_union
-            or self.is_mapping
-            or self.is_non_string_iterable
-            or self.is_new_type
+            self.is_generic or self.is_optional or self.is_union or self.is_mapping or self.is_non_string_iterable
         )
 
     @property
@@ -297,7 +292,8 @@ class FieldDefinition:
 
     @property
     def is_new_type(self) -> bool:
-        return isinstance(self.annotation, NewType)
+        """Whether the declared type is a ``NewType``."""
+        return isinstance(self.declared_type, NewType)
 
     @property
     def is_type_alias_type(self) -> bool:
@@ -458,7 +454,19 @@ class FieldDefinition:
             FieldDefinition
         """
 
-        unwrapped, metadata, wrappers = unwrap_annotation(annotation if annotation is not Empty else Any)
+        return cls._from_alias_free_annotation(
+            resolve_aliases(annotation if annotation is not Empty else Any), annotation, kwargs
+        )
+
+    @classmethod
+    def _from_alias_free_annotation(cls, annotation: Any, raw: Any, kwargs: dict[str, Any]) -> FieldDefinition:
+        unwrapped, metadata, wrappers = unwrap_annotation(annotation)
+        while isinstance(unwrapped, NewType):
+            unwrapped, supertype_metadata, supertype_wrappers = unwrap_annotation(
+                resolve_aliases(unwrapped.__supertype__)
+            )
+            metadata = supertype_metadata + metadata
+            wrappers |= supertype_wrappers
         origin = get_origin(unwrapped)
 
         annotation_args = () if origin is abc.Callable else get_args(unwrapped)
@@ -478,7 +486,7 @@ class FieldDefinition:
         # there might be additional metadata
         if metadata:
             kwarg_definition_merge_args = {}
-            is_sequence_container = is_non_string_sequence(annotation)
+            is_sequence_container = is_non_string_sequence(unwrapped)
             # extract metadata into KwargDefinition attributes
             for meta in metadata:
                 kwarg_definition_merge_args.update(
@@ -499,13 +507,15 @@ class FieldDefinition:
         kwargs.setdefault("args", annotation_args)
         kwargs.setdefault("default", Empty)
         kwargs.setdefault("extra", {})
-        kwargs.setdefault("inner_types", tuple(FieldDefinition.from_annotation(arg) for arg in annotation_args))
+        kwargs.setdefault(
+            "inner_types", tuple(cls._from_alias_free_annotation(arg, arg, {}) for arg in annotation_args)
+        )
         kwargs.setdefault("instantiable_origin", get_instantiable_origin(origin, unwrapped))
         kwargs.setdefault("kwarg_definition", None)
         kwargs.setdefault("metadata", metadata)
         kwargs.setdefault("name", "")
         kwargs.setdefault("origin", origin)
-        kwargs.setdefault("raw", annotation)
+        kwargs.setdefault("raw", raw)
         kwargs.setdefault("safe_generic_origin", get_safe_generic_origin(origin, unwrapped))
         kwargs.setdefault("type_wrappers", wrappers)
 

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass
-from typing import Any, ForwardRef, Generic, List, Optional, Tuple, TypeVar, Union
+from typing import Any, Final, ForwardRef, Generic, List, Literal, NewType, Optional, Tuple, TypeVar, Union
 
 import annotated_types
 import msgspec
@@ -14,9 +14,8 @@ from typing_extensions import (
     TypedDict,
     get_type_hints,
 )
-from typing_extensions import (
-    TypeAliasType as TeTypeAliasType,
-)
+from typing_extensions import TypeAliasType as TeTypeAliasType
+from typing_extensions import TypeVar as TeTypeVar
 
 from litestar.exceptions import ImproperlyConfiguredException
 
@@ -471,18 +470,165 @@ def test_field_definition_get_type_hints_dont_resolve_generics(
         pytest.param(TeTypeAliasType("IntAlias", int), id="typing_extensions.TypeAliasType"),  # pyright: ignore[reportGeneralTypeIssues]
     ],
 )
-def test_is_type_alias_type(annotation: Any) -> None:
+def test_type_alias_is_replaced_with_its_value(annotation: Any) -> None:
     field_definition = FieldDefinition.from_annotation(annotation)
-    assert field_definition.is_type_alias_type
+    assert field_definition.annotation is int
+    assert field_definition.raw is annotation
+    assert not field_definition.is_type_alias_type
 
 
 @pytest.mark.skipif(sys.version_info < (3, 12), reason="type keyword not available before 3.12")
-def test_unwrap_type_alias_type_keyword() -> None:
+def test_type_alias_of_type_keyword_is_replaced_with_its_value() -> None:
     ctx: dict[str, Any] = {}
     exec("type IntAlias = int", ctx, None)
     annotation = ctx["IntAlias"]
     field_definition = FieldDefinition.from_annotation(annotation)
+    assert field_definition.annotation is int
+    assert not field_definition.is_type_alias_type
+
+
+class _ReferencedInAlias: ...
+
+
+_IntAlias: Any = TeTypeAliasType("_IntAlias", int)  # pyright: ignore[reportGeneralTypeIssues]
+_T = TeTypeVar("_T")
+_D = TeTypeVar("_D", default=str)
+_Page: Any = TeTypeAliasType("_Page", list[_T], type_params=(_T,))  # type: ignore[arg-type]
+_Letters: Any = TeTypeAliasType("_Letters", Literal["a", "b"])  # pyright: ignore[reportGeneralTypeIssues]
+
+
+@pytest.mark.parametrize(
+    ("annotation", "expected"),
+    [
+        pytest.param(list[_IntAlias], list[int], id="type-argument"),
+        pytest.param(Optional[_IntAlias], Optional[int], id="optional"),
+        pytest.param(Annotated[_IntAlias, "meta"], int, id="annotated"),
+        pytest.param(Literal[_Letters, "c"], Literal["a", "b", "c"], id="in-literal"),
+        pytest.param(TeTypeAliasType("Nested", list[_IntAlias]), list[int], id="alias-in-alias"),  # pyright: ignore[reportGeneralTypeIssues]
+        pytest.param(_Page[int], list[int], id="generic"),
+        pytest.param(_Page[_IntAlias], list[int], id="generic-with-alias-as-argument"),
+        pytest.param(
+            TeTypeAliasType("Defaulted", dict[str, _D], type_params=(_D,)),  # type: ignore[arg-type]
+            dict[str, str],
+            id="default-of-type-parameter",
+        ),
+        pytest.param(
+            TeTypeAliasType("Forward", list["_ReferencedInAlias"]),  # pyright: ignore[reportGeneralTypeIssues]
+            list[_ReferencedInAlias],
+            id="forward-reference",
+        ),
+        pytest.param(
+            TeTypeAliasType("ForwardGeneric", list["_T"], type_params=(_T,))[int],  # type: ignore[arg-type]
+            list[int],
+            id="forward-reference-to-type-parameter",
+        ),
+    ],
+)
+def test_type_alias_in_annotation(annotation: Any, expected: Any) -> None:
+    assert FieldDefinition.from_annotation(annotation).annotation == expected
+
+
+def test_type_alias_with_metadata() -> None:
+    positive: Any = TeTypeAliasType("positive", Annotated[int, annotated_types.Gt(0)])  # pyright: ignore[reportGeneralTypeIssues]
+
+    field_definition = FieldDefinition.from_annotation(Annotated[positive, annotated_types.Lt(5)])
+
+    assert field_definition.annotation is int
+    assert field_definition.kwarg_definition == KwargDefinition(gt=0, lt=5)
+
+
+_Json: Any = TeTypeAliasType("_Json", Union[dict[str, "_Json"], int])  # type: ignore[misc]
+
+
+def test_type_alias_inside_its_own_value_is_kept() -> None:
+    field_definition = FieldDefinition.from_annotation(_Json)
+
+    assert field_definition.annotation == Union[dict[str, _Json], int]
+    kept = field_definition.inner_types[0].inner_types[1]
+    assert kept.annotation is _Json
+    assert kept.is_type_alias_type
+
+
+@pytest.mark.parametrize(
+    "annotation",
+    [
+        pytest.param(TeTypeAliasType("Missing", list["NotDefined"]), id="undefined-name"),  # type: ignore[name-defined]  # noqa: F821
+        pytest.param(_Page, id="generic-without-argument"),
+    ],
+)
+def test_type_alias_that_cannot_be_resolved_is_kept(annotation: Any) -> None:
+    field_definition = FieldDefinition.from_annotation(annotation)
+    assert field_definition.annotation is annotation
     assert field_definition.is_type_alias_type
+
+
+_UserId = NewType("_UserId", int)
+
+
+@pytest.mark.parametrize(
+    "annotation",
+    [
+        pytest.param(_UserId, id="new-type"),
+        pytest.param(NewType("AdminId", _UserId), id="new-type-of-new-type"),
+        pytest.param(NewType("AliasedId", _IntAlias), id="new-type-of-alias"),  # pyright: ignore[reportGeneralTypeIssues]
+        pytest.param(Annotated[_UserId, "meta"], id="annotated"),
+    ],
+)
+def test_new_type_is_replaced_with_its_supertype(annotation: Any) -> None:
+    field_definition = FieldDefinition.from_annotation(annotation)
+    assert field_definition.annotation is int
+    assert field_definition.raw is annotation
+    assert field_definition.is_new_type
+
+
+def test_new_type_as_type_argument() -> None:
+    field_definition = FieldDefinition.from_annotation(list[_UserId])
+
+    assert field_definition.annotation == list[_UserId]
+    assert field_definition.inner_types[0].annotation is int
+    assert field_definition.inner_types[0].raw is _UserId
+
+
+def test_metadata_order_with_nested_annotated() -> None:
+    field_definition = FieldDefinition.from_annotation(Annotated[Required[Annotated[int, "inner"]], "outer"])
+
+    assert field_definition.metadata == ("inner", "outer")
+
+
+def test_final_is_unwrapped() -> None:
+    _check_field_definition(FieldDefinition.from_annotation(Final[int]), {"annotation": int, "type_wrappers": {Final}})
+
+
+def test_new_type_with_metadata() -> None:
+    positive_ids = NewType("positive_ids", Annotated[list[int], annotated_types.MinLen(1)])  # pyright: ignore[reportGeneralTypeIssues]
+
+    field_definition = FieldDefinition.from_annotation(Annotated[positive_ids, annotated_types.MaxLen(5)])
+
+    assert field_definition.annotation == list[int]
+    assert field_definition.kwarg_definition == KwargDefinition(min_items=1, max_items=5)
+
+
+@pytest.mark.parametrize(
+    ("annotation", "expected"),
+    [
+        pytest.param(int, int, id="type"),
+        pytest.param(Annotated[int, "meta"], int, id="annotated"),
+        pytest.param(_IntAlias, int, id="alias"),
+        pytest.param(_UserId, _UserId, id="new-type"),
+        pytest.param(Annotated[_UserId, "meta"], _UserId, id="annotated-new-type"),
+        pytest.param(TeTypeAliasType("UserIdAlias", _UserId), _UserId, id="alias-of-new-type"),  # pyright: ignore[reportGeneralTypeIssues]
+        pytest.param(list[_UserId], list[_UserId], id="new-type-as-type-argument"),
+        pytest.param(_Page[_UserId], list[_UserId], id="new-type-as-argument-of-alias"),
+    ],
+)
+def test_declared_type(annotation: Any, expected: Any) -> None:
+    assert FieldDefinition.from_annotation(annotation).declared_type == expected
+
+
+def test_declared_type_of_inner_type() -> None:
+    field_definition = FieldDefinition.from_annotation(Optional[_UserId])
+
+    assert field_definition.inner_types[0].declared_type is _UserId
 
 
 def test_kwarg_definition_as_default_raises() -> None:
