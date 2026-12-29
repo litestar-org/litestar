@@ -1,0 +1,13 @@
+.. change:: Curate ``litestar[full]`` to one recommended default per feature area
+    :type: feature
+    :breaking:
+
+    ``litestar[full]`` now provides a ready-to-go install with one recommended
+    default per feature area (``jinja`` for templates, ``sqlalchemy`` for the
+    ORM, and ``redis`` for the cache and store) alongside the remaining optional
+    integrations. ``mako``, ``minijinja``, ``piccolo``, and ``valkey`` have been
+    removed from the ``litestar[full]`` extra definition; ``minijinja``,
+    ``piccolo``, and ``valkey`` are no longer installed. ``mako`` is still
+    pulled in transitively through ``sqlalchemy`` (``advanced-alchemy`` ->
+    ``alembic``), so install ``litestar[mako]`` explicitly if you rely on it
+    directly.
