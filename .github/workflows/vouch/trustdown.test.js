@@ -573,11 +573,20 @@ test("formatVouchReply renders context-aware instructions for issues, PRs, discu
     scopedIssue: null,
     currentIssue: 5433,
   });
-  assert.ok(singleIssue.startsWith("Vouched @mortezakarimi77 (until 2027-01-11 UTC, single PR)."));
+  assert.ok(singleIssue.startsWith("Vouched @mortezakarimi77 (until 2027-01-11 UTC, removed after merge)."));
   assert.ok(singleIssue.includes("comment here with:"));
   assert.ok(singleIssue.includes("!open-pr <branch> <type(scope): short summary>"));
   assert.ok(singleIssue.includes("Example: `!open-pr fix-5433 fix(scope): short summary`"));
-  assert.ok(singleIssue.includes("`Closes #5433` and a `Co-authored-by` line are added automatically."));
+  assert.ok(
+    singleIssue.includes(
+      "`Closes #5433` is added unless your description already references #5433 (for example `Part of #5433` or multiple `Closes #...` lines), along with a `Co-authored-by` line.",
+    ),
+  );
+  assert.ok(
+    singleIssue.includes(
+      "New commits pushed to your branch update the draft PR automatically. CI runs once a maintainer approves the workflows.",
+    ),
+  );
 
   const multiPr = td.formatVouchReply({
     username: "mortezakarimi77",
@@ -587,9 +596,13 @@ test("formatVouchReply renders context-aware instructions for issues, PRs, discu
     scopedIssue: "",
     currentIssue: 5433,
   });
-  assert.ok(multiPr.startsWith("Vouched @mortezakarimi77 (until 2027-01-04 UTC, multiple PRs)."));
+  assert.ok(multiPr.startsWith("Vouched @mortezakarimi77 (until 2027-01-04 UTC, kept after merge)."));
   assert.ok(multiPr.includes("comment here (or on another issue) with:"));
-  assert.ok(multiPr.includes("`Closes #<issue>` and a `Co-authored-by` line are added automatically."));
+  assert.ok(
+    multiPr.includes(
+      "`Closes #<issue>` is added unless your description already references that issue (for example `Part of #<issue>` or multiple `Closes #...` lines), along with a `Co-authored-by` line.",
+    ),
+  );
 
   const scopedElsewhere = td.formatVouchReply({
     username: "alice",
@@ -599,10 +612,14 @@ test("formatVouchReply renders context-aware instructions for issues, PRs, discu
     scopedIssue: "5434",
     currentIssue: 5433,
   });
-  assert.ok(scopedElsewhere.startsWith("Vouched @alice (until 2026-12-30T16:30Z, single PR, issue #5434 only)."));
+  assert.ok(scopedElsewhere.startsWith("Vouched @alice (until 2026-12-30T16:30Z, removed after merge, issue #5434 only)."));
   assert.ok(scopedElsewhere.includes("comment on #5434 with:"));
   assert.ok(scopedElsewhere.includes("Example: `!open-pr fix-5434 fix(scope): short summary`"));
-  assert.ok(scopedElsewhere.includes("`Closes #5434`"));
+  assert.ok(
+    scopedElsewhere.includes(
+      "`Closes #5434` is added unless your description already references #5434 (for example `Part of #5434` or multiple `Closes #...` lines), along with a `Co-authored-by` line.",
+    ),
+  );
 
   const scopedHere = td.formatVouchReply({
     username: "alice",
@@ -621,10 +638,10 @@ test("formatVouchReply renders context-aware instructions for issues, PRs, discu
     scopedIssue: null,
     currentIssue: null,
   });
-  assert.ok(permanentOrgOnDiscussion.startsWith("Vouched @bob (no expiry, multiple PRs, org-wide)."));
+  assert.ok(permanentOrgOnDiscussion.startsWith("Vouched @bob (no expiry, kept after merge, org-wide)."));
   assert.ok(permanentOrgOnDiscussion.includes("comment on the relevant issue with:"));
   assert.ok(permanentOrgOnDiscussion.includes("Example: `!open-pr fix-1234 fix(scope): short summary`"));
-  assert.ok(permanentOrgOnDiscussion.includes("`Closes #<issue>`"));
+  assert.ok(permanentOrgOnDiscussion.includes("`Closes #<issue>` is added unless your description already references that issue"));
 
   const prMode = td.formatVouchReply({
     username: "alice",
@@ -635,7 +652,7 @@ test("formatVouchReply renders context-aware instructions for issues, PRs, discu
   });
   assert.ok(
     prMode.startsWith(
-      "Opened a vouch update PR for @alice (until 2027-01-11 UTC, single PR). Once it merges, push your branch to your fork and comment here with:",
+      "Opened a vouch update PR for @alice (until 2027-01-11 UTC, removed after merge). Once it merges, push your branch to your fork and comment here with:",
     ),
   );
 

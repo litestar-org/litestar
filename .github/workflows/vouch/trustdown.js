@@ -907,7 +907,7 @@ function formatVouchReply({
   } else {
     meta.push("no expiry");
   }
-  meta.push(once ? "single PR" : "multiple PRs");
+  meta.push(once ? "removed after merge" : "kept after merge");
   if (scoped != null) {
     meta.push(`issue #${scoped} only`);
   }
@@ -936,6 +936,7 @@ function formatVouchReply({
       : current != null && once
         ? `#${current}`
         : "#<issue>";
+  const closesRef = closesTarget === "#<issue>" ? "that issue" : closesTarget;
 
   return [
     header,
@@ -947,8 +948,8 @@ function formatVouchReply({
     `Example: \`!open-pr ${exampleBranch} fix(scope): short summary\``,
     "",
     "- Lines below the first line become the PR description.",
-    `- \`Closes ${closesTarget}\` and a \`Co-authored-by\` line are added automatically.`,
-    "- New commits pushed to your branch update the draft PR automatically, and a maintainer will mark it ready for review so CI runs.",
+    `- \`Closes ${closesTarget}\` is added unless your description already references ${closesRef} (for example \`Part of ${closesTarget}\` or multiple \`Closes #...\` lines), along with a \`Co-authored-by\` line.`,
+    "- New commits pushed to your branch update the draft PR automatically. CI runs once a maintainer approves the workflows.",
   ].join("\n");
 }
 

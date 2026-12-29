@@ -369,5 +369,5 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number: issueNumber,
-              body: `Opened draft pull request #${pr.number} from \`${head}\`. New commits pushed to that branch update the PR automatically, and a maintainer will mark it ready for review so CI runs.`,
+              body: `Opened draft pull request #${pr.number} from \`${head}\`. New commits pushed to that branch update the PR automatically. CI runs once a maintainer approves the workflows.`,
             });
