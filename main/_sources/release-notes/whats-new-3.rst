@@ -750,8 +750,8 @@ the :doc:`HTMX plugin </usage/htmx>` has been moved to the ``litestar[htmx]`` ex
 The `click <https://click.palletsprojects.com/>`_, `rich <https://rich.readthedocs.io>`_
 and `rich-click <https://github.com/ewels/rich-click>`_ libraries powering the
 :doc:`CLI </usage/cli>` have been moved from the default dependencies to the
-``litestar[cli]`` package extra. They are also included in ``litestar[standard]`` and
-``litestar[full]``.
+``litestar[cli]`` package extra. They are also included in ``litestar[uvicorn]``,
+``litestar[standard]``, and ``litestar[full]``.
 
 Installing ``litestar`` on its own therefore no longer provides the ``litestar`` command.
 Invoking it without the extra raises a
@@ -762,6 +762,15 @@ naming the extra to install:
     :caption: Install the CLI
 
     pip install 'litestar[cli]'
+
+
+``uvicorn`` split out of ``cli``
+--------------------------------
+
+``uvicorn[standard]`` is no longer bundled in ``litestar[cli]``. ``python-dotenv`` is
+now included directly in ``litestar[cli]`` so ``.env`` loading and ``--env-file`` keep
+working without Uvicorn. Install ``litestar[uvicorn]`` for the CLI with Uvicorn, or
+``litestar[standard]`` for the CLI, Uvicorn, and ``jinja2``.
 
 
 ``httpx`` package removed from default dependencies
