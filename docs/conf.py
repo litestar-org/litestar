@@ -268,6 +268,9 @@ ignore_missing_refs = {
     re.compile(r"litestar\.channels\.backends\.asyncpg.*"): {"asyncpg.connection.Connection", "asyncpg.Connection"},
     re.compile(r"litestar\.handlers\.websocket_handlers\.stream.*"): {"WebSocketMode"},
     re.compile(r"litestar\.file_system.*"): {"AnyFileSystem", "SymlinkResolver"},
+    "litestar.cli._utils.LitestarGroup": {"rich_click.rich_command.RichGroup"},
+    "litestar.cli._utils.LitestarGroup.add_command": {"rich_click.rich_command.RichCommand"},
+    "litestar.cli._utils.LitestarGroup.command": {"Command"},
     # these exist in struclog, but Sphinx thinks they're classes which they are not; they are type aliases
     re.compile(r"litestar\.logging\.structlog\.StructLoggingConfig"): {
         "structlog.typing.Processor",

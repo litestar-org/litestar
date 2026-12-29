@@ -1,5 +1,7 @@
+import pytest
 from click.testing import CliRunner
 
+import litestar.cli
 from litestar.cli._utils import LitestarExtensionGroup
 from tests.unit.test_cli.conftest import CreateAppFileFixture
 
@@ -75,3 +77,52 @@ def test_format_help_loads_plugins_before_rendering(
             break
     else:
         assert False, "Plugin command not found in Commands section of help output"
+
+
+EXPECTED_CLI_EXPORTS = (
+    "LitestarCLIException",
+    "LitestarEnv",
+    "LitestarGroup",
+    "create_ssl_files",
+    "litestar_group",
+    "show_app_info",
+    "validate_ssl_file_paths",
+)
+
+APPLICATION_WITH_RUN_OVERRIDE = """
+import click
+from litestar import Litestar
+from litestar.cli import LitestarEnv, LitestarGroup
+from litestar.plugins import CLIPlugin
+
+
+class CustomServerPlugin(CLIPlugin):
+    def on_cli_init(self, cli: LitestarGroup) -> None:
+        @cli.command(name="run")
+        def custom_run(app: Litestar, env: LitestarEnv) -> None:
+            click.echo(f"custom-server-running:{app is env.app}")
+
+
+app = Litestar(plugins=[CustomServerPlugin()])
+"""
+
+
+@pytest.mark.parametrize("export_name", EXPECTED_CLI_EXPORTS)
+def test_cli_public_export_available(export_name: str) -> None:
+    """Verify each public CLI helper is listed in ``litestar.cli.__all__`` and importable."""
+    assert export_name in litestar.cli.__all__
+    assert getattr(litestar.cli, export_name) is not None
+
+
+def test_cli_plugin_can_override_run_with_public_helpers(
+    runner: CliRunner,
+    create_app_file: CreateAppFileFixture,
+    root_command: LitestarExtensionGroup,
+) -> None:
+    """Verify a CLI plugin can override ``run`` using only public ``litestar.cli`` helpers."""
+    app_file = create_app_file("custom_run_app.py", content=APPLICATION_WITH_RUN_OVERRIDE)
+    result = runner.invoke(root_command, ["--app", f"{app_file.stem}:app", "run"])
+
+    assert result.exception is None
+    assert result.exit_code == 0
+    assert result.output.splitlines() == ["custom-server-running:True"]

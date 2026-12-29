@@ -62,7 +62,9 @@ __all__ = (
     "LitestarExtensionGroup",
     "LitestarGroup",
     "LoadedApp",
+    "create_ssl_files",
     "show_app_info",
+    "validate_ssl_file_paths",
 )
 
 
@@ -173,9 +175,9 @@ class LoadedApp:
 
 
 class LitestarGroup(Group):  # pyright: ignore[reportGeneralTypeIssues]
-    """:class:`click.Group` subclass that automatically injects ``app`` and ``env` kwargs into commands that request it.
+    """:class:`click.Group` subclass that automatically injects ``app`` and ``env`` kwargs into commands that request it.
 
-    Use this as the ``cls`` for :class:`click.Group` if you're extending the internal CLI with a group. For ``command``s
+    Use this as the ``cls`` for :class:`click.Group` if you are extending the internal CLI with a group. For commands
     added directly to the root group this is not needed.
     """
 
