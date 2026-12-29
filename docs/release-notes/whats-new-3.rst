@@ -38,13 +38,31 @@ Imports
 +----------------------------------------------------+------------------------------------------------------------------------+
 | ``litestar.contrib.pydantic``                      | ``litestar.plugins.pydantic``                                          |
 +----------------------------------------------------+------------------------------------------------------------------------+
-| ``litestar.contrib.repository``                    | ``advanced_alchemy``                                                   |
+| ``litestar.contrib.repository``                    | ``advanced_alchemy.repository`` / ``.exceptions`` / ``.filters``       |
 +----------------------------------------------------+------------------------------------------------------------------------+
 | ``litestar.contrib.sqlalchemy``                    | ``advanced_alchemy.extensions.litestar``                               |
 +----------------------------------------------------+------------------------------------------------------------------------+
 | ``litestar.pagination.OffsetPagination``           | ``advanced_alchemy.service.OffsetPagination``                          |
 +----------------------------------------------------+------------------------------------------------------------------------+
-| ``litestar.repository``                            | ``advanced_alchemy``                                                   |
+| ``litestar.repository.AbstractAsyncRepository``    | ``advanced_alchemy.repository.SQLAlchemyAsyncRepository``              |
++----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.repository.AbstractSyncRepository``     | ``advanced_alchemy.repository.SQLAlchemySyncRepository``               |
++----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.repository.exceptions.ConflictError``   | ``advanced_alchemy.exceptions.IntegrityError``                         |
++----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.repository.exceptions.NotFoundError``   | ``advanced_alchemy.exceptions.NotFoundError``                          |
++----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.repository.exceptions.RepositoryError`` | ``advanced_alchemy.exceptions.RepositoryError``                        |
++----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.repository.filters``                    | ``advanced_alchemy.filters``                                           |
++----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.repository.handlers``                   | ``advanced_alchemy.extensions.litestar.SQLAlchemyPlugin``              |
++----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.repository.testing``                    | ``advanced_alchemy.repository.memory.SQLAlchemyAsyncMockRepository``   |
+| (``GenericAsyncMockRepository``)                   |                                                                        |
++----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.repository.testing``                    | ``advanced_alchemy.repository.memory.SQLAlchemySyncMockRepository``    |
+| (``GenericSyncMockRepository``)                    |                                                                        |
 +----------------------------------------------------+------------------------------------------------------------------------+
 
 
