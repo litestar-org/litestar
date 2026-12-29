@@ -228,7 +228,7 @@ def resolve_aliases(
             return _resolve_alias(
                 alias, get_args(annotation), resolve, partial(resolve, resolving=(*_resolving, alias))
             )
-        except ImproperlyConfiguredException:
+        except (ImproperlyConfiguredException, RecursionError):
             raise
         except Exception as exc:
             if strict:

@@ -30,14 +30,15 @@ except ImportError:
 
 from typing import NewType, NotRequired, Required, get_args, get_origin, get_type_hints
 
-from msgspec import UnsetType
+from msgspec import Meta, UnsetType
 from typing_extensions import (
     is_typeddict,
 )
 
 from litestar.exceptions import ImproperlyConfiguredException
-from litestar.params import KwargDefinition, ParameterKwarg, ParameterMarker
+from litestar.params import KwargDefinition, ParameterKwarg, ParameterMarker, SkipValidationMarker
 from litestar.types.builtin_types import NoneType, UnionTypes
+from litestar.utils.dataclass import extract_dataclass_fields
 from litestar.utils.predicates import (
     is_any,
     is_class_and_subclass,
@@ -53,6 +54,7 @@ from litestar.utils.typing import (
     get_type_hints_with_generics_resolved,
     make_non_optional_union,
     resolve_aliases,
+    safe_generic_origin_map,
     unwrap_annotation,
 )
 
@@ -61,14 +63,35 @@ __all__ = ("FieldDefinition",)
 T = TypeVar("T", bound=KwargDefinition)
 
 
-def _annotated_types_extractor(meta: Any, is_sequence_container: bool) -> dict[str, Any]:  # noqa: C901
+def _kwarg_definition_args(meta: Any, is_sequence_container: bool) -> dict[str, Any]:  # noqa: C901
+    """Return the arguments for a ``KwargDefinition`` that ``meta`` declares: a ``msgspec.Meta`` or a constraint of
+    ``annotated_types``.
+    """
+    kwargs: dict[str, Any] = {}
+    if isinstance(meta, Meta):
+        from litestar.openapi.spec import Example
+
+        kwargs = {
+            "gt": meta.gt,
+            "ge": meta.ge,
+            "lt": meta.lt,
+            "le": meta.le,
+            "multiple_of": meta.multiple_of,
+            "pattern": meta.pattern,
+            "min_items" if is_sequence_container else "min_length": meta.min_length,
+            "max_items" if is_sequence_container else "max_length": meta.max_length,
+            "title": meta.title,
+            "description": meta.description,
+            "examples": [Example(value=value) for value in meta.examples] if meta.examples else None,
+        }
+        return {name: value for name, value in kwargs.items() if value is not None}
+
     if annotated_types is Empty:  # type: ignore[comparison-overlap]  # pragma: no branch
         return {}  # type: ignore[unreachable]  # pragma: no cover
 
-    kwargs = {}
     if isinstance(meta, annotated_types.GroupedMetadata):
         for sub_meta in meta:
-            kwargs.update(_annotated_types_extractor(sub_meta, is_sequence_container=is_sequence_container))
+            kwargs.update(_kwarg_definition_args(sub_meta, is_sequence_container=is_sequence_container))
         return kwargs
     if isinstance(meta, annotated_types.Gt):
         kwargs["gt"] = meta.gt
@@ -163,7 +186,7 @@ class FieldDefinition:
         return self.annotation == other.annotation  # type: ignore[no-any-return]
 
     def __hash__(self) -> int:
-        return hash((self.name, self.raw, self.annotation, self.origin, self.inner_types))
+        return hash((self.origin, self.inner_types) if self.origin else self.annotation)
 
     def get_from_metadata(self, type_: type[T]) -> T | None:
         """Return the next instance of ``type_`` in the field's metadata"""
@@ -179,6 +202,53 @@ class FieldDefinition:
         value. A ``NewType`` is kept.
         """
         return unwrap_annotation(resolve_aliases(self.raw))[0]
+
+    def to_msgspec_annotation(self) -> Any:
+        """Return the annotation for msgspec to validate a value of this type with: the type, with the constraints
+        on each part of it as :class:`msgspec.Meta`.
+
+        A constraint on a union is on each of its members, except ``None``.
+        """
+        return self._to_msgspec_annotation({})
+
+    def _to_msgspec_annotation(self, union_constraints: dict[str, Any]) -> Any:
+        if self.has_metadata(SkipValidationMarker):
+            return Any
+
+        constraints = {**self._msgspec_constraints(), **union_constraints}
+        annotation = self.annotation
+        if self.origin in safe_generic_origin_map:
+            inner = tuple(
+                # msgspec takes a constraint on the members of a union, not on the union
+                inner_type._to_msgspec_annotation(constraints if self.is_union and not inner_type.is_none_type else {})
+                for inner_type in self.inner_types
+            )
+            if len(inner) != len(self.args) or any(new is not old for new, old in zip(inner, self.args, strict=True)):
+                annotation = self.safe_generic_origin[inner]
+        if self.is_union or not constraints:
+            return annotation
+        return Annotated[annotation, Meta(**constraints)]
+
+    def _msgspec_constraints(self) -> dict[str, Any]:
+        """Return the constraints on this type as arguments of ``msgspec.Meta``, without those on its type arguments"""
+        kwarg_definition = self.kwarg_definition
+        if kwarg_definition is None or (
+            isinstance(kwarg_definition, ParameterKwarg) and kwarg_definition.documentation_only
+        ):
+            return {}
+        min_length = kwarg_definition.min_length if kwarg_definition.min_items is None else kwarg_definition.min_items
+        max_length = kwarg_definition.max_length if kwarg_definition.max_items is None else kwarg_definition.max_items
+        constraints = {
+            "gt": kwarg_definition.gt,
+            "ge": kwarg_definition.ge,
+            "lt": kwarg_definition.lt,
+            "le": kwarg_definition.le,
+            "multiple_of": kwarg_definition.multiple_of,
+            "pattern": kwarg_definition.pattern,
+            "min_length": min_length,
+            "max_length": max_length,
+        }
+        return {name: value for name, value in constraints.items() if value is not None}
 
     @property
     def is_di_field(self) -> bool:
@@ -475,30 +545,35 @@ class FieldDefinition:
             # TODO: Remove in 4.0
             raise_for_kwarg_as_default(default)
 
+        declared_kwarg_definition: KwargDefinition | None = None
         if not kwargs.get("kwarg_definition"):
-            if kwarg_definition := next((v for v in metadata if isinstance(v, KwargDefinition)), None):
-                kwargs["kwarg_definition"] = kwarg_definition
-
-                metadata = tuple(v for v in metadata if not isinstance(v, KwargDefinition))
+            if declared_kwarg_definition := next((v for v in metadata if isinstance(v, KwargDefinition)), None):
+                kwargs["kwarg_definition"] = declared_kwarg_definition
             elif (extra := kwargs.get("extra", {})) and "kwarg_definition" in extra:
                 kwargs["kwarg_definition"] = extra.pop("kwarg_definition")
 
-        # there might be additional metadata
-        if metadata:
-            kwarg_definition_merge_args = {}
-            is_sequence_container = is_non_string_sequence(unwrapped)
-            # extract metadata into KwargDefinition attributes
-            for meta in metadata:
+        # the metadata is in the order of its declaration, and a later declaration replaces an earlier one
+        kwarg_definition_merge_args: dict[str, Any] = {}
+        is_sequence_container = is_non_string_sequence(unwrapped)
+        for meta in metadata:
+            if declared_kwarg_definition is not None and meta is declared_kwarg_definition:
+                declared = {field.name for field in extract_dataclass_fields(meta, exclude_none=True)}
+                kwarg_definition_merge_args = {
+                    name: value for name, value in kwarg_definition_merge_args.items() if name not in declared
+                }
+            else:
                 kwarg_definition_merge_args.update(
-                    _annotated_types_extractor(meta, is_sequence_container=is_sequence_container)
+                    _kwarg_definition_args(meta, is_sequence_container=is_sequence_container)
                 )
-            # if we already have a KwargDefinition, merge it with the additional metadata
+        if declared_kwarg_definition:
+            metadata = tuple(v for v in metadata if not isinstance(v, KwargDefinition))
+
+        if kwarg_definition_merge_args:
             if existing_kwargs_definition := kwargs.get("kwarg_definition"):
                 kwargs["kwarg_definition"] = dataclasses.replace(
                     existing_kwargs_definition, **kwarg_definition_merge_args
                 )
-            # if not, create a new KwargDefinition
-            elif kwarg_definition_merge_args:
+            else:
                 # a parameter or body is only ever declared via an explicit marker, so plain
                 # constraint metadata becomes a plain 'KwargDefinition'
                 kwargs["kwarg_definition"] = KwargDefinition(**kwarg_definition_merge_args)

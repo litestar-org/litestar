@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, make_dataclass
 from types import ModuleType
 from typing import (
     TYPE_CHECKING,
@@ -16,10 +16,12 @@ from typing import (
     Optional,
     TypedDict,
     TypeVar,
+    Union,
     cast,
 )
 from unittest.mock import MagicMock
 
+import annotated_types
 import msgspec
 import pytest
 from msgspec import Struct
@@ -31,7 +33,7 @@ from litestar.datastructures import UploadFile
 from litestar.dto import DataclassDTO, DTOConfig, DTOData, MsgspecDTO, dto_field
 from litestar.dto.types import RenameStrategy
 from litestar.enums import MediaType
-from litestar.params import JSONBody, MultipartBody, URLEncodedBody
+from litestar.params import JSONBody, KwargDefinition, MultipartBody, URLEncodedBody
 from litestar.serialization import encode_json
 from litestar.testing import create_test_client
 from tests.helpers import not_none
@@ -957,7 +959,7 @@ def test_msgspec_dto_copies_constraints(
         assert client.post("/", json={"bar": request_data}).status_code == 400
 
 
-def test_msgspec_dto_dont_copy_length_constraint_for_partial_dto() -> None:
+def test_msgspec_dto_partial_applies_length_constraint_to_sent_value() -> None:
     class Foo(msgspec.Struct):
         bar: Annotated[str, msgspec.Meta(min_length=2)]
         baz: Annotated[str, msgspec.Meta(max_length=2)]
@@ -965,12 +967,51 @@ def test_msgspec_dto_dont_copy_length_constraint_for_partial_dto() -> None:
     class FooDTO(MsgspecDTO[Foo]):
         config = DTOConfig(partial=True)
 
-    @post("/", dto=FooDTO, signature_types={Foo})
-    def handler(data: JSONBody[Foo]) -> None:
+    @patch("/", dto=FooDTO, return_dto=None, signature_types={Foo})
+    def handler(data: JSONBody[DTOData[Foo]]) -> dict[str, str]:
+        return data.as_builtins()  # type: ignore[no-any-return]
+
+    with create_test_client([handler]) as client:
+        assert client.patch("/", json={"bar": "12"}).json() == {"bar": "12"}
+        assert client.patch("/", json={"bar": "1"}).status_code == 400
+        assert client.patch("/", json={"baz": "123"}).status_code == 400
+
+
+_min_five = Annotated[str, msgspec.Meta(min_length=5)]
+
+
+@pytest.mark.parametrize("dto_type, make_model", [(DataclassDTO, make_dataclass), (MsgspecDTO, msgspec.defstruct)])
+@pytest.mark.parametrize(
+    "annotation, valid, invalid",
+    [
+        pytest.param(Optional[_min_five], "12345", "123", id="optional"),
+        pytest.param(Annotated[Optional[str], annotated_types.MinLen(5)], "12345", "123", id="on-optional"),
+        pytest.param(Union[_min_five, int], 1, "123", id="member-of-union"),
+        pytest.param(Union[_min_five, msgspec.UnsetType], "12345", "123", id="union-with-unset"),
+        pytest.param(list[_min_five], ["12345"], ["123"], id="in-list"),
+        pytest.param(dict[str, _min_five], {"a": "12345"}, {"a": "123"}, id="in-dict"),
+        pytest.param(tuple[_min_five, int], ["12345", 1], ["123", 1], id="in-tuple"),
+        pytest.param(Annotated[list[str], annotated_types.MinLen(2)], ["a", "b"], ["a"], id="on-list"),
+        pytest.param(Annotated[list[str], KwargDefinition(min_items=2)], ["a", "b"], ["a"], id="items-on-list"),
+    ],
+)
+def test_dto_applies_constraint_on_each_part_of_type(
+    dto_type: Any, make_model: Any, annotation: Any, valid: Any, invalid: Any
+) -> None:
+    # https://github.com/litestar-org/litestar/issues/4181
+    # https://github.com/litestar-org/litestar/issues/4195
+    # https://github.com/litestar-org/litestar/issues/5025
+    # https://github.com/litestar-org/litestar/issues/5031
+    # https://github.com/litestar-org/litestar/issues/5051
+    model = make_model("Foo", [("bar", annotation)])
+
+    @post("/", dto=dto_type[model], return_dto=None, signature_namespace={"model": model})
+    def handler(data: JSONBody[model]) -> None:  # type: ignore[valid-type]
         pass
 
     with create_test_client([handler]) as client:
-        assert client.post("/", json={"bar": "1", "baz": "123"}).status_code == 201
+        assert client.post("/", json={"bar": valid}).status_code == 201
+        assert client.post("/", json={"bar": invalid}).status_code == 400
 
 
 def test_openapi_schema_for_type_with_custom_generic_type(create_module: Callable[[str], ModuleType]) -> None:

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any, Final, ForwardRef, Generic, List, Literal, NewType, Optional, Tuple, TypeVar, Union
 
 import annotated_types
@@ -24,7 +25,8 @@ try:
 except ImportError:
     TypeAliasType = TeTypeAliasType
 
-from litestar.params import KwargDefinition, ParameterKwarg
+from litestar.openapi.spec import Example
+from litestar.params import KwargDefinition, ParameterKwarg, QueryParameter, SkipValidation
 from litestar.typing import FieldDefinition
 from tests.unit.test_utils.test_signature import T, _check_field_definition, field_definition_int, test_type_hints
 
@@ -178,10 +180,103 @@ def test_field_definition_with_annotated_kwarg_definition() -> None:
     assert fd.kwarg_definition is kwarg_definition
 
 
-def test_constraint_metadata_on_data_is_plain_kwarg_definition() -> None:
-    field_definition = FieldDefinition.from_kwarg(annotation=Annotated[int, annotated_types.Gt(0)], name="data")
+@pytest.mark.parametrize(
+    "constraint",
+    [
+        pytest.param(annotated_types.Gt(0), id="annotated-types"),
+        pytest.param(msgspec.Meta(gt=0), id="msgspec-meta"),
+    ],
+)
+def test_constraint_metadata_on_data_is_plain_kwarg_definition(constraint: Any) -> None:
+    field_definition = FieldDefinition.from_kwarg(annotation=Annotated[int, constraint], name="data")
     assert type(field_definition.kwarg_definition) is KwargDefinition
     assert field_definition.kwarg_definition.gt == 0
+
+
+def test_msgspec_meta_is_extracted() -> None:
+    meta = msgspec.Meta(min_length=1, max_length=3, title="title", description="description", examples=["ab"])
+
+    assert FieldDefinition.from_annotation(Annotated[str, meta]).kwarg_definition == KwargDefinition(
+        min_length=1, max_length=3, title="title", description="description", examples=[Example(value="ab")]
+    )
+    assert FieldDefinition.from_annotation(Annotated[list[int], msgspec.Meta(min_length=1)]).kwarg_definition == (
+        KwargDefinition(min_items=1)
+    )
+
+
+_positive = Annotated[int, msgspec.Meta(gt=0)]
+_UserIdForMsgspec = NewType("_UserIdForMsgspec", int)
+
+
+@pytest.mark.parametrize(
+    "annotation, expected",
+    [
+        pytest.param(Annotated[int, msgspec.Meta(gt=0)], _positive, id="msgspec-meta"),
+        pytest.param(Annotated[int, annotated_types.Gt(0)], _positive, id="annotated-types"),
+        pytest.param(Annotated[int, KwargDefinition(gt=0)], _positive, id="kwarg-definition"),
+        pytest.param(Annotated[int, QueryParameter(gt=0)], _positive, id="parameter-marker"),
+        pytest.param(Optional[Annotated[int, annotated_types.Gt(0)]], Optional[_positive], id="member-of-union"),
+        pytest.param(Annotated[Optional[int], annotated_types.Gt(0)], Optional[_positive], id="on-union"),
+        pytest.param(
+            Annotated[Union[str, bytes, None], annotated_types.MinLen(2)],
+            Union[Annotated[str, msgspec.Meta(min_length=2)], Annotated[bytes, msgspec.Meta(min_length=2)], None],
+            id="on-union-of-two-types",
+        ),
+        pytest.param(list[Annotated[int, annotated_types.Gt(0)]], list[_positive], id="in-list"),
+        pytest.param(dict[str, Annotated[int, annotated_types.Gt(0)]], dict[str, _positive], id="in-dict"),
+        pytest.param(
+            Annotated[list[int], annotated_types.MinLen(2)],
+            Annotated[list[int], msgspec.Meta(min_length=2)],
+            id="on-list",
+        ),
+        pytest.param(
+            Annotated[list[int], KwargDefinition(min_items=2, max_items=3)],
+            Annotated[list[int], msgspec.Meta(min_length=2, max_length=3)],
+            id="items-on-list",
+        ),
+        pytest.param(
+            Annotated[tuple[int, ...], annotated_types.MinLen(2)],
+            Annotated[tuple[int, ...], msgspec.Meta(min_length=2)],
+            id="on-tuple-of-any-length",
+        ),
+        pytest.param(
+            Annotated[Decimal, annotated_types.Gt(0)],
+            Annotated[Decimal, msgspec.Meta(gt=0)],
+            id="not-supported-by-msgspec",
+        ),
+        pytest.param(Annotated[int, QueryParameter(gt=0, documentation_only=True)], int, id="documentation-only"),
+        pytest.param(SkipValidation[Annotated[int, annotated_types.Gt(0)]], Any, id="skip-validation"),
+        pytest.param(list[_UserIdForMsgspec], list[int], id="new-type-in-list"),
+    ],
+)
+def test_to_msgspec_annotation(annotation: Any, expected: Any) -> None:
+    assert FieldDefinition.from_annotation(annotation).to_msgspec_annotation() == expected
+
+
+_le_ten = Annotated[int, annotated_types.Le(10)]
+_LeTen: Any = TeTypeAliasType("_LeTen", _le_ten)  # pyright: ignore[reportGeneralTypeIssues]
+
+
+@pytest.mark.parametrize(
+    "annotation, expected",
+    [
+        pytest.param(Annotated[_le_ten, QueryParameter(le=5)], 5, id="marker-after"),
+        pytest.param(Annotated[_LeTen, QueryParameter(le=5)], 5, id="marker-after-alias"),
+        pytest.param(Annotated[int, QueryParameter(le=5), annotated_types.Le(10)], 10, id="marker-before"),
+        pytest.param(Annotated[_le_ten, QueryParameter(gt=0)], 10, id="marker-without-the-constraint"),
+        pytest.param(Annotated[_le_ten, annotated_types.Le(5)], 5, id="two-constraints"),
+        pytest.param(Annotated[_le_ten, msgspec.Meta(le=5)], 5, id="two-notations"),
+    ],
+)
+def test_later_constraint_replaces_earlier_one(annotation: Any, expected: int) -> None:
+    kwarg_definition = FieldDefinition.from_annotation(annotation).kwarg_definition
+    assert kwarg_definition is not None
+    assert kwarg_definition.le == expected
+
+
+@pytest.mark.parametrize("annotation", [int, Optional[int], list[int], dict[str, list[int]], Literal[1, 2]])
+def test_to_msgspec_annotation_without_constraints_is_the_annotation(annotation: Any) -> None:
+    assert FieldDefinition.from_annotation(annotation).to_msgspec_annotation() is annotation
 
 
 def test_field_definition_from_union_annotation() -> None:
@@ -306,9 +401,8 @@ def test_field_definition_hash() -> None:
     assert hash(FieldDefinition.from_annotation(Annotated[int, False])) == hash(
         FieldDefinition.from_annotation(Annotated[int, False])
     )
-    assert hash(FieldDefinition.from_annotation(Annotated[int, False])) != hash(
-        FieldDefinition.from_annotation(Annotated[int, True])
-    )
+    assert hash(FieldDefinition.from_annotation(int)) == hash(FieldDefinition.from_annotation(Annotated[int, "meta"]))
+    assert hash(FieldDefinition.from_kwarg(int, name="a")) == hash(FieldDefinition.from_kwarg(int, name="b"))
     assert hash(FieldDefinition.from_annotation(Union[str, int])) != hash(
         FieldDefinition.from_annotation(Union[int, str])
     )
@@ -560,6 +654,15 @@ def test_type_alias_that_cannot_be_resolved_is_kept(annotation: Any) -> None:
     field_definition = FieldDefinition.from_annotation(annotation)
     assert field_definition.annotation is annotation
     assert field_definition.is_type_alias_type
+
+
+def test_type_alias_deeper_than_the_recursion_limit_raises() -> None:
+    annotation: Any = int
+    for index in range(sys.getrecursionlimit()):
+        annotation = TeTypeAliasType(f"Nested{index}", list[annotation])  # type: ignore[misc]
+
+    with pytest.raises(RecursionError):
+        FieldDefinition.from_annotation(annotation)
 
 
 _UserId = NewType("_UserId", int)

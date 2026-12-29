@@ -1,0 +1,18 @@
+.. change:: DTO: Apply constraints on each part of a field's type
+    :type: bugfix
+    :breaking:
+    :issue: 4181, 4195, 5025, 5031, 5051
+
+    Fix a DTO not applying the constraints of a model's field, depending on where and
+    how they were declared:
+
+    - On a member of a union: with a ``MsgspecDTO``,
+      ``Annotated[str, Meta(min_length=1)] | None`` made every request a 500, and
+      ``Annotated[str, Meta(min_length=5)] | int`` accepted ``"123"``
+    - On a type argument: ``list[Annotated[str, Meta(min_length=5)]]`` accepted
+      ``["12"]``, as did the values of ``dict[str, Annotated[str, Meta(min_length=5)]]``
+    - A ``msgspec.Meta`` in a dataclass: a ``DataclassDTO`` accepted ``0`` for
+      ``Annotated[int, Meta(gt=0)]``
+
+    A constraint that msgspec does not support for its type was ignored in these
+    places, and is now an error

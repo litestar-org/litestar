@@ -614,27 +614,6 @@ def _create_msgspec_field(field_definition: TransferDTOFieldDefinition) -> Any:
     return field(**kwargs)
 
 
-def _create_struct_field_meta_for_field_definition(field_definition: TransferDTOFieldDefinition) -> msgspec.Meta | None:
-    if (kwarg_definition := field_definition.kwarg_definition) is None or not isinstance(
-        kwarg_definition, KwargDefinition
-    ):
-        return None
-
-    return msgspec.Meta(
-        description=kwarg_definition.description,
-        examples=[e.value for e in kwarg_definition.examples or []],
-        ge=kwarg_definition.ge,
-        gt=kwarg_definition.gt,
-        le=kwarg_definition.le,
-        lt=kwarg_definition.lt,
-        max_length=kwarg_definition.max_length if not field_definition.is_partial else None,
-        min_length=kwarg_definition.min_length if not field_definition.is_partial else None,
-        multiple_of=kwarg_definition.multiple_of,
-        pattern=kwarg_definition.pattern,
-        title=kwarg_definition.title,
-    )
-
-
 def _create_struct_for_field_definitions(
     *,
     model_name: str,
@@ -649,15 +628,25 @@ def _create_struct_for_field_definitions(
         if field_definition.is_excluded:
             continue
 
-        field_type = _create_transfer_model_type_annotation(field_definition.transfer_type)
+        kwarg_definition = field_definition.kwarg_definition
+        field_type = _create_transfer_model_type_annotation(
+            field_definition.transfer_type, constrain=field_definition.passthrough_constraints
+        )
         if field_definition.is_partial:
             field_type = Union[field_type, UnsetType]
 
-        if field_definition.passthrough_constraints:
-            if (field_meta := _create_struct_field_meta_for_field_definition(field_definition)) is not None:
-                field_type = Annotated[field_type, field_meta]
-        elif field_definition.kwarg_definition:
-            field_type = Annotated[field_type, field_definition.kwarg_definition]
+        if not field_definition.passthrough_constraints:
+            if kwarg_definition:
+                field_type = Annotated[field_type, kwarg_definition]
+        elif isinstance(kwarg_definition, KwargDefinition):
+            field_type = Annotated[
+                field_type,
+                msgspec.Meta(
+                    title=kwarg_definition.title,
+                    description=kwarg_definition.description,
+                    examples=[e.value for e in kwarg_definition.examples or []],
+                ),
+            ]
 
         struct_fields.append(
             (  # pyright: ignore[reportArgumentType]
@@ -746,51 +735,41 @@ def _should_exclude_field(
     return not is_data_field and field_definition.dto_field.mark is Mark.WRITE_ONLY
 
 
-def _create_transfer_model_type_annotation(transfer_type: TransferType) -> Any:
-    """Create a type annotation for a transfer model.
-
-    Uses the parsed type that originates from the data model and the transfer model generated to represent a nested
-    type to reconstruct the type annotation for the transfer model.
+def _create_transfer_model_type_annotation(transfer_type: TransferType, *, constrain: bool = True) -> Any:
+    """Create a type annotation for a transfer model: the type of the data model, with each nested model replaced by
+    its transfer model. If ``constrain`` is set, it has the constraints on each part of the type.
     """
+    return _create_transfer_field_definition(transfer_type, constrain=constrain).to_msgspec_annotation()
+
+
+def _create_transfer_field_definition(transfer_type: TransferType, *, constrain: bool) -> FieldDefinition:
+    field_definition = transfer_type.field_definition
+    inner: tuple[TransferType, ...]
     if isinstance(transfer_type, SimpleType):
         if transfer_type.nested_field_info:
-            return transfer_type.nested_field_info.model
-        return transfer_type.field_definition.annotation
-
+            return FieldDefinition.from_annotation(transfer_type.nested_field_info.model)
+        return field_definition if constrain else _without_constraints(field_definition)
     if isinstance(transfer_type, CollectionType):
-        return _create_transfer_model_collection_type(transfer_type)
+        inner = (transfer_type.inner_type,)
+    elif isinstance(transfer_type, MappingType):
+        inner = (transfer_type.key_type, transfer_type.value_type)
+    elif isinstance(transfer_type, (TupleType, UnionType)):
+        inner = transfer_type.inner_types
+    else:
+        raise RuntimeError(f"Unexpected transfer type: {type(transfer_type)}")
 
-    if isinstance(transfer_type, MappingType):
-        return _create_transfer_model_mapping_type(transfer_type)
-
-    if isinstance(transfer_type, TupleType):
-        return _create_transfer_model_tuple_type(transfer_type)
-
-    if isinstance(transfer_type, UnionType):
-        return _create_transfer_model_union_type(transfer_type)
-
-    raise RuntimeError(f"Unexpected transfer type: {type(transfer_type)}")
-
-
-def _create_transfer_model_collection_type(transfer_type: CollectionType) -> Any:
-    generic_collection_type = transfer_type.field_definition.safe_generic_origin
-    inner_type = _create_transfer_model_type_annotation(transfer_type.inner_type)
-    if transfer_type.field_definition.origin is tuple:
-        return generic_collection_type[inner_type, ...]
-    return generic_collection_type[inner_type]
+    inner_types = tuple(_create_transfer_field_definition(t, constrain=constrain) for t in inner)
+    return replace(
+        field_definition,
+        # the ellipsis of 'tuple[T, ...]' has no transfer type
+        inner_types=(*inner_types, *field_definition.inner_types[len(inner_types) :]),
+        kwarg_definition=field_definition.kwarg_definition if constrain else None,
+    )
 
 
-def _create_transfer_model_tuple_type(transfer_type: TupleType) -> Any:
-    inner_types = tuple(_create_transfer_model_type_annotation(t) for t in transfer_type.inner_types)
-    return transfer_type.field_definition.safe_generic_origin[inner_types]
-
-
-def _create_transfer_model_union_type(transfer_type: UnionType) -> Any:
-    inner_types = tuple(_create_transfer_model_type_annotation(t) for t in transfer_type.inner_types)
-    return transfer_type.field_definition.safe_generic_origin[inner_types]
-
-
-def _create_transfer_model_mapping_type(transfer_type: MappingType) -> Any:
-    key_type = _create_transfer_model_type_annotation(transfer_type.key_type)
-    value_type = _create_transfer_model_type_annotation(transfer_type.value_type)
-    return transfer_type.field_definition.safe_generic_origin[key_type, value_type]
+def _without_constraints(field_definition: FieldDefinition) -> FieldDefinition:
+    return replace(
+        field_definition,
+        inner_types=tuple(_without_constraints(inner_type) for inner_type in field_definition.inner_types),
+        kwarg_definition=None,
+    )
