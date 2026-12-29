@@ -11,7 +11,14 @@ from litestar import Litestar, MediaType, get
 from litestar.constants import UNDEFINED_SENTINELS
 from litestar.dto import AbstractDTO
 from litestar.file_system import FileSystemRegistry
-from litestar.plugins import CLIPlugin, InitPlugin, OpenAPISchemaPlugin, PluginRegistry, SerializationPlugin
+from litestar.plugins import (
+    CLIPlugin,
+    InitPlugin,
+    OpenAPIDocumentPlugin,
+    OpenAPISchemaPlugin,
+    PluginRegistry,
+    SerializationPlugin,
+)
 from litestar.plugins.attrs import AttrsSchemaPlugin
 from litestar.plugins.core import MsgspecDIPlugin
 from litestar.plugins.pydantic import PydanticPlugin
@@ -120,6 +127,92 @@ def test_openapi_schema_plugin_is_constrained_field() -> None:
 def test_openapi_schema_plugin_is_undefined_sentinel() -> None:
     for value in UNDEFINED_SENTINELS:
         assert OpenAPISchemaPlugin.is_undefined_sentinel(value) is False
+
+
+def test_openapi_document_plugin_in_public_namespaces() -> None:
+    """``OpenAPIDocumentPlugin`` is exported from both ``litestar.plugins`` and ``litestar.plugins.base``."""
+    import litestar.plugins as plugins_pkg
+    import litestar.plugins.base as plugins_base
+
+    assert "OpenAPIDocumentPlugin" in plugins_pkg.__all__
+    assert "OpenAPIDocumentPlugin" in plugins_base.__all__
+    assert plugins_pkg.OpenAPIDocumentPlugin is plugins_base.OpenAPIDocumentPlugin
+
+
+def test_openapi_document_plugin_slots_are_minimal() -> None:
+    """``__slots__`` is empty — the base class is a marker; subclasses define their own state."""
+    assert OpenAPIDocumentPlugin.__slots__ == ()
+    # Subclasses without __dict__ or own __slots__ cannot grow ad-hoc attributes.
+    plugin = OpenAPIDocumentPlugin()
+    with pytest.raises(AttributeError):
+        plugin.foo = 1  # type: ignore[attr-defined]
+
+
+def test_openapi_document_plugin_default_methods_return_none() -> None:
+    """A bare subclass returns ``None`` from both default contribution methods."""
+
+    class Bare(OpenAPIDocumentPlugin):
+        pass
+
+    plugin = Bare()
+    assert plugin.get_openapi_components() is None
+    # The default ``get_openapi_operation`` ignores its argument; pass ``None``.
+    assert plugin.get_openapi_operation(None, "GET", "/") is None  # type: ignore[arg-type]
+
+
+def test_openapi_document_plugin_subclass_isinstance() -> None:
+    """Subclasses are detectable via ``isinstance`` so the registry can collect them."""
+
+    class Concrete(OpenAPIDocumentPlugin):
+        pass
+
+    assert isinstance(Concrete(), OpenAPIDocumentPlugin)
+
+
+def test_plugin_registry_openapi_document_collected() -> None:
+    """Registering an ``OpenAPIDocumentPlugin`` instance exposes it via the registry."""
+
+    class MyDocumentPlugin(OpenAPIDocumentPlugin):
+        pass
+
+    document_plugin = MyDocumentPlugin()
+    schema_plugin = AttrsSchemaPlugin()
+
+    registry = PluginRegistry([document_plugin, schema_plugin])
+
+    assert registry.openapi_document == (document_plugin,)
+    # Schema plugins remain collected separately and are not aliased into the new collection.
+    assert registry.openapi == (schema_plugin,)
+
+
+def test_plugin_registry_openapi_document_preserves_registration_order() -> None:
+    """Registration order is preserved across multiple ``OpenAPIDocumentPlugin`` instances."""
+
+    class A(OpenAPIDocumentPlugin):
+        pass
+
+    class B(OpenAPIDocumentPlugin):
+        pass
+
+    class C(OpenAPIDocumentPlugin):
+        pass
+
+    a, b, c = A(), B(), C()
+    registry = PluginRegistry([a, b, c])
+
+    assert registry.openapi_document == (a, b, c)
+
+
+def test_plugin_registry_openapi_document_excludes_non_document_plugins() -> None:
+    """Non-``OpenAPIDocumentPlugin`` instances are not collected into ``openapi_document``."""
+
+    class MyCLIPlugin(CLIPlugin):
+        def on_cli_init(self, cli: Group) -> None:
+            pass
+
+    registry = PluginRegistry([MyCLIPlugin(), AttrsSchemaPlugin(), PydanticPlugin()])
+
+    assert registry.openapi_document == ()
 
 
 @pytest.mark.parametrize(("pydantic_plugin",), [(PydanticPlugin(),), (None,)])

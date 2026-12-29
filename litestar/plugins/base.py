@@ -34,7 +34,8 @@ if TYPE_CHECKING:
     from litestar.app import Litestar
     from litestar.config.app import AppConfig
     from litestar.dto import AbstractDTO
-    from litestar.openapi.spec import Reference, Schema
+    from litestar.handlers.http_handlers import HTTPRouteHandler
+    from litestar.openapi.spec import Components, Operation, Reference, Schema
     from litestar.routes import BaseRoute
     from litestar.typing import FieldDefinition
 
@@ -44,6 +45,7 @@ __all__ = (
     "DIPlugin",
     "InitPlugin",
     "InitPluginProtocol",
+    "OpenAPIDocumentPlugin",
     "OpenAPISchemaPlugin",
     "PluginConfig",
     "PluginProtocol",
@@ -433,10 +435,62 @@ class TypePlugin(InitPlugin, ConfigurablePlugin[ConfigT]):
         return app_config
 
 
+class OpenAPIDocumentPlugin:
+    """Plugin hook for contributing OpenAPI document and operation fragments.
+
+    Subclasses override one or both of :meth:`get_openapi_components` (document-level)
+    and :meth:`get_openapi_operation` (per-operation) to contribute fragments. Both
+    default to ``None`` so plugins are not forced to implement extension points they
+    do not need.
+
+    Plugins are global. Per-route decisions are made by inspecting ``route_handler``,
+    ``http_method``, and ``path`` in :meth:`get_openapi_operation`.
+    """
+
+    __slots__ = ()
+
+    def get_openapi_components(self) -> Components | None:
+        """Return OpenAPI components contributed by this plugin.
+
+        Called once per OpenAPI build. Populated allowlisted mapping fields are merged into
+        the generated document's :class:`~litestar.openapi.spec.Components`. Collisions on
+        any component dict key raise
+        :class:`~litestar.exceptions.ImproperlyConfiguredException`.
+
+        Returns:
+            A partial Components instance, or ``None``.
+        """
+        return None
+
+    def get_openapi_operation(self, route_handler: HTTPRouteHandler, http_method: str, path: str) -> Operation | None:
+        """Return an OpenAPI Operation fragment to merge into ``route_handler``'s operation.
+
+        Called once per HTTP operation per OpenAPI build. Populated fields on the returned
+        :class:`~litestar.openapi.spec.Operation` are merged into the operation Litestar
+        builds for ``route_handler``.
+
+        Plugins must only populate the mergeable fields (``security``, ``tags``,
+        ``parameters``, ``callbacks``, and ``responses``). Fields owned by the route
+        handler (``operation_id``, ``summary``, ``description``, ``request_body``,
+        ``deprecated``, ``external_docs``, ``servers``) raise
+        :class:`~litestar.exceptions.ImproperlyConfiguredException` at merge time if set.
+
+        Args:
+            route_handler: The resolved HTTP route handler being rendered.
+            http_method: The HTTP method of the operation being built.
+            path: The path of the operation in OpenAPI path format.
+
+        Returns:
+            A partial Operation instance, or ``None``.
+        """
+        return None
+
+
 PluginProtocol = Union[
     CLIPlugin,
     InitPluginProtocol,
     OpenAPISchemaPlugin,
+    OpenAPIDocumentPlugin,
     ReceiveRoutePlugin,
     SerializationPlugin,
     DIPlugin,
@@ -452,6 +506,7 @@ class PluginRegistry:
     __slots__ = {  # noqa: RUF023
         "init": "Plugins that implement InitPlugin",
         "openapi": "Plugins that implement OpenAPISchemaPlugin",
+        "openapi_document": "Plugins that implement OpenAPIDocumentPlugin",
         "receive_route": "ReceiveRoutePlugin instances",
         "serialization": "Plugins that implement SerializationPlugin",
         "cli": "Plugins that implement CLIPlugin",
@@ -467,6 +522,7 @@ class PluginRegistry:
         self._plugins = frozenset(plugins)
         self.init = tuple(p for p in plugins if isinstance(p, InitPluginProtocol))
         self.openapi = tuple(p for p in plugins if isinstance(p, OpenAPISchemaPlugin))
+        self.openapi_document = tuple(p for p in plugins if isinstance(p, OpenAPIDocumentPlugin))
         self.receive_route = tuple(p for p in plugins if isinstance(p, ReceiveRoutePlugin))
         self.serialization = tuple(p for p in plugins if isinstance(p, SerializationPlugin))
         self.cli = tuple(p for p in plugins if isinstance(p, CLIPlugin))
