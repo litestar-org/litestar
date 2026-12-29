@@ -2397,9 +2397,9 @@ brotli = [
 cli = [
     { name = "click" },
     { name = "jsbeautifier" },
+    { name = "python-dotenv" },
     { name = "rich" },
     { name = "rich-click" },
-    { name = "uvicorn", extra = ["standard"] },
 ]
 cryptography = [
     { name = "cryptography" },
@@ -2428,6 +2428,7 @@ full = [
     { name = "pydantic" },
     { name = "pydantic-extra-types" },
     { name = "pyjwt" },
+    { name = "python-dotenv" },
     { name = "pyyaml" },
     { name = "redis", extra = ["hiredis"] },
     { name = "rich" },
@@ -2480,12 +2481,21 @@ standard = [
     { name = "click" },
     { name = "jinja2" },
     { name = "jsbeautifier" },
+    { name = "python-dotenv" },
     { name = "rich" },
     { name = "rich-click" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 testing = [
     { name = "httpx" },
+]
+uvicorn = [
+    { name = "click" },
+    { name = "jsbeautifier" },
+    { name = "python-dotenv" },
+    { name = "rich" },
+    { name = "rich-click" },
+    { name = "uvicorn", extra = ["standard"] },
 ]
 valkey = [
     { name = "valkey", extra = ["libvalkey"] },
@@ -2583,7 +2593,8 @@ requires-dist = [
     { name = "jinja2", marker = "extra == 'standard'" },
     { name = "jsbeautifier", marker = "extra == 'cli'" },
     { name = "litestar", extras = ["annotated-types", "attrs", "brotli", "cli", "cryptography", "jinja", "jwt", "mako", "minijinja", "opentelemetry", "piccolo", "polyfactory", "prometheus", "pydantic", "redis", "sqlalchemy", "standard", "testing", "valkey", "htmx", "yaml", "zstd"], marker = "extra == 'full'" },
-    { name = "litestar", extras = ["cli"], marker = "extra == 'standard'" },
+    { name = "litestar", extras = ["cli"], marker = "extra == 'uvicorn'" },
+    { name = "litestar", extras = ["uvicorn"], marker = "extra == 'standard'" },
     { name = "litestar-htmx", marker = "extra == 'htmx'", specifier = ">=0.4.0" },
     { name = "litestar-piccolo", marker = "extra == 'piccolo'" },
     { name = "mako", marker = "extra == 'mako'", specifier = ">=1.2.4" },
@@ -2599,16 +2610,17 @@ requires-dist = [
     { name = "pydantic", marker = "extra == 'pydantic'", specifier = ">=2.11" },
     { name = "pydantic-extra-types", marker = "extra == 'pydantic'" },
     { name = "pyjwt", marker = "extra == 'jwt'", specifier = ">=2.9.0" },
+    { name = "python-dotenv", marker = "extra == 'cli'" },
     { name = "pyyaml", marker = "extra == 'yaml'" },
     { name = "redis", extras = ["hiredis"], marker = "extra == 'redis'", specifier = ">=4.4.4,!=5.3.*" },
     { name = "rich", marker = "extra == 'cli'", specifier = ">=13.0.0" },
     { name = "rich-click", marker = "extra == 'cli'", specifier = ">=1.9.9" },
     { name = "typing-extensions" },
     { name = "typing-extensions", marker = "python_full_version >= '3.15'", specifier = ">=4.14.0" },
-    { name = "uvicorn", extras = ["standard"], marker = "extra == 'cli'" },
+    { name = "uvicorn", extras = ["standard"], marker = "extra == 'uvicorn'" },
     { name = "valkey", extras = ["libvalkey"], marker = "extra == 'valkey'", specifier = ">=6.0.2" },
 ]
-provides-extras = ["annotated-types", "attrs", "brotli", "zstd", "cli", "cryptography", "full", "htmx", "jinja", "jwt", "mako", "minijinja", "opentelemetry", "piccolo", "polyfactory", "prometheus", "pydantic", "redis", "sqlalchemy", "standard", "testing", "valkey", "yaml"]
+provides-extras = ["annotated-types", "attrs", "brotli", "zstd", "cli", "cryptography", "full", "htmx", "jinja", "jwt", "mako", "minijinja", "opentelemetry", "piccolo", "polyfactory", "prometheus", "pydantic", "redis", "sqlalchemy", "standard", "testing", "uvicorn", "valkey", "yaml"]
 
 [package.metadata.requires-dev]
 dev = [

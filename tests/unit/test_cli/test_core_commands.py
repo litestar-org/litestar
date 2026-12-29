@@ -746,7 +746,14 @@ def test_run_command_without_uvicorn_installed(
 
     result = runner.invoke(cli_command, ["--app", app_path, "run"])
     assert result.exit_code == 1
-    assert any("uvicorn is not installed" in arg for args, kwargs in console_print_mock.call_args_list for arg in args)
+    assert any(
+        "uvicorn is not installed" in arg
+        and r"litestar\[uvicorn]" in arg
+        and r"litestar\[standard]" in arg
+        and "register a CLI server plugin" in arg
+        for args, kwargs in console_print_mock.call_args_list
+        for arg in args
+    )
 
 
 @pytest.mark.parametrize("short", [True, False])
