@@ -37,6 +37,11 @@ def redis_stream_backend_with_history(redis_client: AsyncRedis) -> RedisChannels
 
 
 @pytest.fixture()
+def redis_stream_backend_with_approximate_history(redis_client: AsyncRedis) -> RedisChannelsStreamBackend:
+    return RedisChannelsStreamBackend(redis=redis_client, cap_streams_approximate=True, history=10)
+
+
+@pytest.fixture()
 def redis_pub_sub_backend(redis_client: AsyncRedis) -> RedisChannelsPubSubBackend:
     return RedisChannelsPubSubBackend(redis=redis_client)
 

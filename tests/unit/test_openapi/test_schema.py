@@ -1,12 +1,14 @@
 # pyright: reportUnnecessaryTypeIgnoreComment=false
 
 import json
+import math
 import re
 import sys
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import Enum, StrEnum, auto
+from ipaddress import IPv4Address, IPv4Interface, IPv4Network, IPv6Address, IPv6Interface, IPv6Network
 from typing import (
     TYPE_CHECKING,
     Annotated,
@@ -36,6 +38,7 @@ from litestar._openapi.schema_generation.schema import (
 )
 from litestar.app import DEFAULT_OPENAPI_CONFIG, Litestar
 from litestar.di import NamedDependency, Provide
+from litestar.dto import DataclassDTO, DTOConfig
 from litestar.enums import ParamType
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.openapi.config import OpenAPIConfig
@@ -55,10 +58,11 @@ from litestar.params import (
     PathParameter,
     QueryParameter,
 )
+from litestar.plugins import OpenAPISchemaPlugin
 from litestar.testing import create_test_client
 from litestar.typing import FieldDefinition
 from litestar.utils.helpers import get_name
-from tests.helpers import get_schema_for_field_definition
+from tests.helpers import get_components_for_field_definition, get_schema_for_field_definition
 from tests.models import DataclassPerson, DataclassPet
 
 if TYPE_CHECKING:
@@ -233,7 +237,9 @@ def test_handling_of_literals() -> None:
         const: ConstType
         composite: Literal[ValueType, ConstType]
 
-    schema = get_schema_for_field_definition(FieldDefinition.from_kwarg(name="", annotation=DataclassWithLiteral))
+    schema = get_schema_for_field_definition(
+        FieldDefinition.from_kwarg(name="", annotation=DataclassWithLiteral), by_msgspec=False
+    )
 
     assert isinstance(schema, Schema)
     assert schema.properties
@@ -340,9 +346,9 @@ def test_create_schema_from_msgspec_annotated_type() -> None:
     assert schema.properties["str_field"].max_length == 16  # type: ignore[index, union-attr]
     assert sorted(schema.required) == sorted(["int_field", "str_field", "bytes_field", "list_field", "set_field"])  # type: ignore[arg-type]
     assert schema.properties["bytes_field"].to_schema() == {  # type: ignore[index]
-        "contentEncoding": "utf-8",
-        "maxLength": 2,
-        "minLength": 1,
+        "contentEncoding": "base64",
+        "maxLength": 4,
+        "minLength": 4,
         "type": "string",
     }
     assert schema.properties["list_field"].min_items == 1  # type: ignore[index, union-attr]
@@ -363,13 +369,13 @@ def test_msgspec_optional_annotated_meta_propagates() -> None:
 
     assert schema.properties["required_field"].description == "d"  # type: ignore[index]
     assert schema.properties["required_field"].examples == ["ex"]  # type: ignore[index, union-attr]
-    assert schema.properties["optional_field"].description == "d2"  # type: ignore[index]
-    assert schema.properties["optional_field"].examples == ["ex2"]  # type: ignore[index, union-attr]
-    assert schema.properties["optional_int"].exclusive_minimum == 1  # type: ignore[index, union-attr]
-    assert schema.properties["optional_int"].maximum == 100  # type: ignore[index, union-attr]
-    assert schema.properties["optional_str"].min_length == 2  # type: ignore[index, union-attr]
-    assert schema.properties["optional_str"].max_length == 8  # type: ignore[index, union-attr]
-    assert schema.properties["optional_str"].pattern == "^[a-z]+$"  # type: ignore[index, union-attr]
+    assert schema.properties["optional_field"].any_of[0].description == "d2"  # type: ignore[index, union-attr]
+    assert schema.properties["optional_field"].any_of[0].examples == ["ex2"]  # type: ignore[index, union-attr]
+    assert schema.properties["optional_int"].any_of[0].exclusive_minimum == 1  # type: ignore[index, union-attr]
+    assert schema.properties["optional_int"].any_of[0].maximum == 100  # type: ignore[index, union-attr]
+    assert schema.properties["optional_str"].any_of[0].min_length == 2  # type: ignore[index, union-attr]
+    assert schema.properties["optional_str"].any_of[0].max_length == 8  # type: ignore[index, union-attr]
+    assert schema.properties["optional_str"].any_of[0].pattern == "^[a-z]+$"  # type: ignore[index, union-attr]
 
 
 def test_msgspec_union_with_metadata_arm_is_not_unwrapped() -> None:
@@ -416,7 +422,9 @@ def test_annotated_types() -> None:
         constrained_is_ascii: annotated_types.IsAscii[str]
         constrained_is_digit: annotated_types.IsDigit[str]
 
-    schema = get_schema_for_field_definition(FieldDefinition.from_kwarg(name="MyDataclass", annotation=MyDataclass))
+    schema = get_schema_for_field_definition(
+        FieldDefinition.from_kwarg(name="MyDataclass", annotation=MyDataclass), by_msgspec=False
+    )
 
     assert schema.properties["constrained_int"].exclusive_minimum == 1  # type: ignore[index, union-attr]
     assert schema.properties["constrained_int"].exclusive_maximum == 10  # type: ignore[index, union-attr]
@@ -475,7 +483,7 @@ annotations.append(TypedDictGeneric[int])
 @pytest.mark.parametrize("cls", annotations)
 def test_schema_generation_with_generic_classes(cls: Any) -> None:
     expected_foo_schema = Schema(type=OpenAPIType.INTEGER)
-    expected_optional_foo_schema = Schema(type=[OpenAPIType.INTEGER, OpenAPIType.NULL])
+    expected_optional_foo_schema = Schema(any_of=[Schema(type=OpenAPIType.INTEGER), Schema(type=OpenAPIType.NULL)])
 
     properties = get_schema_for_field_definition(
         FieldDefinition.from_kwarg(name=get_name(cls), annotation=cls)
@@ -667,14 +675,18 @@ def test_not_generating_examples_property() -> None:
     assert without_examples.generate_examples is False
 
 
-def test_process_schema_result_with_unregistered_object_schema() -> None:
-    """This test ensures that if a schema is created for an object and not registered in the schema registry, the
-
-    schema is returned as-is, and not referenced.
-    """
+def test_unregistered_object_schema_is_not_referenced() -> None:
     schema = Schema(title="has title", type=OpenAPIType.OBJECT)
-    field_definition = FieldDefinition.from_annotation(dict)
-    assert SchemaCreator().process_schema_result(field_definition, schema) is schema
+
+    class Plugin(OpenAPISchemaPlugin):
+        @staticmethod
+        def is_plugin_supported_type(value: Any) -> bool:
+            return value is dict
+
+        def to_openapi_schema(self, field_definition: FieldDefinition, schema_creator: SchemaCreator) -> Schema:
+            return schema
+
+    assert SchemaCreator(plugins=[Plugin()]).for_field_definition(FieldDefinition.from_annotation(dict)) is schema
 
 
 @pytest.mark.parametrize("base_type", [msgspec.Struct, TypedDict, dataclass])
@@ -697,12 +709,13 @@ def test_type_union(base_type: type) -> None:
         class ModelB(base_type):  # type: ignore[no-redef, misc]
             pass
 
-    schema = get_schema_for_field_definition(
+    schema, _ = get_components_for_field_definition(
         FieldDefinition.from_kwarg(name="Lookup", annotation=Union[ModelA, ModelB])
     )
+    assert isinstance(schema, Schema)
     assert schema.one_of == [
-        Reference(ref="#/components/schemas/tests_unit_test_openapi_test_schema_test_type_union.ModelA"),
-        Reference(ref="#/components/schemas/tests_unit_test_openapi_test_schema_test_type_union.ModelB"),
+        Reference(ref="#/components/schemas/test_type_union.ModelA"),
+        Reference(ref="#/components/schemas/test_type_union.ModelB"),
     ]
 
 
@@ -727,12 +740,13 @@ def test_type_union_with_none(base_type: type) -> None:
         class ModelB(base_type):  # type: ignore[no-redef, misc]
             pass
 
-    schema = get_schema_for_field_definition(
+    schema, _ = get_components_for_field_definition(
         FieldDefinition.from_kwarg(name="Lookup", annotation=Union[ModelA, ModelB, None])
     )
+    assert isinstance(schema, Schema)
     assert schema.one_of == [
-        Reference(ref="#/components/schemas/tests_unit_test_openapi_test_schema_test_type_union_with_none.ModelA"),
-        Reference("#/components/schemas/tests_unit_test_openapi_test_schema_test_type_union_with_none.ModelB"),
+        Reference(ref="#/components/schemas/test_type_union_with_none.ModelA"),
+        Reference("#/components/schemas/test_type_union_with_none.ModelB"),
         Schema(type=OpenAPIType.NULL),
     ]
 
@@ -750,6 +764,12 @@ def test_default_not_provided_for_kwarg_but_for_field() -> None:
     schema = get_schema_for_field_definition(field_definition)
 
     assert schema.default == 10
+
+
+@pytest.mark.parametrize("default", [math.inf, -math.inf, math.nan])
+def test_non_finite_float_default_is_left_out(default: float) -> None:
+    assert get_schema_for_field_definition(FieldDefinition.from_annotation(float, default=default)).default is None
+    assert get_schema_for_field_definition(FieldDefinition.from_annotation(float, default=1.5)).default == 1.5
 
 
 def test_routes_with_different_path_param_types_get_merged() -> None:
@@ -909,7 +929,7 @@ def test_optional_simple_field_uses_type_array() -> None:
     class Model:
         nickname: str | None
 
-    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Model)).properties
+    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Model), by_msgspec=False).properties
     assert properties is not None
     nickname = properties["nickname"]
 
@@ -925,7 +945,7 @@ def test_optional_upload_file_model_field_keeps_binary_format() -> None:
     class Form:
         file: UploadFile | None
 
-    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Form)).properties
+    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Form), by_msgspec=False).properties
     assert properties is not None
     file_schema = properties["file"]
 
@@ -939,7 +959,7 @@ def test_optional_reference_field_keeps_one_of() -> None:
     class Model:
         person: DataclassPerson | None
 
-    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Model)).properties
+    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Model), by_msgspec=False).properties
     assert properties is not None
     person = properties["person"]
     assert isinstance(person, Schema)
@@ -950,12 +970,27 @@ def test_optional_reference_field_keeps_one_of() -> None:
     assert Schema(type=OpenAPIType.NULL) in one_of
 
 
+def test_optional_model_keeps_metadata_of_its_annotation() -> None:
+    @get("/")
+    async def handler() -> Annotated[DataclassPet, KwargDefinition(title="t", description="d")] | None:
+        return None
+
+    document = Litestar([handler]).openapi_schema.to_schema()
+
+    assert document["paths"]["/"]["get"]["responses"]["200"]["content"]["application/json"]["schema"] == {
+        "oneOf": [
+            {"allOf": [{"$ref": "#/components/schemas/DataclassPet"}], "title": "t", "description": "d"},
+            {"type": "null"},
+        ]
+    }
+
+
 def test_optional_union_keeps_one_of() -> None:
     @dataclass
     class Model:
         value: str | int | None
 
-    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Model)).properties
+    properties = get_schema_for_field_definition(FieldDefinition.from_annotation(Model), by_msgspec=False).properties
     assert properties is not None
     value = properties["value"]
     assert isinstance(value, Schema)
@@ -1137,6 +1172,94 @@ def test_union_of_enums() -> None:
     assert len(schema.one_of) == 2
     components = creator.schema_registry.generate_components_schemas()
     assert {tuple(v.enum or ()) for v in components.values()} == {("red",), ("small",)}
+
+
+def test_dto_forbid_unknown_fields_documents_additional_properties() -> None:
+    @dataclass
+    class Inner:
+        value: int
+
+    @dataclass
+    class Outer:
+        inner: Inner
+
+    @post("/forbid", dto=DataclassDTO[Annotated[Outer, DTOConfig(forbid_unknown_fields=True)]], return_dto=None)
+    async def forbid(data: JSONBody[Outer]) -> None:
+        return None
+
+    @post("/allow", dto=DataclassDTO[Outer], return_dto=None)
+    async def allow(data: JSONBody[Outer]) -> None:
+        return None
+
+    with create_test_client([forbid, allow]) as client:
+        document = client.app.openapi_schema.to_schema()
+        schemas = document["components"]["schemas"]
+
+        def body_component(path: str) -> dict[str, Any]:
+            ref = document["paths"][path]["post"]["requestBody"]["content"]["application/json"]["schema"]["$ref"]
+            return schemas[ref.rsplit("/", 1)[-1]]  # type: ignore[no-any-return]
+
+        outer = body_component("/forbid")
+        inner = schemas[outer["properties"]["inner"]["$ref"].rsplit("/", 1)[-1]]
+        assert outer["additionalProperties"] is False
+        assert inner["additionalProperties"] is False
+        assert client.post("/forbid", json={"inner": {"value": 1, "unknown": 1}}).status_code == 400
+        assert "additionalProperties" not in body_component("/allow")
+        assert client.post("/allow", json={"inner": {"value": 1}, "unknown": 1}).status_code == 201
+
+
+def test_ipaddress_formats_match_served_values() -> None:
+    @dataclass
+    class Addresses:
+        address_v4: IPv4Address
+        interface_v4: IPv4Interface
+        network_v4: IPv4Network
+        address_v6: IPv6Address
+        interface_v6: IPv6Interface
+        network_v6: IPv6Network
+
+    @get("/")
+    async def handler() -> Addresses:
+        return Addresses(
+            address_v4=IPv4Address("192.168.0.1"),
+            interface_v4=IPv4Interface("192.168.0.1/24"),
+            network_v4=IPv4Network("192.168.0.0/24"),
+            address_v6=IPv6Address("2001:db8::1"),
+            interface_v6=IPv6Interface("2001:db8::1/64"),
+            network_v6=IPv6Network("2001:db8::/64"),
+        )
+
+    @get("/param")
+    async def param_handler(network: FromQuery[IPv4Network]) -> None:
+        return None
+
+    with create_test_client([handler, param_handler]) as client:
+        document = client.app.openapi_schema.to_schema()
+        served = client.get("/").json()
+
+    assert served == {
+        "address_v4": "192.168.0.1",
+        "interface_v4": "192.168.0.1/24",
+        "network_v4": "192.168.0.0/24",
+        "address_v6": "2001:db8::1",
+        "interface_v6": "2001:db8::1/64",
+        "network_v6": "2001:db8::/64",
+    }
+    assert document["components"]["schemas"]["test_ipaddress_formats_match_served_values.Addresses"]["properties"] == {
+        "address_v4": {"type": "string", "format": "ipv4"},
+        "interface_v4": {"type": "string", "format": "ipv4-cidr"},
+        "network_v4": {"type": "string", "format": "ipv4-cidr"},
+        "address_v6": {"type": "string", "format": "ipv6"},
+        "interface_v6": {"type": "string", "format": "ipv6-cidr"},
+        "network_v6": {"type": "string", "format": "ipv6-cidr"},
+    }
+    assert document["paths"]["/param"]["get"]["parameters"][0]["schema"] == {"type": "string", "format": "ipv4-cidr"}
+
+
+def test_schema_dynamic_ref_and_anchor() -> None:
+    schema = Schema(dynamic_anchor="node", properties={"child": Schema(dynamic_ref="#node")})
+
+    assert schema.to_schema() == {"$dynamicAnchor": "node", "properties": {"child": {"$dynamicRef": "#node"}}}
 
 
 def test_openapi_spec_repr_omits_defaults() -> None:

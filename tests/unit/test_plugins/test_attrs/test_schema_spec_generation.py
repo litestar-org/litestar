@@ -30,7 +30,7 @@ def test_spec_generation() -> None:
                 "first_name": {"type": "string"},
                 "last_name": {"type": "string"},
                 "id": {"type": "string"},
-                "optional": {"type": ["string", "null"]},
+                "optional": {"anyOf": [{"type": "string"}, {"type": "null"}]},
                 "complex": {
                     "type": "object",
                     "additionalProperties": {
@@ -39,7 +39,7 @@ def test_spec_generation() -> None:
                     },
                 },
                 "pets": {
-                    "oneOf": [
+                    "anyOf": [
                         {
                             "items": {"$ref": "#/components/schemas/DataclassPet"},
                             "type": "array",
@@ -49,6 +49,6 @@ def test_spec_generation() -> None:
                 },
             },
             "type": "object",
-            "required": ["complex", "first_name", "id", "last_name"],
+            "required": ["first_name", "last_name", "id", "complex"],
             "title": "Person",
         }

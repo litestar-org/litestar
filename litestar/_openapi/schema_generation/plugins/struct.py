@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING, Literal
 
 import msgspec
@@ -12,7 +13,7 @@ from litestar.typing import FieldDefinition
 
 if TYPE_CHECKING:
     from litestar._openapi.schema_generation import SchemaCreator
-    from litestar.openapi.spec import Schema
+    from litestar.openapi.spec import Reference, Schema
 
 
 class StructSchemaPlugin(OpenAPISchemaPlugin):
@@ -23,7 +24,15 @@ class StructSchemaPlugin(OpenAPISchemaPlugin):
     def _is_field_required(field: msgspec.inspect.Field) -> bool:
         return field.required or field.default_factory is Empty
 
-    def to_openapi_schema(self, field_definition: FieldDefinition, schema_creator: SchemaCreator) -> Schema:
+    def to_openapi_schema(self, field_definition: FieldDefinition, schema_creator: SchemaCreator) -> Schema | Reference:
+        # the transfer models of a DTO are documented by Litestar, with the titles, descriptions and examples of the model
+        if hasattr(field_definition.annotation, "__schema_group__"):
+            return self._own_schema(field_definition, schema_creator)
+        return schema_creator.for_msgspec_class(
+            field_definition, partial(self._own_schema, field_definition, schema_creator)
+        )
+
+    def _own_schema(self, field_definition: FieldDefinition, schema_creator: SchemaCreator) -> Schema:
         type_hints = field_definition.get_type_hints(
             include_extras=True, resolve_generics=True, namespace=schema_creator.signature_namespace
         )
@@ -55,8 +64,11 @@ class StructSchemaPlugin(OpenAPISchemaPlugin):
             property_fields[struct_info.tag_field] = FieldDefinition.from_annotation(Literal[struct_info.tag])
             required.append(struct_info.tag_field)
 
-        return schema_creator.create_component_schema(
+        schema = schema_creator.create_component_schema(
             field_definition,
             required=sorted(required),
             property_fields=property_fields,
         )
+        if struct_info.forbid_unknown_fields and not struct_info.array_like:
+            schema.additional_properties = False
+        return schema

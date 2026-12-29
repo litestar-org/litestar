@@ -1,0 +1,6 @@
+.. change:: OpenAPI: Fix a default that the application cannot encode making the schema a ``500``
+    :type: bugfix
+
+    Fix ``/schema/openapi.json`` returning a ``500`` response if a parameter or a field
+    has a default of a type that the ``type_encoders`` of the application cannot encode.
+    A default is now encoded with the route handlers' ``type_encoders``

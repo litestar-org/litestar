@@ -190,28 +190,28 @@ def test_tag_field_included_in_schema() -> None:
 
     assert components["test_tag_field_included_in_schema.Model"] == {
         "properties": {
+            "type": {"enum": ["Model"]},
             "regular_field": {"type": "string"},
-            "type": {"type": "string", "const": "Model"},
         },
         "type": "object",
-        "required": ["regular_field", "type"],
+        "required": ["type", "regular_field"],
         "title": "Model",
     }
 
     assert components["test_tag_field_included_in_schema.Model2"] == {
         "properties": {
+            "type": {"enum": [2]},
             "regular_field": {"type": "string"},
-            "type": {"type": "integer", "const": 2},
         },
         "type": "object",
-        "required": ["regular_field", "type"],
+        "required": ["type", "regular_field"],
         "title": "Model2",
     }
 
     assert components["test_tag_field_included_in_schema.Model3"] == {
         "properties": {
+            "foo": {"enum": ["bar"]},
             "regular_field": {"type": "string"},
-            "foo": {"type": "string", "const": "bar"},
         },
         "type": "object",
         "required": ["foo", "regular_field"],

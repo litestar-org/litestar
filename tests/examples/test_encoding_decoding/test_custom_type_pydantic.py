@@ -15,3 +15,6 @@ def test_custom_type_encoding_decoding_works() -> None:
         )
 
         assert response.status_code == HTTP_201_CREATED
+
+        schemas = client.get("/schema/openapi.json").json()["components"]["schemas"]
+        assert schemas["UserAsset"]["properties"]["user"] == {"type": "string", "title": "User"}

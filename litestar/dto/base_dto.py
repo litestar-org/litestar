@@ -116,7 +116,7 @@ class AbstractDTO(Generic[T]):
         The returned config object will be set as the ``config`` attribute on the newly
         defined factory class.
 
-        .. versionadded: 2.11
+        .. versionadded:: 2.11
 
         """
         return config

@@ -135,6 +135,10 @@ nitpick_ignore = [
     (PY_CLASS, "C"),
     (PY_CLASS, "CollectionT"),
     (PY_CLASS, "ConfigT"),
+    # TypePlugin is left out of the reference, and PydanticPlugin is one
+    (PY_CLASS, "litestar.plugins.base.TypePlugin"),
+    (PY_METH, "get_json_schema"),
+    (PY_METH, "get_json_schemas"),
     (PY_CLASS, "ControllerRouterHandler"),
     (PY_CLASS, "EmptyType"),
     (PY_CLASS, "ModelT"),
