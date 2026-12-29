@@ -1,15 +1,22 @@
 import dataclasses
 from inspect import getinnerframes
-from typing import TYPE_CHECKING, Any, Callable, Generator, Optional
+from typing import TYPE_CHECKING, Any, Callable, Generator, Optional, Set, Type, Union
 from unittest.mock import MagicMock
 
 import pytest
+import structlog
 from pytest_mock import MockerFixture
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from structlog.testing import capture_logs
 
 from litestar import Litestar, MediaType, Request, Response, get
-from litestar.exceptions import HTTPException, InternalServerException, LitestarException, ValidationException
+from litestar.exceptions import (
+    HTTPException,
+    InternalServerException,
+    LitestarException,
+    NotFoundException,
+    ValidationException,
+)
 from litestar.exceptions.responses._debug_response import get_symbol_name
 from litestar.logging.config import LoggingConfig, StructLoggingConfig
 from litestar.middleware._internal.exceptions.middleware import (
@@ -17,6 +24,7 @@ from litestar.middleware._internal.exceptions.middleware import (
     _starlette_exception_handler,
     get_exception_handler,
 )
+from litestar.plugins.structlog import StructlogConfig, StructlogPlugin
 from litestar.status_codes import HTTP_400_BAD_REQUEST, HTTP_500_INTERNAL_SERVER_ERROR
 from litestar.testing import TestClient, create_test_client
 from litestar.types import ExceptionHandlersMap
@@ -38,7 +46,10 @@ async def dummy_app(scope: Any, receive: Any, send: Any) -> None:
 @pytest.fixture(autouse=True)
 def cleanup_logging() -> Generator:
     with cleanup_logging_impl():
-        yield
+        try:
+            yield
+        finally:
+            structlog.reset_defaults()
 
 
 @pytest.fixture()
@@ -294,6 +305,104 @@ def test_exception_handler_struct_logging(
             assert cap_logs[0].get("log_level") == "error"
         else:
             assert not cap_logs
+
+
+class ConflictError(Exception):
+    pass
+
+
+class StaleSelectionError(ConflictError):
+    pass
+
+
+class ClassStatusCodeError(Exception):
+    status_code = 409
+
+
+class InstanceStatusCodeError(Exception):
+    def __init__(self, status_code: Any) -> None:
+        super().__init__("domain error")
+        self.status_code = status_code
+
+
+@pytest.mark.parametrize("config_cls", [LoggingConfig, StructLoggingConfig])
+@pytest.mark.parametrize(
+    ["disable_stack_trace", "exc", "should_log"],
+    [
+        (set(), StaleSelectionError("expired"), True),
+        ({ConflictError}, StaleSelectionError("expired"), False),
+        ({StaleSelectionError}, ConflictError("conflict"), True),
+        ({HTTPException}, NotFoundException("missing"), False),
+        ({404}, HTTPException(status_code=404, detail="missing"), False),
+        ({500}, HTTPException(status_code=404, detail="missing"), True),
+        ({404}, StarletteHTTPException(status_code=404, detail="missing"), False),
+        ({409}, InstanceStatusCodeError(409), False),
+        ({400}, InstanceStatusCodeError(409), True),
+        ({409}, ClassStatusCodeError("conflict"), False),
+        ({409}, InstanceStatusCodeError({"code": 409}), True),
+        ({1}, InstanceStatusCodeError(True), True),
+    ],
+)
+def test_exception_handler_disable_stack_trace(
+    config_cls: Union[Type[LoggingConfig], Type[StructLoggingConfig]],
+    disable_stack_trace: Set[Union[int, Type[Exception]]],
+    exc: Exception,
+    should_log: bool,
+) -> None:
+    mock_handler = MagicMock()
+    logging_config = config_cls(
+        log_exceptions="always",
+        disable_stack_trace=disable_stack_trace,
+        exception_logging_handler=mock_handler,
+    )
+
+    @get("/test")
+    def handler() -> None:
+        raise exc
+
+    with create_test_client([handler], logging_config=logging_config) as client:
+        client.get("/test")
+
+    assert mock_handler.called is should_log
+
+
+def test_exception_handler_disable_stack_trace_structlog_plugin() -> None:
+    mock_handler = MagicMock()
+
+    def handle_conflict(_: Request, exc: ConflictError) -> Response:
+        return Response({"detail": str(exc)}, status_code=409)
+
+    @get("/stale")
+    def handler() -> None:
+        raise StaleSelectionError("selection expired")
+
+    app = Litestar(
+        route_handlers=[handler],
+        exception_handlers={ConflictError: handle_conflict},
+        plugins=[
+            StructlogPlugin(
+                config=StructlogConfig(
+                    structlog_logging_config=StructLoggingConfig(
+                        log_exceptions="always",
+                        disable_stack_trace={409, ConflictError},
+                        exception_logging_handler=mock_handler,
+                        standard_lib_logging_config=LoggingConfig(
+                            log_exceptions="always",
+                            disable_stack_trace={409, ConflictError},
+                            exception_logging_handler=mock_handler,
+                        ),
+                    )
+                )
+            )
+        ],
+    )
+
+    with TestClient(app=app) as client:
+        response = client.get("/stale")
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "selection expired"}
+    mock_handler.assert_not_called()
 
 
 def handler(_: Any, __: Any) -> Any:

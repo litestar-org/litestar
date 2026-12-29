@@ -3,7 +3,7 @@ from __future__ import annotations
 from inspect import getmro
 from sys import exc_info
 from traceback import format_exception
-from typing import TYPE_CHECKING, Any, Type, Union, cast
+from typing import TYPE_CHECKING, Any, Type, cast
 
 from litestar.enums import ScopeType
 from litestar.exceptions import HTTPException, LitestarException, WebSocketException
@@ -256,15 +256,25 @@ class ExceptionHandlerMiddleware:
         Returns:
             None
         """
-        exc = exc_info()
-        exc_detail: set[Union[Exception, int]] = {exc[0], getattr(exc[0], "status_code", None)}  # type: ignore[arg-type]  # noqa: UP007
-
-        if (
+        if not (
             (
                 logging_config.log_exceptions == "always"
                 or (logging_config.log_exceptions == "debug" and self._get_debug_scope(scope))
             )
             and logging_config.exception_logging_handler
-            and exc_detail.isdisjoint(logging_config.disable_stack_trace)
         ):
-            logging_config.exception_logging_handler(logger, scope, format_exception(*exc))
+            return
+
+        exc = exc_info()
+        exc_type, exc_value, _ = exc
+
+        if logging_config.disable_stack_trace and exc_type is not None:
+            status_code = getattr(exc_value, "status_code", None)
+            if (
+                isinstance(status_code, int)
+                and not isinstance(status_code, bool)
+                and status_code in logging_config.disable_stack_trace
+            ) or any(cls in logging_config.disable_stack_trace for cls in getmro(exc_type)):
+                return
+
+        logging_config.exception_logging_handler(logger, scope, format_exception(*exc))
