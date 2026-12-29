@@ -210,15 +210,18 @@ jobs:
 
             let detailsStr = "";
             let commitTitle = "";
+            let expires = "";
+            let once = false;
             if (parsed.action === "vouch") {
-              const expires = parsed.permanent
-                ? null
+              expires = parsed.permanent
+                ? ""
                 : td.resolveExpiry(parsed.duration, { now: new Date(), defaultDays, maxDays });
+              once = !parsed.permanent && !parsed.keepAfterMerge;
               detailsStr = td.buildDetails({
-                expires,
+                expires: expires || null,
                 repo: parsed.orgWide ? null : context.repo.repo,
                 issue: parsed.issue,
-                once: !parsed.permanent && !parsed.keepAfterMerge,
+                once,
                 by: actorLabel,
                 reason: parsed.reason,
               });
@@ -253,6 +256,9 @@ jobs:
             core.setOutput("org_wide", parsed.orgWide ? "true" : "false");
             core.setOutput("target_user", normalizedUser);
             core.setOutput("target_login", handle.username);
+            core.setOutput("expires", expires);
+            core.setOutput("once", once ? "true" : "false");
+            core.setOutput("scoped_issue", parsed.issue != null ? String(parsed.issue) : "");
             core.setOutput("details", detailsStr);
             core.setOutput("commit_title", commitTitle);
             core.setOutput("vouch_owner", owner);
@@ -369,6 +375,7 @@ jobs:
                 return;
               }
               if (next.updated === text) {
+                core.setOutput("changed", "false");
                 core.info("No change needed in vouch list.");
                 return;
               }
@@ -404,6 +411,7 @@ jobs:
                   base: baseBranch,
                   body: `Triggered from ${sourceUrl}.`,
                 });
+                core.setOutput("changed", "true");
                 core.info(`Opened vouch update PR (${action}).`);
                 return;
               }
@@ -416,6 +424,7 @@ jobs:
                   content: Buffer.from(next.updated, "utf8").toString("base64"),
                   sha,
                 });
+                core.setOutput("changed", "true");
                 core.info(`Updated vouch list (${action}).`);
                 return;
               } catch (err) {
@@ -431,9 +440,18 @@ jobs:
         if: steps.prepare.outputs.should_run == 'true'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
+          ACTION: ${{ steps.prepare.outputs.action }}
+          TARGET_LOGIN: ${{ steps.prepare.outputs.target_login }}
+          EXPIRES: ${{ steps.prepare.outputs.expires }}
+          ONCE: ${{ steps.prepare.outputs.once }}
+          ORG_WIDE: ${{ steps.prepare.outputs.org_wide }}
+          SCOPED_ISSUE: ${{ steps.prepare.outputs.scoped_issue }}
+          USE_PR: ${{ steps.prepare.outputs.use_pr }}
+          CHANGED: ${{ steps.apply.outputs.changed }}
           BLOCKED_REASON: ${{ steps.apply.outputs.blocked_reason }}
         with:
           script: |
+            const td = require("./.github/workflows/vouch/trustdown.js");
             const blockedReason = (process.env.BLOCKED_REASON || "").trim();
             if (blockedReason) {
               if (context.eventName === "issue_comment") {
@@ -446,6 +464,10 @@ jobs:
               }
               return;
             }
+
+            const isVouch = process.env.ACTION === "vouch";
+            const pendingApproval = process.env.USE_PR === "true" && process.env.CHANGED === "true";
+
             if (context.eventName === "issue_comment") {
               await github.rest.reactions.createForIssueComment({
                 owner: context.repo.owner,
@@ -453,6 +475,24 @@ jobs:
                 comment_id: context.payload.comment.id,
                 content: "+1",
               });
+              if (isVouch) {
+                const currentIssue = context.payload.issue.pull_request ? null : context.payload.issue.number;
+                const body = td.formatVouchReply({
+                  username: process.env.TARGET_LOGIN,
+                  expires: process.env.EXPIRES,
+                  once: process.env.ONCE === "true",
+                  orgWide: process.env.ORG_WIDE === "true",
+                  scopedIssue: process.env.SCOPED_ISSUE,
+                  currentIssue,
+                  pendingApproval,
+                });
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: context.payload.issue.number,
+                  body,
+                });
+              }
             } else if (context.eventName === "discussion_comment") {
               await github.graphql(
                 `mutation($subjectId: ID!) {
@@ -462,4 +502,26 @@ jobs:
                 }`,
                 { subjectId: context.payload.comment.node_id },
               );
+              if (isVouch) {
+                const body = td.formatVouchReply({
+                  username: process.env.TARGET_LOGIN,
+                  expires: process.env.EXPIRES,
+                  once: process.env.ONCE === "true",
+                  orgWide: process.env.ORG_WIDE === "true",
+                  scopedIssue: process.env.SCOPED_ISSUE,
+                  currentIssue: null,
+                  pendingApproval,
+                });
+                await github.graphql(
+                  `mutation($discussionId: ID!, $body: String!) {
+                    addDiscussionComment(input: { discussionId: $discussionId, body: $body }) {
+                      comment { id }
+                    }
+                  }`,
+                  {
+                    discussionId: context.payload.discussion.node_id,
+                    body,
+                  },
+                );
+              }
             }
