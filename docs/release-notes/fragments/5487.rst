@@ -1,0 +1,6 @@
+.. change:: Add ``granian`` optional dependency extra
+    :type: feature
+
+    Add ``litestar[granian]``, installing ``litestar[cli]`` and
+    ``litestar-granian``. Register ``GranianPlugin()`` in
+    ``Litestar(plugins=[...])`` so ``litestar run`` uses Granian.

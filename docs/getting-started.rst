@@ -81,6 +81,9 @@ Installation
     CLI with `Uvicorn <https://uvicorn.dev/>`_:
         :code:`pip install 'litestar[uvicorn]'`
 
+    CLI with `Granian <https://github.com/emmett-framework/granian>`_ (via ``litestar-granian``; register ``GranianPlugin()`` to use ``litestar run``):
+        :code:`pip install 'litestar[granian]'`
+
     Standard Installation (includes CLI, Uvicorn, and Jinja2 templating):
         :code:`pip install 'litestar[standard]'`
 
