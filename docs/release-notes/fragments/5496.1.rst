@@ -23,3 +23,5 @@
       with a 500, and made the OpenAPI document a 500
     - A handler returning ``NewType("SomeData", str)`` responded with
       ``application/json``. It now correctly uses ``text/plain``
+    - WebSocket listeners declaring ``NewType`` or type aliases of ``str`` now decode
+      text instead of JSON
