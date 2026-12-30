@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import sys
 from collections import abc, defaultdict, deque
-from functools import partial
+from functools import partial, reduce
+from operator import or_
+from types import UnionType
 from typing import (
     AbstractSet,
     Any,
@@ -260,7 +262,16 @@ def resolve_aliases(
         resolved = tuple(arg if origin is Literal and isinstance(arg, str) else resolve(arg) for arg in args)
     if all(a is b for a, b in zip(resolved, args, strict=True)):
         return annotation
-    return cast("Any", safe_generic_origin_map.get(origin, origin))[resolved]
+    return _subscript(origin, resolved)
+
+
+def _subscript(origin: Any, args: tuple[Any, ...]) -> Any:
+    # 'Required' and other forms with one argument do not accept it as a tuple
+    subscripted = cast("Any", safe_generic_origin_map.get(origin, origin))[args[0] if len(args) == 1 else args]
+    if origin is UnionType and get_origin(subscripted) is Union:
+        # before Python 3.14, 'X | Y' is of another type than 'Union[X, Y]' and cannot be subscripted
+        return reduce(or_, get_args(subscripted))
+    return subscripted
 
 
 def _resolve_alias(

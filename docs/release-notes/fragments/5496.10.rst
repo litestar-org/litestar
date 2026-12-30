@@ -1,0 +1,10 @@
+.. change:: DTO: Document title, description and examples on each part of a field's type
+    :type: bugfix
+
+    Fix the OpenAPI schema of a DTO missing the title, description and examples of a
+    model's field, depending on where they were declared:
+
+    - On a type argument, the items of
+      ``list[Annotated[str, Meta(description="A tag")]]`` had no description
+    - On a member of a union, with a ``DataclassDTO``,
+      ``Annotated[str, Meta(description="A nickname")] | None`` had no description

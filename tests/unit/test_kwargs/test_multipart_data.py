@@ -1,6 +1,7 @@
 # pyright: reportUnnecessaryTypeIgnoreComment=false
 
 import codecs
+import sys
 from collections import defaultdict
 from dataclasses import asdict, dataclass
 from os import path
@@ -793,6 +794,27 @@ def test_optional_upload_files_in_model_without_file_submitted() -> None:
         )
         assert response.status_code == HTTP_201_CREATED
         assert response.text == "none"
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="typing.TypeAliasType not available before 3.12")
+def test_optional_model_of_type_alias() -> None:
+    import typing
+
+    # with an alias of 'typing', '|' makes a 'types.UnionType', which before Python 3.14 is not a 'typing.Union'
+    annotation = typing.TypeAliasType("FormAlias", Form) | None  # type: ignore[attr-defined]
+
+    @post("/", signature_namespace={"annotation": annotation})
+    async def handler(data: MultipartBody[annotation]) -> str:  # type: ignore[valid-type]
+        return "none" if data is None else data.name
+
+    with create_test_client([handler]) as client:
+        sent = client.post(
+            "/", files={"name": (None, "a"), "age": (None, "1"), "programmer": (None, "1"), "value": (None, "v")}
+        )
+        not_sent = client.post("/")
+
+    assert sent.text == "a"
+    assert not_sent.text == "none"
 
 
 def test_optional_formdata() -> None:

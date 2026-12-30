@@ -13,6 +13,8 @@
       ``["12"]``, as did the values of ``dict[str, Annotated[str, Meta(min_length=5)]]``
     - A ``msgspec.Meta`` in a dataclass: a ``DataclassDTO`` accepted ``0`` for
       ``Annotated[int, Meta(gt=0)]``
+    - ``tz`` of ``msgspec.Meta()``: ``Annotated[datetime, Meta(tz=True)]`` accepted a
+      datetime without a timezone
 
     A constraint that msgspec does not support for its type was ignored in these
     places, and is now an error

@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, make_dataclass
+from datetime import datetime
 from types import ModuleType
 from typing import (
     TYPE_CHECKING,
     Annotated,
     Any,
+    ClassVar,
     Final,
     Generic,
     NamedTuple,
@@ -831,6 +833,24 @@ def test_schema_of_dataclass_dto_with_final_field() -> None:
         assert not_none(schema.properties)["value"].to_schema() == {"type": "integer", "default": 1}
 
 
+def test_dataclass_dto_with_type_alias_in_final_and_class_var() -> None:
+    int_alias: Any = TypeAliasType("int_alias", int)  # pyright: ignore[reportGeneralTypeIssues]
+    model = make_dataclass(
+        "Model", [("value", Final[int_alias], field(default=1)), ("shared", ClassVar[int_alias], field(default=2))]
+    )
+
+    @post(dto=DataclassDTO[model], return_dto=None, signature_namespace={"model": model})  # type: ignore[valid-type]
+    def handler(data: JSONBody[model]) -> None:  # type: ignore[valid-type]
+        return None
+
+    with create_test_client(handler) as client:
+        (schema,) = client.app.openapi_schema.to_schema()["components"]["schemas"].values()
+        invalid = client.post("/", json={"value": "a"})
+
+    assert schema["properties"] == {"value": {"type": "integer", "default": 1}}
+    assert invalid.status_code == 400
+
+
 def test_schema_required_fields_with_msgspec_dto_and_default_fields() -> None:
     class MsgspecUser(Struct):
         age: int
@@ -978,6 +998,8 @@ def test_msgspec_dto_partial_applies_length_constraint_to_sent_value() -> None:
 
 
 _min_five = Annotated[str, msgspec.Meta(min_length=5)]
+_aware = Annotated[datetime, msgspec.Meta(tz=True)]
+_described = Annotated[str, msgspec.Meta(title="Nick", description="Shown publicly", examples=["jo"])]
 
 
 @pytest.mark.parametrize("dto_type, make_model", [(DataclassDTO, make_dataclass), (MsgspecDTO, msgspec.defstruct)])
@@ -993,6 +1015,8 @@ _min_five = Annotated[str, msgspec.Meta(min_length=5)]
         pytest.param(tuple[_min_five, int], ["12345", 1], ["123", 1], id="in-tuple"),
         pytest.param(Annotated[list[str], annotated_types.MinLen(2)], ["a", "b"], ["a"], id="on-list"),
         pytest.param(Annotated[list[str], KwargDefinition(min_items=2)], ["a", "b"], ["a"], id="items-on-list"),
+        pytest.param(_aware, "2026-01-01T00:00:00Z", "2026-01-01T00:00:00", id="timezone"),
+        pytest.param(list[_aware], ["2026-01-01T00:00:00Z"], ["2026-01-01T00:00:00"], id="timezone-in-list"),
     ],
 )
 def test_dto_applies_constraint_on_each_part_of_type(
@@ -1012,6 +1036,40 @@ def test_dto_applies_constraint_on_each_part_of_type(
     with create_test_client([handler]) as client:
         assert client.post("/", json={"bar": valid}).status_code == 201
         assert client.post("/", json={"bar": invalid}).status_code == 400
+
+
+@pytest.mark.parametrize("dto_type, make_model", [(DataclassDTO, make_dataclass), (MsgspecDTO, msgspec.defstruct)])
+@pytest.mark.parametrize(
+    "annotation, expected",
+    [
+        pytest.param(
+            Optional[_described],
+            {"type": ["string", "null"], "title": "Nick", "description": "Shown publicly", "examples": ["jo"]},
+            id="member-of-union",
+        ),
+        pytest.param(
+            list[_described],
+            {
+                "type": "array",
+                "items": {"type": "string", "title": "Nick", "description": "Shown publicly", "examples": ["jo"]},
+            },
+            id="in-list",
+        ),
+    ],
+)
+def test_dto_documents_title_description_and_examples_on_each_part_of_type(
+    dto_type: Any, make_model: Any, annotation: Any, expected: dict[str, Any]
+) -> None:
+    model = make_model("Foo", [("bar", annotation)])
+
+    @post("/", dto=dto_type[model], return_dto=None, signature_namespace={"model": model})
+    def handler(data: JSONBody[model]) -> None:  # type: ignore[valid-type]
+        pass
+
+    with create_test_client([handler]) as client:
+        (schema,) = client.app.openapi_schema.to_schema()["components"]["schemas"].values()
+
+    assert schema["properties"]["bar"] == expected
 
 
 def test_openapi_schema_for_type_with_custom_generic_type(create_module: Callable[[str], ModuleType]) -> None:

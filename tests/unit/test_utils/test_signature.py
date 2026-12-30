@@ -11,7 +11,7 @@ from types import ModuleType
 from typing import Annotated, Any, Generic, NotRequired, Optional, Required, TypeVar, Union, get_args, get_type_hints
 
 import pytest
-from typing_extensions import TypedDict
+from typing_extensions import TypeAliasType, TypedDict
 
 from litestar import Controller, post
 from litestar.exceptions import ImproperlyConfiguredException
@@ -275,6 +275,32 @@ def test_using_generics_in_fn_annotations(namespace: dict[str, Any], expected: d
     signature = create_item.parsed_fn_signature
     actual = {"data": signature.parameters["data"].annotation, "return": signature.return_type.annotation}
     assert actual == expected
+
+
+class SubConcreteT(ConcreteT): ...
+
+
+BoundT = TypeVar("BoundT", bound=ConcreteT)
+ConstrainedT = TypeVar("ConstrainedT", int, str)
+ListAlias: Any = TypeAliasType("ListAlias", list[U], type_params=(U,))  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("type_var", "concrete"),
+    [
+        pytest.param(T, int, id="plain"),
+        pytest.param(BoundT, SubConcreteT, id="bound"),
+        pytest.param(ConstrainedT, str, id="constrained"),
+    ],
+)
+def test_using_generic_type_alias_over_type_var_in_fn_annotations(type_var: Any, concrete: Any) -> None:
+    @post(signature_namespace={type_var: concrete, "annotation": ListAlias[type_var]})
+    def create_item(data: JSONBody[annotation]) -> annotation:  # type: ignore[name-defined]  # noqa: F821
+        return data
+
+    signature = create_item.parsed_fn_signature
+    assert signature.parameters["data"].annotation == list[concrete]
+    assert signature.return_type.annotation == list[concrete]
 
 
 class GenericController(Controller, Generic[T]):

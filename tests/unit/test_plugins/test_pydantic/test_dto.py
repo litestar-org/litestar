@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Annotated, Generic, Literal, Optional, TypeVar
 import pydantic as pydantic_v2
 import pytest
 from pydantic import AwareDatetime
+from typing_extensions import TypeAliasType
 
 from litestar import Litestar, Request, post
 from litestar.dto import DTOConfig, DTOField, Mark
@@ -32,6 +33,13 @@ class Page(pydantic_v2.BaseModel, Generic[T]):
 
 class Described(pydantic_v2.BaseModel):
     name: str = pydantic_v2.Field(title="Full name", examples=["Ada"])
+
+
+Tags = TypeAliasType("Tags", list[str])
+
+
+class Tagged(pydantic_v2.BaseModel):
+    tags: Tags = pydantic_v2.Field(default_factory=list)
 
 
 def test_aware_datetime_serialization_v2() -> None:
@@ -190,6 +198,17 @@ def test_generic_model_resolves_its_type_parameters() -> None:
 
     (request,) = (schema for name, schema in schemas.items() if name.endswith("RequestBody"))
     assert request["properties"]["items"] == {"type": "array", "items": {"type": "integer"}}
+
+
+def test_field_of_type_alias_with_default_factory() -> None:
+    @post(dto=PydanticDTO[Tagged], signature_types=[Tagged])
+    def handler(data: JSONBody[Tagged]) -> Tagged:
+        return data
+
+    with create_test_client(handler) as client:
+        assert client.post("/", json={}).json() == {"tags": []}
+        assert client.post("/", json={"tags": ["a"]}).json() == {"tags": ["a"]}
+        assert client.post("/", json={"tags": [1]}).status_code == 400
 
 
 def test_field_title_and_examples_are_documented() -> None:

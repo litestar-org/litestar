@@ -630,7 +630,8 @@ def _create_struct_for_field_definitions(
 
         kwarg_definition = field_definition.kwarg_definition
         field_type = _create_transfer_model_type_annotation(
-            field_definition.transfer_type, constrain=field_definition.passthrough_constraints
+            field_definition.transfer_type,
+            apply_constraints=field_definition.passthrough_constraints,
         )
         if field_definition.is_partial:
             field_type = Union[field_type, UnsetType]
@@ -735,20 +736,20 @@ def _should_exclude_field(
     return not is_data_field and field_definition.dto_field.mark is Mark.WRITE_ONLY
 
 
-def _create_transfer_model_type_annotation(transfer_type: TransferType, *, constrain: bool = True) -> Any:
+def _create_transfer_model_type_annotation(transfer_type: TransferType, *, apply_constraints: bool = True) -> Any:
     """Create a type annotation for a transfer model: the type of the data model, with each nested model replaced by
     its transfer model. If ``constrain`` is set, it has the constraints on each part of the type.
     """
-    return _create_transfer_field_definition(transfer_type, constrain=constrain).to_msgspec_annotation()
+    return _create_transfer_field_definition(transfer_type).to_msgspec_annotation(apply_constraints=apply_constraints)
 
 
-def _create_transfer_field_definition(transfer_type: TransferType, *, constrain: bool) -> FieldDefinition:
+def _create_transfer_field_definition(transfer_type: TransferType) -> FieldDefinition:
     field_definition = transfer_type.field_definition
     inner: tuple[TransferType, ...]
     if isinstance(transfer_type, SimpleType):
         if transfer_type.nested_field_info:
             return FieldDefinition.from_annotation(transfer_type.nested_field_info.model)
-        return field_definition if constrain else _without_constraints(field_definition)
+        return field_definition
     if isinstance(transfer_type, CollectionType):
         inner = (transfer_type.inner_type,)
     elif isinstance(transfer_type, MappingType):
@@ -758,18 +759,6 @@ def _create_transfer_field_definition(transfer_type: TransferType, *, constrain:
     else:
         raise RuntimeError(f"Unexpected transfer type: {type(transfer_type)}")
 
-    inner_types = tuple(_create_transfer_field_definition(t, constrain=constrain) for t in inner)
-    return replace(
-        field_definition,
-        # the ellipsis of 'tuple[T, ...]' has no transfer type
-        inner_types=(*inner_types, *field_definition.inner_types[len(inner_types) :]),
-        kwarg_definition=field_definition.kwarg_definition if constrain else None,
-    )
-
-
-def _without_constraints(field_definition: FieldDefinition) -> FieldDefinition:
-    return replace(
-        field_definition,
-        inner_types=tuple(_without_constraints(inner_type) for inner_type in field_definition.inner_types),
-        kwarg_definition=None,
-    )
+    inner_types = tuple(_create_transfer_field_definition(t) for t in inner)
+    # the ellipsis of 'tuple[T, ...]' has no transfer type
+    return replace(field_definition, inner_types=(*inner_types, *field_definition.inner_types[len(inner_types) :]))

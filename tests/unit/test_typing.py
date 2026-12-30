@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import sys
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
-from typing import Any, Final, ForwardRef, Generic, List, Literal, NewType, Optional, Tuple, TypeVar, Union
+from typing import Any, ClassVar, Final, ForwardRef, Generic, List, Literal, NewType, Optional, Tuple, TypeVar, Union
 
 import annotated_types
 import msgspec
@@ -205,6 +206,8 @@ def test_msgspec_meta_is_extracted() -> None:
 
 
 _positive = Annotated[int, msgspec.Meta(gt=0)]
+_aware = Annotated[datetime, msgspec.Meta(tz=True)]
+_described = Annotated[str, msgspec.Meta(title="t", description="d", examples=["e"])]
 _UserIdForMsgspec = NewType("_UserIdForMsgspec", int)
 
 
@@ -245,6 +248,15 @@ _UserIdForMsgspec = NewType("_UserIdForMsgspec", int)
             id="not-supported-by-msgspec",
         ),
         pytest.param(Annotated[int, QueryParameter(gt=0, documentation_only=True)], int, id="documentation-only"),
+        pytest.param(_aware, _aware, id="timezone"),
+        pytest.param(list[_aware], list[_aware], id="timezone-in-list"),
+        pytest.param(Optional[_described], Optional[_described], id="documentation-on-member-of-union"),
+        pytest.param(
+            list[Annotated[Optional[int], KwargDefinition(gt=0, title="t", examples=[Example(value=1)])]],
+            list[Annotated[Optional[_positive], msgspec.Meta(title="t", examples=[1])]],
+            id="documentation-on-union-in-list",
+        ),
+        pytest.param(Annotated[int, KwargDefinition(gt=0, title="t")], _positive, id="documentation-on-type-itself"),
         pytest.param(SkipValidation[Annotated[int, annotated_types.Gt(0)]], Any, id="skip-validation"),
         pytest.param(list[_UserIdForMsgspec], list[int], id="new-type-in-list"),
     ],
@@ -277,6 +289,15 @@ def test_later_constraint_replaces_earlier_one(annotation: Any, expected: int) -
 @pytest.mark.parametrize("annotation", [int, Optional[int], list[int], dict[str, list[int]], Literal[1, 2]])
 def test_to_msgspec_annotation_without_constraints_is_the_annotation(annotation: Any) -> None:
     assert FieldDefinition.from_annotation(annotation).to_msgspec_annotation() is annotation
+
+
+def test_to_msgspec_annotation_without_constrain() -> None:
+    annotation = Annotated[list[Union[_positive, _aware, _described]], annotated_types.MinLen(1)]
+
+    assert (
+        FieldDefinition.from_annotation(annotation).to_msgspec_annotation(apply_constraints=False)
+        == (list[Union[int, datetime, str]])
+    )
 
 
 def test_field_definition_from_union_annotation() -> None:
@@ -597,6 +618,9 @@ _Letters: Any = TeTypeAliasType("_Letters", Literal["a", "b"])  # pyright: ignor
         pytest.param(list[_IntAlias], list[int], id="type-argument"),
         pytest.param(Optional[_IntAlias], Optional[int], id="optional"),
         pytest.param(Annotated[_IntAlias, "meta"], int, id="annotated"),
+        pytest.param(NotRequired[_IntAlias], int, id="not-required"),
+        pytest.param(Final[_IntAlias], int, id="final"),
+        pytest.param(ClassVar[_IntAlias], ClassVar[int], id="class-var"),
         pytest.param(Literal[_Letters, "c"], Literal["a", "b", "c"], id="in-literal"),
         pytest.param(TeTypeAliasType("Nested", list[_IntAlias]), list[int], id="alias-in-alias"),  # pyright: ignore[reportGeneralTypeIssues]
         pytest.param(_Page[int], list[int], id="generic"),
@@ -620,6 +644,12 @@ _Letters: Any = TeTypeAliasType("_Letters", Literal["a", "b"])  # pyright: ignor
 )
 def test_type_alias_in_annotation(annotation: Any, expected: Any) -> None:
     assert FieldDefinition.from_annotation(annotation).annotation == expected
+
+
+def test_type_alias_in_union_keeps_kind_of_union() -> None:
+    # 'X | Y' is of another type than 'Union[X, Y]' before Python 3.14
+    assert type(FieldDefinition.from_annotation(list[_IntAlias] | None).annotation) is type(int | None)
+    assert type(FieldDefinition.from_annotation(Optional[_IntAlias]).annotation) is type(Optional[int])
 
 
 def test_type_alias_with_metadata() -> None:
