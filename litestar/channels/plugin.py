@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from asyncio import CancelledError, Queue, Task, create_task
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
 from functools import partial
@@ -15,6 +16,8 @@ from litestar.plugins import InitPlugin
 from litestar.serialization import default_serializer
 
 from .subscriber import BacklogStrategy, EventCallback, Subscriber
+
+logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from types import TracebackType
@@ -303,8 +306,12 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
     async def _pub_worker(self) -> None:
         while self._pub_queue:
             data, channels = await self._pub_queue.get()
-            await self._backend.publish(data, channels)
-            self._pub_queue.task_done()
+            try:
+                await self._backend.publish(data, channels)
+            except Exception:
+                logger.exception("Failed to publish to channels %s", channels)
+            finally:
+                self._pub_queue.task_done()
 
     async def _sub_worker(self) -> None:
         async for channel, payload in self._backend.stream_events():
@@ -334,15 +341,11 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         )
 
         if self._sub_task:
-            self._sub_task.cancel()
-            with suppress(CancelledError):
-                await self._sub_task
+            await _cancel_and_wait(self._sub_task)
             self._sub_task = None
 
         if self._pub_task:
-            self._pub_task.cancel()
-            with suppress(CancelledError):
-                await self._pub_task
+            await _cancel_and_wait(self._pub_task)
             self._pub_task = None
 
         await self._backend.on_shutdown()
@@ -358,3 +361,13 @@ class ChannelsPlugin(InitPlugin, AbstractAsyncContextManager):
         exc_tb: TracebackType | None,
     ) -> None:
         await self._on_shutdown()
+
+
+async def _cancel_and_wait(task: Task) -> None:
+    # A single cancel() can get lost inside a library: redis-py >= 8.0 on Python < 3.12
+    # sometimes swallows it, which would block shutdown forever. Cancel again until it's done.
+    while not task.done():
+        task.cancel()
+        await asyncio.wait((task,), timeout=1)
+    with suppress(CancelledError):
+        await task
