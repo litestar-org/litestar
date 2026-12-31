@@ -16,11 +16,12 @@ from typing import (
     Any,
     Literal,
     Self,
-    Union,
     cast,
     get_args,
 )
 from uuid import UUID
+
+import msgspec
 
 from litestar._openapi.datastructures import SchemaRegistry
 from litestar._openapi.schema_generation.constrained_fields import (
@@ -31,13 +32,15 @@ from litestar._openapi.schema_generation.constrained_fields import (
 from litestar._openapi.schema_generation.utils import (
     _should_create_literal_schema,
     get_json_schema_formatted_examples,
+    get_schema_value_serializer,
+    nullable_scalar,
 )
 from litestar.datastructures import SecretBytes, SecretString, UploadFile
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.openapi.spec.enums import OpenAPIFormat, OpenAPIType
 from litestar.openapi.spec.reference import Reference
 from litestar.openapi.spec.schema import Schema, SchemaDataContainer
-from litestar.params import BodyKwarg, KwargDefinition, ParameterKwarg
+from litestar.params import BodyKwarg, KwargDefinition
 from litestar.plugins import OpenAPISchemaPlugin
 from litestar.types import Empty
 from litestar.types.builtin_types import NoneType
@@ -55,8 +58,13 @@ from litestar.utils.typing import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from litestar._openapi.datastructures import OpenAPIContext
     from litestar.openapi.spec import Example
+    from litestar.plugins import PluginConfig, TypePlugin
+    from litestar.plugins.base import SerializationMode
+    from litestar.types import TypeDecodersSequence, TypeEncodersMap
 
 KWARG_DEFINITION_ATTRIBUTE_TO_OPENAPI_PROPERTY_MAP: dict[str, str] = {
     "content_encoding": "content_encoding",
@@ -86,11 +94,11 @@ TYPE_MAP: dict[type[Any] | None | Any, Schema] = {
     dict: Schema(type=OpenAPIType.OBJECT),
     frozenset: Schema(type=OpenAPIType.ARRAY),
     IPv4Address: Schema(type=OpenAPIType.STRING, format=OpenAPIFormat.IPV4),
-    IPv4Interface: Schema(type=OpenAPIType.STRING, format=OpenAPIFormat.IPV4),
-    IPv4Network: Schema(type=OpenAPIType.STRING, format=OpenAPIFormat.IPV4),
+    IPv4Interface: Schema(type=OpenAPIType.STRING, format=OpenAPIFormat.IPV4_CIDR),
+    IPv4Network: Schema(type=OpenAPIType.STRING, format=OpenAPIFormat.IPV4_CIDR),
     IPv6Address: Schema(type=OpenAPIType.STRING, format=OpenAPIFormat.IPV6),
-    IPv6Interface: Schema(type=OpenAPIType.STRING, format=OpenAPIFormat.IPV6),
-    IPv6Network: Schema(type=OpenAPIType.STRING, format=OpenAPIFormat.IPV6),
+    IPv6Interface: Schema(type=OpenAPIType.STRING, format=OpenAPIFormat.IPV6_CIDR),
+    IPv6Network: Schema(type=OpenAPIType.STRING, format=OpenAPIFormat.IPV6_CIDR),
     Iterable: Schema(type=OpenAPIType.ARRAY),
     list: Schema(type=OpenAPIType.ARRAY),
     Mapping: Schema(type=OpenAPIType.OBJECT),
@@ -220,50 +228,97 @@ def create_schema_for_annotation(annotation: Any) -> Schema:
 
 
 class SchemaCreator:
-    __slots__ = ("generate_examples", "plugins", "prefer_alias", "schema_registry", "signature_namespace")
+    __slots__ = (
+        "generate_examples",
+        "handler_type_decoders",
+        "handler_type_encoders",
+        "plugin_configs_number",
+        "plugins",
+        "schema_mode",
+        "schema_registry",
+        "signature_namespace",
+        "type_plugins",
+    )
 
     def __init__(
         self,
         generate_examples: bool = False,
         plugins: Iterable[OpenAPISchemaPlugin] | None = None,
-        prefer_alias: bool = True,
         schema_registry: SchemaRegistry | None = None,
         signature_namespace: dict[str, Any] | None = None,
+        schema_mode: SerializationMode = "decode",
+        type_plugins: Sequence[TypePlugin[Any]] = (),
+        plugin_configs_number: int = 0,
+        handler_type_encoders: TypeEncodersMap | None = None,
+        handler_type_decoders: TypeDecodersSequence | None = None,
     ) -> None:
         """Instantiate a SchemaCreator.
 
         Args:
             generate_examples: Whether to generate examples if none are given.
             plugins: A list of plugins.
-            prefer_alias: Whether to prefer the alias name for the schema.
             schema_registry: A SchemaRegistry instance.
             signature_namespace: Additional names for forward reference resolution.
+            schema_mode: Whether schemas describe values the server decodes or values it encodes.
+            type_plugins: The application's type plugins.
+            plugin_configs_number: The number that ``schema_registry`` has for the plugin configurations of the route
+                handler.
+            handler_type_encoders: The type encoders of the route handler, used to encode defaults and generated
+                examples.
+            handler_type_decoders: The type decoders of the route handler. A generated request example that they do
+                not decode is left out.
         """
         self.generate_examples = generate_examples
         self.plugins = plugins if plugins is not None else []
-        self.prefer_alias = prefer_alias
         self.schema_registry = schema_registry or SchemaRegistry()
         self.signature_namespace = signature_namespace or {}
+        self.schema_mode: SerializationMode = schema_mode
+        self.type_plugins = type_plugins
+        self.plugin_configs_number = plugin_configs_number
+        self.handler_type_encoders = handler_type_encoders
+        self.handler_type_decoders = handler_type_decoders
 
     @classmethod
-    def from_openapi_context(cls, context: OpenAPIContext, prefer_alias: bool = True, **kwargs: Any) -> Self:
+    def from_openapi_context(
+        cls,
+        context: OpenAPIContext,
+        plugin_configs: Sequence[PluginConfig] = (),
+        **kwargs: Any,
+    ) -> Self:
         kwargs.setdefault("generate_examples", context.openapi_config.create_examples)
         kwargs.setdefault("plugins", context.plugins)
-        kwargs.setdefault("schema_registry", context.schema_registry)
-        return cls(**kwargs, prefer_alias=prefer_alias)
+        schema_registry = kwargs.setdefault("schema_registry", context.schema_registry)
+        kwargs.setdefault("type_plugins", context.type_plugins)
+        mode = kwargs.setdefault("schema_mode", "decode")
+        kwargs["plugin_configs_number"] = schema_registry.get_plugin_configs_number(
+            {
+                plugin: config
+                for config in plugin_configs
+                for plugin in context.type_plugins
+                if isinstance(plugin, config.plugin_class) and config.alters_schema(mode)
+            }
+        )
+        return cls(**kwargs)
 
     @property
     def not_generating_examples(self) -> SchemaCreator:
         """Return a SchemaCreator with generate_examples set to False."""
         if not self.generate_examples:
             return self
-        return type(self)(
-            generate_examples=False,
-            plugins=self.plugins,
-            prefer_alias=False,
-            schema_registry=self.schema_registry,
-            signature_namespace=self.signature_namespace,
-        )
+        return self.replace(generate_examples=False)
+
+    def replace(self, **changes: Any) -> Self:
+        """Return a SchemaCreator sharing this one's registry, with ``changes`` applied."""
+        return type(self)(**{**{slot: getattr(self, slot) for slot in SchemaCreator.__slots__}, **changes})
+
+    def for_msgspec_class(self, field_definition: FieldDefinition, fallback: Callable[[], Schema]) -> Reference:
+        """Return a reference to the schema that msgspec generates for ``field_definition``.
+
+        Args:
+            field_definition: The field definition of a class that msgspec validates.
+            fallback: Returns the schema of the class, if msgspec cannot document it.
+        """
+        return self.schema_registry.get_msgspec_reference(field_definition, self, fallback=fallback)
 
     @staticmethod
     def plugin_supports_field(plugin: OpenAPISchemaPlugin, field: FieldDefinition) -> bool:
@@ -277,10 +332,15 @@ class SchemaCreator:
             None,
         )
 
+    def get_type_plugin_for(self, field_definition: FieldDefinition) -> TypePlugin[Any] | None:
+        return next(
+            (plugin for plugin in self.type_plugins if plugin.is_supported_type(field_definition.annotation)), None
+        )
+
     def is_constrained_field(self, field_definition: FieldDefinition) -> bool:
         """Return if the field is constrained, taking into account constraints defined by plugins"""
         return (
-            isinstance(field_definition.kwarg_definition, (ParameterKwarg, BodyKwarg))
+            isinstance(field_definition.kwarg_definition, KwargDefinition)
             and field_definition.kwarg_definition.is_constrained
         ) or any(
             p.is_constrained_field(field_definition)
@@ -312,6 +372,12 @@ class SchemaCreator:
             result = self.for_type_alias_type(field_definition)
         elif plugin_for_annotation := self.get_plugin_for(field_definition):
             result = self.for_plugin(field_definition, plugin_for_annotation)
+        elif (type_plugin := self.get_type_plugin_for(field_definition)) and (
+            type_plugin_schema := self.schema_registry.get_type_plugin_schema(
+                field_definition, type_plugin, self.schema_mode, self.plugin_configs_number
+            )
+        ):
+            result = type_plugin_schema
         elif _should_create_literal_schema(field_definition):
             annotation = (
                 make_non_optional_union(field_definition.annotation)
@@ -326,7 +392,6 @@ class SchemaCreator:
             # optional handler-level upload bodies keep their multipart schema; optionality
             # is expressed through `requestBody.required` instead of a `oneOf` with `null`
             field_definition.is_optional
-            and field_definition.name == "data"
             and isinstance(field_definition.kwarg_definition, BodyKwarg)
             and all(
                 t.is_none_type or t.is_subclass_of(UploadFile) or t.has_inner_subclass_of(UploadFile)
@@ -360,15 +425,13 @@ class SchemaCreator:
         else:
             result = create_schema_for_annotation(field_definition.annotation)
 
-        if isinstance(result, Schema):
-            result = self.process_schema_result(field_definition, result)
-
-        if isinstance(result, Reference):
-            wrapper = Schema()
-            self._apply_kwarg_definition_metadata(field_definition, wrapper)
-            if wrapper != Schema():
-                wrapper.all_of = [result]
-                return wrapper
+        # all uses of a component share it, so what a use declares is next to the reference
+        schema = Schema() if isinstance(result, Reference) else result
+        self._apply_use_site_metadata(field_definition, schema)
+        self._apply_generated_examples(field_definition, schema)
+        if isinstance(result, Reference) and schema != Schema():
+            schema.all_of = [result]
+            return schema
         return result
 
     def for_new_type(self, field_definition: FieldDefinition) -> Schema | Reference:
@@ -418,9 +481,7 @@ class SchemaCreator:
         # If the uploadfile is annotated directly on the handler, then the
         # 'properties' needs to be created. Else, the 'properties' will be
         # created by the corresponding plugin.
-        is_defined_on_handler = field_definition.name == "data" and isinstance(
-            field_definition.kwarg_definition, BodyKwarg
-        )
+        is_defined_on_handler = isinstance(field_definition.kwarg_definition, BodyKwarg)
         if is_defined_on_handler:
             return Schema(type=OpenAPIType.OBJECT, properties={property_key: schema})
 
@@ -445,30 +506,30 @@ class SchemaCreator:
         Returns:
             A schema instance.
         """
-        schema_or_reference = self.for_field_definition(
-            FieldDefinition.from_kwarg(
-                annotation=make_non_optional_union(field_definition.annotation),
-                name=field_definition.name,
-                default=field_definition.default,
-            )
+        non_optional = FieldDefinition.from_kwarg(
+            annotation=make_non_optional_union(field_definition.annotation),
+            name=field_definition.name,
+            default=field_definition.default,
         )
+        schema_or_reference = self.for_field_definition(non_optional)
+        if (
+            # without metadata of its own, a component only has the default and the generated examples of the
+            # optional, which gets them as well
+            non_optional.kwarg_definition is None
+            and isinstance(schema_or_reference, Schema)
+            and schema_or_reference.all_of
+            and len(schema_or_reference.all_of) == 1
+            and isinstance(inner := schema_or_reference.all_of[0], Reference)
+        ):
+            schema_or_reference = inner
+        if schema_or_reference == Schema():
+            return Schema()
         # nullable scalars are expressed as 'type: [X, null]' rather than 'oneOf: [X, null]',
         # which tooling handles better (e.g. Swagger UI file inputs). refs, unions, enums and
         # const cannot preserve their semantics in a type array; structured types could, but
         # downstream tooling support is weak, so both keep the oneOf encoding.
-        if (
-            isinstance(schema_or_reference, Schema)
-            and isinstance(schema_type := schema_or_reference.type, OpenAPIType)
-            and schema_type in (OpenAPIType.STRING, OpenAPIType.INTEGER, OpenAPIType.NUMBER, OpenAPIType.BOOLEAN)
-            and schema_or_reference.one_of is None
-            and schema_or_reference.any_of is None
-            and schema_or_reference.all_of is None
-            and schema_or_reference.enum is None
-            and schema_or_reference.const is None
-        ):
-            schema = copy(schema_or_reference)
-            schema.type = [schema_type, OpenAPIType.NULL]
-            return schema
+        if (nullable := nullable_scalar(schema_or_reference)) is not None:
+            return nullable
 
         if isinstance(schema_or_reference, Schema) and isinstance(schema_or_reference.one_of, list):
             result = schema_or_reference.one_of
@@ -548,7 +609,11 @@ class SchemaCreator:
         Returns:
             A schema instance.
         """
-        if (ref := self.schema_registry.get_reference_for_field_definition(field_definition)) is not None:
+        if (
+            ref := self.schema_registry.get_reference_for_field_definition(
+                field_definition, self.schema_mode, self.plugin_configs_number
+            )
+        ) is not None:
             return ref
 
         schema = plugin.to_openapi_schema(field_definition=field_definition, schema_creator=self)
@@ -562,6 +627,13 @@ class SchemaCreator:
                     kwarg_definition=field_definition.kwarg_definition,
                 )
             )
+        if isinstance(schema, Schema):
+            return (
+                self.schema_registry.get_reference_for_schema(
+                    field_definition, schema, self.schema_mode, self.plugin_configs_number
+                )
+                or schema
+            )
         return schema
 
     def for_constrained_field(self, field: FieldDefinition) -> Schema:
@@ -574,14 +646,19 @@ class SchemaCreator:
         Returns:
             A schema instance.
         """
-        kwarg_definition = cast("Union[ParameterKwarg, BodyKwarg]", field.kwarg_definition)
+        kwarg_definition = cast("KwargDefinition", field.kwarg_definition)
         if any(is_class_and_subclass(field.annotation, t) for t in (int, float, Decimal)):
             return create_numerical_constrained_field_schema(field.annotation, kwarg_definition)
         if any(is_class_and_subclass(field.annotation, t) for t in (str, bytes)):
             return create_string_constrained_field_schema(field.annotation, kwarg_definition)
         if any(is_class_and_subclass(field.annotation, t) for t in (date, datetime)):
             return create_date_constrained_field_schema(field.annotation, kwarg_definition)
-        return self.for_collection_constrained_field(field)
+        if field.is_non_string_iterable and not field.is_mapping:
+            return self.for_collection_constrained_field(field)
+        # any other type gets the schema it has without constraints
+        if field.inner_types and not field.is_generic:
+            return self.for_object_type(field)
+        return create_schema_for_annotation(field.annotation)
 
     def for_collection_constrained_field(self, field_definition: FieldDefinition) -> Schema:
         """Create Schema from Constrained List/Set field.
@@ -593,7 +670,7 @@ class SchemaCreator:
             A schema instance.
         """
         schema = Schema(type=OpenAPIType.ARRAY)
-        kwarg_definition = cast("Union[ParameterKwarg, BodyKwarg]", field_definition.kwarg_definition)
+        kwarg_definition = cast("KwargDefinition", field_definition.kwarg_definition)
         if kwarg_definition.min_items:
             schema.min_items = kwarg_definition.min_items
         if kwarg_definition.max_items:
@@ -632,16 +709,20 @@ class SchemaCreator:
         if enum_type is None:
             enum_type = _types_in_list(enum_values)
 
-        schema = self.schema_registry.get_schema_for_field_definition(field_definition)
+        schema = self.schema_registry.get_schema_for_field_definition(
+            field_definition, self.schema_mode, self.plugin_configs_number
+        )
         schema.type = enum_type
         schema.enum = enum_values
-        self.process_schema_result(field_definition, schema)
-        if schema.title is None:
-            schema.title = get_name(field_definition.annotation)
-        if schema.description is None:
-            schema.description = field_definition.annotation.__doc__
+        schema.title = get_name(field_definition.annotation)
+        schema.description = field_definition.annotation.__doc__
 
-        return self.schema_registry.get_reference_for_field_definition(field_definition) or schema
+        return (
+            self.schema_registry.get_reference_for_field_definition(
+                field_definition, self.schema_mode, self.plugin_configs_number
+            )
+            or schema
+        )
 
     def _apply_kwarg_definition_metadata(self, field: FieldDefinition, schema: Schema) -> None:
         if field.kwarg_definition:
@@ -661,7 +742,7 @@ class SchemaCreator:
                     if getattr(schema, schema_key, None) is None:
                         setattr(schema, schema_key, value)
 
-    def process_schema_result(self, field: FieldDefinition, schema: Schema) -> Schema | Reference:
+    def _apply_use_site_metadata(self, field: FieldDefinition, schema: Schema) -> None:
         if field.kwarg_definition and field.is_const and field.has_default and schema.const is None:
             schema.const = field.default
 
@@ -678,16 +759,29 @@ class SchemaCreator:
                 setattr(schema, schema_key, value)
 
         if schema.default is None and field.default is not Empty:
-            schema.default = field.default
+            schema.default = self._encode_default(field.default)
 
+    def _encode_default(self, value: Any) -> Any:
+        """Return ``value``, a default, as the route handler encodes it to JSON, or ``None`` if it cannot be encoded"""
+        serializer = get_schema_value_serializer(self.schema_mode, self.type_plugins, self.handler_type_encoders)
+        try:
+            return msgspec.json.decode(msgspec.json.encode(value, enc_hook=serializer))
+        except (TypeError, ValueError, msgspec.MsgspecError):
+            return None
+
+    def _apply_generated_examples(self, field: FieldDefinition, schema: Schema) -> None:
         if not schema.examples and self.generate_examples:
-            from litestar._openapi.schema_generation.examples import create_examples_for_field
+            from litestar._openapi.schema_generation.examples import create_examples_for_field, encode_examples
 
-            schema.examples = get_json_schema_formatted_examples(create_examples_for_field(field))
-
-        if schema.title and schema.type == OpenAPIType.OBJECT:
-            return self.schema_registry.get_reference_for_field_definition(field) or schema
-        return schema
+            examples = encode_examples(
+                create_examples_for_field(field),
+                field,
+                self.schema_mode,
+                self.type_plugins,
+                self.handler_type_encoders,
+                self.handler_type_decoders,
+            )
+            schema.examples = get_json_schema_formatted_examples(examples) or None
 
     def create_component_schema(
         self,
@@ -717,10 +811,17 @@ class SchemaCreator:
         Returns:
             A schema instance.
         """
-        schema = self.schema_registry.get_schema_for_field_definition(type_)
+        schema = self.schema_registry.get_schema_for_field_definition(
+            type_, self.schema_mode, self.plugin_configs_number
+        )
         schema.title = title or _get_type_schema_name(type_)
+        if qualifier := self.schema_registry.get_qualifier(type_):
+            schema.title = f"{qualifier.rpartition('.')[2]}_{schema.title}"
         schema.required = required
         schema.type = openapi_type
-        schema.properties = {k: self.for_field_definition(v) for k, v in property_fields.items()}
+        # generated examples would differ between the schema for requests and the one for responses. A use of the
+        # component has an example of the whole value
+        creator = self.replace(generate_examples=False)
+        schema.properties = {k: creator.for_field_definition(v) for k, v in property_fields.items()}
         schema.examples = examples
         return schema

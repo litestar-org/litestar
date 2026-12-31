@@ -22,7 +22,7 @@ Litestar take care of the rest:
 
 In the example above, the route handler function returns an instance of the ``Resource`` pydantic class. This value will
 then be used by Litestar to construct an instance of the :class:`Response <litestar.response.Response>`
-class using defaults values: the response status code will be set to ``200`` and it's ``Content-Type`` header will be set
+class using default values: the response status code will be set to ``200`` and its ``Content-Type`` header will be set
 to ``application/json``. The ``Resource`` instance will be serialized into JSON and set as the response body.
 
 
@@ -51,9 +51,11 @@ MediaType has the following members:
 
 
 * MediaType.JSON: ``application/json``
-* MediaType.MessagePack: ``application/x-msgpack``
+* MediaType.MESSAGEPACK: ``application/vnd.msgpack``
 * MediaType.TEXT: ``text/plain``
 * MediaType.HTML: ``text/html``
+* MediaType.CSS: ``text/css``
+* MediaType.XML: ``application/xml``
 
 You can also set any `IANA referenced <https://www.iana.org/assignments/media-types/media-types.xhtml>`_ media type
 string as the ``media_type``. While this will still affect the OpenAPI generation as expected, you might need to handle
@@ -63,7 +65,7 @@ the value in the route handler function.
 JSON responses
 ++++++++++++++
 
-As previously mentioned, the default ``media_type`` is ``MediaType.JSON``. which supports the following values:
+As previously mentioned, the default ``media_type`` is ``MediaType.JSON``, which supports the following values:
 
 * :doc:`dataclasses <python:library/dataclasses>`
 * `pydantic dataclasses <https://docs.pydantic.dev/usage/dataclasses/>`_
@@ -75,7 +77,7 @@ As previously mentioned, the default ``media_type`` is ``MediaType.JSON``. which
 * container types such as :class:`dict` or :class:`list` containing supported types
 
 If you need to return other values and would like to extend serialization you can do
-this :ref:`custom responses <usage/responses:Custom Responses>`.
+this with :ref:`custom responses <usage/responses:Custom Responses>`.
 
 You can also set an application media type string with the ``+json`` suffix
 defined in `RFC 6839 <https://datatracker.ietf.org/doc/html/rfc6839#section-3.1>`_
@@ -192,7 +194,7 @@ If ``status_code`` is not set by the user, the following defaults are used:
 
 .. attention::
 
-    For status codes < 100 or 204, 304 statuses, no response body is allowed. If you specify a return annotation other
+    For status codes < 200 or 204, 304 statuses, no response body is allowed. If you specify a return annotation other
     than ``None``, an :class:`ImproperlyConfiguredException <litestar.exceptions.ImproperlyConfiguredException>` will be raised.
 
 .. note::
@@ -200,6 +202,13 @@ If ``status_code`` is not set by the user, the following defaults are used:
     When using the ``route`` decorator with multiple http methods, the default status code is ``200``.
     The default for ``delete`` is ``204`` because by default it is assumed that delete operations return no data.
     This though might not be the case in your implementation - so take care of setting it as you see fit.
+
+.. note::
+
+    A ``status_code`` set on a returned :ref:`response instance <usage/responses:returning responses>` takes precedence
+    over the one of the route handler. :class:`Redirect <litestar.response.Redirect>` and
+    :class:`Template <litestar.response.Template>` always set one, defaulting to ``302`` and ``200`` respectively, so pass
+    the ``status_code`` to them directly.
 
 .. tip::
 
@@ -226,7 +235,7 @@ example will work perfectly fine:
 
     In the case of the builtin :class:`Template <litestar.response.Template>`,
     :class:`File <litestar.response.File>`, :class:`Stream <litestar.response.Stream>`, and
-    :class:`Redirect <litestar.response.Redirect>` you should use the response "response containers", otherwise
+    :class:`Redirect <litestar.response.Redirect>` you should annotate the route handler with these classes, otherwise
     OpenAPI documentation will not be generated correctly. For more details see the respective documentation sections:
 
     - `Template responses`_
@@ -396,7 +405,7 @@ as you see fit, e.g.:
 
 
 In the above we use the ``response_headers`` kwarg to pass the ``name`` and ``description`` parameters for the ``Random-Header``
-to the OpenAPI documentation, but we set the value dynamically in as part of
+to the OpenAPI documentation, but we set the value dynamically as part of
 the :ref:`annotated response <usage/responses:annotating responses>` we return. To this end we do not set a ``value``
 for it and we designate it as ``documentation_only=True``.
 
@@ -492,10 +501,10 @@ in:
 
 .. code-block:: text
 
-   Set-Cookie: local-cookie=local value; Path=/; SameSite=lax
-   Set-Cookie: controller-cookie=controller value; Path=/; SameSite=lax
-   Set-Cookie: router-cookie=router value; Path=/; SameSite=lax
-   Set-Cookie: app-cookie=app value; Path=/; SameSite=lax
+   Set-Cookie: local-cookie="local value"; Path=/; SameSite=lax
+   Set-Cookie: controller-cookie="controller value"; Path=/; SameSite=lax
+   Set-Cookie: router-cookie="router value"; Path=/; SameSite=lax
+   Set-Cookie: app-cookie="app value"; Path=/; SameSite=lax
 
 You can easily override cookies declared in higher levels by redeclaring a cookie with the same key in a lower level,
 e.g.:
@@ -534,7 +543,7 @@ Setting Cookies dynamically
 
 While the above scheme works great for static cookie values, it doesn't allow for dynamic cookies. Because cookies are
 fundamentally a type of response header, we can utilize the same patterns we use to
-setting :ref:`set headers headers <usage/responses:setting headers dynamically>`.
+:ref:`set headers dynamically <usage/responses:setting headers dynamically>`.
 
 Using Annotated Responses
 ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -547,7 +556,7 @@ as you see fit, e.g.:
 
 
 In the above we use the ``response_cookies`` kwarg to pass the ``key`` and ``description`` parameters for the ``Random-Cookie``
-to the OpenAPI documentation, but we set the value dynamically in as part of
+to the OpenAPI documentation, but we set the value dynamically as part of
 the :ref:`annotated response <usage/responses:annotating responses>` we return. To this end we do not set a ``value``
 for it and we designate it as ``documentation_only=True``.
 
@@ -597,7 +606,9 @@ In Litestar, a redirect response looks like this:
 
 To return a redirect response you should do the following:
 
-- optionally: set an appropriate status code for the route handler (301, 302, 303, 307, 308). If not set the default of 302 will be used.
+- optionally: pass an appropriate ``status_code`` to :class:`Redirect <.response.Redirect>` (301, 302, 303, 307, 308). If
+  not set the default of 302 will be used. The ``status_code`` of the route handler does not change the response, but it is
+  the one documented in the OpenAPI schema, so set it to the same value.
 - annotate the return value of the route handler as returning :class:`Redirect <.response.Redirect>`
 - return an instance of the :class:`Redirect <.response.Redirect>` class with the desired redirect path
 
@@ -699,8 +710,8 @@ Server Sent Event Responses
 
 To send `server-sent-events` or SSEs to the frontend, use the :class:`ServerSentEvent <.response.ServerSentEvent>`
 class. The class receives a content arg. You can additionally specify ``event_type``, which is the
-name of the event as declared in the browser, the ``event_id``, which sets the event source property, ``comment_message``,
-which is used in for sending pings, and ``retry_duration``, which dictates the duration for retrying.
+name of the event as declared in the browser, the ``event_id``, which sets the event source's last event ID, ``comment_message``,
+which is used for sending pings, and ``retry_duration``, which dictates the duration for retrying.
 
 .. literalinclude:: /examples/responses/sse_responses.py
     :language: python
@@ -715,7 +726,7 @@ In your iterator function you can yield integers, strings or bytes, the message 
 as the ``event_type`` if the ServerSentEvent has no ``event_type`` set, otherwise it will use the ``event_type``
 specified, and the data will be the yielded value.
 
-If you want to send a different event type, you can use a dictionary with the keys ``event_type`` and ``data`` or the :class:`ServerSentEventMessage <.response.ServerSentEventMessage>` class.
+If you want to send a different event type, you can use a dictionary with the keys ``event`` and ``data`` or the :class:`ServerSentEventMessage <.response.ServerSentEventMessage>` class.
 
 .. note::
 
@@ -753,13 +764,13 @@ engine is in place, you can use a template response like so:
 
 .. code-block:: python
 
-   from litestar import Request, get
+   from litestar import get
    from litestar.response import Template
 
 
    @get(path="/info")
-   def info(request: Request) -> Template:
-       return Template(template_name="info.html", context={"user": request.user})
+   def info() -> Template:
+       return Template(template_name="info.html", context={"user": "Moishe Zuchmir"})
 
 In the above example, :class:`Template <.response.Template>` is passed the template name, which is a
 path like value, and a context dictionary that maps string keys into values that will be rendered in the template.
@@ -842,72 +853,43 @@ allows background tasks to run concurrently, using an `anyio.task_group <https:/
 
    Setting ``run_in_task_group`` to ``True`` will not preserve execution order.
 
+
 Pagination
------------
+----------
 
-When you need to return a large number of items from an endpoint it is common practice to use pagination to ensure
-clients can request a specific subset or "page" from the total dataset. Litestar supports three types of pagination out
-of the box:
+Litestar does not provide pagination containers or paginator base classes. Return a
+generic container of your own -- a dataclass, a ``msgspec.Struct`` or a Pydantic model --
+whose collection field holds the current page, and compute the page in the handler or in a
+:doc:`dependency </usage/dependency-injection>`:
 
-* classic pagination
-* limit / offset pagination
-* cursor pagination
+.. code-block:: python
 
-Classic Pagination
-++++++++++++++++++
+    from dataclasses import dataclass
+    from typing import Generic, TypeVar
 
-In classic pagination the dataset is divided into pages of a specific size and the consumer then requests a specific page.
+    from litestar import get
+    from litestar.params import FromQuery
 
-.. literalinclude:: /examples/pagination/using_classic_pagination.py
-    :caption: Classic Pagination
-    :language: python
-
-The data container for this pagination is called :class:`ClassicPagination <.pagination.ClassicPagination>`, which is
-what will be returned by the paginator in the above example This will also generate the corresponding OpenAPI
-documentation.
-
-If you require async logic, you can implement
-the :class:`AbstractAsyncClassicPaginator <.pagination.AbstractAsyncClassicPaginator>` instead of the
-:class:`AbstractSyncClassicPaginator <.pagination.AbstractSyncClassicPaginator>`.
-
-Offset Pagination
-+++++++++++++++++
-
-In offset pagination the consumer requests a number of items specified by ``limit`` and the ``offset`` from the beginning of the dataset.
-For example, given a list of 50 items, you could request ``limit=10``, ``offset=39`` to request items 40-50.
-
-.. literalinclude:: /examples/pagination/using_offset_pagination.py
-    :caption: Offset Pagination
-    :language: python
-
-The data container for this pagination is
-called :class:`OffsetPagination <.pagination.OffsetPagination>`, which is what will be returned by the paginator in the
-above example This will also generate the corresponding OpenAPI documentation.
-
-If you require async logic, you can implement
-the :class:`AbstractAsyncOffsetPaginator <.pagination.AbstractAsyncOffsetPaginator>` instead of the
-:class:`AbstractSyncOffsetPaginator <.pagination.AbstractSyncOffsetPaginator>`.
-
-Offset Pagination With SQLAlchemy
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-When retrieving paginated data from the database using SQLAlchemy, the Paginator instance requires an SQLAlchemy session
-instance to make queries. This can be achieved with :doc:`/usage/dependency-injection`
+    T = TypeVar("T")
 
 
-Cursor Pagination
-+++++++++++++++++
+    @dataclass
+    class Page(Generic[T]):
+        items: list[T]
+        limit: int
+        offset: int
+        total: int
 
-In cursor pagination the consumer requests a number of items specified by ``results_per_page`` and a ``cursor`` after which results are given.
-Cursor is unique identifier within the dataset that serves as a way to point the starting position.
 
-.. literalinclude:: /examples/pagination/using_cursor_pagination.py
-    :caption: Cursor Pagination
-    :language: python
+    @get("/users")
+    async def list_users(limit: FromQuery[int] = 10, offset: FromQuery[int] = 0) -> Page[User]:
+        users, total = await fetch_users(limit=limit, offset=offset)
+        return Page(items=users, limit=limit, offset=offset, total=total)
 
-The data container for this pagination is called :class:`CursorPagination <.pagination.CursorPagination>`, which is what
-will be returned by the paginator in the above example This will also generate the corresponding OpenAPI documentation.
+The container is resolved like any other generic wrapper, so its schema is included in the
+OpenAPI document and a :doc:`DTO </usage/dto/index>` declared on the handler applies to the
+models held in the collection field.
 
-If you require async logic, you can implement
-the :class:`AbstractAsyncCursorPaginator <.pagination.AbstractAsyncCursorPaginator>` instead of the
-:class:`AbstractSyncCursorPaginator <.pagination.AbstractSyncCursorPaginator>`.
+Applications using :doc:`Advanced Alchemy </usage/databases/sqlalchemy/index>` can return
+its ``advanced_alchemy.service.OffsetPagination`` instead, which declares the same four
+fields.

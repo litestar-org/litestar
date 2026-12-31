@@ -6,7 +6,9 @@ import os
 import re
 import warnings
 from datetime import datetime
+from inspect import getdoc
 from pathlib import Path
+from types import UnionType
 
 from shibuya._pygments import ShibuyaPygmentsBridge
 from sphinx.application import Sphinx
@@ -28,7 +30,6 @@ project = "Litestar"
 copyright = f"{current_year}, Litestar Organization"
 author = "Litestar Organization"
 release = os.getenv("_LITESTAR_DOCS_BUILD_VERSION", importlib.metadata.version("litestar").rsplit(".")[0])
-environment = os.getenv("_LITESTAR_DOCS_BUILD_ENVIRONMENT", "local")
 
 rst_epilog = f"""
 .. |version| replace:: {release}
@@ -50,7 +51,7 @@ extensions = [
     "sphinx.ext.viewcode",
 ]
 
-exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
+exclude_patterns = ["_build", "Thumbs.db", ".DS_Store", "release-notes/fragments/*", "release-notes/highlights/*"]
 
 intersphinx_mapping = {
     "python": ("https://docs.python.org/3", None),
@@ -130,10 +131,14 @@ nitpick_ignore = [
     (PY_CLASS, "ClientRequestHookHandler"),
     (PY_CLASS, "ClientResponseHookHandler"),
     (PY_CLASS, "ServerRequestHookHandler"),
-    (PY_CLASS, "AnyIOBackend"),
     (PY_CLASS, "BaseSessionBackendT"),
     (PY_CLASS, "C"),
     (PY_CLASS, "CollectionT"),
+    (PY_CLASS, "ConfigT"),
+    # TypePlugin is left out of the reference, and PydanticPlugin is one
+    (PY_CLASS, "litestar.plugins.base.TypePlugin"),
+    (PY_METH, "get_json_schema"),
+    (PY_METH, "get_json_schemas"),
     (PY_CLASS, "ControllerRouterHandler"),
     (PY_CLASS, "EmptyType"),
     (PY_CLASS, "ModelT"),
@@ -159,7 +164,6 @@ nitpick_ignore = [
     (PY_CLASS, "ExceptionT"),
     (PY_CLASS, "NoneType"),
     (PY_CLASS, "litestar._openapi.schema_generation.schema.SchemaCreator"),
-    (PY_CLASS, "litestar._signature.model.SignatureModel"),
     (PY_CLASS, "litestar.utils.signature.ParsedSignature"),
     (PY_CLASS, "litestar.utils.sync.AsyncCallable"),
     # types in changelog that no longer exist
@@ -212,10 +216,6 @@ nitpick_ignore = [
 ]
 
 nitpick_ignore_regex = [
-    (PY_ATTR, "litestar.repository.testing.AsyncGenericMockRepository.id_attribute"),
-    (PY_ATTR, "litestar.repository.AbstractAsyncRepository.id_attribute"),
-    (PY_ATTR, "litestar.repository.AbstractSyncRepository.id_attribute"),
-    # (PY_ATTR, "litestar.repository.AsyncGenericMockRepository.id_attribute"),
     (PY_OBJ, r"typing\..*"),
     (PY_RE, r".*R_co"),
     (PY_RE, r".*UserType"),
@@ -226,11 +226,14 @@ nitpick_ignore_regex = [
     (PY_RE, r"httpx.*"),
     # type vars
     (PY_RE, r"litestar.middleware.session.base.ConfigT"),
+    (PY_RE, r"litestar\.plugins\.base\.ConfigT"),
+    (PY_RE, r"litestar\.plugins\.base\.PluginT"),
     (PY_RE, r"litestar\.connection\.base\.AuthT"),
     (PY_RE, r"litestar\.connection\.base\.HandlerT"),
     (PY_RE, r"litestar\.connection\.base\.StateT"),
     (PY_RE, r"litestar\.connection\.base\.UserT"),
-    (PY_RE, r"litestar\.pagination\.C"),
+    (PY_RE, r"litestar\.security\.guards\.P"),
+    (PY_RE, r"(litestar\.di\.context\.)?T[1-3]"),
     (PY_RE, r"multidict\..*"),
     (PY_RE, r"advanced_alchemy.*\.T"),
     (PY_RE, r"advanced_alchemy\.config.common\.EngineT"),
@@ -258,7 +261,6 @@ ignore_missing_refs = {
     "litestar.response.file.async_file_iterator": {"FileSystemAdapter"},
     re.compile("litestar.response.redirect.*"): {"RedirectStatusType"},
     re.compile(r"litestar\.plugins.*"): re.compile(".*ModelT"),
-    re.compile(r"litestar\.repository\.*"): re.compile(".*T"),
     re.compile(r"litestar\.dto.*"): re.compile(".*T|.*FieldDefinition|Empty"),
     re.compile(r"litestar\.template\.(config|TemplateConfig).*"): re.compile(".*EngineType"),
     "litestar.concurrency.set_asyncio_executor": {"ThreadPoolExecutor"},
@@ -299,14 +301,14 @@ html_title = "Litestar Framework"
 # Pygments theming.
 # Shibuya only reads `pygments_style` from conf.py; the dark companion lives on
 # `ShibuyaPygmentsBridge.dark_style_name` as a class attribute, so we set it here.
-pygments_style = "one-light"
+pygments_style = "github-light-high-contrast"
 ShibuyaPygmentsBridge.dark_style_name = "one-dark-pro"
 
 html_static_path = ["_static"]
-templates_path = ["_templates"]
 html_css_files = ["style.css"]
 
 _versions = json.loads((Path(__file__).parent / "_static" / "versions.json").read_text())
+_version_label = _versions["labels"].get(release, release)
 
 html_show_sourcelink = True
 html_copy_source = True
@@ -317,7 +319,7 @@ html_context = {
     "source_user": "litestar-org",
     "source_repo": "litestar",
     "source_version": os.getenv("LITESTAR_DOCS_SOURCE_REF", "main"),
-    "current_version": release,  # Use the detected version
+    "current_version": _version_label,
     "versions": [
         ("latest", "/latest"),
         *((_versions["labels"][slug], f"/{slug}") for slug in reversed(_versions["versions"])),
@@ -326,7 +328,6 @@ html_context = {
 }
 
 html_theme_options = {
-    "logo_target": "/",
     "github_repo_name": "litestar",
     "navigation_with_keys": True,
     "nav_links": [  # TODO(provinzkraut): I need a guide on extra_navbar_items and its magic :P
@@ -358,6 +359,12 @@ html_theme_options = {
             "title": "About",
             "children": [
                 {
+                    "title": "Official Website",
+                    "summary": "The Litestar project website",
+                    "url": "https://litestar.dev",
+                    "icon": "org",
+                },
+                {
                     "title": "Litestar Organization",
                     "summary": "Details about the Litestar organization",
                     "url": "https://litestar.dev/about",
@@ -365,8 +372,8 @@ html_theme_options = {
                 },
                 {
                     "title": "Releases",
-                    "summary": "Explore the release process, versioning, and deprecation policy for Litestar",
-                    "url": "https://litestar.dev/about/litestar-releases",
+                    "summary": "All Litestar releases and their release notes",
+                    "url": "https://github.com/litestar-org/litestar/releases",
                     "icon": "releases",
                 },
             ],
@@ -406,22 +413,20 @@ html_theme_options = {
                     "url": "https://github.com/orgs/litestar-org/discussions",
                     "icon": "coc",
                 },
-                {
-                    "title": "Stack Overflow",
-                    "summary": "We monitor the <code><b>litestar</b></code> tag on Stack Overflow",
-                    "url": "https://stackoverflow.com/questions/tagged/litestar",
-                    "icon": "coc",
-                },
             ],
         },
         {"title": "Sponsor", "url": "https://github.com/sponsors/Litestar-Org", "icon": "heart"},
     ],
 }
 
-if environment != "latest":
+if "_LITESTAR_DOCS_BUILD_VERSION" in os.environ:
+    html_baseurl = f"https://docs.litestar.dev/{'latest' if release == _versions['latest'] else release}/"
+    html_theme_options["og_image_url"] = f"{html_baseurl}_static/logo-light.png"
+
+if release != _versions["latest"]:
     html_theme_options["announcement"] = (
-        f"You are viewing the <strong>{environment}</strong> version of the documentation. "
-        f'<a href="/latest/">Click here to go to the latest version.</a>'
+        f"You are viewing the documentation for <strong>{_version_label}</strong>. "
+        '<a href="/latest/">Go to the latest stable version.</a>'
     )
 
 
@@ -437,7 +442,14 @@ def delayed_setup(app: Sphinx) -> None:
     app.setup_extension("shibuya")
 
 
+def drop_type_docstring(app: Sphinx, what: str, name: str, obj: object, options: object, lines: list[str]) -> None:
+    """Remove the docstring of ``str`` or ``Union`` from type aliases, which are instances of them."""
+    if what == "data" and isinstance(obj, (str, UnionType)) and lines[:1] == getdoc(type(obj)).splitlines()[:1]:
+        lines.clear()
+
+
 def setup(app: Sphinx) -> dict[str, bool]:
     app.connect("builder-inited", delayed_setup, priority=0)
+    app.connect("autodoc-process-docstring", drop_type_docstring)
     app.setup_extension("litestar_sphinx_theme")
     return {"parallel_read_safe": True, "parallel_write_safe": True}

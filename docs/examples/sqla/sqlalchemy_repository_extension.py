@@ -4,7 +4,7 @@ import random
 import re
 import string
 import unicodedata
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from uuid import UUID
 
 from advanced_alchemy.extensions.litestar import (
@@ -16,14 +16,13 @@ from advanced_alchemy.extensions.litestar import (
 )
 from pydantic import BaseModel as _BaseModel
 from pydantic import TypeAdapter
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, declarative_mixin, mapped_column
 from sqlalchemy.types import String
 
 from litestar import Litestar, get, post
-from litestar.di import Provide
-
-if TYPE_CHECKING:
-    from sqlalchemy.ext.asyncio import AsyncSession
+from litestar.di import NamedDependency, TypeDependency
+from litestar.params import FromPath, JSONBody
 
 
 class BaseModel(_BaseModel):
@@ -128,7 +127,7 @@ class BlogPostCreate(BaseModel):
 
 # we can optionally override the default `select` used for the repository to pass in
 # specific SQL options such as join details
-async def provide_blog_post_repo(db_session: AsyncSession) -> BlogPostRepository:
+async def provide_blog_post_repo(db_session: NamedDependency[AsyncSession]) -> BlogPostRepository:
     """This provides a simple example demonstrating how to override the join options
     for the repository."""
     return BlogPostRepository(session=db_session)
@@ -149,7 +148,7 @@ async def on_startup() -> None:
 
 @get(path="/")
 async def get_blogs(
-    blog_post_repo: BlogPostRepository,
+    blog_post_repo: TypeDependency[BlogPostRepository],
 ) -> list[BlogPostDTO]:
     """Interact with SQLAlchemy engine and session."""
     objs = await blog_post_repo.list()
@@ -159,8 +158,8 @@ async def get_blogs(
 
 @get(path="/{post_slug:str}")
 async def get_blog_details(
-    post_slug: str,
-    blog_post_repo: BlogPostRepository,
+    post_slug: FromPath[str],
+    blog_post_repo: TypeDependency[BlogPostRepository],
 ) -> BlogPostDTO:
     """Interact with SQLAlchemy engine and session."""
     obj = await blog_post_repo.get_one(slug=post_slug)
@@ -169,8 +168,8 @@ async def get_blog_details(
 
 @post(path="/")
 async def create_blog(
-    blog_post_repo: BlogPostRepository,
-    data: BlogPostCreate,
+    blog_post_repo: TypeDependency[BlogPostRepository],
+    data: JSONBody[BlogPostCreate],
 ) -> BlogPostDTO:
     """Create a new blog post."""
     _data = data.model_dump(exclude_unset=True, by_alias=False, exclude_none=True)
@@ -182,7 +181,7 @@ async def create_blog(
 
 app = Litestar(
     route_handlers=[create_blog, get_blogs, get_blog_details],
-    dependencies={"blog_post_repo": Provide(provide_blog_post_repo, sync_to_thread=False)},
+    dependencies={BlogPostRepository: provide_blog_post_repo},
     on_startup=[on_startup],
     plugins=[SQLAlchemyInitPlugin(config=sqlalchemy_config)],
 )

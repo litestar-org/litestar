@@ -1,0 +1,12 @@
+.. change:: Stop caching responses of handlers that do not enable caching
+    :type: bugfix
+    :pr: 4953
+
+    ``ResponseCacheMiddleware`` is applied per route, so a handler that never set
+    ``cache`` still had its responses written to the store when it shared a path with
+    a handler that did -- for example a ``POST`` handler on a path whose ``GET``
+    handler sets ``cache=True``. Those entries were written on every request, without
+    an expiry, and were never read back, since responses are only served from the
+    cache for handlers that enable it.
+
+    The middleware now passes such requests through untouched.

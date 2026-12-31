@@ -15,7 +15,7 @@ from litestar.testing.client._base import (
 from litestar.testing.life_span_handler import LifeSpanHandler
 from litestar.testing.transport import ConnectionUpgradeExceptionError, SyncTestClientTransport
 from litestar.testing.websocket_test_session import WebSocketTestSession
-from litestar.types import AnyIOBackend, ASGIApp
+from litestar.types import ASGIApp
 from litestar.utils._exceptions import _collapse_exception_groups
 
 if TYPE_CHECKING:
@@ -38,6 +38,10 @@ T = TypeVar("T", bound=ASGIApp)
 
 
 class TestClient(Client, Generic[T]):
+    """Synchronous client to test an application. Use it as a context manager, so that the lifespan of the application
+    runs.
+    """
+
     __test__ = False
 
     def __init__(
@@ -48,7 +52,6 @@ class TestClient(Client, Generic[T]):
         root_path: str = "",
         timeout: float | None = None,
         cookies: CookieTypes | None = None,
-        backend: AnyIOBackend = "asyncio",
         backend_options: dict[str, Any] | None = None,
         session_config: BaseBackendConfig | None = None,
     ) -> None:
@@ -56,14 +59,13 @@ class TestClient(Client, Generic[T]):
 
         Args:
             app: The instance of :class:`Litestar <litestar.app.Litestar>` under test.
-            base_url: URL scheme and domain for test request paths, e.g. ``http://testserver``.
+            base_url: URL scheme and domain for test request paths, e.g. ``http://testserver.local``.
             raise_server_exceptions: Flag for the underlying test client to raise server exceptions instead of
-                wrapping them in an HTTP response.
+                wrapping them in an HTTP response. Defaults to ``False``.
             root_path: Path prefix for requests.
             timeout: Request timeout
             cookies: Cookies to set on the client.
-            backend: The async backend to use, options are "asyncio" or "trio".
-            backend_options: ``anyio`` options.
+            backend_options: ``anyio`` options of the asyncio backend.
             session_config: Session backend configuration
         """
         if "." not in base_url:
@@ -82,7 +84,7 @@ class TestClient(Client, Generic[T]):
         self.exit_stack = contextlib.ExitStack()
         self.blocking_portal = self.exit_stack.enter_context(
             anyio.from_thread.start_blocking_portal(
-                backend=backend,
+                backend="asyncio",
                 backend_options=backend_options,
                 name="test_client",
             )
@@ -148,7 +150,7 @@ class TestClient(Client, Generic[T]):
             extensions: Dictionary of ASGI extensions.
 
         Returns:
-            A `WebSocketTestSession <litestar.testing.WebSocketTestSession>` instance.
+            A :class:`WebSocketTestSession <litestar.testing.WebSocketTestSession>` instance.
         """
         try:
             self.send(
@@ -184,24 +186,25 @@ class TestClient(Client, Generic[T]):
         Examples:
             .. code-block:: python
 
-                from litestar import Litestar, post
-                from litestar.middleware.session.memory_backend import MemoryBackendConfig
+                from litestar import Litestar, Request, post
+                from litestar.middleware.session.server_side import ServerSideSessionConfig
+                from litestar.testing import TestClient
 
-                session_config = MemoryBackendConfig()
+                session_config = ServerSideSessionConfig()
 
 
                 @post(path="/test")
                 def set_session_data(request: Request) -> None:
-                    request.session["foo"] == "bar"
+                    request.session["foo"] = "bar"
 
 
                 app = Litestar(
                     route_handlers=[set_session_data], middleware=[session_config.middleware]
                 )
 
-                async with AsyncTestClient(app=app, session_config=session_config) as client:
-                    await client.post("/test")
-                    assert await client.get_session_data() == {"foo": "bar"}
+                with TestClient(app=app, session_config=session_config) as client:
+                    client.post("/test")
+                    assert client.get_session_data() == {"foo": "bar"}
 
         """
         return self.blocking_portal.call(_get_session_data, self)
@@ -218,14 +221,17 @@ class TestClient(Client, Generic[T]):
         Examples:
             .. code-block:: python
 
-                from litestar import Litestar, get
-                from litestar.middleware.session.memory_backend import MemoryBackendConfig
+                from typing import Any
 
-                session_config = MemoryBackendConfig()
+                from litestar import Litestar, Request, get
+                from litestar.middleware.session.server_side import ServerSideSessionConfig
+                from litestar.testing import TestClient
+
+                session_config = ServerSideSessionConfig()
 
 
                 @get(path="/test")
-                def get_session_data(request: Request) -> Dict[str, Any]:
+                def get_session_data(request: Request) -> dict[str, Any]:
                     return request.session
 
 
@@ -233,9 +239,10 @@ class TestClient(Client, Generic[T]):
                     route_handlers=[get_session_data], middleware=[session_config.middleware]
                 )
 
-                async with AsyncTestClient(app=app, session_config=session_config) as client:
-                    await client.set_session_data({"foo": "bar"})
-                    assert await client.get("/test").json() == {"foo": "bar"}
+                with TestClient(app=app, session_config=session_config) as client:
+                    client.set_session_data({"foo": "bar"})
+                    response = client.get("/test")
+                    assert response.json() == {"foo": "bar"}
 
         """
         self.blocking_portal.call(_set_session_data, self, data)

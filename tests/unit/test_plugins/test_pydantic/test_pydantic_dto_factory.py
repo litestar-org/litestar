@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import replace
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, Any
 from unittest.mock import ANY
 
 import pydantic as pydantic_v2
 import pytest
 
+from litestar import Litestar, get
 from litestar.dto import DTOField, DTOFieldDefinition, Mark, dto_field
 from litestar.plugins.pydantic import PydanticDTO
 from litestar.typing import FieldDefinition
@@ -141,11 +142,57 @@ def test_pydantic_dto_annotated_dto_field(base_model: type[pydantic_v2.BaseModel
     assert fields[1].dto_field == DTOField("read-only")
 
 
-def test_dto_field_via_pydantic_field_extra_deprecation() -> None:
+def test_dto_field_via_pydantic_field_extra_is_ignored() -> None:
     with pytest.warns(pydantic_v2.PydanticDeprecatedSince20):
 
         class Model(pydantic_v2.BaseModel):
             a: int = pydantic_v2.Field(**dto_field("read-only"))  # type: ignore[call-overload]
+            b: int = pydantic_v2.Field(json_schema_extra={"deprecated": True, **dto_field("read-only")})  # type: ignore[dict-item]
 
-    with pytest.warns(DeprecationWarning):
-        next(PydanticDTO.generate_field_definitions(Model))
+    @get("/", return_dto=PydanticDTO[Model], sync_to_thread=False)
+    def handler() -> Model:
+        return Model(a=1, b=2)
+
+    components = Litestar(route_handlers=[handler], signature_types=[Model]).openapi_schema.components.to_schema()[
+        "schemas"
+    ]
+
+    assert components["ModelResponseBody"] == {
+        "properties": {"a": {"type": "integer"}, "b": {"deprecated": True, "type": "integer"}},
+        "type": "object",
+        "required": ["a", "b"],
+        "title": "ModelResponseBody",
+    }
+
+    read_only: dict[str, Any] = dict(dto_field("read-only"))
+    assert Model.model_fields["a"].json_schema_extra == read_only
+    assert Model.model_fields["b"].json_schema_extra == {"deprecated": True, **read_only}
+
+    assert [field.dto_field for field in PydanticDTO.generate_field_definitions(Model)] == [DTOField(), DTOField()]
+
+
+class ExtraExample(pydantic_v2.BaseModel):
+    value: int = pydantic_v2.Field(default=2, json_schema_extra=dict(dto_field("read-only"), example=5))  # type: ignore[arg-type]
+
+
+class FieldExamples(pydantic_v2.BaseModel):
+    value: int = pydantic_v2.Field(default=2, examples=[5], json_schema_extra=dto_field("read-only"))  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "model, extra",
+    [(ExtraExample, {**dto_field("read-only"), "example": 5}), (FieldExamples, dto_field("read-only"))],
+)
+def test_dto_field_extra_with_examples_is_left_out_of_the_schema(
+    model: type[pydantic_v2.BaseModel], extra: dict[str, object]
+) -> None:
+    def with_dto() -> pydantic_v2.BaseModel:
+        return model()
+
+    with_dto.__annotations__["return"] = model
+    handler = get("/dto", return_dto=PydanticDTO[model], sync_to_thread=False)(with_dto)  # type: ignore[valid-type]
+    schemas = Litestar([handler]).openapi_schema.components.to_schema()["schemas"]
+
+    (properties,) = (schema["properties"] for schema in schemas.values())
+    assert properties == {"value": {"type": "integer", "default": 2, "examples": [5]}}
+    assert model.model_fields["value"].json_schema_extra == extra

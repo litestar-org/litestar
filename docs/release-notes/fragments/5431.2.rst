@@ -1,0 +1,7 @@
+.. change:: Fix WebSocket listeners overriding dependencies of certain names
+    :type: bugfix
+
+    Fix a WebSocket listener overriding a dependency declared under the name
+    ``connection_lifespan_dependencies``, ``on_accept_dependencies``, or
+    ``on_disconnect_dependencies``. A dependency of one of these names is now provided
+    as declared

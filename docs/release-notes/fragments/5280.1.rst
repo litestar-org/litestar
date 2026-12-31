@@ -1,0 +1,14 @@
+.. change:: Limit the size of the default response cache store
+    :type: bugfix
+    :breaking:
+    :pr: 5280
+
+    The :class:`~litestar.stores.memory.MemoryStore` created by default for the
+    response cache had no size limit. Since the cache key includes the query
+    string, requests with distinct query strings to a cached route made it grow
+    without bound.
+
+    This store is now limited to 100 MB of keys and values, and to 100,000 entries;
+    once it is full, the oldest entries are deleted. A store registered explicitly,
+    or created by a user-supplied
+    :class:`~litestar.stores.registry.StoreRegistry`, is not changed.

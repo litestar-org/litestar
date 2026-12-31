@@ -1,0 +1,7 @@
+.. change:: Add option to run the ASGI lifespan protocol for ``asgi`` handlers
+    :type: feature
+    :pr: 5248
+
+    Add a flag ``lifespan`` to :func:`~litestar.handlers.asgi`, defaulting to
+    ``False``. When set to ``True``, the ASGI lifespan protocol will be ran for the
+    handler, after the host app's ``on_startup`` hooks.

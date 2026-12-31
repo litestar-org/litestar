@@ -16,17 +16,15 @@ from msgspec import Meta, Struct, to_builtins
 
 from litestar import Litestar, Request, get, post
 from litestar._openapi.schema_generation import SchemaCreator
-from litestar.dto import DataclassDTO, DTOConfig, DTOField, MsgspecDTO
+from litestar.dto import DataclassDTO, DTOConfig, MsgspecDTO
 from litestar.dto._backend import DTOBackend, _create_struct_field_meta_for_field_definition
-from litestar.dto._codegen_backend import DTOCodegenBackend
 from litestar.dto._types import CollectionType, SimpleType, TransferDTOFieldDefinition
-from litestar.dto.data_structures import DTOFieldDefinition
 from litestar.enums import MediaType
 from litestar.exceptions import SerializationException
 from litestar.openapi.spec.example import Example
 from litestar.openapi.spec.reference import Reference
 from litestar.openapi.spec.schema import Schema
-from litestar.params import KwargDefinition
+from litestar.params import JSONBody, KwargDefinition
 from litestar.serialization import encode_json
 from litestar.testing import RequestFactory
 from litestar.typing import FieldDefinition
@@ -90,9 +88,9 @@ STRUCTURED = DC(
 
 
 @pytest.fixture(name="dto_factory")
-def fx_backend_factory(use_experimental_dto_backend: bool) -> type[DataclassDTO]:
+def fx_backend_factory() -> type[DataclassDTO]:
     class Factory(DataclassDTO):
-        config = DTOConfig(experimental_codegen_backend=use_experimental_dto_backend)
+        config = DTOConfig()
         model_type = DC
 
     return Factory
@@ -106,12 +104,10 @@ def fx_asgi_connection() -> Request[Any, Any, Any]:
     return RequestFactory().get(path="/", route_handler=_handler)
 
 
-def test_backend_parse_raw_json(
-    dto_factory: type[DataclassDTO], asgi_connection: Request[Any, Any, Any], backend_cls: type[DTOBackend]
-) -> None:
+def test_backend_parse_raw_json(dto_factory: type[DataclassDTO], asgi_connection: Request[Any, Any, Any]) -> None:
     assert (
         to_builtins(
-            backend_cls(
+            DTOBackend(
                 dto_factory=dto_factory,
                 field_definition=FieldDefinition.from_annotation(DC),
                 model_type=DC,
@@ -124,7 +120,7 @@ def test_backend_parse_raw_json(
     )
 
 
-def test_backend_parse_raw_msgpack(dto_factory: type[DataclassDTO], backend_cls: type[DTOBackend]) -> None:
+def test_backend_parse_raw_msgpack(dto_factory: type[DataclassDTO]) -> None:
     @get("/", name="handler_id", media_type=MediaType.MESSAGEPACK)
     def _handler() -> None: ...
 
@@ -133,7 +129,7 @@ def test_backend_parse_raw_msgpack(dto_factory: type[DataclassDTO], backend_cls:
     )
     assert (
         to_builtins(
-            backend_cls(
+            DTOBackend(
                 dto_factory=dto_factory,
                 field_definition=FieldDefinition.from_annotation(DC),
                 model_type=DC,
@@ -147,7 +143,7 @@ def test_backend_parse_raw_msgpack(dto_factory: type[DataclassDTO], backend_cls:
 
 
 def test_backend_parse_unsupported_media_type(
-    dto_factory: type[DataclassDTO], asgi_connection: Request[Any, Any, Any], backend_cls: type[DTOBackend]
+    dto_factory: type[DataclassDTO], asgi_connection: Request[Any, Any, Any]
 ) -> None:
     @get("/", name="handler_id", media_type="text/css")
     def _handler() -> None: ...
@@ -155,7 +151,7 @@ def test_backend_parse_unsupported_media_type(
     asgi_connection = RequestFactory().get(path="/", route_handler=_handler, headers={"Content-Type": "text/css"})
 
     with pytest.raises(SerializationException):
-        backend_cls(
+        DTOBackend(
             dto_factory=dto_factory,
             field_definition=FieldDefinition.from_annotation(DC),
             model_type=DC,
@@ -165,7 +161,7 @@ def test_backend_parse_unsupported_media_type(
         ).parse_raw(b"", asgi_connection)
 
 
-def test_backend_iterable_annotation(dto_factory: type[DataclassDTO], backend_cls: type[DTOBackend]) -> None:
+def test_backend_iterable_annotation(dto_factory: type[DataclassDTO]) -> None:
     backend = DTOBackend(
         handler_id="test",
         dto_factory=dto_factory,
@@ -179,8 +175,8 @@ def test_backend_iterable_annotation(dto_factory: type[DataclassDTO], backend_cl
     assert field_definition.has_inner_subclass_of(Struct)
 
 
-def test_backend_scalar_annotation(dto_factory: type[DataclassDTO], backend_cls: type[DTOBackend]) -> None:
-    backend = backend_cls(
+def test_backend_scalar_annotation(dto_factory: type[DataclassDTO]) -> None:
+    backend = DTOBackend(
         handler_id="test",
         dto_factory=dto_factory,
         field_definition=FieldDefinition.from_annotation(DC),
@@ -192,9 +188,9 @@ def test_backend_scalar_annotation(dto_factory: type[DataclassDTO], backend_cls:
 
 
 def test_backend_populate_data_from_builtins(
-    dto_factory: type[DataclassDTO], asgi_connection: Request[Any, Any, Any], backend_cls: type[DTOBackend]
+    dto_factory: type[DataclassDTO], asgi_connection: Request[Any, Any, Any]
 ) -> None:
-    backend = backend_cls(
+    backend = DTOBackend(
         handler_id="test",
         dto_factory=dto_factory,
         field_definition=FieldDefinition.from_annotation(DC),
@@ -208,21 +204,21 @@ def test_backend_populate_data_from_builtins(
 
 def test_backend_create_openapi_schema(dto_factory: type[DataclassDTO]) -> None:
     @post("/", dto=dto_factory, name="test")
-    def handler(data: DC) -> DC:
+    def handler(data: JSONBody[DC]) -> DC:
         return data
 
     app = Litestar(route_handlers=[handler])
 
     creator = SchemaCreator(plugins=app.plugins.openapi)
     ref = dto_factory.create_openapi_schema(
-        handler_id=app.get_handler_index_by_name("test")["handler"].handler_id,  # type: ignore[index]
+        route_handler=app.get_handler_index_by_name("test")["handler"],  # type: ignore[index]
         field_definition=FieldDefinition.from_annotation(DC),
         schema_creator=creator,
     )
     schemas = creator.schema_registry.generate_components_schemas()
     assert isinstance(ref, Reference)
     schema = schemas[ref.value]
-    assert schema.title == "HandlerDCResponseBody"
+    assert schema.title == "FactoryResponseBody"
     assert schema.properties is not None
     a, b, c = schema.properties["a"], schema.properties["b"], schema.properties["c"]
     assert isinstance(a, Schema)
@@ -235,7 +231,7 @@ def test_backend_create_openapi_schema(dto_factory: type[DataclassDTO]) -> None:
     assert c.items.type == "integer"
     assert isinstance(nested := schema.properties["nested"], Reference)  # noqa: RUF018
     nested_schema = schemas[nested.value]
-    assert nested_schema.title == "HandlerDCNestedDCResponseBody"
+    assert nested_schema.title == "FactoryResponseBody.nested"
     assert nested_schema.properties is not None
     nested_a, nested_b = nested_schema.properties["a"], nested_schema.properties["b"]
     assert isinstance(nested_a, Schema)
@@ -244,43 +240,10 @@ def test_backend_create_openapi_schema(dto_factory: type[DataclassDTO]) -> None:
     assert nested_b.type == "string"
 
 
-def test_backend_model_name_uniqueness(dto_factory: type[DataclassDTO], backend_cls: type[DTOBackend]) -> None:
-    backend = backend_cls(
-        handler_id="test",
-        dto_factory=dto_factory,
-        field_definition=FieldDefinition.from_annotation(DC),
-        model_type=DC,
-        wrapper_attribute_name=None,
-        is_data_field=True,
-    )
-    backend._seen_model_names.clear()
-    unique_names: set = set()
-
-    field_definition = TransferDTOFieldDefinition.from_dto_field_definition(
-        field_definition=DTOFieldDefinition.from_field_definition(
-            field_definition=FieldDefinition.from_kwarg(annotation=int, name="a"),
-            default_factory=None,
-            dto_field=DTOField(),
-            model_name="some_module.SomeModel",
-        ),
-        serialization_name="a",
-        transfer_type=SimpleType(field_definition=FieldDefinition.from_annotation(int), nested_field_info=None),
-        is_partial=False,
-        is_excluded=False,
-    )
-
-    for _ in range(100):
-        model_class = backend.create_transfer_model_type("some_module.SomeModel", field_definitions=(field_definition,))
-        unique_names.add(model_class.__name__)
-
-    assert len(unique_names) == 100
-    assert backend._seen_model_names == unique_names
-
-
 def test_backend_populate_data_from_raw(
-    dto_factory: type[DataclassDTO], asgi_connection: Request[Any, Any, Any], backend_cls: type[DTOBackend]
+    dto_factory: type[DataclassDTO], asgi_connection: Request[Any, Any, Any]
 ) -> None:
-    backend = backend_cls(
+    backend = DTOBackend(
         handler_id="test",
         dto_factory=dto_factory,
         field_definition=FieldDefinition.from_annotation(DC),
@@ -293,9 +256,9 @@ def test_backend_populate_data_from_raw(
 
 
 def test_backend_populate_collection_data_from_raw(
-    dto_factory: type[DataclassDTO], asgi_connection: Request[Any, Any, Any], backend_cls: type[DTOBackend]
+    dto_factory: type[DataclassDTO], asgi_connection: Request[Any, Any, Any]
 ) -> None:
-    backend = backend_cls(
+    backend = DTOBackend(
         handler_id="test",
         dto_factory=dto_factory,
         field_definition=FieldDefinition.from_annotation(list[DC]),
@@ -307,10 +270,8 @@ def test_backend_populate_collection_data_from_raw(
     assert data == [STRUCTURED]
 
 
-def test_backend_encode_data(
-    dto_factory: type[DataclassDTO], asgi_connection: Request[Any, Any, Any], backend_cls: type[DTOBackend]
-) -> None:
-    backend = backend_cls(
+def test_backend_encode_data(dto_factory: type[DataclassDTO], asgi_connection: Request[Any, Any, Any]) -> None:
+    backend = DTOBackend(
         handler_id="test",
         dto_factory=dto_factory,
         field_definition=FieldDefinition.from_annotation(DC),
@@ -323,9 +284,9 @@ def test_backend_encode_data(
 
 
 def test_backend_encode_collection_data(
-    dto_factory: type[DataclassDTO], asgi_connection: Request[Any, Any, Any], backend_cls: type[DTOBackend]
+    dto_factory: type[DataclassDTO], asgi_connection: Request[Any, Any, Any]
 ) -> None:
-    backend = backend_cls(
+    backend = DTOBackend(
         handler_id="test",
         dto_factory=dto_factory,
         field_definition=FieldDefinition.from_annotation(list[DC]),
@@ -337,13 +298,13 @@ def test_backend_encode_collection_data(
     assert encode_json(data) == COLLECTION_RAW
 
 
-def test_backend_encode_optional_nested_none(backend_cls: type[DTOBackend]) -> None:
+def test_backend_encode_optional_nested_none() -> None:
     """Encoding a model with an optional nested field set to None should not crash."""
 
     class OuterDTO(DataclassDTO[OptionalNestedOuter]):
         config = DTOConfig()
 
-    backend = backend_cls(
+    backend = DTOBackend(
         handler_id="test",
         dto_factory=OuterDTO,
         field_definition=FieldDefinition.from_annotation(OptionalNestedOuter),
@@ -357,7 +318,7 @@ def test_backend_encode_optional_nested_none(backend_cls: type[DTOBackend]) -> N
     assert result["inner"] is None
 
 
-def test_transfer_only_touches_included_attributes(backend_cls: type[DTOBackend]) -> None:
+def test_transfer_only_touches_included_attributes() -> None:
     """Ensure attribute that are not included are never touched in any way during
     transfer.
 
@@ -373,7 +334,7 @@ def test_transfer_only_touches_included_attributes(backend_cls: type[DTOBackend]
     class Factory(DataclassDTO):
         config = DTOConfig(include={"id"})
 
-    backend = backend_cls(
+    backend = DTOBackend(
         handler_id="test",
         dto_factory=Factory,
         field_definition=TransferDTOFieldDefinition.from_annotation(Foo),
@@ -388,7 +349,7 @@ def test_transfer_only_touches_included_attributes(backend_cls: type[DTOBackend]
     assert mock.call_count == 0
 
 
-def test_custom_attribute_accessor(backend_cls: type[DTOBackend]) -> None:
+def test_custom_attribute_accessor() -> None:
     mock = MagicMock()
 
     @dataclass()
@@ -406,7 +367,7 @@ def test_custom_attribute_accessor(backend_cls: type[DTOBackend]) -> None:
     class Factory(MyDataclassDTO):
         config = DTOConfig(include={"id"})
 
-    backend = backend_cls(
+    backend = DTOBackend(
         handler_id="test",
         dto_factory=Factory,
         field_definition=TransferDTOFieldDefinition.from_annotation(Foo),
@@ -431,7 +392,7 @@ def test_codegen_attribute_accessor_not_used_when_default() -> None:
     class Factory(DataclassDTO):
         config = DTOConfig()
 
-    backend = DTOCodegenBackend(
+    backend = DTOBackend(
         handler_id="test",
         dto_factory=Factory,
         field_definition=TransferDTOFieldDefinition.from_annotation(Foo),
@@ -449,7 +410,7 @@ def test_codegen_attribute_accessor_not_used_when_default() -> None:
     assert "__getattr_impl" not in encode_source
 
 
-def test_parse_model_nested_exclude(create_module: Callable[[str], ModuleType], backend_cls: type[DTOBackend]) -> None:
+def test_parse_model_nested_exclude(create_module: Callable[[str], ModuleType]) -> None:
     module = create_module(
         """
 from dataclasses import dataclass
@@ -479,7 +440,7 @@ dto_type = DataclassDTO[Model]
     class Factory(DataclassDTO):
         config = DTOConfig(max_nested_depth=2, exclude={"a", "b.c", "b.d.0.e"})
 
-    backend = backend_cls(
+    backend = DTOBackend(
         handler_id="test",
         dto_factory=Factory,
         field_definition=FieldDefinition.from_annotation(module.Model),
@@ -505,7 +466,7 @@ dto_type = DataclassDTO[Model]
     assert b_d_nested_info.field_definitions[1].name == "f"
 
 
-def test_parse_model_nested_include(create_module: Callable[[str], ModuleType], backend_cls: type[DTOBackend]) -> None:
+def test_parse_model_nested_include(create_module: Callable[[str], ModuleType]) -> None:
     module = create_module(
         """
 from dataclasses import dataclass
@@ -535,7 +496,7 @@ dto_type = DataclassDTO[Model]
     class Factory(DataclassDTO):
         config = DTOConfig(max_nested_depth=2, include={"a", "b.c", "b.d.0.e"})
 
-    backend = backend_cls(
+    backend = DTOBackend(
         handler_id="test",
         dto_factory=Factory,
         field_definition=FieldDefinition.from_annotation(module.Model),
@@ -627,7 +588,7 @@ class Outer(msgspec.Struct):
     some_field: Union[{simple_type}, list[Inner]]
 """)
 
-    backend = DTOCodegenBackend(
+    backend = DTOBackend(
         handler_id="test",
         dto_factory=MsgspecDTO[module.Outer],  # type: ignore[name-defined]
         field_definition=TransferDTOFieldDefinition.from_annotation(module.Outer),
@@ -670,7 +631,7 @@ class Outer:
             "Multiple composite types within unions are not supported. Received: list[str], dict[str, str]"
         ),
     ):
-        DTOCodegenBackend(
+        DTOBackend(
             handler_id="test",
             dto_factory=DataclassDTO[module.Outer],  # type: ignore[name-defined]
             field_definition=TransferDTOFieldDefinition.from_annotation(module.Outer),

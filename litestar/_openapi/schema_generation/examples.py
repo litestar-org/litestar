@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import typing
 from dataclasses import replace
+from datetime import date, datetime, time
 from decimal import Decimal
 from enum import Enum
+from functools import partial
 from typing import TYPE_CHECKING, Any, get_args
+from uuid import UUID
 
 import msgspec
 from polyfactory.exceptions import ParameterException
@@ -13,11 +16,16 @@ from polyfactory.field_meta import FieldMeta, Null
 from polyfactory.utils.helpers import unwrap_annotation
 from polyfactory.utils.predicates import is_union
 
+from litestar._openapi.schema_generation.utils import get_schema_value_serializer
 from litestar.openapi.spec import Example
-from litestar.plugins.pydantic.utils import is_pydantic_model_instance
+from litestar.serialization import default_deserializer
 from litestar.types import Empty
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from litestar.plugins import SerializationMode, TypePlugin
+    from litestar.types import TypeDecodersSequence, TypeEncodersMap
     from litestar.typing import FieldDefinition
 
 
@@ -46,10 +54,6 @@ def _normalize_example_value(value: Any) -> Any:
         value = round(float(value), 2)
     if isinstance(value, Enum):
         value = value.value
-    if is_pydantic_model_instance(value):
-        from litestar.plugins.pydantic import _model_dump
-
-        value = _model_dump(value)
     if isinstance(value, (list, set)):
         value = [_normalize_example_value(v) for v in value]
     if isinstance(value, dict):
@@ -79,5 +83,47 @@ def create_examples_for_field(field: FieldDefinition) -> list[Example]:
         field_meta = _create_field_meta(replace(field, annotation=_normalize_example_value(field.annotation)))
         value = ExampleFactory.get_field_value(field_meta)
         return [Example(description=f"Example {field.name} value", value=value)]
-    except ParameterException:
+    except (ParameterException, ValueError):
         return []
+
+
+def encode_examples(
+    examples: list[Example],
+    field: FieldDefinition,
+    mode: SerializationMode,
+    type_plugins: Sequence[TypePlugin[Any]],
+    type_encoders: TypeEncodersMap | None,
+    type_decoders: TypeDecodersSequence | None,
+) -> list[Example]:
+    """Return generated examples as the values that a request or a response of a route handler has.
+
+    Args:
+        examples: Examples created by :func:`create_examples_for_field`.
+        field: The field that the examples are for.
+        mode: ``"decode"`` for a request, ``"encode"`` for a response.
+        type_plugins: The type plugins of the application. A value that one of them encodes for the route handler is
+            encoded with its ``encode_schema_value()``.
+        type_encoders: The type encoders of the route handler, which encode the values msgspec cannot.
+        type_decoders: The type decoders of the route handler.
+
+    Returns:
+        The encoded examples, without those that cannot be encoded, and for a request without those that the decoders
+        do not decode to the type of ``field``.
+    """
+    serializer = get_schema_value_serializer(mode, type_plugins, type_encoders)
+    builtin_types = (datetime, date, time, Decimal, UUID, bytes)
+    encoded_examples: list[Example] = []
+    for example in examples:
+        try:
+            value = msgspec.to_builtins(example.value, builtin_types=builtin_types, enc_hook=serializer)
+            if mode == "decode":
+                msgspec.convert(
+                    value,
+                    field.annotation,
+                    builtin_types=builtin_types,
+                    dec_hook=partial(default_deserializer, type_decoders=type_decoders),
+                )
+        except (TypeError, ValueError, msgspec.MsgspecError):
+            continue
+        encoded_examples.append(replace(example, value=value))
+    return encoded_examples

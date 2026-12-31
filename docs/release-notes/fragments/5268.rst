@@ -1,0 +1,43 @@
+.. change:: DTO: Fix unstable and duplicate OpenAPI schemas
+    :type: bugfix
+    :breaking:
+    :issue: 4699 5102
+
+    Fix a bug where every handler using a DTO added its own copy of the DTO's schemas to
+    the OpenAPI components, under names that were dependent on the handler, and on other
+    application instances created within the same process.
+
+    Handlers using the same DTO now share schemas.
+
+    For data returned by a handler named e.g. ``get_user``, the names would be:
+
+    - ``class UserDTO(DataclassDTO[User])``: ``UserDTOResponseBody``
+    - ``DataclassDTO[User]``: ``UserResponseBody``
+    - ``DataclassDTO[Annotated[User, DTOConfig(exclude={"id"})]]``:
+      ``get_user_UserResponseBody``. Only the config tells this DTO apart from others for
+      ``User``, so the name includes the first handler using it
+
+    For data received by a handler, they get a ``RequestBody`` suffix.
+
+    Other minor issues fixed as a side-effect:
+
+    - Nested models of the same type getting names that contain the module path of the
+      handler. They are now named after their field.
+    - A DTO with a ``__schema_name__`` using one schema for received and returned data,
+      even if the model has read-only or write-only fields.
+      ``__schema_name__ = "Account"`` now creates ``AccountRequestBody`` and
+      ``AccountResponseBody``, and ``Account`` for any other usage
+    - Two DTOs with the same ``__schema_name__`` both being documented with the schema
+      of the first one. Generating the OpenAPI schema now raises an
+      :exc:`~litestar.exceptions.ImproperlyConfiguredException` for a
+      ``__schema_name__`` conflict
+    - Two types with the same module and name both being documented with the schema of
+      the first one, e.g. a ``Model`` defined in a function ``make`` that is called
+      twice. Their schemas now include a sequence number, e.g. ``make.Model`` and
+      ``make.Model_2``
+
+    .. important::
+
+        This changes the schema names of DTOs, and with them the names of the types in
+        clients generated from the OpenAPI schema, which is why this is marked a
+        breaking change

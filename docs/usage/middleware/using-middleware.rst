@@ -3,12 +3,12 @@
 Using Middleware
 ================
 
-A middleware in Litestar is any callable that receives at least one kwarg called ``app`` and returns an
+A middleware in Litestar is any callable that receives the next ASGI app as its only argument and returns an
 :class:`ASGIApp <litestar.types.ASGIApp>`. An ``ASGIApp`` is nothing but an async function that receives the ASGI
 primitives ``scope`` , ``receive`` and ``send`` , and either calls the next ``ASGIApp`` or returns a response / handles
 the websocket connection.
 
-For example, the following function can be used as a middleware because it receives the ``app`` kwarg and returns
+For example, the following function can be used as a middleware because it receives the next ``app`` and returns
 an ``ASGIApp``:
 
 .. code-block:: python
@@ -25,7 +25,7 @@ an ``ASGIApp``:
        return my_middleware
 
 We can then pass this middleware to the :class:`Litestar <.app.Litestar>` instance, where it will be called on
-every request:
+every request that matches a route:
 
 .. code-block:: python
 
@@ -45,14 +45,14 @@ every request:
    app = Litestar(route_handlers=[...], middleware=[middleware_factory])
 
 In the above example, Litestar will call the ``middleware_factory`` function and pass to it ``app``. It's important to
-understand that this kwarg does not designate the Litestar application but rather the next ``ASGIApp`` in the stack. It
+understand that this argument does not designate the Litestar application but rather the next ``ASGIApp`` in the stack. It
 will then insert the returned ``my_middleware`` function into the stack of every route in the application -
 because we declared it on the application level.
 
 .. admonition::  Layered architecture
     :class: seealso
 
-    Middlewares are part of Litestar's layered architecture* which means you can
+    Middlewares are part of Litestar's layered architecture which means you can
     set them on every layer of the application.
 
     You can read more about this here: :ref:`usage/applications:layered architecture`
@@ -61,16 +61,10 @@ because we declared it on the application level.
 Middleware Call Order
 ---------------------
 
-due to the way we're traversing over the app layers, the middleware stack is
-constructed in 'application > handler' order, which is the order we want the
-middleware to be called in.
-
-using this order however, since each middleware wraps the next callable, the
-*first* middleware in the stack would up being the *innermost* wrapper, i.e.
-the last one to receive the request and the first one to see the response.
-
-to achieve the intended call order, we perform the wrapping in reverse
-('handler -> application').
+Middlewares are called in application > router > controller > handler order, and in the
+order of the list within a layer. The *first* middleware of the application is the
+*outermost* one, i.e. the first one to receive the request and the last one to see the
+response.
 
 
 .. mermaid::
@@ -105,8 +99,8 @@ Middlewares and Exceptions
 --------------------------
 
 When an exception is raised by a route handler or a :doc:`dependency </usage/dependency-injection>`
-it will be transformed into a response by an :ref:`exception handler <usage/exceptions:exception handling>`.
-This response will follow the normal "flow" of the application and therefore, middlewares are
+it will be transformed into a response by an :ref:`exception handler <usage/exceptions:exception handling>`,
+if there is one for it. This response will follow the normal "flow" of the application and therefore, middlewares are
 still applied to it.
 
 As with any good rule, there are exceptions to it. In this case they are two exceptions

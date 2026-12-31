@@ -6,13 +6,13 @@ from typing import TYPE_CHECKING
 import anyio
 import pytest
 from httpx_sse import ServerSentEvent as HTTPXServerSentEvent
-from httpx_sse import aconnect_sse
+from httpx_sse import aconnect_sse, connect_sse
 
 from litestar import get
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.response import ServerSentEvent
 from litestar.response.sse import ASGIStreamingSSEResponse, ServerSentEventMessage
-from litestar.testing import create_async_test_client
+from litestar.testing import create_async_test_client, create_test_client
 from litestar.types import SSEData
 
 if TYPE_CHECKING:
@@ -100,6 +100,17 @@ async def test_various_sse_inputs(input: str, expected_events: list[HTTPXServerS
                 assert events[i].data == expected_events[i].data
                 assert events[i].id == expected_events[i].id
                 assert events[i].retry == expected_events[i].retry
+
+
+def test_sse_streaming_response_sync_client() -> None:
+    @get("/test")
+    def handler() -> ServerSentEvent:
+        return ServerSentEvent(content=["1", "2", "3"], event_id="123", event_type="special", retry_duration=1000)
+
+    with create_test_client(handler) as client, connect_sse(client, "GET", f"{client.base_url}/test") as event_source:
+        events = list(event_source.iter_sse())
+
+    assert [(e.event, e.data, e.id, e.retry) for e in events] == [("special", str(i), "123", 1000) for i in range(1, 4)]
 
 
 def test_invalid_content_type_raises() -> None:

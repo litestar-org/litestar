@@ -51,9 +51,9 @@ async def test_subprocess_async_client(async_client: httpx.AsyncClient) -> None:
     """
 
     async with httpx_sse.aconnect_sse(async_client, "GET", "/notify/hello") as event_source:
-        async for event in event_source.aiter_sse():
-            assert event.data == "hello"
-            break
+        event = await anext(aiter(event_source.aiter_sse()))
+
+    assert event.data == "hello"
 
 
 def test_subprocess_sync_client(sync_client: httpx.Client) -> None:
@@ -62,9 +62,9 @@ def test_subprocess_sync_client(sync_client: httpx.Client) -> None:
     """
 
     with httpx_sse.connect_sse(sync_client, "GET", "/notify/hello") as event_source:
-        for event in event_source.iter_sse():
-            assert event.data == "hello"
-            break
+        event = next(iter(event_source.iter_sse()))
+
+    assert event.data == "hello"
 
 
 def test_log_endpoint_capture_output_true(capfd: pytest.CaptureFixture[str]) -> None:

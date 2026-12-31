@@ -1,0 +1,9 @@
+.. change:: Escape redirect domains in ``AllowedHostsMiddleware``
+    :type: bugfix
+    :issue: 5299
+
+    Escape regex metacharacters and strip only a leading ``www.`` prefix when
+    building ``redirect_domains`` in
+    :class:`~litestar.middleware.allowed_hosts.AllowedHostsMiddleware`.
+    Previously, literal dots matched any character and inner ``www.`` segments
+    were stripped.

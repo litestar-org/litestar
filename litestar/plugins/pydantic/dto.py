@@ -1,17 +1,14 @@
-# pyright: reportUnnecessaryTypeIgnoreComment=false
-
 from __future__ import annotations
 
 import dataclasses
 from dataclasses import replace
 from typing import TYPE_CHECKING, Annotated, Any, Generic, TypeAlias, TypeVar
-from warnings import warn
 
 from typing_extensions import override
 
 from litestar.dto.base_dto import AbstractDTO
 from litestar.dto.data_structures import DTOFieldDefinition
-from litestar.dto.field import DTO_FIELD_META_KEY, extract_dto_field
+from litestar.dto.field import extract_dto_field
 from litestar.exceptions import MissingDependencyException, ValidationException
 from litestar.plugins.pydantic.utils import get_model_info, is_pydantic_2_model, is_pydantic_undefined
 from litestar.types.empty import Empty
@@ -92,28 +89,14 @@ class PydanticDTO(AbstractDTO[T], Generic[T]):
         model_field_definitions = model_info.field_definitions
 
         for field_name, field_definition in model_field_definitions.items():
-            field_definition = downtype_for_data_transfer(field_definition)
             dto_field = extract_dto_field(field_definition, field_definition.extra)
+            field_definition = downtype_for_data_transfer(field_definition)
 
             default: Any = Empty
             default_factory: Any = None
             if field_info := model_fields.get(field_name):
                 # field_info might not exist, since FieldInfo isn't provided by pydantic
                 # for computed fields, but we still generate a FieldDefinition for them
-                try:
-                    extra = field_info.extra  # type: ignore[union-attr, attr-defined]
-                except AttributeError:
-                    extra = field_info.json_schema_extra  # type: ignore[union-attr]
-
-                if extra is not None and extra.pop(DTO_FIELD_META_KEY, None):  # pyright: ignore[reportFunctionMemberAccess]
-                    warn(
-                        message="Declaring 'DTOField' via Pydantic's 'Field.extra' is deprecated. "
-                        "Use 'Annotated', e.g., 'Annotated[str, DTOField(mark='read-only')]' instead. "
-                        "Support for 'DTOField' in 'Field.extra' will be removed in v3.",
-                        category=DeprecationWarning,
-                        stacklevel=2,
-                    )
-
                 if not is_pydantic_undefined(field_info.default):
                     default = field_info.default
                 elif field_definition.is_optional:

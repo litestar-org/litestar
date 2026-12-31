@@ -1,0 +1,8 @@
+.. change:: Channels: Fix concurrent first subscriptions with the Redis Pub/Sub backend
+    :type: bugfix
+
+    Fix :class:`~litestar.channels.backends.redis.RedisChannelsPubSubBackend`
+    receiving the events of only one call if its first ``subscribe`` calls ran
+    concurrently. With ``asyncio.gather(backend.subscribe(["foo"]),
+    backend.subscribe(["bar"]))``, the events of both ``foo`` and ``bar`` are
+    received.

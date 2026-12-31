@@ -3,7 +3,7 @@ Implementing Custom Authentication
 ==================================
 
 Litestar exports :class:`~.middleware.authentication.AbstractAuthenticationMiddleware`, which is an
-:term:`abstract base class` (ABC) that implements the :class:`~.middleware.base.MiddlewareProtocol`.
+:term:`abstract base class` (ABC) built on :class:`~.middleware.ASGIMiddleware`.
 To add authentication to your app using this class as a basis, subclass it and implement the abstract method
 :meth:`~.middleware.authentication.AbstractAuthenticationMiddleware.authenticate_request`:
 
@@ -31,7 +31,8 @@ an :class:`~.middleware.authentication.AuthenticationResult` instance, which is 
 
 1. ``user``: a non-optional value representing a user. It is typed as ``Any`` so it receives any value,
    including ``None``.
-2. ``auth``: an optional value representing the authentication scheme. Defaults to ``None``.
+2. ``auth``: a required value holding the data used to authenticate, such as a token or session. It is typed as ``Any``
+   and can be ``None``.
 
 These values are then set as part of the ``scope`` dictionary, and they are made available as
 :attr:`Request.user <.connection.ASGIConnection.user>`
@@ -48,7 +49,7 @@ We start off by creating a user model. It can be implemented using msgspec, Pyda
 For the sake of this example here let us say it is a dataclass:
 
 .. literalinclude:: /examples/security/using_abstract_authentication_middleware.py
-    :lines: 19-26
+    :lines: 17-24
     :language: python
     :caption: user and token models
 
@@ -56,7 +57,7 @@ For the sake of this example here let us say it is a dataclass:
 We can now create our authentication middleware:
 
 .. literalinclude:: /examples/security/using_abstract_authentication_middleware.py
-    :lines:  29-43
+    :lines: 27-41
     :language: python
     :caption: authentication_middleware.py
 
@@ -65,7 +66,7 @@ Finally, we need to pass our middleware to the Litestar constructor:
 
 
 .. literalinclude:: /examples/security/using_abstract_authentication_middleware.py
-    :lines: 80-88
+    :lines: 78-86
     :language: python
     :caption: main.py
 
@@ -74,14 +75,14 @@ That is it. ``CustomAuthenticationMiddleware`` will now run for every request, a
 http route handler in the following way:
 
 .. literalinclude:: /examples/security/using_abstract_authentication_middleware.py
-    :lines: 46-51
+    :lines: 44-49
     :language: python
     :caption: Accessing the user and auth in a http route handler with ``CustomAuthenticationMiddleware``
 
 Or for a websocket route:
 
 .. literalinclude:: /examples/security/using_abstract_authentication_middleware.py
-    :lines: 54-59
+    :lines: 52-57
     :language: python
     :caption: Accessing the user and auth in a websocket route handler with ``CustomAuthenticationMiddleware``
 
@@ -90,13 +91,13 @@ And if you would like to exclude individual routes outside those configured:
 
 
 .. literalinclude:: /examples/security/using_abstract_authentication_middleware.py
-    :lines: 62-70
+    :lines: 60-68
     :language: python
     :caption: Excluding individual routes from ``CustomAuthenticationMiddleware``
 
 And of course use the same kind of mechanism for dependencies:
 
 .. literalinclude:: /examples/security/using_abstract_authentication_middleware.py
-    :lines: 73-77
+    :lines: 71-75
     :language: python
     :caption: Using ``CustomAuthenticationMiddleware`` in a dependency

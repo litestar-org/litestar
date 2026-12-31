@@ -14,7 +14,7 @@ parameters.
 .. literalinclude:: /examples/sqla/sqlalchemy_async_repository.py
     :language: python
     :caption: ``app.py``
-    :lines: 82-84
+    :lines: 80-82
     :linenos:
 
 Because we'll be using the SQLAlchemy plugin in Litestar, the session is automatically
@@ -27,7 +27,7 @@ statement:
 .. literalinclude:: /examples/sqla/sqlalchemy_async_repository.py
     :language: python
     :caption: ``app.py``
-    :lines: 87-94
+    :lines: 85-92
     :linenos:
 
 In this instance, we enhance the repository function by adding a ``selectinload``
@@ -42,7 +42,7 @@ interacting with the ``Author`` model:
     .. literalinclude:: /examples/sqla/sqlalchemy_async_repository.py
         :language: python
         :caption: ``app.py``
-        :lines: 120-199
+        :lines: 114-202
         :linenos:
 
 In our list detail endpoint, we use the pagination filter for limiting the amount of
@@ -73,5 +73,5 @@ Full Code
     .. literalinclude:: /examples/sqla/sqlalchemy_async_repository.py
         :language: python
         :caption: ``app.py``
-        :emphasize-lines: 82-84, 87-94, 120-199
+        :emphasize-lines: 80-82, 85-92, 114-202
         :linenos:

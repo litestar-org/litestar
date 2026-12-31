@@ -4,7 +4,8 @@ Requests
 Request body
 ------------
 
-The body of HTTP requests can be accessed using the special ``data`` parameter in a handler function.
+The body of HTTP requests can be accessed using the special ``data`` parameter in a handler function,
+declared with a body marker. For a JSON body, that's :data:`~litestar.params.JSONBody`.
 
 .. literalinclude:: /examples/request_data/request_data_1.py
     :language: python
@@ -44,7 +45,7 @@ of the request body, and can also customize the OpenAPI documentation:
 
         .. literalinclude:: ../../tests/examples/test_request_data.py
             :language: python
-            :lines: 35-41
+            :pyobject: test_request_data_3
 
 
 Content-type
@@ -73,7 +74,7 @@ annotation with :data:`~litestar.params.URLEncodedBody`:
 
         .. literalinclude:: ../../tests/examples/test_request_data.py
             :language: python
-            :lines: 44-48
+            :pyobject: test_request_data_4
 
 .. note::
 
@@ -106,7 +107,7 @@ Content-Type header by specifying the data with :data:`~litestar.params.Multipar
 
         .. literalinclude:: ../../tests/examples/test_request_data.py
             :language: python
-            :lines: 51-64
+            :pyobject: test_request_data_5
 
 
 .. tip::
@@ -114,6 +115,20 @@ Content-Type header by specifying the data with :data:`~litestar.params.Multipar
     ``Annotated[<type>, Body(media_type=RequestEncodingType.MULTI_PART)]``. If you want
     to pass additional OpenAPI metadata or constraints, use the
     :class:`~typing.Annotated` form
+
+Text fields without a ``charset`` are decoded as UTF-8. A text field declaring a ``charset``
+is decoded with it if it is listed in the ``multipart_form_allowed_charsets`` parameter of
+:class:`~litestar.app.Litestar`, and rejected with a ``400 Bad Request`` otherwise. Any
+alias Python knows for a listed charset is accepted too, e.g. ``latin1`` for
+``iso-8859-1``. By default, UTF-8, ASCII and ISO-8859-1 are accepted. To accept additional
+charsets, extend the default list:
+
+.. code-block:: python
+
+    from litestar import Litestar
+    from litestar.constants import DEFAULT_MULTIPART_FORM_ALLOWED_CHARSETS
+
+    app = Litestar(multipart_form_allowed_charsets=[*DEFAULT_MULTIPART_FORM_ALLOWED_CHARSETS, "shift_jis"])
 
 
 File uploads
@@ -141,7 +156,7 @@ To access a single file simply type ``data`` as :class:`UploadFile <.datastructu
 
                 .. literalinclude:: ../../tests/examples/test_request_data.py
                     :language: python
-                    :lines: 67-71
+                    :pyobject: test_request_data_6
 
     .. tab-item:: Sync
 
@@ -156,7 +171,7 @@ To access a single file simply type ``data`` as :class:`UploadFile <.datastructu
 
                 .. literalinclude:: ../../tests/examples/test_request_data.py
                     :language: python
-                    :lines: 74-78
+                    :pyobject: test_request_data_7
 
 .. admonition:: Technical details
     :class: info
@@ -184,7 +199,7 @@ To access multiple files with known filenames, you can use any structured type:
 
         .. literalinclude:: ../../tests/examples/test_request_data.py
             :language: python
-            :lines: 81-87
+            :pyobject: test_request_data_8
 
 
 Files as a dictionary
@@ -203,7 +218,7 @@ If you do not care about parsing and validation and only want to access the form
 
         .. literalinclude:: ../../tests/examples/test_request_data.py
             :language: python
-            :lines: 90-97
+            :pyobject: test_request_data_9
 
 
 Files as a list
@@ -222,7 +237,18 @@ Finally, you can also access the files as a list without the filenames:
 
         .. literalinclude:: ../../tests/examples/test_request_data.py
             :language: python
-            :lines: 100-133
+            :pyobject: test_request_data_10
+
+Customising UploadFile
+^^^^^^^^^^^^^^^^^^^^^^
+
+:class:`UploadFile <.datastructures.UploadFile>` can be customised via ``upload_file_class``. It defaults to
+:class:`UploadFile <.datastructures.UploadFile>`, but can be set to any subclass of it, to be used for file uploads.
+``upload_file_class`` can be set on the application, a router, a controller and
+a route handler, with the one closest to the route handler being used.
+
+.. literalinclude:: /examples/request_data/custom_upload_file.py
+    :language: python
 
 MessagePack data
 ----------------
@@ -241,7 +267,7 @@ To receive `MessagePack <https://msgpack.org/>`_ data, annotate ``data`` with
 
         .. literalinclude:: ../../tests/examples/test_request_data.py
             :language: python
-            :lines: 136-141
+            :pyobject: test_msgpack_app
 
 .. tip::
     ``MsgPackBody[<type>]`` is a shorthand for
@@ -272,7 +298,7 @@ The example below illustrates how to implement custom request class for the whol
 
             .. literalinclude:: ../../tests/examples/test_request_data.py
                 :language: python
-                :lines: 144-147
+                :pyobject: test_custom_request_app
 
 .. admonition:: Layered architecture
 

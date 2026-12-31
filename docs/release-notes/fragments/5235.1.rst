@@ -1,0 +1,10 @@
+.. change:: OpenAPI: Load Redoc 3 in the Redoc page
+    :type: bugfix
+    :breaking:
+    :pr: 5235
+
+    Fix the page of :class:`~litestar.openapi.plugins.RedocRenderPlugin`, which stayed blank since Redoc 3 was
+    released: the plugin loaded the ``latest`` Redoc bundle as a classic script and called ``Redoc.init``, while
+    the Redoc 3 bundle is an ES module. The page now imports ``init`` from the bundle as a module, and the
+    default ``version`` is ``"v3.1.0"`` instead of ``"latest"``. A ``version`` or ``js_url`` must now refer to a
+    Redoc 3 bundle.

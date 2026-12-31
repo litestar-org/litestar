@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import TYPE_CHECKING, Annotated
+from typing import Annotated
 from uuid import UUID
 
 from advanced_alchemy.extensions.litestar import (
@@ -11,20 +11,17 @@ from advanced_alchemy.extensions.litestar import (
     repository,
 )
 from advanced_alchemy.filters import LimitOffset
+from advanced_alchemy.service import OffsetPagination
 from pydantic import BaseModel as _BaseModel
 from pydantic import TypeAdapter
 from sqlalchemy import ForeignKey, select
-from sqlalchemy.orm import Mapped, mapped_column, relationship, selectinload
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship, selectinload
 
 from litestar import Litestar, get
 from litestar.controller import Controller
-from litestar.di import Provide
+from litestar.di import NamedDependency, TypeDependency, provide
 from litestar.handlers.http_handlers.decorators import delete, patch, post
-from litestar.pagination import OffsetPagination
-from litestar.params import PathParameter, QueryParameter
-
-if TYPE_CHECKING:
-    from sqlalchemy.orm import Session
+from litestar.params import JSONBody, PathParameter, QueryParameter
 
 
 class BaseModel(_BaseModel):
@@ -78,14 +75,14 @@ class AuthorRepository(repository.SQLAlchemySyncRepository[AuthorModel]):
     model_type = AuthorModel
 
 
-async def provide_authors_repo(db_session: Session) -> AuthorRepository:
+async def provide_authors_repo(db_session: NamedDependency[Session]) -> AuthorRepository:
     """This provides the default Authors repository."""
     return AuthorRepository(session=db_session)
 
 
 # we can optionally override the default `select` used for the repository to pass in
 # specific SQL options such as join details
-async def provide_author_details_repo(db_session: Session) -> AuthorRepository:
+async def provide_author_details_repo(db_session: NamedDependency[Session]) -> AuthorRepository:
     """This provides a simple example demonstrating how to override the join options
     for the repository."""
     return AuthorRepository(
@@ -94,6 +91,7 @@ async def provide_author_details_repo(db_session: Session) -> AuthorRepository:
     )
 
 
+@provide(kind="type", sync_to_thread=False)
 def provide_limit_offset_pagination(
     current_page: Annotated[int, QueryParameter(name="currentPage", ge=1, required=False)] = 1,
     page_size: Annotated[int, QueryParameter(name="pageSize", ge=1, required=False)] = 10,
@@ -115,13 +113,13 @@ def provide_limit_offset_pagination(
 class AuthorController(Controller):
     """Author CRUD"""
 
-    dependencies = {"authors_repo": Provide(provide_authors_repo, sync_to_thread=False)}
+    dependencies = {AuthorRepository: provide_authors_repo}
 
     @get(path="/authors")
     def list_authors(
         self,
-        authors_repo: AuthorRepository,
-        limit_offset: LimitOffset,
+        authors_repo: TypeDependency[AuthorRepository],
+        limit_offset: TypeDependency[LimitOffset],
     ) -> OffsetPagination[Author]:
         """List authors."""
         results, total = authors_repo.list_and_count(limit_offset)
@@ -136,8 +134,8 @@ class AuthorController(Controller):
     @post(path="/authors")
     def create_author(
         self,
-        authors_repo: AuthorRepository,
-        data: AuthorCreate,
+        authors_repo: TypeDependency[AuthorRepository],
+        data: JSONBody[AuthorCreate],
     ) -> Author:
         """Create a new author."""
         obj = authors_repo.add(
@@ -149,11 +147,11 @@ class AuthorController(Controller):
     # we override the authors_repo to use the version that joins the Books in
     @get(
         path="/authors/{author_id:uuid}",
-        dependencies={"authors_repo": Provide(provide_author_details_repo, sync_to_thread=False)},
+        dependencies={AuthorRepository: provide_author_details_repo},
     )
     def get_author(
         self,
-        authors_repo: AuthorRepository,
+        authors_repo: TypeDependency[AuthorRepository],
         author_id: Annotated[
             UUID,
             PathParameter(
@@ -168,12 +166,12 @@ class AuthorController(Controller):
 
     @patch(
         path="/authors/{author_id:uuid}",
-        dependencies={"authors_repo": Provide(provide_author_details_repo, sync_to_thread=False)},
+        dependencies={AuthorRepository: provide_author_details_repo},
     )
     def update_author(
         self,
-        authors_repo: AuthorRepository,
-        data: AuthorUpdate,
+        authors_repo: TypeDependency[AuthorRepository],
+        data: JSONBody[AuthorUpdate],
         author_id: Annotated[
             UUID,
             PathParameter(
@@ -192,7 +190,7 @@ class AuthorController(Controller):
     @delete(path="/authors/{author_id:uuid}")
     def delete_author(
         self,
-        authors_repo: AuthorRepository,
+        authors_repo: TypeDependency[AuthorRepository],
         author_id: Annotated[
             UUID,
             PathParameter(
@@ -220,5 +218,5 @@ app = Litestar(
     route_handlers=[AuthorController],
     on_startup=[on_startup],
     plugins=[SQLAlchemyInitPlugin(config=sqlalchemy_config)],
-    dependencies={"limit_offset": Provide(provide_limit_offset_pagination)},
+    dependencies=[provide_limit_offset_pagination],
 )

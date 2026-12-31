@@ -52,7 +52,7 @@ of it when we are done. This context manager is added to the application's ``lif
     /examples/plugins/sqlalchemy_init_plugin/full_app_no_plugins.py
     :language: python
     :linenos:
-    :lines: 28-41,100
+    :lines: 30-43,100-102
 
 Database creation
 +++++++++++++++++
@@ -64,7 +64,7 @@ tables are already setup according to the model, the call does nothing.
     /examples/plugins/sqlalchemy_init_plugin/full_app_no_plugins.py
     :language: python
     :linenos:
-    :lines: 28-41
+    :lines: 30-43
     :emphasize-lines: 8-9
 
 Application state
@@ -77,7 +77,7 @@ where we use the ``app.state`` object to store the engine.
     /examples/plugins/sqlalchemy_init_plugin/full_app_no_plugins.py
     :language: python
     :linenos:
-    :lines: 28-41
+    :lines: 30-43
     :emphasize-lines: 3,6
 
 The second is by using the ``state`` keyword argument in our handler functions, so that we can access the engine in our
@@ -87,7 +87,7 @@ handlers.
     /examples/plugins/sqlalchemy_init_plugin/full_app_no_plugins.py
     :language: python
     :linenos:
-    :lines: 69-72
+    :lines: 71-74
     :emphasize-lines: 2,3
 
 Serialization
@@ -103,8 +103,8 @@ serializable by Litestar.
     /examples/plugins/sqlalchemy_init_plugin/full_app_no_plugins.py
     :language: python
     :linenos:
-    :lines: 2-3,14-15,47-50,91-98
-    :emphasize-lines: 3,6,10,15
+    :lines: 3-4,16-19,49-52,93-99
+    :emphasize-lines: 3,4,7,8,12,17
 
 Behavior
 ++++++++

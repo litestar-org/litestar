@@ -92,17 +92,23 @@ The following sources can be accessed using annotated function :term:`kwargs <ar
 - :doc:`injected dependencies </usage/dependency-injection>`
 
 Additionally, you can specify the following special :term:`kwargs <argument>`,
-(known as "reserved keywords arguments"):
+(known as "reserved keywords arguments"), each declared with its type:
 
-* ``cookies``: injects the request :class:`cookies <.datastructures.cookie.Cookie>` as a parsed
-  :class:`dictionary <dict>`.
-* ``headers``: injects the request headers as a parsed :class:`dictionary <dict>`.
-* ``query`` : injects the request ``query_params`` as a parsed :class:`dictionary <dict>`.
-* ``request``: injects the :class:`Request <.connection.Request>` instance. Available only for `HTTP route handlers`_
-* ``scope`` : injects the ASGI scope :class:`dictionary <dict>`.
-* ``socket``: injects the :class:`WebSocket <.connection.WebSocket>` instance. Available only for `websocket route handlers`_
-* ``state`` : injects a copy of the application :class:`State <.datastructures.state.State>`.
-* ``body`` : the raw request body. Available only for `HTTP route handlers`_
+* ``request: Request``: injects the :class:`Request <.connection.Request>` instance. Available only for
+  `HTTP route handlers`_. With a custom request class, use that class or one it inherits from.
+* ``socket: WebSocket``: injects the :class:`WebSocket <.connection.WebSocket>` instance. Available only for
+  `websocket route handlers`_. With a custom websocket class, use that class or one it inherits from.
+* ``state: State``: injects a copy of the application :class:`State <.datastructures.state.State>`.
+* ``body: RawBody``: the raw request body. Available only for `HTTP route handlers`_. See :data:`~.params.RawBody`.
+* ``data``: the parsed request body, declared with a body marker such as :data:`~.params.JSONBody`. See
+  :doc:`requests </usage/requests>`.
+
+
+.. warning::
+
+    ``headers: Headers``, ``query: QueryParams``, ``cookies: RequestCookies`` and ``scope: Scope`` are deprecated.
+    Use the :class:`~litestar.connection.ASGIConnection`\ 's ``headers``, ``query_params``,
+    ``cookies``, or ``scope`` attributes instead.
 
 .. tip::
     Note that if your parameters collide with any of the reserved
@@ -114,18 +120,14 @@ For example:
 .. code-block:: python
     :caption: Providing an alternative name for a reserved keyword argument
 
-    from typing import Any, Dict
     from litestar import Request, get
-    from litestar.datastructures import Headers, State
+    from litestar.datastructures import State
 
 
     @get(path="/")
     async def my_request_handler(
        state: State,
        request: Request,
-       headers: Dict[str, str],
-       query: Dict[str, Any],
-       cookies: Dict[str, Any],
     ) -> None: ...
 
 .. tip:: You can define a custom typing for your application state and then use it as a type instead of just using the
@@ -206,7 +208,7 @@ the :paramref:`~.handlers.HTTPRouteHandler.http_method` :term:`kwarg <argument>`
 
         from litestar import delete, get, patch, post, put, head
         from litestar.dto import DTOConfig, DTOData
-        from litestar.params import FromPath
+        from litestar.params import FromPath, JSONBody
         from litestar.plugins.pydantic import PydanticDTO
 
         from pydantic import BaseModel
@@ -224,7 +226,7 @@ the :paramref:`~.handlers.HTTPRouteHandler.http_method` :term:`kwarg <argument>`
 
 
         @post(path="/resources")
-        async def create_resource(data: Resource) -> Resource: ...
+        async def create_resource(data: JSONBody[Resource]) -> Resource: ...
 
 
         @get(path="/resources/{pk:int}")
@@ -236,12 +238,12 @@ the :paramref:`~.handlers.HTTPRouteHandler.http_method` :term:`kwarg <argument>`
 
 
         @put(path="/resources/{pk:int}")
-        async def update_resource(data: Resource, pk: FromPath[int]) -> Resource: ...
+        async def update_resource(data: JSONBody[Resource], pk: FromPath[int]) -> Resource: ...
 
 
         @patch(path="/resources/{pk:int}", dto=PartialResourceDTO)
         async def partially_update_resource(
-           data: DTOData[PartialResourceDTO], pk: FromPath[int]
+           data: JSONBody[DTOData[Resource]], pk: FromPath[int]
         ) -> Resource: ...
 
 
@@ -381,6 +383,12 @@ Additionally, ASGI route handler functions **must** be :ref:`async functions <py
 This is enforced using inspection, and if the function is not an :ref:`async function <python:async def>`,
 an informative exception will be raised.
 
+The ``scope`` the handler receives is a copy, whether or not the handler is a mount, so top-level keys the wrapped
+application adds, replaces or removes are not seen by the outer application. The copy is shallow, so nested values such
+as ``scope["state"]`` are still shared. Pass ``copy_scope=False`` if the wrapped application is meant to communicate with
+the outer application through the scope. If applications should only share the scope, but not its state, set
+``copy_state=True``.
+
 See the :class:`ASGIRouteHandler API reference documentation <.handlers.asgi_handlers.ASGIRouteHandler>` for full
 details on the :func:`@asgi() <.handlers.asgi>` :term:`decorator` and the :term:`kwargs <argument>` it accepts.
 
@@ -428,11 +436,11 @@ containing the route handler instance and paths. It can also be used to build a 
         if not handler_index:
             raise NotFoundException(f"no handler matching the name {handler_name} was found")
 
-        # handler_index == { "paths": ["/"], "handler": ..., "qualname": ... }
+        # handler_index == { "paths": ["/"], "handler": ..., "identifier": ... }
         # do something with the handler index below, e.g. send a redirect response to the handler, or access
         # handler.opt and some values stored there etc.
 
-        return Redirect(path=handler_index[0])
+        return Redirect(path=handler_index["paths"][0])
 
 
     @get("/redirect/{param_value:int}", name="five")
@@ -441,7 +449,9 @@ containing the route handler instance and paths. It can also be used to build a 
         return Redirect(path=path)
 
 
-    app = Litestar(route_handlers=[handler_one, handler_two, handler_three])
+    app = Litestar(
+        route_handlers=[handler_one, handler_two, handler_three, handler_four, handler_five]
+    )
 
 As a convenience, you can also pass the route handler directly to :meth:`~.app.Litestar.route_reverse`:
 
@@ -451,11 +461,12 @@ As a convenience, you can also pass the route handler directly to :meth:`~.app.L
     from litestar import Litestar, get
 
 
-    @get("/abc", name="one")
+    @get("/abc")
     def handler_one() -> None:
         pass
 
-    app = Litestar(route_handlers=[handler])
+
+    app = Litestar(route_handlers=[handler_one])
 
     app.route_reverse(handler_one)  # Returns "/abc"
 
@@ -571,6 +582,7 @@ For example, the name ``Model`` is *not* available at runtime in the following s
     from typing import TYPE_CHECKING
 
     from litestar import Controller, post
+    from litestar.params import JSONBody
 
     if TYPE_CHECKING:
         from domain import Model
@@ -578,7 +590,7 @@ For example, the name ``Model`` is *not* available at runtime in the following s
 
     class MyController(Controller):
         @post()
-        def create_item(data: Model) -> Model:
+        def create_item(data: JSONBody[Model]) -> Model:
             return data
 
 In this example, Litestar will be unable to generate the signature model because the type ``Model`` does not exist in

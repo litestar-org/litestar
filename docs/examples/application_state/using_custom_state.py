@@ -5,7 +5,7 @@ from litestar.datastructures import State
 
 
 class MyState(State):
-    count: int = 0
+    count: int
 
     def increment(self) -> None:
         self.count += 1
@@ -17,4 +17,4 @@ def handler(state: MyState) -> dict[str, Any]:
     return state.dict()
 
 
-app = Litestar(route_handlers=[handler])
+app = Litestar(route_handlers=[handler], state=State({"count": 0}))

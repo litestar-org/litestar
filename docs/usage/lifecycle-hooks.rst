@@ -7,22 +7,36 @@ cycle. The hooks available are:
 +--------------------------------------+------------------------------------+
 | Name                                 | Runs                               |
 +======================================+====================================+
-| `before_request`_                    | Before the router handler function |
+| `before_request`_                    | Before the route handler function  |
 +--------------------------------------+------------------------------------+
 | `after_request`_                     | After the route handler function   |
 +--------------------------------------+------------------------------------+
 | `after_response`_                    | After the response has been sent   |
 +--------------------------------------+------------------------------------+
 
+They apply to HTTP route handlers only. A request is processed in the following order:
+
+#. :doc:`Guards </usage/security/guards>`
+#. ``before_request``
+#. Parsing and validation of the request data, and resolution of the
+   :doc:`dependencies </usage/dependency-injection>`
+#. The route handler function
+#. ``after_request``
+#. Sending of the response
+#. ``after_response``
+
+If an exception is raised in one of these steps, ``after_request`` and ``after_response`` do not run. For a response served
+from the :doc:`cache </usage/caching>`, the route handler function and ``after_request`` are skipped.
+
 .. _before_request:
 
 Before Request
 --------------
 
-The ``before_request`` hook runs immediately before calling the route handler function. It
+The ``before_request`` hook runs before the request data is validated and dependencies are resolved. It
 can be any callable accepting a :class:`~litestar.connection.Request` as its first parameter
 and returns either ``None`` or a value that can be used in a response.
-If a value is returned, the router handler for this request will be bypassed.
+If a value is returned, it is used for the response and the route handler is bypassed.
 
 .. literalinclude:: /examples/lifecycle_hooks/before_request.py
     :language: python
@@ -60,7 +74,7 @@ services, gathering of metrics, etc.
 
 .. note::
 
-    Since the request has already been returned by the time the ``after_response`` is called,
+    Since the response has already been returned by the time the ``after_response`` is called,
     the updated state of ``COUNTER`` is not reflected in the response.
 
 
