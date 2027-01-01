@@ -1,0 +1,6 @@
+.. change:: Do not keep handled exceptions alive in a reference cycle
+    :type: bugfix
+
+    Release an exception as soon as its error response has been sent. Previously,
+    the exception, its traceback and the request state were kept in memory until
+    the garbage collector ran, which also made error responses slower.
