@@ -21,6 +21,7 @@ from click.core import ParameterSource
 from rich.tree import Tree
 
 from litestar.app import DEFAULT_OPENAPI_CONFIG
+from litestar.cli._server import ServerInfo, _pop_active_server_info, _push_active_server_info
 from litestar.cli._utils import (
     UVICORN_INSTALLED,
     LitestarCLIException,
@@ -36,7 +37,7 @@ from litestar.cli._utils import (
 from litestar.routes import ASGIRoute, HTTPRoute, WebSocketRoute
 from litestar.utils.helpers import unwrap_partial
 
-__all__ = ("info_command", "routes_command", "run_command")
+__all__ = ("info_command", "routes_command", "run_command", "server_lifespan")
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -45,12 +46,34 @@ if TYPE_CHECKING:
 
 
 @contextmanager
-def _server_lifespan(app: Litestar) -> Iterator[None]:
+def server_lifespan(
+    app: Litestar,
+    *,
+    server_info: ServerInfo | None = None,
+    export_env: bool = True,
+) -> Iterator[None]:
     """Context manager handling the ASGI server lifespan.
 
-    It will be entered just before the ASGI server is started through the CLI.
+    Entered immediately before an ASGI server starts via the CLI. When
+    ``server_info`` is provided, :func:`~litestar.cli.get_server_info` returns
+    it for the duration of the context and restores the previous value on exit.
+    When ``export_env`` is true, the matching ``LITESTAR_*`` environment
+    variables are also exported for child workers and sidecars and restored on
+    exit.
     """
     with ExitStack() as exit_stack:
+        if server_info is not None:
+            _push_active_server_info(server_info)
+            exit_stack.callback(_pop_active_server_info)
+            if export_env:
+                for key, value in server_info.to_env().items():
+                    previous_value = os.environ.get(key)
+                    os.environ[key] = value
+                    if previous_value is None:
+                        exit_stack.callback(os.environ.pop, key, None)
+                    else:
+                        exit_stack.callback(os.environ.__setitem__, key, previous_value)
+
         for manager in app._server_lifespan_managers:
             if not isinstance(manager, AbstractContextManager):
                 manager = manager(app)  # type: ignore[assignment]
@@ -355,10 +378,25 @@ def run_command(
     run_in_process = workers == 1 and not reload
     uvicorn_options_from_env = _uvicorn_options_from_env() if run_in_process else {}
 
+    env.host = host
+    env.port = port
+    server_info = ServerInfo(
+        app_path=env.app_path,
+        is_app_factory=env.is_app_factory,
+        host=host,
+        port=port,
+        uds=uds,
+        fd=fd,
+        scheme="https" if certfile_path else "http",
+        reload=reload,
+        workers=workers,
+        server="uvicorn",
+    )
+
     if not quiet_console and isatty():
         console.rule("[yellow]Starting server process", align="left")
         show_app_info(app)
-    with _server_lifespan(app):
+    with server_lifespan(app, server_info=server_info):
         if run_in_process:
             import uvicorn
 

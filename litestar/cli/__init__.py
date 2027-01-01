@@ -26,6 +26,13 @@ if find_spec("rich_click") is not None:  # pragma: no cover
     ]
 
 
+from ._server import ServerInfo, get_server_info
+from .commands.core import server_lifespan
 from .main import litestar_group
 
-__all__ = ["litestar_group"]
+__all__ = (
+    "ServerInfo",
+    "get_server_info",
+    "litestar_group",
+    "server_lifespan",
+)

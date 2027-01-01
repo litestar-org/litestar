@@ -6,7 +6,8 @@ import json
 import os
 import re
 import sys
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal, Optional, Union
 from unittest.mock import MagicMock
@@ -17,11 +18,14 @@ from click.testing import CliRunner
 from pytest_mock import MockerFixture
 from rich.console import Console
 
+import litestar.cli
+from litestar import Litestar
 from litestar import __version__ as litestar_version
-from litestar.cli import _utils
+from litestar.cli import ServerInfo, _utils, get_server_info, server_lifespan
 from litestar.cli.commands import core
 from litestar.cli.main import litestar_group as cli_command
 from litestar.exceptions import LitestarWarning
+from litestar.plugins import CLIPlugin
 
 from . import (
     APP_FACTORY_FILE_CONTENT_SERVER_LIFESPAN_PLUGIN,
@@ -978,3 +982,165 @@ def test_routes_command_format_json_with_invalid_exclude_pattern(
     assert result.exception is None
     assert "Invalid regex pattern supplied" in result.stderr
     assert len(json.loads(result.stdout)) == 6
+
+
+@pytest.mark.parametrize("export_name", ("ServerInfo", "get_server_info", "server_lifespan"))
+def test_cli_server_info_exports(export_name: str) -> None:
+    """Verify server lifespan and info helpers are exported from ``litestar.cli``."""
+    assert export_name in litestar.cli.__all__
+    assert getattr(litestar.cli, export_name) is not None
+
+
+@pytest.mark.parametrize(
+    "info",
+    [
+        ServerInfo(),
+        ServerInfo(app_path="my_app:app", host="127.0.0.1", port=8000, server="uvicorn"),
+        ServerInfo(
+            app_path="my_app:create_app",
+            is_app_factory=True,
+            host="0.0.0.0",
+            port=9000,
+            uds="/tmp/litestar.sock",
+            fd=4,
+            scheme="https",
+            reload=True,
+            workers=4,
+            server="granian",
+        ),
+    ],
+)
+def test_server_info_env_round_trip(info: ServerInfo) -> None:
+    """Verify ``ServerInfo.to_env`` and ``ServerInfo.from_env`` round-trip losslessly."""
+    serialized = info.to_env()
+    assert ServerInfo.from_env(serialized) == info
+
+
+def test_server_info_from_env_ignores_unrelated_dotenv_vars() -> None:
+    """Return ``None`` when bind env vars exist without ``LITESTAR_SERVER_ACTIVE=1``."""
+    assert (
+        ServerInfo.from_env({"LITESTAR_HOST": "127.0.0.1", "LITESTAR_PORT": "8000", "LITESTAR_APP": "app:app"}) is None
+    )
+
+
+def test_server_lifespan_without_server_info_enters_plugin_hooks(monkeypatch: MonkeyPatch) -> None:
+    """Enter plugin lifespans without modifying server info or env when ``server_info`` is omitted."""
+    monkeypatch.delenv("LITESTAR_SERVER_ACTIVE", raising=False)
+    events: list[str] = []
+
+    class HookPlugin(CLIPlugin):
+        @contextmanager
+        def server_lifespan(self, app: Litestar) -> Iterator[None]:
+            events.append("enter")
+            assert get_server_info() is None
+            yield
+            events.append("exit")
+
+    app = Litestar(plugins=[HookPlugin()])
+    with server_lifespan(app):
+        events.append("body")
+
+    assert events == ["enter", "body", "exit"]
+    assert "LITESTAR_SERVER_ACTIVE" not in os.environ
+
+
+def test_server_lifespan_exposes_server_info_and_restores_env(monkeypatch: MonkeyPatch) -> None:
+    """Expose ``get_server_info()`` during ``server_lifespan`` and restore state and env on exit."""
+    monkeypatch.setenv("LITESTAR_PORT", "7000")
+    monkeypatch.delenv("LITESTAR_HOST", raising=False)
+    monkeypatch.delenv("LITESTAR_SERVER_ACTIVE", raising=False)
+
+    observed: list[ServerInfo | None] = []
+    env_observed: list[ServerInfo | None] = []
+
+    class InspectorPlugin(CLIPlugin):
+        @contextmanager
+        def server_lifespan(self, app: Litestar) -> Iterator[None]:
+            observed.append(get_server_info())
+            env_observed.append(ServerInfo.from_env())
+            yield
+
+    app = Litestar(plugins=[InspectorPlugin()])
+    assert get_server_info() is None
+
+    info = ServerInfo(app_path="pkg:app", host="0.0.0.0", port=9000, server="granian")
+    with server_lifespan(app, server_info=info):
+        assert get_server_info() == info
+        assert os.environ["LITESTAR_PORT"] == "9000"
+        assert os.environ["LITESTAR_HOST"] == "0.0.0.0"
+
+    assert observed == [info]
+    assert env_observed == [info]
+    assert get_server_info() is None
+    assert os.environ["LITESTAR_PORT"] == "7000"
+    assert "LITESTAR_HOST" not in os.environ
+    assert "LITESTAR_SERVER_ACTIVE" not in os.environ
+
+
+def test_server_lifespan_export_env_false_skips_os_environ(monkeypatch: MonkeyPatch) -> None:
+    """Expose ``get_server_info()`` without mutating ``os.environ`` when ``export_env=False``."""
+    monkeypatch.delenv("LITESTAR_HOST", raising=False)
+    monkeypatch.delenv("LITESTAR_PORT", raising=False)
+    monkeypatch.delenv("LITESTAR_SERVER_ACTIVE", raising=False)
+
+    app = Litestar()
+    info = ServerInfo(app_path="pkg:app", host="127.0.0.1", port=8123, server="uvicorn")
+    with server_lifespan(app, server_info=info, export_env=False):
+        assert get_server_info() == info
+        assert "LITESTAR_HOST" not in os.environ
+        assert "LITESTAR_PORT" not in os.environ
+        assert "LITESTAR_SERVER_ACTIVE" not in os.environ
+
+    assert get_server_info() is None
+
+
+def test_get_server_info_falls_back_to_env_in_worker_process(monkeypatch: MonkeyPatch) -> None:
+    """Hydrate ``get_server_info()`` from ``os.environ`` when no in-process lifespan is active."""
+    info = ServerInfo(app_path="pkg:app", host="0.0.0.0", port=9000, workers=2, server="uvicorn")
+    for key, value in info.to_env().items():
+        monkeypatch.setenv(key, value)
+
+    assert get_server_info() == info
+
+
+APPLICATION_WITH_SERVER_INFO_PLUGIN = """
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+from litestar import Litestar
+from litestar.cli import get_server_info
+from litestar.plugins import CLIPlugin
+
+
+class SidecarPlugin(CLIPlugin):
+    @contextmanager
+    def server_lifespan(self, app: Litestar) -> Iterator[None]:
+        info = get_server_info()
+        assert info is not None
+        print(f"{info.server}|{info.scheme}|{info.host}|{info.port}|{info.workers}")
+        yield
+
+
+app = Litestar(plugins=[SidecarPlugin()])
+"""
+
+
+@pytest.mark.usefixtures("mock_uvicorn_run", "unset_env")
+def test_run_command_exposes_server_info_to_cli_plugin(
+    runner: CliRunner,
+    mock_uvicorn_run: MagicMock,
+    create_app_file: CreateAppFileFixture,
+) -> None:
+    """Verify ``litestar run`` exposes resolved CLI flags via ``get_server_info()``."""
+    app_file = create_app_file("server_info_app.py", content=APPLICATION_WITH_SERVER_INFO_PLUGIN)
+    result = runner.invoke(
+        cli_command,
+        ["--app", f"{app_file.stem}:app", "run", "--host", "0.0.0.0", "--port", "9090"],
+    )
+
+    assert result.exception is None
+    assert result.exit_code == 0
+    assert "uvicorn|http|0.0.0.0|9090|1" in result.output
+    assert get_server_info() is None
+    assert "LITESTAR_SERVER_ACTIVE" not in os.environ
+    mock_uvicorn_run.assert_called_once()

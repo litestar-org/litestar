@@ -1,0 +1,8 @@
+.. change:: Expose ``server_lifespan``, ``ServerInfo``, and ``get_server_info`` from ``litestar.cli``
+    :type: feature
+    :issue: 5484
+
+    Promoted :func:`~litestar.cli.server_lifespan` to a public API and added
+    :class:`~litestar.cli.ServerInfo` and :func:`~litestar.cli.get_server_info`
+    so CLI plugins and spawned worker processes can read resolved server bind
+    and runtime metadata during ``litestar run``.
