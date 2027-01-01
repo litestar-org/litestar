@@ -224,6 +224,8 @@ def create_schema_for_annotation(annotation: Any) -> Schema:
         A schema instance or None.
     """
 
+    if get_origin_or_inner_type(annotation) is tuple and getattr(annotation, "__args__", None) == ():
+        return Schema(type=OpenAPIType.ARRAY, min_items=0, max_items=0)
     return copy(TYPE_MAP[annotation]) if annotation in TYPE_MAP else Schema()
 
 
@@ -582,6 +584,8 @@ class SchemaCreator:
                 return Schema(
                     type=OpenAPIType.ARRAY,
                     prefix_items=[self.for_field_definition(f) for f in inner_types],
+                    min_items=len(inner_types),
+                    max_items=len(inner_types),
                 )
 
             # Handle other sequence types normally
