@@ -364,6 +364,15 @@ def test_request_body_examples_in_openapi_schema() -> None:
     assert examples["custom-id"]["value"] == {"name": "Gadget"}
 
 
+def test_example_keeps_null_values() -> None:
+    @dataclass
+    class Note:
+        text: str | None
+
+    assert Example(value={"text": None}).to_schema() == {"value": {"text": None}}
+    assert Example(value=Note(text=None)).to_schema() == {"value": {"text": None}}
+
+
 def test_request_body_examples_absent_when_not_set() -> None:
     @post("/items")
     async def create_item(data: JSONBody[dict[str, Any]]) -> dict[str, Any]:

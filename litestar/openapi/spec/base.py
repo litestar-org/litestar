@@ -32,10 +32,9 @@ def _normalize_value(value: Any) -> Any:
         return {
             _normalize_value(k): _normalize_value(v)
             for k, v in asdict(value).items()  # type: ignore[call-overload]
-            if v is not None
         }
     if isinstance(value, dict):
-        return {_normalize_value(k): _normalize_value(v) for k, v in value.items() if v is not None}
+        return {_normalize_value(k): _normalize_value(v) for k, v in value.items()}
     if isinstance(value, list):
         return [_normalize_value(v) for v in value]
     return value.value if isinstance(value, Enum) else value
