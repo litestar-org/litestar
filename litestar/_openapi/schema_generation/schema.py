@@ -114,6 +114,7 @@ TYPE_MAP: dict[type[Any] | None | Any, Schema] = {
     Sequence: Schema(type=OpenAPIType.ARRAY),
     set: Schema(type=OpenAPIType.ARRAY),
     tuple: Schema(type=OpenAPIType.ARRAY),
+    tuple[()]: Schema(type=OpenAPIType.ARRAY, min_items=0, max_items=0),
     UUID: Schema(type=OpenAPIType.STRING, format=OpenAPIFormat.UUID),
     bool: Schema(type=OpenAPIType.BOOLEAN),
     bytearray: Schema(type=OpenAPIType.STRING),
@@ -582,6 +583,8 @@ class SchemaCreator:
                 return Schema(
                     type=OpenAPIType.ARRAY,
                     prefix_items=[self.for_field_definition(f) for f in inner_types],
+                    min_items=len(inner_types),
+                    max_items=len(inner_types),
                 )
 
             # Handle other sequence types normally

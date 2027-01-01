@@ -546,7 +546,14 @@ def test_schema_tuple() -> None:
     assert schema == Schema(
         prefix_items=[Schema(type=OpenAPIType.INTEGER), Schema(type=OpenAPIType.STRING)],
         type=OpenAPIType.ARRAY,
+        min_items=2,
+        max_items=2,
     )
+
+
+def test_schema_empty_tuple() -> None:
+    schema = get_schema_for_field_definition(FieldDefinition.from_annotation(tuple[()]))
+    assert schema == Schema(type=OpenAPIType.ARRAY, min_items=0, max_items=0)
 
 
 def test_schema_optional_tuple() -> None:
@@ -556,6 +563,8 @@ def test_schema_optional_tuple() -> None:
             Schema(
                 prefix_items=[Schema(type=OpenAPIType.INTEGER), Schema(type=OpenAPIType.STRING)],
                 type=OpenAPIType.ARRAY,
+                min_items=2,
+                max_items=2,
             ),
             Schema(type=OpenAPIType.NULL),
         ],
