@@ -1,0 +1,5 @@
+.. change:: OpenAPI: Document the length of fixed-length tuples
+    :type: bugfix
+
+    Set ``minItems`` and ``maxItems`` for fixed-length tuples such as
+    ``tuple[int, str]``, and document ``tuple[()]`` as an empty array.
