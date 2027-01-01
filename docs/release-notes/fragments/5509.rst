@@ -1,0 +1,5 @@
+.. change:: OpenAPI: Keep ``null`` values in examples and defaults
+    :type: bugfix
+
+    Fix ``None`` values inside an example or a default being dropped from the OpenAPI
+    schema. ``Example(value={"note": None})`` was documented as ``{}``.
