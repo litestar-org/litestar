@@ -4,6 +4,7 @@ import json
 import math
 import re
 import sys
+import typing
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -551,8 +552,9 @@ def test_schema_tuple() -> None:
     )
 
 
-def test_schema_empty_tuple() -> None:
-    schema = get_schema_for_field_definition(FieldDefinition.from_annotation(tuple[()]))
+@pytest.mark.parametrize("annotation", [tuple[()], typing.Tuple[()]])  # noqa: UP006
+def test_schema_empty_tuple(annotation: Any) -> None:
+    schema = get_schema_for_field_definition(FieldDefinition.from_annotation(annotation))
     assert schema == Schema(type=OpenAPIType.ARRAY, min_items=0, max_items=0)
 
 
