@@ -772,6 +772,30 @@ def test_non_finite_float_default_is_left_out(default: float) -> None:
     assert get_schema_for_field_definition(FieldDefinition.from_annotation(float, default=1.5)).default == 1.5
 
 
+@pytest.mark.parametrize(
+    "annotation, kwarg_definition, attribute",
+    [
+        (Optional[int], KwargDefinition(ge=0), "minimum"),
+        (Optional[int], KwargDefinition(gt=0), "exclusive_minimum"),
+        (Optional[int], KwargDefinition(le=0), "maximum"),
+        (Optional[int], KwargDefinition(lt=0), "exclusive_maximum"),
+        (str, KwargDefinition(min_length=0), "min_length"),
+        (str, KwargDefinition(max_length=0), "max_length"),
+        (list[str], KwargDefinition(min_items=0), "min_items"),
+        (list[str], KwargDefinition(max_items=0), "max_items"),
+    ],
+)
+def test_zero_constraint(annotation: Any, kwarg_definition: KwargDefinition, attribute: str) -> None:
+    field_definition = FieldDefinition.from_annotation(annotation, kwarg_definition=kwarg_definition)
+    assert getattr(get_schema_for_field_definition(field_definition), attribute) == 0
+
+
+def test_falsy_metadata_is_left_out() -> None:
+    kwarg_definition = KwargDefinition(description="", enum=[], examples=[], read_only=False)
+    field_definition = FieldDefinition.from_annotation(int, kwarg_definition=kwarg_definition)
+    assert get_schema_for_field_definition(field_definition) == Schema(type=OpenAPIType.INTEGER)
+
+
 def test_routes_with_different_path_param_types_get_merged() -> None:
     # https://github.com/litestar-org/litestar/issues/2700
     @get("/{param:int}")
