@@ -1,0 +1,5 @@
+.. change:: OpenAPI: Keep constraints set to ``0``
+    :type: bugfix
+
+    Fix constraints with a value of ``0``, such as ``min_length=0``, or ``ge=0`` on an
+    optional, missing from the OpenAPI schema.

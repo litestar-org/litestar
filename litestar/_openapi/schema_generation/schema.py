@@ -727,7 +727,8 @@ class SchemaCreator:
     def _apply_kwarg_definition_metadata(self, field: FieldDefinition, schema: Schema) -> None:
         if field.kwarg_definition:
             for kwarg_definition_key, schema_key in KWARG_DEFINITION_ATTRIBUTE_TO_OPENAPI_PROPERTY_MAP.items():
-                if (value := getattr(field.kwarg_definition, kwarg_definition_key, Empty)) and (
+                value = getattr(field.kwarg_definition, kwarg_definition_key, Empty)
+                if (value or (value == 0 and value is not False)) and (
                     not isinstance(value, Hashable) or not self.is_undefined(value)
                 ):
                     if schema_key == "examples":
