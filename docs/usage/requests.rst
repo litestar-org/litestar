@@ -30,8 +30,8 @@ The type of ``data`` can be any supported type, including
 Validation and customization of OpenAPI documentation
 -----------------------------------------------------
 
-With the help of :class:`Body <litestar.params.Body>`, you have fine-grained control over the validation
-of the request body, and can also customize the OpenAPI documentation:
+With the help of :class:`Body <litestar.params.Body>`, you can set constraints for the request body
+as a whole, e.g. the maximum number of items of a list, and customize the OpenAPI documentation:
 
 
 .. tab-set::
@@ -46,6 +46,29 @@ of the request body, and can also customize the OpenAPI documentation:
         .. literalinclude:: ../../tests/examples/test_request_data.py
             :language: python
             :pyobject: test_request_data_3
+
+Constraints for the individual fields are declared on the model, not with ``Body``. The recommended way is a
+`Msgspec Struct <https://msgspec.dev/structs>`_ with ``msgspec.Meta``:
+
+.. literalinclude:: /examples/request_data/field_constraints.py
+    :language: python
+
+If the request body does not pass validation, a ``400 - Bad Request`` response is returned, which lists the errors under
+``extra``:
+
+.. code-block:: json
+
+    {
+      "status_code": 400,
+      "detail": "Validation failed for POST /",
+      "extra": [
+        {
+          "message": "Expected `str` of length >= 3",
+          "key": "name",
+          "source": "body"
+        }
+      ]
+    }
 
 
 Content-type
@@ -180,12 +203,29 @@ To access a single file simply type ``data`` as :class:`UploadFile <.datastructu
     :class:`SpooledTemporaryFile <tempfile.SpooledTemporaryFile>` so it can be used asynchronously. Inside a synchronous
     function we don't need this wrapper, so we can use its :meth:`read <io.TextIOBase.read>` method directly.
 
+    Files are kept in memory up to a size of 1MB, and written to a temporary file on disk above that.
+
+
+Saving a file
+^^^^^^^^^^^^^
+
+To store an uploaded file, copy it in chunks instead of reading it as a whole, and generate a name for it:
+
+.. literalinclude:: /examples/request_data/save_upload.py
+    :language: python
+
+.. warning::
+    ``filename``, ``content_type`` and ``headers`` are sent by the client and cannot be trusted. Never use ``filename``
+    as a path, since it can point outside of the intended directory, e.g. ``../../.bashrc``.
+
+By default, a request body is limited to 10MB and a multipart request to 1000 parts, see `Limits`_.
+
 
 
 Multiple files
 ^^^^^^^^^^^^^^
 
-To access multiple files with known filenames, you can use any structured type:
+To access multiple files with known field names, you can use any structured type:
 
 
 .. tab-set::
@@ -200,6 +240,9 @@ To access multiple files with known filenames, you can use any structured type:
         .. literalinclude:: ../../tests/examples/test_request_data.py
             :language: python
             :pyobject: test_request_data_8
+
+To receive several files sent under the same field name, declare the field as ``list[UploadFile]``. To make a file
+optional, declare it as ``UploadFile | None`` with a default of :obj:`None`.
 
 
 Files as a dictionary
@@ -224,7 +267,7 @@ If you do not care about parsing and validation and only want to access the form
 Files as a list
 ^^^^^^^^^^^^^^^
 
-Finally, you can also access the files as a list without the filenames:
+Finally, you can also access the files as a list without the field names:
 
 .. tab-set::
 
@@ -277,12 +320,27 @@ To receive `MessagePack <https://msgpack.org/>`_ data, annotate ``data`` with
 
 
 
+Accessing the request
+---------------------
+
+If a handler needs more than the parsed body and :doc:`parameters </usage/routing/parameters>`, it can receive the
+:class:`~litestar.connection.Request` by declaring a parameter with this type. It gives access to e.g. the ``headers``,
+``cookies``, ``query_params`` and ``client`` of the request, and to the body with
+:meth:`~litestar.connection.Request.body`, :meth:`~litestar.connection.Request.json` and
+:meth:`~litestar.connection.Request.form`.
+
+To process a large body without holding it in memory, use :meth:`~litestar.connection.Request.stream`:
+
+.. literalinclude:: /examples/request_data/stream_request.py
+    :language: python
+
+
 Custom Request
 --------------
 
 .. versionadded:: 2.7.0
 
-Litestar supports custom ``request_class`` instances, which can be used to further configure the default :class:`Request`.
+Litestar supports custom ``request_class`` classes, which can be used to further configure the default :class:`~litestar.connection.Request`.
 The example below illustrates how to implement custom request class for the whole application.
 
 .. dropdown:: Example of a custom request at the application level
@@ -356,3 +414,11 @@ To disable this limit for a specific handler / router / controller, it can be se
     delegated to the ASGI server (e.g. uvicorn). This ensures compatibility with
     request decompression middleware, where the decompressed body may legitimately
     exceed the wire-format ``Content-Length``.
+
+
+Multipart parts
+^^^^^^^^^^^^^^^
+
+The number of parts, i.e. fields and files, in a multipart request is limited to 1000 by default. If a request exceeds
+this limit, a ``413 - Request Entity Too Large`` response will be returned. To change the limit, set
+``multipart_form_part_limit`` on :class:`~litestar.app.Litestar`, or on :func:`~litestar.params.Body` for a single handler.
