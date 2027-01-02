@@ -81,7 +81,7 @@ class CSRFMiddleware(ASGIMiddleware):
         cookie_httponly: bool = False,
         cookie_samesite: Literal["lax", "strict", "none"] = "lax",
         cookie_domain: str | None = None,
-        safe_methods: Iterable[Method] = ("GET", "HEAD", "OPTIONS"),
+        safe_methods: Iterable[Method] = ("GET", "HEAD", "OPTIONS", "QUERY"),
         exclude: str | list[str] | None = None,
         exclude_path_pattern: str | list[str] | None = None,
         exclude_opt_key: str = "exclude_from_csrf",
@@ -159,10 +159,11 @@ class CSRFMiddleware(ASGIMiddleware):
         csrf_cookie = request.cookies.get(self.cookie_name)
         existing_csrf_token = request.headers.get(self.header_name)
 
-        if not existing_csrf_token and content_type in {
-            RequestEncodingType.URL_ENCODED,
-            RequestEncodingType.MULTI_PART,
-        }:
+        if (
+            request.method not in self.safe_methods
+            and not existing_csrf_token
+            and content_type in {RequestEncodingType.URL_ENCODED, RequestEncodingType.MULTI_PART}
+        ):
             form = await request.form()
             existing_csrf_token = form.get("_csrf_token", None)
 

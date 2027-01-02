@@ -203,6 +203,7 @@ def test_request_factory_delete() -> None:
         (RequestFactory().post, HttpMethod.POST),
         (RequestFactory().put, HttpMethod.PUT),
         (RequestFactory().patch, HttpMethod.PATCH),
+        (RequestFactory().query, HttpMethod.QUERY),
     ],
 )
 async def test_request_factory_post_put_patch(factory: Callable, method: HttpMethod) -> None:
