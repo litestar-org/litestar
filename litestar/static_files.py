@@ -62,6 +62,7 @@ def create_static_files_router(
     tags: Sequence[str] | None = None,
     router_class: type[Router] = Router,
     allow_symlinks_outside_directory: bool = False,
+    allow_dot_segments: bool = False,
 ) -> Router:
     """Create a router with handlers to serve static files.
 
@@ -98,6 +99,16 @@ def create_static_files_router(
             .. seealso::
 
                 :ref:`usage/static-files:Handling symlinks`
+        allow_dot_segments: Pass request paths containing ``.`` or ``..`` segments to
+            the file system as they are, instead of responding with a
+            ``404 - Not Found``. Local file systems resolve the segments, so the file
+            served may be located outside the directory the request path appears to
+            refer to, but not outside ``directories`` (unless
+            ``allow_symlinks_outside_directory`` is enabled as well).
+
+            .. seealso::
+
+                :ref:`usage/static-files:Handling dot segments`
     """
 
     if file_system is not None and not isinstance(file_system, str):
@@ -123,6 +134,7 @@ def create_static_files_router(
             send_as_attachment=send_as_attachment,
             headers=headers,
             allow_symlinks_outside_directory=allow_symlinks_outside_directory,
+            allow_dot_segments=allow_dot_segments,
             request=request,
         )
 
@@ -137,6 +149,7 @@ def create_static_files_router(
             send_as_attachment=send_as_attachment,
             headers=headers,
             allow_symlinks_outside_directory=allow_symlinks_outside_directory,
+            allow_dot_segments=allow_dot_segments,
             request=request,
         )
 
@@ -155,6 +168,7 @@ def create_static_files_router(
                 send_as_attachment=send_as_attachment,
                 headers=headers,
                 allow_symlinks_outside_directory=allow_symlinks_outside_directory,
+                allow_dot_segments=allow_dot_segments,
                 request=request,
             )
 
@@ -187,6 +201,7 @@ async def _handler(
     is_html_mode: bool,
     headers: dict[str, str] | None,
     allow_symlinks_outside_directory: bool,
+    allow_dot_segments: bool,
     request: Request,
 ) -> ASGIFileResponse:
     split_path = path.split("/")
@@ -195,12 +210,15 @@ async def _handler(
 
     fs = _get_file_system(fs, request)
 
-    resolved_path, fs_info = await _get_fs_info(
-        directories=directories,
-        file_path=joined_path,
-        fs=fs,
-        allow_symlinks_outside_directory=allow_symlinks_outside_directory,
-    )
+    if allow_dot_segments or {".", ".."}.isdisjoint(request.scope["path"].replace("\\", "/").split("/")):
+        resolved_path, fs_info = await _get_fs_info(
+            directories=directories,
+            file_path=joined_path,
+            fs=fs,
+            allow_symlinks_outside_directory=allow_symlinks_outside_directory,
+        )
+    else:
+        resolved_path, fs_info = None, None
     content_disposition_type: Literal["inline", "attachment"] = "attachment" if send_as_attachment else "inline"
 
     if is_html_mode and fs_info and fs_info["type"] == "directory":

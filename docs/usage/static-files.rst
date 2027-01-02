@@ -107,6 +107,32 @@ with support for popular cloud providers available via 3rd party implementations
     :caption: Using a custom file system with :func:`create_static_files_router`
 
 
+Handling dot segments
+---------------------
+
+Requests whose path contains a ``.`` or ``..`` segment, for example
+``/static/public/../private.txt``, receive a ``404 - Not Found`` response by default
+(with the ``404.html`` page as its body in HTML mode, if there is one). Clients
+following `RFC 3986 <https://www.rfc-editor.org/rfc/rfc3986#section-5.2.4>`_ remove
+literal dot segments before sending a request, so this does not affect regular usage.
+Paths in which the segments only appear after percent-decoding, such as
+``/static/public%2F..%2Fprivate.txt``, are rejected as well.
+
+Setting ``allow_dot_segments=True`` passes these paths to the file system as they
+are. Local file systems resolve the segments, so the file served may be located
+outside the directory the request path appears to refer to. It is still confined to
+the configured ``directories``, unless ``allow_symlinks_outside_directory`` is enabled
+as well.
+
+.. note::
+
+    Anything matching against the request path, such as a middleware's ``exclude``
+    pattern or a guard inspecting ``request.url.path``, sees the request path with its
+    dot segments unresolved.
+    With ``allow_dot_segments=True``, ``/static/public/../private.txt`` matches a
+    pattern like ``^/static/public``, while ``private.txt`` is served.
+
+
 Handling symlinks
 -----------------
 
