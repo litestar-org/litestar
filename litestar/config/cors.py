@@ -8,6 +8,7 @@ from re import Pattern
 from typing import TYPE_CHECKING, Any, Final, Literal
 
 from litestar.constants import DEFAULT_ALLOWED_CORS_HEADERS
+from litestar.exceptions import ImproperlyConfiguredException
 
 __all__ = ("CORSConfig",)
 
@@ -34,6 +35,11 @@ def _build_allowed_origins_regex(*, allow_origins: Sequence[str], allow_origin_r
         re.escape(o.replace("*", _RE_ESCAPE_PLACEHOLDER)).replace(_RE_ESCAPE_PLACEHOLDER, ".*") for o in allow_origins
     ]
     if allow_origin_regex:
+        if "*" in allow_origins:
+            raise ImproperlyConfiguredException(
+                "'allow_origin_regex' has no effect if 'allow_origins' contains '*', which is the default. "
+                "Set 'allow_origins' to an empty list, or to a list without '*'."
+            )
         origins.append(allow_origin_regex)
     return re.compile("|".join(origins))
 
@@ -107,7 +113,10 @@ class CORSConfig:
     allow_credentials: bool = field(default=False)
     """Boolean dictating whether or not to set the 'Access-Control-Allow-Credentials' header."""
     allow_origin_regex: str | None = field(default=None)
-    """Regex to match origins against."""
+    """Regex to match origins against, in addition to ``allow_origins``.
+
+    Requires ``allow_origins`` to be set to an empty list, or to a list without ``"*"``.
+    """
     expose_headers: Sequence[str] = field(default_factory=list)
     """Headers that are exposed via the 'Access-Control-Expose-Headers' header. A single string is treated as one header."""
     max_age: int = field(default=600)

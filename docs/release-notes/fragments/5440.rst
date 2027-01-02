@@ -1,0 +1,14 @@
+.. change:: Raise if ``allow_origin_regex`` is used while all CORS origins are allowed
+    :type: bugfix
+    :breaking:
+
+    ``allow_origin_regex`` of :class:`~litestar.config.cors.CORSConfig` had no effect if
+    ``allow_origins`` contained ``"*"``. As this is the default, a configuration setting only
+    the regex allowed every origin. An
+    :exc:`~litestar.exceptions.ImproperlyConfiguredException` is now raised at startup.
+
+    To only allow the origins matching the regex, set ``allow_origins`` to an empty list:
+
+    .. code-block:: python
+
+        CORSConfig(allow_origins=[], allow_origin_regex=r"https://.*\.example\.com")

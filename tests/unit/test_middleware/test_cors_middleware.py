@@ -5,8 +5,9 @@ from typing import Any, Literal, Optional, Union, cast
 
 import pytest
 
-from litestar import get
+from litestar import Litestar, get
 from litestar.config.cors import CORSConfig
+from litestar.exceptions import ImproperlyConfiguredException
 from litestar.middleware._internal.cors import CORSMiddleware
 from litestar.status_codes import HTTP_200_OK, HTTP_404_NOT_FOUND
 from litestar.testing import create_test_client
@@ -121,6 +122,18 @@ def test_cors_string_origin_with_wildcard_does_not_allow_all_origins() -> None:
 
         denied = client.get("/", headers={"Origin": "https://evil.com"})
         assert "Access-Control-Allow-Origin" not in denied.headers
+
+
+@pytest.mark.parametrize(
+    "cors_config",
+    [
+        CORSConfig(allow_origin_regex=r"https://.*\.example\.com"),
+        CORSConfig(allow_origins=["https://example.com", "*"], allow_origin_regex=r"https://.*\.example\.com"),
+    ],
+)
+def test_cors_allow_origin_regex_with_all_origins_allowed_raises(cors_config: CORSConfig) -> None:
+    with pytest.raises(ImproperlyConfiguredException, match="allow_origin_regex"):
+        Litestar(cors_config=cors_config)
 
 
 @pytest.mark.parametrize("origin", [None, "http://www.example.com", "https://moishe.zuchmir.com"])
