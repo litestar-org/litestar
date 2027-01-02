@@ -23,9 +23,76 @@ if TYPE_CHECKING:
     from litestar.handlers import HTTPRouteHandler
     from litestar.openapi.config import OpenAPIConfig
     from litestar.openapi.plugins import OpenAPIRenderPlugin
-    from litestar.openapi.spec import OpenAPI, PathItem
+    from litestar.openapi.spec import Components, OpenAPI, PathItem
     from litestar.params import FromPath
     from litestar.routes import BaseRoute
+
+
+def _merge_component_mapping(
+    target_value: dict[str, Any] | None,
+    source_value: dict[str, Any] | None,
+    *,
+    field_name: str,
+    plugin_name: str,
+) -> dict[str, Any] | None:
+    if not source_value:
+        return target_value
+    if target_value is None:
+        return dict(source_value)
+    for key, value in source_value.items():
+        if key in target_value:
+            raise ImproperlyConfiguredException(
+                f"OpenAPI components.{field_name}[{key!r}] is already defined; plugin {plugin_name!r} cannot redefine it."
+            )
+        target_value[key] = value
+    return target_value
+
+
+def merge_openapi_components(target: Components, source: Components, *, plugin_name: str) -> None:
+    """Merge ``source`` into ``target`` across all :class:`Components` mapping fields.
+
+    Args:
+        target: The Components instance under construction (the generated document).
+        source: The Components fragment contributed by an
+            :class:`~litestar.plugins.OpenAPIDocumentPlugin`.
+        plugin_name: Name of the contributing plugin, used in collision messages.
+
+    Raises:
+        ImproperlyConfiguredException: A dict-key collision on any merged field. The
+            message names the field, the colliding key, and ``plugin_name``.
+    """
+    if source.schemas:
+        for key, value in source.schemas.items():
+            if key in target.schemas:
+                raise ImproperlyConfiguredException(
+                    f"OpenAPI components.schemas[{key!r}] is already defined; plugin {plugin_name!r} cannot redefine it."
+                )
+            target.schemas[key] = value
+    target.responses = _merge_component_mapping(
+        target.responses, source.responses, field_name="responses", plugin_name=plugin_name
+    )
+    target.parameters = _merge_component_mapping(
+        target.parameters, source.parameters, field_name="parameters", plugin_name=plugin_name
+    )
+    target.examples = _merge_component_mapping(
+        target.examples, source.examples, field_name="examples", plugin_name=plugin_name
+    )
+    target.request_bodies = _merge_component_mapping(
+        target.request_bodies, source.request_bodies, field_name="request_bodies", plugin_name=plugin_name
+    )
+    target.headers = _merge_component_mapping(
+        target.headers, source.headers, field_name="headers", plugin_name=plugin_name
+    )
+    target.security_schemes = _merge_component_mapping(
+        target.security_schemes, source.security_schemes, field_name="security_schemes", plugin_name=plugin_name
+    )
+    target.links = _merge_component_mapping(target.links, source.links, field_name="links", plugin_name=plugin_name)
+    target.callbacks = _merge_component_mapping(
+        target.callbacks, source.callbacks, field_name="callbacks", plugin_name=plugin_name
+    )
+    target.path_items = _merge_component_mapping(
+        target.path_items, source.path_items, field_name="path_items", plugin_name=plugin_name
+    )
 
 
 def handle_schema_path_not_found(path: FromPath[str] = "/") -> Response:
@@ -81,6 +148,7 @@ class OpenAPIPlugin(InitPlugin, ReceiveRoutePlugin):
             openapi_config=openapi_config,
             plugins=self.app.plugins.openapi,
             type_plugins=self.app.plugins.get_configurable(TypePlugin),
+            openapi_document=self.app.plugins.openapi_document,
         )
         path_items: dict[str, PathItem] = {}
         for route in self.included_routes.values():
@@ -92,6 +160,13 @@ class OpenAPIPlugin(InitPlugin, ReceiveRoutePlugin):
 
         openapi.paths = path_items
         openapi.components.schemas = context.generate_components_schemas()
+        for contributor in context.openapi_document:
+            if components := contributor.get_openapi_components():
+                merge_openapi_components(
+                    openapi.components,
+                    components,
+                    plugin_name=type(contributor).__name__,
+                )
         return openapi
 
     def invalidate_schema_cache(self) -> None:

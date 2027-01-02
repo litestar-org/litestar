@@ -1,0 +1,11 @@
+.. change:: Add ``OpenAPIDocumentPlugin`` for plugin-contributed OpenAPI fragments
+    :type: feature
+
+    Added :class:`~litestar.plugins.OpenAPIDocumentPlugin` so plugins can contribute
+    document-level ``Components`` and per-operation ``Operation`` fragments with
+    explicit merge rules and collision errors. Updated
+    :class:`~litestar.plugins.problem_details.ProblemDetailsPlugin` to contribute
+    the ``ProblemDetails`` schema using this hook.
+
+    .. seealso::
+        :doc:`/usage/plugins/index`
