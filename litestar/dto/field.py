@@ -36,19 +36,36 @@ class Mark(StrEnum):
     """To mark a field that can neither be read or updated by clients."""
 
 
-@dataclass
+@dataclass(frozen=True)
 class DTOField:
     """For configuring DTO behavior on model fields."""
 
     mark: Mark | Literal["read-only", "write-only", "private"] | None = None
     """Mark the field as read-only, or private."""
+    serialization_name: str | None = None
+    """Name of the field in the transferred data and in the OpenAPI schema.
+
+    An entry for the field in :attr:`DTOConfig.rename_fields <litestar.dto.config.DTOConfig.rename_fields>` takes
+    precedence. Fields with a serialization name are ignored by
+    :attr:`DTOConfig.rename_strategy <litestar.dto.config.DTOConfig.rename_strategy>`.
+
+    .. versionadded:: 3.0
+    """
 
 
-def dto_field(mark: Literal["read-only", "write-only", "private"] | Mark) -> dict[str, DTOField]:
+def dto_field(
+    mark: Literal["read-only", "write-only", "private"] | Mark | None = None,
+    *,
+    serialization_name: str | None = None,
+) -> dict[str, DTOField]:
     """Create a field metadata mapping.
 
     Args:
         mark: A DTO mark for the field, e.g., "read-only".
+        serialization_name: Name of the field in the transferred data and in the OpenAPI schema, see
+            :attr:`DTOField.serialization_name`.
+
+            .. versionadded:: 3.0
 
     Returns:
         A dict for setting as field metadata, such as the dataclass "metadata" field key, or the SQLAlchemy "info"
@@ -56,7 +73,12 @@ def dto_field(mark: Literal["read-only", "write-only", "private"] | Mark) -> dic
 
         Marking a field automates its inclusion/exclusion from DTO field definitions, depending on the DTO's purpose.
     """
-    return {DTO_FIELD_META_KEY: DTOField(mark=Mark(mark))}
+    return {
+        DTO_FIELD_META_KEY: DTOField(
+            mark=Mark(mark) if mark is not None else None,
+            serialization_name=serialization_name,
+        )
+    }
 
 
 def extract_dto_field(field_definition: FieldDefinition, field_info_mapping: Mapping[str, Any]) -> DTOField:
