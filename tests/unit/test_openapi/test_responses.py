@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from http import HTTPStatus
@@ -22,12 +23,13 @@ from litestar.datastructures import Cookie, ResponseHeader
 from litestar.dto import AbstractDTO
 from litestar.exceptions import (
     HTTPException,
+    ImproperlyConfiguredException,
     PermissionDeniedException,
     ValidationException,
 )
 from litestar.handlers import HTTPRouteHandler
 from litestar.openapi.config import OpenAPIConfig
-from litestar.openapi.datastructures import ResponseSpec
+from litestar.openapi.datastructures import ResponseSpec, ResponseStatusCodeRange
 from litestar.openapi.spec import Example, OpenAPIHeader, OpenAPIMediaType, OpenAPIResponse, Reference, Schema
 from litestar.openapi.spec.enums import OpenAPIType
 from litestar.params import JSONBody
@@ -454,6 +456,50 @@ def test_create_additional_responses(create_factory: CreateFactoryFixture) -> No
     assert isinstance(custom_media_type_content, OpenAPIMediaType)
 
 
+def test_additional_responses_status_code_ranges() -> None:
+    @dataclass
+    class Error:
+        message: str
+
+    additional_responses: dict[int | ResponseStatusCodeRange, ResponseSpec] = {
+        404: ResponseSpec(data_container=Error, description="Not found"),
+        "4XX": ResponseSpec(data_container=Error, description="Client error"),
+        "5XX": ResponseSpec(data_container=Error, description="Server error"),
+        "default": ResponseSpec(data_container=Error, description="Unexpected error"),
+    }
+
+    @get("/", responses=additional_responses)
+    def handler() -> None:
+        return None
+
+    responses = Litestar([handler]).openapi_schema.to_schema()["paths"]["/"]["get"]["responses"]
+
+    assert {key: response["description"] for key, response in responses.items() if key != "200"} == {
+        "404": "Not found",
+        "4XX": "Client error",
+        "5XX": "Server error",
+        "default": "Unexpected error",
+    }
+
+
+@pytest.mark.parametrize("key", ["1XX", "2XX", "3XX", "4XX", "5XX", "default"])
+def test_additional_responses_accepts_status_code_range(key: ResponseStatusCodeRange) -> None:
+    @get("/", responses={key: ResponseSpec(data_container=None)})
+    def handler() -> None:
+        return None
+
+    assert key in Litestar([handler]).openapi_schema.to_schema()["paths"]["/"]["get"]["responses"]
+
+
+@pytest.mark.parametrize("key", ["banana", "200", "404", "4xx", "6XX", "0XX", "4X", "Default", ""])
+def test_additional_responses_rejects_invalid_string_key(key: Any) -> None:
+    with pytest.raises(ImproperlyConfiguredException, match=re.escape(f"Invalid key {key!r}")):
+
+        @get("/", responses={key: ResponseSpec(data_container=None)})
+        def handler() -> None:
+            return None
+
+
 def test_additional_responses_overlap_with_other_responses(create_factory: CreateFactoryFixture) -> None:
     @dataclass
     class OkResponse:
@@ -617,3 +663,25 @@ def test_file_response_media_type(content_media_type: Any, expected: Any, create
 
     response = create_factory(handler).create_success_response()
     assert next(iter(response.content.values())).schema.content_media_type == expected  # type: ignore[union-attr]
+
+
+def test_handler_responses_are_copied() -> None:
+    responses: dict[int | ResponseStatusCodeRange, ResponseSpec] = {404: ResponseSpec(None)}
+
+    @get("/", responses=responses)
+    def handler() -> None:
+        return None
+
+    responses["5XX"] = ResponseSpec(None)
+
+    assert handler.responses == {404: ResponseSpec(None)}
+
+
+def test_handler_responses_accepts_mapping_with_integer_keys_only() -> None:
+    responses: dict[int, ResponseSpec] = {404: ResponseSpec(None)}
+
+    @get("/", responses=responses)
+    def handler() -> None:
+        return None
+
+    assert handler.responses == responses

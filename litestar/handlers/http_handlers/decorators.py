@@ -37,7 +37,7 @@ if TYPE_CHECKING:
     from litestar.datastructures import CacheControlHeader, ETag, UploadFile
     from litestar.dto import AbstractDTO
     from litestar.exceptions import HTTPException
-    from litestar.openapi.datastructures import ResponseSpec
+    from litestar.openapi.datastructures import ResponseSpec, ResponseStatusCodeRange
     from litestar.openapi.spec import SecurityRequirement
     from litestar.plugins import PluginConfig
     from litestar.response import Response
@@ -56,6 +56,7 @@ if TYPE_CHECKING:
         TypeEncodersMap,
     )
     from litestar.types.callable_types import AnyCallable, OperationIDCreator
+    from litestar.types.protocols import KeyCovariantMapping
 
 __all__ = ("delete", "get", "head", "patch", "post", "put", "route")
 
@@ -98,7 +99,7 @@ def route(
     operation_id: str | OperationIDCreator | None = None,
     raises: Sequence[type[HTTPException]] | None = None,
     response_description: str | None = None,
-    responses: Mapping[int, ResponseSpec] | None = None,
+    responses: KeyCovariantMapping[int | ResponseStatusCodeRange, ResponseSpec] | None = None,
     security: Sequence[SecurityRequirement] | None = None,
     summary: str | None = None,
     tags: Sequence[str] | None = None,
@@ -154,7 +155,8 @@ def route(
         response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
             instances.
         responses: A mapping of additional status codes and a description of their expected content.
-            This information will be included in the OpenAPI schema
+            This information will be included in the OpenAPI schema. Besides integer status codes, the keys may
+            be the status code ranges ``"1XX"`` to ``"5XX"`` or ``"default"``.
         return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
             outbound response data.
         signature_namespace: A mapping of names to types for use in forward reference resolution during signature modelling.
@@ -276,7 +278,7 @@ def get(
     operation_id: str | OperationIDCreator | None = None,
     raises: Sequence[type[HTTPException]] | None = None,
     response_description: str | None = None,
-    responses: Mapping[int, ResponseSpec] | None = None,
+    responses: KeyCovariantMapping[int | ResponseStatusCodeRange, ResponseSpec] | None = None,
     security: Sequence[SecurityRequirement] | None = None,
     summary: str | None = None,
     tags: Sequence[str] | None = None,
@@ -329,7 +331,8 @@ def get(
         response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
             instances.
         responses: A mapping of additional status codes and a description of their expected content.
-            This information will be included in the OpenAPI schema
+            This information will be included in the OpenAPI schema. Besides integer status codes, the keys may
+            be the status code ranges ``"1XX"`` to ``"5XX"`` or ``"default"``.
         return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
             outbound response data.
         signature_namespace: A mapping of names to types for use in forward reference resolution during signature modelling.
@@ -450,7 +453,7 @@ def head(
     operation_id: str | OperationIDCreator | None = None,
     raises: Sequence[type[HTTPException]] | None = None,
     response_description: str | None = None,
-    responses: Mapping[int, ResponseSpec] | None = None,
+    responses: KeyCovariantMapping[int | ResponseStatusCodeRange, ResponseSpec] | None = None,
     return_dto: type[AbstractDTO] | None | EmptyType = Empty,
     security: Sequence[SecurityRequirement] | None = None,
     summary: str | None = None,
@@ -508,7 +511,8 @@ def head(
         response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
             instances.
         responses: A mapping of additional status codes and a description of their expected content.
-            This information will be included in the OpenAPI schema
+            This information will be included in the OpenAPI schema. Besides integer status codes, the keys may
+            be the status code ranges ``"1XX"`` to ``"5XX"`` or ``"default"``.
         return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
             outbound response data.
         signature_namespace: A mapping of names to types for use in forward reference resolution during signature modelling.
@@ -631,7 +635,7 @@ def patch(
     operation_id: str | OperationIDCreator | None = None,
     raises: Sequence[type[HTTPException]] | None = None,
     response_description: str | None = None,
-    responses: Mapping[int, ResponseSpec] | None = None,
+    responses: KeyCovariantMapping[int | ResponseStatusCodeRange, ResponseSpec] | None = None,
     security: Sequence[SecurityRequirement] | None = None,
     summary: str | None = None,
     tags: Sequence[str] | None = None,
@@ -686,7 +690,8 @@ def patch(
         response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
             instances.
         responses: A mapping of additional status codes and a description of their expected content.
-            This information will be included in the OpenAPI schema
+            This information will be included in the OpenAPI schema. Besides integer status codes, the keys may
+            be the status code ranges ``"1XX"`` to ``"5XX"`` or ``"default"``.
         return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
             outbound response data.
         signature_namespace: A mapping of names to types for use in forward reference resolution during signature modelling.
@@ -810,7 +815,7 @@ def post(
     operation_id: str | OperationIDCreator | None = None,
     raises: Sequence[type[HTTPException]] | None = None,
     response_description: str | None = None,
-    responses: Mapping[int, ResponseSpec] | None = None,
+    responses: KeyCovariantMapping[int | ResponseStatusCodeRange, ResponseSpec] | None = None,
     security: Sequence[SecurityRequirement] | None = None,
     summary: str | None = None,
     tags: Sequence[str] | None = None,
@@ -865,7 +870,8 @@ def post(
         response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
             instances.
         responses: A mapping of additional status codes and a description of their expected content.
-            This information will be included in the OpenAPI schema
+            This information will be included in the OpenAPI schema. Besides integer status codes, the keys may
+            be the status code ranges ``"1XX"`` to ``"5XX"`` or ``"default"``.
         return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
             outbound response data.
         signature_namespace: A mapping of names to types for use in forward reference resolution during signature modelling.
@@ -989,7 +995,7 @@ def put(
     operation_id: str | OperationIDCreator | None = None,
     raises: Sequence[type[HTTPException]] | None = None,
     response_description: str | None = None,
-    responses: Mapping[int, ResponseSpec] | None = None,
+    responses: KeyCovariantMapping[int | ResponseStatusCodeRange, ResponseSpec] | None = None,
     security: Sequence[SecurityRequirement] | None = None,
     summary: str | None = None,
     tags: Sequence[str] | None = None,
@@ -1044,7 +1050,8 @@ def put(
         response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
             instances.
         responses: A mapping of additional status codes and a description of their expected content.
-            This information will be included in the OpenAPI schema
+            This information will be included in the OpenAPI schema. Besides integer status codes, the keys may
+            be the status code ranges ``"1XX"`` to ``"5XX"`` or ``"default"``.
         return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
             outbound response data.
         signature_namespace: A mapping of names to types for use in forward reference resolution during signature modelling.
@@ -1166,7 +1173,7 @@ def delete(
     operation_id: str | OperationIDCreator | None = None,
     raises: Sequence[type[HTTPException]] | None = None,
     response_description: str | None = None,
-    responses: Mapping[int, ResponseSpec] | None = None,
+    responses: KeyCovariantMapping[int | ResponseStatusCodeRange, ResponseSpec] | None = None,
     security: Sequence[SecurityRequirement] | None = None,
     summary: str | None = None,
     tags: Sequence[str] | None = None,
@@ -1219,7 +1226,8 @@ def delete(
         response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
             instances.
         responses: A mapping of additional status codes and a description of their expected content.
-            This information will be included in the OpenAPI schema
+            This information will be included in the OpenAPI schema. Besides integer status codes, the keys may
+            be the status code ranges ``"1XX"`` to ``"5XX"`` or ``"default"``.
         return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
             outbound response data.
         signature_namespace: A mapping of names to types for use in forward reference resolution during signature modelling.

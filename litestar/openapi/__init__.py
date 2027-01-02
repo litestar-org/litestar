@@ -1,4 +1,4 @@
 from .config import OpenAPIConfig
-from .datastructures import ResponseSpec
+from .datastructures import ResponseSpec, ResponseStatusCodeRange
 
-__all__ = ("OpenAPIConfig", "ResponseSpec")
+__all__ = ("OpenAPIConfig", "ResponseSpec", "ResponseStatusCodeRange")

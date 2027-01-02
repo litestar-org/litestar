@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from enum import Enum
-from typing import TYPE_CHECKING, AnyStr, cast
+from typing import TYPE_CHECKING, AnyStr, cast, get_args
 
 from msgspec.msgpack import decode as _decode_msgpack_plain
 
@@ -25,6 +25,7 @@ from litestar.handlers.http_handlers._utils import (
     is_empty_response_annotation,
     normalize_http_method,
 )
+from litestar.openapi.datastructures import ResponseStatusCodeRange
 from litestar.openapi.spec import Operation
 from litestar.response import File, Response
 from litestar.response.file import ASGIFileResponse
@@ -81,9 +82,12 @@ if TYPE_CHECKING:
         OperationIDCreator,
     )
     from litestar.types.composite_types import Parameters, TypeDecodersSequence
+    from litestar.types.protocols import KeyCovariantMapping
     from litestar.typing import FieldDefinition
 
 __all__ = ("HTTPRouteHandler",)
+
+_RESPONSE_STATUS_CODE_RANGES: tuple[str, ...] = get_args(ResponseStatusCodeRange)
 
 
 class HTTPRouteHandler(BaseRouteHandler):
@@ -175,7 +179,7 @@ class HTTPRouteHandler(BaseRouteHandler):
         operation_id: str | OperationIDCreator | None = None,
         raises: Sequence[type[HTTPException]] | None = None,
         response_description: str | None = None,
-        responses: Mapping[int, ResponseSpec] | None = None,
+        responses: KeyCovariantMapping[int | ResponseStatusCodeRange, ResponseSpec] | None = None,
         signature_namespace: Mapping[str, Any] | None = None,
         security: Sequence[SecurityRequirement] | None = None,
         summary: str | None = None,
@@ -236,7 +240,8 @@ class HTTPRouteHandler(BaseRouteHandler):
             response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
                 instances.
             responses: A mapping of additional status codes and a description of their expected content.
-                This information will be included in the OpenAPI schema
+                This information will be included in the OpenAPI schema. Besides integer status codes, the keys may
+                be the status code ranges ``"1XX"`` to ``"5XX"`` or ``"default"``.
             return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
                 outbound response data.
             signature_namespace: A mapping of names to types for use in forward reference resolution during signature modelling.
@@ -346,7 +351,15 @@ class HTTPRouteHandler(BaseRouteHandler):
         self.summary = summary
         self.tags = frozenset(tags) if tags else frozenset()
         self.security = tuple(security) if security else ()
-        self.responses = responses
+        self.responses: dict[int | ResponseStatusCodeRange, ResponseSpec] | None = (
+            dict(responses.items()) if responses is not None else None
+        )
+        for key in self.responses or ():
+            if isinstance(key, str) and key not in _RESPONSE_STATUS_CODE_RANGES:
+                raise ImproperlyConfiguredException(
+                    f"Invalid key {key!r} in 'responses': string keys must be one of "
+                    f"{', '.join(map(repr, _RESPONSE_STATUS_CODE_RANGES))}; use an integer for a single status code"
+                )
         # memoized attributes, defaulted to Empty
         self._default_response_handler: Callable[[Any], Awaitable[ASGIApp]] | EmptyType = Empty
         self._response_type_handler: Callable[[Any], Awaitable[ASGIApp]] | EmptyType = Empty
