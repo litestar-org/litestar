@@ -155,9 +155,9 @@ class CSRFMiddleware(ASGIMiddleware):
             return
 
         request: Request[Any, Any, Any] = scope["litestar_app"].request_class(scope=scope, receive=receive)
+        existing_csrf_token = request.headers.get(self.header_name)
         content_type, _ = request.content_type
         csrf_cookie = request.cookies.get(self.cookie_name)
-        existing_csrf_token = request.headers.get(self.header_name)
 
         if not existing_csrf_token and content_type in {
             RequestEncodingType.URL_ENCODED,
