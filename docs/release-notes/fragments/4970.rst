@@ -1,0 +1,12 @@
+.. change:: Add W3C Trace Context correlation middleware
+    :type: feature
+    :issue: 4719
+
+    Added standalone W3C Trace Context correlation middleware via
+    :class:`~litestar.middleware.correlation.CorrelationMiddleware` and the
+    :func:`~litestar.middleware.correlation.get_correlation_id` helper. An optional
+    ``bind`` parameter accepts synchronous context manager factories so downstream
+    libraries can bind and clear their own request context.
+
+    .. seealso::
+        :doc:`/usage/middleware/correlation`

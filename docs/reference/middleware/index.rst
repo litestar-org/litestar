@@ -10,6 +10,7 @@ middleware
     allowed_hosts
     authentication
     compression
+    correlation
     logging
     rate_limit
     session/index

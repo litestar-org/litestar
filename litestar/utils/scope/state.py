@@ -32,6 +32,7 @@ class ScopeState:
         "body",
         "content_type",
         "cookies",
+        "correlation_id",
         "csrf_token",
         "dependency_context",
         "do_cache",
@@ -57,6 +58,7 @@ class ScopeState:
         self.body = Empty
         self.content_type = Empty
         self.cookies = Empty
+        self.correlation_id = Empty
         self.csrf_token = Empty
         self.dependency_context = Empty
         self.do_cache = Empty
@@ -80,6 +82,7 @@ class ScopeState:
     body: bytes | EmptyType
     content_type: tuple[str, dict[str, str]] | EmptyType
     cookies: dict[str, str] | EmptyType
+    correlation_id: str | EmptyType
     csrf_token: str | EmptyType
     dependency_context: DIContext | EmptyType
     do_cache: bool | EmptyType
