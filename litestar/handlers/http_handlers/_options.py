@@ -13,7 +13,13 @@ if TYPE_CHECKING:
     from litestar.types import Method
 
 
-def create_options_handler(path: str, allow_methods: Iterable[Method]) -> HTTPRouteHandler:
+class GeneratedOptionsRouteHandler(HTTPRouteHandler):
+    """Route handler for ``OPTIONS`` requests that is added to routes without one."""
+
+    __slots__ = ()
+
+
+def create_options_handler(path: str, allow_methods: Iterable[Method]) -> GeneratedOptionsRouteHandler:
     """Args:
         path: The route path
 
@@ -34,6 +40,6 @@ def create_options_handler(path: str, allow_methods: Iterable[Method]) -> HTTPRo
             media_type=MediaType.TEXT,
         )
 
-    return HTTPRouteHandler(
+    return GeneratedOptionsRouteHandler(
         path=path, http_method=[HttpMethod.OPTIONS], include_in_schema=False, sync_to_thread=False, fn=options_handler
     )

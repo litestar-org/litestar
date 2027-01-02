@@ -143,7 +143,7 @@ There are two components to declaring a path parameter:
    :data:`FromPath[int] <.params.FromPath>`, which tells Litestar to inject the matching
    path value
 
-Two characteristics are unique to path parameters:
+Three characteristics are unique to path parameters:
 
 - The URL slot defines the structurally required type via the ``:type`` suffix (see
   :ref:`usage/routing/parameters:supported path parameter types` below). Litestar
@@ -152,6 +152,15 @@ Two characteristics are unique to path parameters:
   (see :ref:`usage/routing/parameters:type coercion`).
 - Path parameters cannot be declared on application
   :ref:`layers <usage/applications:layered architecture>`
+- Neither the name nor the type of a path parameter is used to select a route handler:
+  ``/users/{user_id:int}`` and ``/users/{name:str}`` are the same route. Registering two
+  handlers for the same HTTP method on such paths raises an
+  :exc:`~litestar.exceptions.ImproperlyConfiguredException` when the application is
+  created. Handlers for different HTTP methods can use a different name and type for
+  the parameter, except for the ``path`` type, which has to be used by all handlers of
+  the route or by none; mixing it with another type raises the same exception. To
+  accept several types, declare the widest one in the path and convert the value in
+  the handler
 
 .. tip::
     You only need to declare the path :term:`parameter` in the function signature if the
