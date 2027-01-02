@@ -1,0 +1,12 @@
+.. change:: Extract only ``name=value`` cookie pairs from ``Set-Cookie`` headers
+    :type: bugfix
+    :breaking:
+    :issue: 5434
+
+    :meth:`ResponseDataExtractor.extract_cookies <litestar.data_extractors.ResponseDataExtractor.extract_cookies>`
+    now extracts only the leading ``name=value`` cookie pair of each ``Set-Cookie``
+    header per :rfc:`6265`, instead of passing the full header strings through
+    ``parse_cookie_string`` and emitting attributes (such as ``Path``, ``SameSite``,
+    ``HttpOnly``, ``Secure``, ``Domain``, ``Max-Age``, and ``Expires``) as cookie
+    entries. Consumers reading those attributes from the extracted ``cookies`` dict
+    should inspect the raw ``set-cookie`` headers instead.

@@ -109,7 +109,7 @@ async def test_response_data_extractor() -> None:
     assert extracted_data.get("status_code") == HTTP_200_OK
     assert extracted_data.get("body") == b'{"hello":"world"}'
     assert extracted_data.get("headers") == {**headers, "content-length": "17"}
-    assert extracted_data.get("cookies") == {"Path": "/", "SameSite": "lax", "auth": "", "regular": ""}
+    assert extracted_data.get("cookies") == {"auth": "", "regular": ""}
 
 
 async def test_response_data_extractor_cookies_of_the_same_key() -> None:
@@ -123,7 +123,51 @@ async def test_response_data_extractor_cookies_of_the_same_key() -> None:
     await response({}, empty_receive, send)  # type: ignore[arg-type]
 
     extracted_data = ResponseDataExtractor()(messages)  # type: ignore[arg-type]
-    assert extracted_data.get("cookies") == {"Path": "/admin", "SameSite": "lax", "session": "scoped"}
+    assert extracted_data.get("cookies") == {"session": "scoped"}
+
+
+async def test_response_data_extractor_cookie_attributes_and_obfuscation() -> None:
+    cookies = [
+        Cookie(
+            key="session",
+            value="secret-value",
+            httponly=True,
+            secure=True,
+            path="/",
+            domain="example.com",
+            max_age=3600,
+            expires=1792567680,
+            samesite="strict",
+        ),
+        Cookie(key="theme", value="dark", path="/app", httponly=True),
+        Cookie(key="semi", value="a;b", path="/"),
+    ]
+    response = ASGIResponse(body=b"", cookies=cookies)
+    messages: list[Any] = []
+
+    async def send(message: "Any") -> None:
+        messages.append(message)
+
+    await response({}, empty_receive, send)  # type: ignore[arg-type]
+
+    extracted_data = ResponseDataExtractor(obfuscate_cookies={"session"})(messages)  # type: ignore[arg-type]
+    assert extracted_data.get("cookies") == {
+        "session": "*****",
+        "theme": "dark",
+        "semi": "a;b",
+    }
+
+
+def test_response_data_extractor_empty_set_cookie_headers() -> None:
+    messages: Any = (
+        {
+            "type": "http.response.start",
+            "status": HTTP_200_OK,
+            "headers": [(b"set-cookie", b"; Path=/; HttpOnly"), (b"content-type", b"text/plain")],
+        },
+        {"type": "http.response.body", "body": b""},
+    )
+    assert ResponseDataExtractor().extract_cookies(messages) == {}
 
 
 async def test_request_data_extractor_skip_keys() -> None:
