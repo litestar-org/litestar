@@ -202,5 +202,4 @@ def test_session_auth_openapi(session_backend_config_memory: "ServerSideSessionC
                 }
             },
         },
-        "security": [{"sessionCookie": []}],
     }

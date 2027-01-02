@@ -476,7 +476,6 @@ def test_jwt_auth_openapi() -> None:
                 }
             },
         },
-        "security": [{"BearerToken": []}],
     }
 
 
@@ -546,7 +545,6 @@ async def test_oauth2_password_bearer_auth_openapi(mock_db: "MemoryStore") -> No
                 }
             },
         },
-        "security": [{"BearerToken": []}],
     }
 
 

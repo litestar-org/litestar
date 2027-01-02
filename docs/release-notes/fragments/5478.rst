@@ -1,0 +1,13 @@
+.. change:: Stop marking excluded auth endpoints as secured in OpenAPI
+    :type: bugfix
+    :breaking:
+    :issue: 3013
+
+    ``AbstractSecurityConfig`` now contributes security requirements per operation via
+    ``OpenAPIDocumentPlugin`` instead of setting them on the root OpenAPI document, skipping
+    endpoints that are statically excluded by the middleware configuration.
+
+    Set ``openapi_security_scheme_name`` when combining multiple security backends that
+    share the same default scheme name. For parametrized paths matched only by
+    ``exclude``, use ``exclude_opt_key`` or ``exclude_path_pattern`` to omit them from
+    OpenAPI security requirements.

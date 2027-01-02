@@ -103,3 +103,26 @@ You can set an alternative option key in the security configuration, e.g., you c
         exclude_opt_key="no_auth"  # default value is `exclude_from_auth`
     )
     ...
+
+Effect on OpenAPI documentation
+-------------------------------
+
+Each security backend adds its security requirement to the operations it protects instead of the document root. An
+operation is omitted when it is statically excluded for every request:
+
+- ``exclude_opt_key`` is set to a truthy value in ``opt`` on the handler, controller, router, or app,
+- the HTTP method is listed in ``exclude_http_methods``,
+- ``exclude_path_pattern`` matches the handler path at startup,
+- ``exclude`` matches a non-parametrized operation path, or
+- ``scopes`` does not include ``http``.
+
+For parametrized paths such as ``/items/{item_id}``, ``exclude`` may match only some parameter values at runtime, so the
+operation stays documented as secured. Use ``exclude_opt_key`` or ``exclude_path_pattern`` to exclude it in OpenAPI.
+
+Notes:
+
+- Explicit ``security`` set on a handler, controller, or router is left unchanged.
+- Document-level :attr:`OpenAPIConfig.security <litestar.openapi.OpenAPIConfig.security>` is preserved alongside the
+  backend requirement on protected operations.
+- Each backend must register a unique security scheme name; set ``openapi_security_scheme_name`` when combining backends
+  that share the same default name (such as ``JWTAuth`` and ``JWTCookieAuth``).

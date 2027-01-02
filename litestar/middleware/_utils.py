@@ -1,18 +1,23 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
 from re import Pattern
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+from litestar.enums import ScopeType
 from litestar.exceptions import ImproperlyConfiguredException
 
-__all__ = ("build_exclude_bypass", "build_exclude_path_pattern", "should_bypass_middleware")
+__all__ = (
+    "build_exclude_bypass",
+    "build_exclude_path_pattern",
+    "should_bypass_middleware",
+    "should_bypass_operation",
+)
 
 from litestar.utils.warnings import warn_middleware_excluded_on_all_routes
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Sequence
+    from collections.abc import Callable, Iterable, Mapping, Sequence
 
     from litestar.types import Method, Scope, Scopes
 
@@ -21,6 +26,7 @@ def build_exclude_path_pattern(
     *,
     exclude: str | Iterable[str] | None = None,
     middleware_cls: type | None = None,
+    warn: bool = True,
 ) -> Pattern | None:
     """Build single path pattern from list of patterns to opt-out from middleware processing.
 
@@ -28,6 +34,7 @@ def build_exclude_path_pattern(
         exclude: A pattern or a list of patterns.
         middleware_cls: Middleware class this is being called from - used for creating
             more informative warnings
+        warn: Whether to warn if the pattern matches all paths.
 
     Returns:
         An optional pattern to match against scope["path"] to opt-out from middleware processing.
@@ -37,7 +44,7 @@ def build_exclude_path_pattern(
 
     try:
         pattern = re.compile("|".join(exclude)) if not isinstance(exclude, str) else re.compile(exclude)
-        if pattern.match("/") and pattern.match("/982c7064-6ac7-44b7-9be5-07a2ff6d8a92"):
+        if warn and pattern.match("/") and pattern.match("/982c7064-6ac7-44b7-9be5-07a2ff6d8a92"):
             # match a UUID to ensure that it matches paths greedily and not just a literal /
             warn_middleware_excluded_on_all_routes(pattern, middleware_cls=middleware_cls)
         return pattern
@@ -121,3 +128,26 @@ def should_bypass_middleware(
         return True
 
     return exclude_path_pattern is not None and match_exclude_path(exclude_path_pattern, scope)
+
+
+def should_bypass_operation(
+    *,
+    http_method: str,
+    path: str,
+    opt: Mapping[str, Any],
+    exclude_http_methods: Sequence[Method] | None = None,
+    exclude_opt_key: str | None = None,
+    exclude_path_pattern: Pattern | None = None,
+    scopes: Scopes | None = None,
+) -> bool:
+    """Return ``True`` when every request to an operation bypasses the middleware.
+
+    Checks ``exclude_path_pattern`` only for paths without parameters, where the runtime
+    request path equals ``path``.
+    """
+    return (
+        bool(scopes and ScopeType.HTTP not in scopes)
+        or bool(exclude_opt_key and opt.get(exclude_opt_key))
+        or bool(exclude_http_methods and http_method in exclude_http_methods)
+        or bool(exclude_path_pattern and "{" not in path and exclude_path_pattern.findall(path))
+    )
