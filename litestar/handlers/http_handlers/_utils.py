@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from inspect import isawaitable
 from typing import TYPE_CHECKING, Any, cast
 
 from litestar.enums import HttpMethod
@@ -63,9 +62,6 @@ def create_data_handler(
         request: Request[Any, Any, Any],
         **kwargs: Any,
     ) -> ASGIApp:
-        if isawaitable(data):
-            data = await data
-
         response = response_class(
             background=background,
             content=data,

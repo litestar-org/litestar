@@ -1,0 +1,4 @@
+.. change:: Reduce per-request overhead
+    :type: misc
+
+    Remove several small costs paid on every HTTP request.
