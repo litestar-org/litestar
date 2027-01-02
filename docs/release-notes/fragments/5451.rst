@@ -1,0 +1,6 @@
+.. change:: Require ``multipart`` 2.0.2 or later
+    :type: misc
+
+    Raise the minimum version of ``multipart`` from 1.3.1 to 2.0.2, which fixes a
+    denial of service through folded part headers
+    (`GHSA-jx4h-j67c-r3cr <https://github.com/defnull/multipart/security/advisories/GHSA-jx4h-j67c-r3cr>`_).
