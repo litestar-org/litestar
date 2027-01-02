@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from litestar.datastructures import CacheControlHeader
     from litestar.openapi.spec import SecurityRequirement
     from litestar.params import FromPath
+    from litestar.plugins import PluginConfig
     from litestar.types import (
         AfterRequestHookHandler,
         AfterResponseHookHandler,
@@ -62,6 +63,7 @@ def create_static_files_router(
     tags: Sequence[str] | None = None,
     router_class: type[Router] = Router,
     allow_symlinks_outside_directory: bool = False,
+    plugin_configs: Sequence[PluginConfig] | None = None,
 ) -> Router:
     """Create a router with handlers to serve static files.
 
@@ -98,6 +100,8 @@ def create_static_files_router(
             .. seealso::
 
                 :ref:`usage/static-files:Handling symlinks`
+        plugin_configs: A sequence of :class:`~litestar.plugins.PluginConfig` instances
+            passed to the router
     """
 
     if file_system is not None and not isinstance(file_system, str):
@@ -171,6 +175,7 @@ def create_static_files_router(
         middleware=middleware,
         opt=opt,
         path=path,
+        plugin_configs=plugin_configs,
         route_handlers=handlers,
         security=security,
         tags=tags,

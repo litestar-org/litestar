@@ -1,0 +1,5 @@
+.. change:: Add ``plugin_configs`` parameter to ``create_static_files_router``
+    :type: feature
+
+    :func:`~litestar.static_files.create_static_files_router` now accepts
+    ``plugin_configs`` and forwards it to the created router.
