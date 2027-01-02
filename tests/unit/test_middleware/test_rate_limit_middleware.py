@@ -1,6 +1,7 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from time import time
 from typing import TYPE_CHECKING, Any
+from unittest.mock import AsyncMock
 
 import pytest
 from time_machine import travel
@@ -22,6 +23,8 @@ from litestar.testing import TestClient, create_test_client
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from pytest_mock import MockerFixture
 
 
 @pytest.mark.parametrize("unit", ["minute", "second", "hour", "day"])
@@ -418,3 +421,77 @@ def test_config_middleware_property_deprecated() -> None:
 
     assert isinstance(middleware, RateLimitMiddleware)
     assert middleware.store == "some_store"
+
+
+def test_rate_limit_reset_header_clamped_to_zero_on_slow_handler() -> None:
+    with travel(datetime(2025, 1, 1, 0, 0, 0, tzinfo=UTC), tick=False) as frozen_time:
+
+        @get("/")
+        def slow_handler() -> None:
+            frozen_time.shift(3)
+
+        rate_limit_middleware = RateLimitMiddleware(rate_limit=("second", 5))
+        with create_test_client(route_handlers=[slow_handler], middleware=[rate_limit_middleware]) as client:
+            response = client.get("/")
+
+        assert response.status_code == HTTP_200_OK
+        assert response.headers.get(rate_limit_middleware.rate_limit_reset_header_key) == "0"
+
+
+def test_create_response_headers_clamps_negative_reset() -> None:
+    with travel(datetime(2025, 1, 1, 0, 0, 10, tzinfo=UTC), tick=False):
+        middleware = RateLimitMiddleware(rate_limit=("second", 1))
+        now = int(time())
+        headers = middleware.create_response_headers(CacheObject(history=[now - 3], reset=now - 2))
+
+        assert headers[middleware.rate_limit_reset_header_key] == "0"
+        assert headers[middleware.rate_limit_remaining_header_key] == "0"
+
+
+async def test_set_cached_history_uses_remaining_window_ttl(memory_store: Store, mocker: "MockerFixture") -> None:
+    @get("/")
+    def handler() -> None:
+        return None
+
+    rate_limit_middleware = RateLimitMiddleware(rate_limit=("hour", 5))
+    cache_key = "RateLimitMiddleware::testclient"
+    set_spy = mocker.spy(type(memory_store), "set")
+
+    app = Litestar(
+        route_handlers=[handler],
+        middleware=[rate_limit_middleware],
+        stores={"rate_limit": memory_store},
+    )
+
+    with travel(datetime(2025, 1, 1, 0, 0, 0, tzinfo=UTC), tick=False) as frozen_time, TestClient(app=app) as client:
+        assert client.get("/").status_code == HTTP_200_OK
+        assert set_spy.call_args_list[-1].kwargs["expires_in"] == 3600
+
+        # Advance 59 minutes into the 1-hour window
+        frozen_time.shift(3540)
+        assert client.get("/").status_code == HTTP_200_OK
+        assert set_spy.call_args_list[-1].kwargs["expires_in"] == 60
+
+        # The entry should remain in the store until the window ends, then expire
+        frozen_time.shift(59)
+        assert await memory_store.get(cache_key) is not None
+
+        frozen_time.shift(1)
+        assert await memory_store.get(cache_key) is None
+
+
+async def test_set_cached_history_clamps_ttl_to_at_least_one_second() -> None:
+    store = AsyncMock(spec=Store)
+    middleware = RateLimitMiddleware(rate_limit=("minute", 5))
+
+    with travel(datetime(2025, 1, 1, 0, 0, 10, tzinfo=UTC), tick=False):
+        now = int(time())
+        for reset in (now, now - 5):
+            store.set.reset_mock()
+            await middleware.set_cached_history(
+                key="RateLimitMiddleware::testclient",
+                cache_object=CacheObject(history=[], reset=reset),
+                store=store,
+            )
+            assert store.set.await_args is not None
+            assert store.set.await_args.kwargs["expires_in"] == 1

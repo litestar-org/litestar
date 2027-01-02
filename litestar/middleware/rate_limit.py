@@ -226,8 +226,9 @@ class RateLimitMiddleware(ASGIMiddleware):
         Returns:
             None
         """
-        cache_object.history = [int(time()), *cache_object.history]
-        await store.set(key, encode_json(cache_object), expires_in=DURATION_VALUES[self.unit])
+        now = int(time())
+        cache_object.history = [now, *cache_object.history]
+        await store.set(key, encode_json(cache_object), expires_in=max(1, cache_object.reset - now))
 
     async def should_check_request(self, request: Request[Any, Any, Any]) -> bool:
         """Return a boolean indicating if a request should be checked for rate limiting.
@@ -262,7 +263,7 @@ class RateLimitMiddleware(ASGIMiddleware):
             self.rate_limit_policy_header_key: f"{self.max_requests}; w={DURATION_VALUES[self.unit]}",
             self.rate_limit_limit_header_key: str(self.max_requests),
             self.rate_limit_remaining_header_key: remaining_requests,
-            self.rate_limit_reset_header_key: str(cache_object.reset - int(time())),
+            self.rate_limit_reset_header_key: str(max(0, cache_object.reset - int(time()))),
         }
 
 
