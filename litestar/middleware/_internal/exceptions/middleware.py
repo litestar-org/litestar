@@ -10,6 +10,7 @@ from litestar.exceptions.responses._debug_response import (
     create_debug_response,
 )
 from litestar.status_codes import HTTP_500_INTERNAL_SERVER_ERROR
+from litestar.types.empty import Empty
 from litestar.utils._exceptions import _collapse_exception_groups
 from litestar.utils.empty import value_or_raise
 from litestar.utils.scope.state import ScopeState
@@ -150,6 +151,7 @@ class ExceptionHandlerMiddleware:
                     litestar_app.debugger_module.post_mortem()
 
             exc = collapsed
+            del collapsed
 
             if scope["type"] == ScopeType.HTTP:
                 await self.handle_request_exception(
@@ -157,6 +159,8 @@ class ExceptionHandlerMiddleware:
                 )
             else:
                 await self.handle_websocket_exception(send=send, exc=exc)
+
+            scope_state.exception_hooks_called_for = Empty
 
     async def handle_request_exception(
         self, litestar_app: Litestar, scope: Scope, receive: Receive, send: Send, exc: Exception
