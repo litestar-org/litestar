@@ -4,11 +4,15 @@
 What's changed in 3.0?
 ======================
 
-This document is an overview of the changes between version **2.11.x** and **3.0**.
-For a detailed list of all changes, including changes between versions leading up to the
-3.0 release, consult the :doc:`/release-notes/changelog`.
+This document is a reference for selected changes between the **2.x** release line and
+**3.0**. For more changes, including changes between versions leading up to the 3.0 release,
+consult the :doc:`/release-notes/changelog`.
 
-.. note:: The **2.11** release line is unaffected by this change
+.. important::
+
+    To upgrade an existing application, start with :doc:`/upgrading/v3`. It covers the changes
+    that affect most applications, several of which are not repeated here, such as those to
+    dependency injection, logging, the ASGI lifespan and the handling of exceptions.
 
 Imports
 -------
@@ -18,7 +22,7 @@ Imports
 +====================================================+========================================================================+
 | ``litestar.contrib.attrs``                         | ``litestar.plugins.attrs``                                             |
 +----------------------------------------------------+------------------------------------------------------------------------+
-| ``litestar.contrib.htmx``                          | ``litestar_htmx``                                                      |
+| ``litestar.contrib.htmx``                          | ``litestar.plugins.htmx``                                              |
 +----------------------------------------------------+------------------------------------------------------------------------+
 | ``litestar.contrib.jinja``                         | ``litestar.plugins.jinja``                                             |
 +----------------------------------------------------+------------------------------------------------------------------------+
@@ -41,6 +45,8 @@ Imports
 | ``litestar.contrib.repository``                    | ``advanced_alchemy.repository`` / ``.exceptions`` / ``.filters``       |
 +----------------------------------------------------+------------------------------------------------------------------------+
 | ``litestar.contrib.sqlalchemy``                    | ``advanced_alchemy.extensions.litestar``                               |
++----------------------------------------------------+------------------------------------------------------------------------+
+| ``litestar.plugins.sqlalchemy``                    | ``advanced_alchemy.extensions.litestar``                               |
 +----------------------------------------------------+------------------------------------------------------------------------+
 | ``litestar.pagination.OffsetPagination``           | ``advanced_alchemy.service.OffsetPagination``                          |
 +----------------------------------------------------+------------------------------------------------------------------------+
@@ -65,9 +71,12 @@ Imports
 | (``GenericSyncMockRepository``)                    |                                                                        |
 +----------------------------------------------------+------------------------------------------------------------------------+
 
+Check :doc:`/usage/databases/piccolo` before switching to ``litestar_piccolo``: not every
+release of it supports 3.0.
 
-Removal of ``StaticFileConfig``
--------------------------------
+
+Removal of ``StaticFilesConfig``
+--------------------------------
 
 The ``StaticFilesConfig`` has been removed, alongside these related parameters and
 functions:
@@ -75,11 +84,12 @@ functions:
 - ``Litestar.static_files_config``
 - ``Litestar.url_for_static_asset``
 - ``Request.url_for_static_asset``
+- The ``url_for_static_asset`` template function
 
 :func:`create_static_files_router` is a drop-in replacement for ``StaticFilesConfig``,
 and can simply be added to the ``route_handlers`` like any other regular handler.
 
-Usage of ``url_for_static_assets`` should be replaced with a ``url_for("static", ...)``
+Usage of ``url_for_static_asset`` should be replaced with a ``url_for("static", ...)``
 call.
 
 
@@ -102,8 +112,11 @@ must explicitly set it:
 
 .. code-block:: python
 
+    from litestar.params import FromQuery
+
+
     @get("/")
-    def my_handler(param: int | None = None) -> ...:
+    def my_handler(param: FromQuery[int | None] = None) -> ...:
         ...
 
 
@@ -117,13 +130,17 @@ from the location it is marked with:
 
 .. code-block:: python
 
+    from litestar import get
+    from litestar.params import FromQuery
+
+
     @get("/{item_id:int}")
     def my_handler(item_id: FromQuery[int]) -> ...:  # read from the query string
         ...
 
-A parameter named like a path segment that declares no location, such as the deprecated
-``item_id: int``, raises :exc:`~.exceptions.ImproperlyConfiguredException` when the
-application is created. Declare it as ``item_id: FromPath[int]``.
+A parameter named like a path segment that declares no location, such as ``item_id: int``,
+raises :exc:`~.exceptions.ImproperlyConfiguredException` when the application is created.
+Declare it as ``item_id: FromPath[int]``.
 
 
 OpenAPI Controller Replaced by Plugins
@@ -373,7 +390,7 @@ but regenerate any client generated from the document.
 
 
 Removal of semantic HTTP route handler classes
------------------------------------------------
+----------------------------------------------
 
 The semantic ``HTTPRouteHandler`` classes have been removed in favour of functional
 decorators. ``route``, ``get``, ``post``, ``patch``, ``put``, ``head`` and ``delete``
@@ -408,14 +425,6 @@ After:
         ...
 
 
-Deprecated ``app`` parameter for ``Response.to_asgi_response`` has been removed
--------------------------------------------------------------------------------
-
-The parameter ``app`` for :meth:`~response.Response.to_asgi_response` has been removed.
-If you need access to the app instance inside a custom ``to_asgi_response`` method,
-replace the usages of ``app`` with ``request.app``.
-
-
 Removal of deprecated ``litestar.middleware.exceptions`` module and ``ExceptionHandlerMiddleware``
 --------------------------------------------------------------------------------------------------
 
@@ -424,41 +433,44 @@ The deprecated ``litestar.middleware.exceptions`` module and the
 has been applied automatically behind the scenes if necessary, no action is required.
 
 
+.. _messagepack-media-type:
+
 Update MessagePack media type to ``application/vnd.msgpack``
 ------------------------------------------------------------
 
 Change the default media type of ``MessagePack`` from ``application/x-msgpack`` to the
-newly introduced official ``application/vnd.msgpack``.
-
-https://www.iana.org/assignments/media-types/application/vnd.msgpack
+newly introduced official
+`application/vnd.msgpack <https://www.iana.org/assignments/media-types/application/vnd.msgpack>`_.
 
 
 Deprecated ``resolve_`` methods on route handlers
 -------------------------------------------------
 
-All ``resolve_`` methods on the route handlers
-(e.g. ``HTTPRouteHandler.resolve_response_headers``) have been
-deprecated and will be removed in ``4.0``. The attributes can now safely be accessed
-directly (e.g. `HTTPRouteHandlers.response_headers`).
+The ``resolve_`` methods that merged a value across the handler's layers
+(e.g. ``HTTPRouteHandler.resolve_response_headers``) have been deprecated and will be
+removed in ``4.0``. The corresponding attributes can now safely be accessed directly
+(e.g. ``HTTPRouteHandler.response_headers``), as they hold the merged value.
 
 
 Moved routing related methods from ``Router`` to ``Litestar``
 -------------------------------------------------------------
 
 :class:`~litestar.router.Router` now only holds route handlers and configuration, while
-the actual routing is done in :class:`~litestar.app.Litestar`. With this, several
-methods and properties have been moved from ``Router`` to ``Litestar``:
+the actual routing is done in :class:`~litestar.app.Litestar`. With this, these
+properties have moved from ``Router`` to ``Litestar``:
 
 - ``route_handler_method_map``
-- ``get_route_handler_map``
 - ``routes``
 
+``Router.get_route_handler_map`` has been removed outright; it has no replacement on
+``Litestar``.
 
-Removal of  ``CLIPluginProtocol``
----------------------------------
 
-The :class:`~typing.Protocol` ``CLIPluginProtocol`` has been removed in favour
-of the abstract ``CLIPluginProtocol``. The functionality and interface remain the same,
+Removal of ``CLIPluginProtocol``
+--------------------------------
+
+The :class:`~typing.Protocol` ``CLIPluginProtocol`` has been removed in favour of the
+abstract :class:`~.plugins.CLIPlugin`. The functionality and interface remain the same,
 the only difference being that plugins that wish to provide this functionality are now
 required to inherit from :class:`~.plugins.CLIPlugin`.
 
@@ -713,7 +725,7 @@ this functionality are now required to inherit from
 
 
 Removal of ``body`` in streaming responses
--------------------------------------------
+------------------------------------------
 
 The unsupported ``body`` parameter of :class:`~.ASGIStreamingResponse`
 and :class:`.ASGIFileResponse` has been removed.
@@ -722,7 +734,7 @@ This does not change any behaviour, as this parameter was previously ignored.
 
 
 ``polyfactory`` package removed from default dependencies
-----------------------------------------------------------
+---------------------------------------------------------
 
 The `polyfactory <https://polyfactory.litestar.dev/>`_ library has been moved from the
 default dependencies to the ``litestar[polyfactory]`` package extra. It
@@ -782,7 +794,7 @@ A ``litestar[granian]`` extra has been added, installing ``litestar[cli]`` and
 
 
 ``httpx`` package removed from default dependencies
-----------------------------------------------------
+---------------------------------------------------
 
 The `httpx <https://www.python-httpx.org/>`_ library, on which the
 :doc:`test clients </usage/testing>` are based, has been moved from the default
@@ -799,18 +811,18 @@ naming the extra to install:
     pip install 'litestar[testing]'
 
 
-``rich-click>=1.9`` is now required by the CLI
------------------------------------------------
+``rich-click>=1.9.9`` is now required by the CLI
+------------------------------------------------
 
-The ``litestar[cli]`` extra now requires ``rich-click>=1.9``, which is needed for the
+The ``litestar[cli]`` extra now requires ``rich-click>=1.9.9``, which is needed for the
 themed :doc:`CLI </usage/cli>` output. Previously ``rich-click`` was capped at ``<1.9``,
 which silently disabled the theme, as the underlying option only exists from 1.9 onwards.
 
-This only affects applications that additionally pin ``rich-click<1.9`` themselves.
+This only affects applications that additionally pin ``rich-click<1.9.9`` themselves.
 
 
 Improved file system handling / fsspec integration
----------------------------------------------------
+--------------------------------------------------
 
 A more coherent :doc:`file system </usage/file_systems>` integration was added, with
 improved support for `fsspec <https://filesystem-spec.readthedocs.io/en/latest/>`_.
@@ -838,7 +850,7 @@ parameter.
 
 
 Middleware configuration constraints
--------------------------------------
+------------------------------------
 
 :class:`~litestar.middleware.ASGIMiddleware`\ s can now express constraints for how
 they are applied in the middleware stack, which are then validated on application
@@ -848,6 +860,8 @@ startup.
 
     :ref:`usage/middleware/creating-middleware:Configuration constraints`
 
+
+.. _copy-scope-default:
 
 ``copy_scope`` defaults to ``True`` for ASGI handlers
 -----------------------------------------------------

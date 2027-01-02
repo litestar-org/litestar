@@ -157,6 +157,7 @@ you can play a pivotal role in our project's growth.
     :caption: Guides
     :hidden:
 
+    upgrading/index
     onboarding/index
     topics/index
     tutorials/index

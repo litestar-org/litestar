@@ -1,0 +1,1008 @@
+Upgrading to 3.0
+================
+
+This guide shows what to change in an application written for Litestar 2.x. For a
+per-change reference see :doc:`/release-notes/whats-new-3`, and for the exhaustive list
+:doc:`/release-notes/changelog`.
+
+There is no codemod or automated upgrade command. The last 2.x release warns about roughly
+half of what follows; :ref:`finding-the-rest` explains how to surface those warnings.
+
+
+Before you start
+----------------
+
+**Litestar 3.0 requires Python 3.11 or newer.** Pydantic 1 and trio are no longer supported.
+
+Several packages moved out of the default dependencies. These fail on installation rather
+than at runtime, so declare the extras you need first:
+
+.. list-table::
+    :header-rows: 1
+    :widths: 40 60
+
+    * - If your application
+      - Install
+    * - uses the ``litestar`` command
+      - ``litestar[cli]``, or ``litestar[standard]`` for the CLI plus Jinja
+    * - uses ``litestar.testing``
+      - ``litestar[testing]``
+    * - serves the OpenAPI schema as YAML
+      - ``litestar[yaml]``
+    * - uses the HTMX plugin
+      - ``litestar[htmx]``
+    * - uses the ``polyfactory`` integration
+      - ``litestar[polyfactory]``
+
+
+What breaks, and when
+---------------------
+
+Most changes raise an error when a module is imported or the application is created. The
+silent ones do not, so go through that part of the table even if your application starts and
+your tests pass.
+
+.. list-table::
+    :header-rows: 1
+    :widths: 40 40 20
+
+    * - Change
+      - Affects
+      - Fails
+    * - :ref:`Markers for request parameters and dependencies <upgrading/v3:Explicit declarations>`
+      - Every application
+      - At startup
+    * - :ref:`Rules for providers <upgrading/v3:Dependency injection>`
+      - Synchronous providers, classes used as providers, ``use_cache=True``
+      - At startup
+    * - Removed APIs: :ref:`imports <upgrading/v3:Imports>`,
+        :ref:`logging <upgrading/v3:Logging>`, :ref:`middleware <upgrading/v3:Custom middleware>`,
+        :ref:`static files <upgrading/v3:Static files>`, :ref:`OpenAPI <upgrading/v3:OpenAPI UI>`
+      - Applications using them
+      - On import or at startup
+    * - :ref:`The lifespan has to run <upgrading/v3:ASGI lifespan>`
+      - Mounted Litestar applications, servers and tests that do not run the lifespan
+      - On every request
+    * - :ref:`Test clients <upgrading/v3:Testing>`
+      - Asynchronous websocket tests, tests of handlers that raise
+      - In your tests
+    * - :ref:`Optional parameters need a default <upgrading/v3:Request parameters>`
+      - Parameters such as ``q: str | None``, which return a ``400`` if they are missing
+      - Silently
+    * - :ref:`Dependency values are not validated <upgrading/v3:Dependency values are not validated>`
+      - Providers returning another type than the handler declares
+      - Silently
+    * - :ref:`Logging is not configured <upgrading/v3:Logging>`
+      - Applications relying on the default logging setup
+      - Silently
+    * - :ref:`Unhandled exceptions reach the server <upgrading/v3:Unhandled exceptions>`
+      - Clients parsing the JSON body of a 500 response
+      - Silently
+    * - :ref:`Middleware exclusion matches the handler's path <upgrading/v3:Custom middleware>`
+      - ``exclude_path_pattern`` written against request paths
+      - Silently
+    * - :ref:`Symlinks in static files <upgrading/v3:Static files>`
+      - Links leading outside the served directory, which return a ``404``
+      - Silently
+    * - :ref:`Default OpenAPI endpoints <upgrading/v3:OpenAPI UI>`
+      - Users of Swagger, Redoc, Elements, RapiDoc or ``openapi.yaml`` under ``/schema``
+      - Silently
+    * - :ref:`HEAD requests are authenticated <upgrading/v3:Authentication of HEAD requests>`
+      - ``JWTAuth``, ``JWTCookieAuth``, ``OAuth2PasswordBearerAuth`` and ``SessionAuth``
+      - Silently
+    * - :ref:`Mounts match path segments <upgrading/v3:Mounted applications>`
+      - Mounted ASGI applications
+      - Silently
+    * - :ref:`Dependencies run on a cache hit <upgrading/v3:Response caching>`
+      - Handlers with ``cache``
+      - Silently
+    * - :ref:`Request data and validation errors <upgrading/v3:Request data>`
+      - Multipart forms, repeated cookies, clients reading the ``key`` of a validation error
+      - Silently
+    * - :ref:`Response media type <upgrading/v3:Response media type>`
+      - Handlers returning a ``Literal`` of strings
+      - Silently
+    * - :ref:`MessagePack media type <messagepack-media-type>`
+      - Clients checking for ``application/x-msgpack``
+      - Silently
+    * - :ref:`Metrics labels and OpenAPI schema <upgrading/v3:Metrics and OpenAPI schema>`
+      - Prometheus dashboards, clients generated from the schema
+      - Silently
+    * - :ref:`Channels <upgrading/v3:Channels>`
+      - Redis backends, slow subscribers
+      - Silently
+    * - :ref:`copy_scope defaults to True <copy-scope-default>`
+      - Mounted applications writing to the outer ``scope``
+      - Silently
+    * - :ref:`Emitting an event without listeners <release-notes/whats-new-3:Emitting an event without listeners is ignored>`
+      - Misspelled event IDs
+      - Silently
+    * - Litestar's enums are :class:`~enum.StrEnum`\ s: ``str(MediaType.JSON)`` is
+        ``"application/json"`` instead of ``"MediaType.JSON"``
+      - Code formatting an enum member as text
+      - Silently
+    * - The ``litestar`` command looks for ``.env`` in the ``--app-dir`` or the current working
+        directory and its parents, not in the parents of the directory Litestar is installed in
+      - Running the command from outside your project
+      - Silently
+
+
+Explicit declarations
+---------------------
+
+Litestar now requires every handler and dependency parameter to declare where its value
+comes from. The first three sections below are one change seen from different angles: request
+parameters, the reserved keyword arguments, and injected dependencies. A parameter that
+declares no source is an error when the application is created, instead of a source
+inferred from the surrounding context at request time.
+
+.. seealso::
+
+    :doc:`/topics/explicit_declarations` for the reasoning behind this, and
+    :doc:`/usage/routing/parameters` for the markers themselves.
+
+
+Request parameters
+~~~~~~~~~~~~~~~~~~
+
+Every request parameter must now declare where it comes from. An unmarked parameter raises
+at application construction:
+
+.. code-block:: text
+
+    ImproperlyConfiguredException: [paths='/', handler='handler'] Missing declaration for parameter 'name'
+
+Query parameters:
+
+.. code-block:: python
+    :caption: 2.x
+
+    @get("/")
+    async def handler(name: str) -> dict[str, str]:
+        return {"name": name}
+
+.. code-block:: python
+    :caption: 3.x
+
+    from litestar.params import FromQuery
+
+
+    @get("/")
+    async def handler(name: FromQuery[str]) -> dict[str, str]:
+        return {"name": name}
+
+Path parameters:
+
+.. code-block:: python
+    :caption: 2.x
+
+    @get("/users/{user_id:int}")
+    async def handler(user_id: int) -> dict[str, int]:
+        return {"user_id": user_id}
+
+.. code-block:: python
+    :caption: 3.x
+
+    from litestar.params import FromPath
+
+
+    @get("/users/{user_id:int}")
+    async def handler(user_id: FromPath[int]) -> dict[str, int]:
+        return {"user_id": user_id}
+
+``FromHeader`` and ``FromCookie`` work the same way. They match the Python parameter name
+verbatim, so a header such as ``api-key`` cannot be expressed as ``api_key: FromHeader[str]``
+and needs ``HeaderParameter(name="api-key")``.
+
+An optional parameter is no longer given an implicit default of ``None``, so write the
+default out. Without it, a missing value is a validation error rather than ``None``:
+
+.. code-block:: python
+    :caption: 2.x
+
+    @get("/")
+    async def handler(q: str | None) -> dict[str, str | None]:
+        return {"q": q}
+
+.. code-block:: python
+    :caption: 3.x
+
+    from litestar.params import FromQuery
+
+
+    @get("/")
+    async def handler(q: FromQuery[str | None] = None) -> dict[str, str | None]:
+        return {"q": q}
+
+``Parameter`` has been removed. Where it carried a location, use the matching specifier and
+rename ``query``/``header``/``cookie`` to ``name``:
+
+.. code-block:: python
+    :caption: 2.x
+
+    from litestar.params import Parameter
+
+
+    @get("/")
+    async def handler(
+        name: Annotated[str, Parameter(query="alias")],
+        api_key: Annotated[str, Parameter(header="X-API-KEY")],
+        session: Annotated[str, Parameter(cookie="session")],
+    ) -> None: ...
+
+.. code-block:: python
+    :caption: 3.x
+
+    from litestar.params import CookieParameter, HeaderParameter, QueryParameter
+
+
+    @get("/")
+    async def handler(
+        name: Annotated[str, QueryParameter(name="alias")],
+        api_key: Annotated[str, HeaderParameter(name="X-API-KEY")],
+        session: Annotated[str, CookieParameter(name="session")],
+    ) -> None: ...
+
+Metadata-only use is the case 2.x never warned about. There is no location-less parameter
+specifier anymore, so pick the location explicitly:
+
+.. code-block:: python
+    :caption: 2.x
+
+    @get("/")
+    async def handler(count: Annotated[int, Parameter(gt=0, description="How many")]) -> int:
+        return count
+
+.. code-block:: python
+    :caption: 3.x
+
+    @get("/")
+    async def handler(count: Annotated[int, QueryParameter(gt=0, description="How many")]) -> int:
+        return count
+
+Declaring metadata as a default value is no longer supported:
+
+.. code-block:: python
+    :caption: 2.x
+
+    @get("/")
+    async def handler(name: str = Parameter(query="alias", min_length=2)) -> str:
+        return name
+
+.. code-block:: python
+    :caption: 3.x
+
+    @get("/")
+    async def handler(name: Annotated[str, QueryParameter(name="alias", min_length=2)]) -> str:
+        return name
+
+Ordinary defaults are of course unaffected: ``name: FromQuery[str] = "anon"``.
+
+.. warning::
+
+    ``QueryParameter`` and its siblings are dataclasses whose first field is ``examples``,
+    where 2.x ``Parameter`` took the annotation positionally. ``QueryParameter(int, lt=100)``
+    therefore fails at startup with ``TypeError: `examples` must be a list, got type``. For
+    ``parameters`` on a layer, pass the type as ``annotation=``, and a list instead of a
+    mapping, which is deprecated:
+    ``parameters=[QueryParameter(name="limit", annotation=int, lt=100)]``.
+
+
+Reserved keyword arguments
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``data`` and ``body`` must now be declared with a marker. Read the headers, query parameters
+and cookies from the request instead of declaring them as parameters:
+
+.. code-block:: python
+    :caption: 2.x
+
+    @post("/info")
+    async def info(
+        data: Payload,
+        body: bytes,
+        headers: dict[str, str],
+        query: dict[str, Any],
+        cookies: dict[str, str],
+    ) -> None: ...
+
+.. code-block:: python
+    :caption: 3.x
+
+    from litestar import Request
+    from litestar.params import JSONBody, RawBody
+
+
+    @post("/info")
+    async def info(request: Request, data: JSONBody[Payload], body: RawBody) -> None:
+        headers = request.headers
+        query = request.query_params
+        cookies = request.cookies
+
+``request``, ``socket`` and ``state`` are unchanged, as long as they are annotated with
+``Request``, ``WebSocket`` and ``State`` respectively. ``scope: Scope`` still works, but is
+deprecated in favour of ``request.scope``.
+
+Without a marker, the application fails to start:
+
+.. code-block:: text
+
+    ImproperlyConfiguredException: [paths='/info', handler='info'] Missing declaration for parameter 'headers'
+
+Note that ``request.headers`` is a :class:`~.datastructures.Headers` instance, where the
+``headers`` parameter was a ``dict``. It is immutable, case-insensitive and multi-value
+aware, so lookups and iteration keep working, while ``headers["k"] = v``,
+``headers.update(...)`` and comparing against a plain dict do not.
+
+
+Dependency injection
+~~~~~~~~~~~~~~~~~~~~
+
+The handler consuming a dependency must now mark it. This is the most common single edit.
+``Provide`` is deprecated and will be removed in 4.0, so pass the callable itself:
+
+.. code-block:: python
+    :caption: 2.x
+
+    @get("/", dependencies={"user_id": Provide(provide_user_id)})
+    async def index(user_id: int) -> int:
+        return user_id
+
+.. code-block:: python
+    :caption: 3.x
+
+    from litestar.di import NamedDependency
+
+
+    @get("/", dependencies={"user_id": provide_user_id})
+    async def index(user_id: NamedDependency[int]) -> int:
+        return user_id
+
+Without the marker the application fails to start with a message that does not mention
+dependencies at all:
+
+.. code-block:: text
+
+    ImproperlyConfiguredException: [paths='/', handler='index'] Missing declaration for parameter 'user_id'
+
+Arguments of ``Provide`` move to the :func:`~litestar.di.provide` decorator, and
+``use_cache=True`` becomes ``scope="app"``:
+
+.. code-block:: python
+    :caption: 2.x
+
+    def load_settings() -> Settings: ...
+
+
+    app = Litestar(
+        [index],
+        dependencies={"settings": Provide(load_settings, use_cache=True, sync_to_thread=False)},
+    )
+
+.. code-block:: python
+    :caption: 3.x
+
+    from litestar.di import provide
+
+
+    @provide(key="settings", scope="app", sync_to_thread=False)
+    def load_settings() -> Settings: ...
+
+
+    app = Litestar([index], dependencies=[load_settings])
+
+``key`` defaults to the name of the function. If ``dependencies`` is a mapping, it has to match
+the key used there.
+
+For a function you cannot decorate, use
+``Provider(load_settings, key="settings", scope="app", sync_to_thread=False)`` in the list.
+
+These providers worked in 2.x and now fail at startup:
+
+- ``Provide`` with a synchronous function and no ``sync_to_thread``, or with an ``async``
+  function and ``sync_to_thread``, raises a ``DIRegistrationError``. Decorate a synchronous
+  function with ``@provide(key=..., sync_to_thread=False)``, or ``True`` if it blocks, and pass
+  an ``async`` one without ``sync_to_thread``.
+- A class used as a provider raises a ``DIRegistrationError`` if a parameter of its
+  ``__init__`` is not marked. For a dataclass, mark the field: ``page: FromQuery[int] = 1``.
+- A provider with ``use_cache=True`` that reads from the request, or depends on a provider
+  without ``use_cache=True``, raises a ``CaptiveDependencyError``. In 2.x, one that reads from
+  the request served the value of the first request to all others.
+
+``litestar.params.Dependency`` has been removed:
+
+.. code-block:: python
+    :caption: 2.x
+
+    async def index(user_id: int = Dependency()) -> int: ...
+
+
+    async def other(injected: Annotated[int, Dependency(skip_validation=True)]) -> str: ...
+
+.. code-block:: python
+    :caption: 3.x
+
+    from litestar.di import NamedDependency
+
+
+    async def index(user_id: NamedDependency[int]) -> int: ...
+
+
+    async def other(injected: NamedDependency[int]) -> str: ...
+
+A default declared on the marker moves to the parameter default, and an optional dependency
+must spell out ``= None``. ``NamedDependency[int | None]`` with no default and no provider
+fails at startup with a ``MissingProviderError``.
+
+
+Dependency values are not validated
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A dependency is passed on as its provider returns it. In 2.x the value was validated against
+the annotation of the parameter and converted to it; now a handler silently receives a value
+of another type. Return the declared type from the provider:
+
+.. code-block:: python
+    :caption: 2.x
+
+    async def provide_page() -> dict[str, int]:
+        return {"number": 1}
+
+
+    @get("/", dependencies={"page": Provide(provide_page)})
+    async def index(page: Page) -> int:
+        return page.number
+
+.. code-block:: python
+    :caption: 3.x
+
+    async def provide_page() -> Page:
+        return Page(number=1)
+
+
+    @get("/", dependencies={"page": provide_page})
+    async def index(page: NamedDependency[Page]) -> int:
+        return page.number
+
+
+ASGI lifespan
+-------------
+
+The ASGI lifespan has to run before the application can handle requests. Without it, the
+application starts, but every request fails:
+
+.. code-block:: text
+
+    RuntimeError: Cannot handle the request to '/': the lifespan of the app is not running
+
+This affects a Litestar application mounted in another application. If that is a Litestar
+application as well, set ``lifespan=True`` on the mount:
+
+.. code-block:: python
+    :caption: 2.x
+
+    app = Litestar([asgi("/sub-path", is_mount=True)(mounted_app)])
+
+.. code-block:: python
+    :caption: 3.x
+
+    app = Litestar([asgi("/sub-path", is_mount=True, lifespan=True)(mounted_app)])
+
+In tests, enter the test client with ``with TestClient(app) as client:`` before using it.
+``httpx.ASGITransport`` does not run the lifespan, so use the test client instead.
+
+Where the lifespan does not run, for example because the server does not support it or another
+framework mounts the application without running its lifespan, create the application without
+the ``app`` dependency scope. No provider can use ``scope="app"`` then:
+
+.. code-block:: python
+    :caption: 3.x
+
+    app = Litestar([index], dependency_scopes=("request", "handler"))
+
+
+Logging
+-------
+
+Litestar no longer configures logging. ``LoggingConfig``, ``StructlogPlugin``,
+``Litestar.logger``, ``Litestar.get_logger`` and ``ASGIConnection.logger`` are gone, and
+there is no replacement configuration object — use the standard library directly. On 2.x a
+bare ``Litestar(...)`` installed a logging config for you, so ``INFO`` messages appeared
+without any setup; they now go nowhere unless you configure logging yourself.
+
+.. code-block:: python
+    :caption: 2.x
+
+    @get("/")
+    async def index(request: Request) -> None:
+        request.logger.info("inside a request")
+
+
+    app = Litestar([index], logging_config=LoggingConfig())
+
+.. code-block:: python
+    :caption: 3.x
+
+    import logging
+
+    logging.basicConfig(level=logging.INFO)
+
+    logger = logging.getLogger(__name__)
+
+
+    @get("/")
+    async def index() -> None:
+        logger.info("inside a request")
+
+
+    app = Litestar([index])
+
+Structlog users configure structlog themselves and pass the logger to the request logging
+middleware, which replaces ``LoggingMiddlewareConfig``:
+
+.. code-block:: python
+    :caption: 2.x
+
+    app = Litestar([index], plugins=[StructlogPlugin()])
+
+.. code-block:: python
+    :caption: 3.x
+
+    import structlog
+
+    from litestar.middleware.logging import LoggingMiddleware
+
+    app = Litestar([index], middleware=[LoggingMiddleware(structlog.get_logger(), log_structured=True)])
+
+``LoggingMiddleware`` takes its logger as a required first argument, and it logs fewer
+fields by default than 2.x did: requests log ``path``, ``method``, ``content_type``,
+``query`` and ``path_params``, and responses log only ``status_code``. Pass
+``request_log_fields`` and ``response_log_fields`` to restore the rest.
+
+Litestar also no longer logs exceptions, so ``log_exceptions``, ``disable_stack_trace`` and
+``traceback_line_limit`` have no equivalent. Use the ``after_exception`` hook:
+
+.. code-block:: python
+    :caption: 3.x
+
+    async def log_exception(exc: Exception, scope: Scope) -> None:
+        logger.exception("Uncaught exception", exc_info=exc)
+
+
+    app = Litestar([index], after_exception=[log_exception])
+
+
+Unhandled exceptions
+--------------------
+
+An exception that no handler catches now propagates to the ASGI server instead of being
+turned into a 500 response. To restore the 2.x behaviour, register a handler for
+``HTTP_500_INTERNAL_SERVER_ERROR``:
+
+.. code-block:: python
+    :caption: 3.x
+
+    from litestar.exceptions.responses import create_exception_response
+    from litestar.status_codes import HTTP_500_INTERNAL_SERVER_ERROR
+
+    app = Litestar(
+        [handler],
+        exception_handlers={HTTP_500_INTERNAL_SERVER_ERROR: create_exception_response},
+    )
+
+``create_exception_response`` reproduces the 2.x response body exactly. Prefer the status
+code as the key over ``Exception``: the latter is found through the exception's MRO and
+therefore also intercepts ``HTTPException``\ s such as 404s.
+
+.. important::
+
+    Exception handlers must be synchronous. An ``async def`` handler fails with
+    ``AttributeError: 'coroutine' object has no attribute 'to_asgi_response'``.
+
+
+Custom middleware
+-----------------
+
+``AbstractMiddleware`` and ``MiddlewareProtocol`` were removed in favour of
+:class:`~litestar.middleware.ASGIMiddleware`. The middleware is now instantiated by you and
+receives the next application per call, instead of wrapping it at construction:
+
+.. code-block:: python
+    :caption: 2.x
+
+    from litestar.middleware import AbstractMiddleware, DefineMiddleware
+
+
+    class TimeoutMiddleware(AbstractMiddleware):
+        exclude = "^/health$"
+
+        def __init__(self, app: ASGIApp, timeout: float) -> None:
+            self.timeout = timeout
+            super().__init__(app=app)
+
+        async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+            with anyio.move_on_after(self.timeout):
+                await self.app(scope, receive, send)
+
+
+    app = Litestar(middleware=[DefineMiddleware(TimeoutMiddleware, timeout=5)])
+
+.. code-block:: python
+    :caption: 3.x
+
+    from litestar.enums import ScopeType
+    from litestar.middleware import ASGIMiddleware
+
+
+    class TimeoutMiddleware(ASGIMiddleware):
+        scopes = (ScopeType.HTTP,)
+        exclude_path_pattern = "^/health$"
+
+        def __init__(self, timeout: float) -> None:
+            self.timeout = timeout
+
+        async def handle(self, scope: Scope, receive: Receive, send: Send, next_app: ASGIApp) -> None:
+            with anyio.move_on_after(self.timeout):
+                await next_app(scope, receive, send)
+
+
+    app = Litestar(middleware=[TimeoutMiddleware(timeout=5)])
+
+Instances are created once and shared across requests, so per-connection state must live
+inside ``handle``. ``exclude`` becomes ``exclude_path_pattern`` and takes a string or a
+tuple; it is matched against the handler's path template at startup, not the request path,
+so patterns written against expanded path parameters need rewriting. For genuinely dynamic
+bypassing, use ``should_bypass_for_scope``.
+
+This also changes ``ASGIMiddleware`` subclasses written for 2.x, where
+``exclude_path_pattern`` matched the request path as well. ``"^/users/1$"`` no longer
+excludes a request handled by ``/users/{user_id:int}``, so the middleware silently runs.
+
+Two other middleware forms were dropped. The Starlette-style tuple is no longer accepted:
+
+.. code-block:: python
+    :caption: 2.x
+
+    app = Litestar(middleware=[(MyMiddleware, {"value": "x"})])
+
+.. code-block:: python
+    :caption: 3.x
+
+    app = Litestar(middleware=[MyMiddleware(value="x")])
+
+And middleware factories are now called positionally, so a keyword-only ``app`` parameter
+no longer works:
+
+.. code-block:: python
+    :caption: 2.x
+
+    def middleware_factory(*, app: ASGIApp) -> ASGIApp: ...
+
+.. code-block:: python
+    :caption: 3.x
+
+    def middleware_factory(app: ASGIApp) -> ASGIApp: ...
+
+
+Testing
+-------
+
+``AsyncTestClient`` is now async-native: in 2.x it ran the application in a separate
+thread with its own event loop and bridged every call through a blocking portal, and it now
+runs the application on the caller's event loop, the same one the test runs on.
+
+In practice that means:
+
+- The client has to be entered with ``async with`` from an asynchronous test. There is no
+  implicit startup.
+- Websocket sessions are asynchronous. ``websocket_connect`` returns an
+  ``AsyncWebSocketTestSession``, so the session is entered with ``async with`` and every
+  ``send_*``, ``receive_*`` and ``close`` call is awaited.
+- ``backend`` and ``backend_options`` were removed from ``AsyncTestClient`` and
+  ``create_async_test_client``, since there is no longer a separate loop to configure.
+  ``TestClient`` and ``create_test_client`` no longer accept ``backend`` either.
+- ``timeout`` narrowed to ``float | None``, so ``httpx.Timeout`` objects no longer apply.
+- The application shares the test's event loop, so blocking that loop in a test also blocks
+  the application.
+- Use the client inline in the test. Yielding it from an async generator fixture requires
+  anyio's pytest plugin; under ``pytest-asyncio`` setup and teardown run in different tasks
+  and teardown fails with ``RuntimeError: Attempted to exit cancel scope in a different
+  task than it was entered in``.
+
+Plain requests need no changes, but websocket sessions do:
+
+.. code-block:: python
+    :caption: 2.x
+
+    async with create_async_test_client([handler]) as client:
+        with await client.websocket_connect("/ws") as ws:
+            ws.send_json({"hello": "world"})
+            assert ws.receive_json() == {"hello": "world"}
+
+.. code-block:: python
+    :caption: 3.x
+
+    async with (
+        create_async_test_client([handler]) as client,
+        await client.websocket_connect("/ws") as ws,
+    ):
+        await ws.send_json({"hello": "world"})
+        assert await ws.receive_json() == {"hello": "world"}
+
+Two default values changed, and they are the most likely cause of existing tests failing:
+``raise_server_exceptions`` is now ``False`` (it had no effect at all in 2.x), and
+``create_test_client`` no longer defaults to ``debug=True``. Combined with unhandled
+exceptions no longer being converted into a response, a handler that raises now produces a
+plain-text ``500 - Internal Server Error`` where 2.x produced a JSON body:
+
+.. code-block:: python
+    :caption: 2.x
+
+    with create_test_client([boom], debug=False) as client:
+        response = client.get("/boom")
+        assert response.json() == {"status_code": 500, "detail": "Internal Server Error"}
+
+.. code-block:: python
+    :caption: 3.x
+
+    with create_test_client([boom], raise_server_exceptions=True) as client:
+        with pytest.raises(RuntimeError):
+            client.get("/boom")
+
+
+Static files
+------------
+
+.. code-block:: python
+    :caption: 2.x
+
+    app = Litestar(static_files_config=[StaticFilesConfig(directories=["assets"], path="/static")])
+
+.. code-block:: python
+    :caption: 3.x
+
+    from litestar.static_files import create_static_files_router
+
+    app = Litestar(route_handlers=[create_static_files_router(directories=["assets"], path="/static")])
+
+``Litestar.url_for_static_asset`` and ``Request.url_for_static_asset`` are gone; use
+``url_for("static", file_path=...)``, where ``static`` is the router's ``name``. The
+``resolve_symlinks`` parameter was replaced by ``allow_symlinks_outside_directory``, which
+defaults to ``False`` where the old one defaulted to ``True``.
+
+
+OpenAPI UI
+----------
+
+The OpenAPI controller was replaced by render plugins:
+
+.. code-block:: python
+    :caption: 2.x
+
+    app = Litestar(
+        openapi_config=OpenAPIConfig(
+            title="My API",
+            version="1.0.0",
+            openapi_controller=MyOpenAPIController,
+            root_schema_site="swagger",
+            enabled_endpoints={"swagger", "openapi.json"},
+        )
+    )
+
+.. code-block:: python
+    :caption: 3.x
+
+    from litestar.openapi.plugins import SwaggerRenderPlugin
+
+    app = Litestar(
+        openapi_config=OpenAPIConfig(
+            title="My API",
+            version="1.0.0",
+            path="/api-docs",
+            render_plugins=[SwaggerRenderPlugin()],
+        )
+    )
+
+The first plugin in ``render_plugins`` is served at the configuration root, which is how
+``root_schema_site`` is expressed now.
+
+The default set of endpoints also shrank: a plain ``OpenAPIConfig(...)`` served Redoc at
+``/schema`` plus Swagger, Elements, RapiDoc and the YAML schema in 2.x, and now serves
+``openapi.json`` and Scalar only. Add ``SwaggerRenderPlugin``, ``RedocRenderPlugin``,
+``StoplightRenderPlugin`` or ``YamlRenderPlugin`` for the others; ``RapidocRenderPlugin``
+was removed with no replacement. ``litestar routes`` is the quickest way to diff the route
+table before and after.
+
+
+Authentication of HEAD requests
+-------------------------------
+
+:class:`~litestar.security.jwt.JWTAuth`, :class:`~litestar.security.jwt.JWTCookieAuth`,
+:class:`~litestar.security.jwt.OAuth2PasswordBearerAuth` and
+:class:`~litestar.security.session_auth.SessionAuth` skipped authentication for ``HEAD``
+requests. They now authenticate them like ``GET`` requests, so a health check sending an
+unauthenticated ``HEAD`` request receives a ``401``. Exclude its path,
+which makes it public for all methods:
+
+.. code-block:: python
+    :caption: 2.x
+
+    jwt_auth = JWTAuth[User](retrieve_user_handler=retrieve_user, token_secret=secret)
+
+.. code-block:: python
+    :caption: 3.x
+
+    jwt_auth = JWTAuth[User](
+        retrieve_user_handler=retrieve_user,
+        token_secret=secret,
+        exclude=["^/health$"],
+    )
+
+
+Mounted applications
+--------------------
+
+A mount matches whole path segments. In 2.x a mount at ``/admin`` also served
+``/administrator``, which is now a ``404``. Declare every path the application should serve:
+
+.. code-block:: python
+    :caption: 2.x
+
+    @asgi("/admin", is_mount=True)
+    async def admin(scope: Scope, receive: Receive, send: Send) -> None: ...
+
+.. code-block:: python
+    :caption: 3.x
+
+    @asgi(["/admin", "/administrator"], is_mount=True)
+    async def admin(scope: Scope, receive: Receive, send: Send) -> None: ...
+
+For an application mounted at ``/``:
+
+- Route handlers take precedence over it. ``/users/1`` reaches a handler for
+  ``/users/{user_id:int}``, where the mounted application received the request in 2.x.
+- ``scope["path"]`` starts with a slash: ``/users/`` instead of ``users/``.
+
+
+Response caching
+----------------
+
+``before_request`` hooks, parameter validation and dependencies now run on every request to a
+handler with ``cache``, and only the handler itself is skipped on a cache hit. In 2.x they
+were skipped as well. Move work that should only be done on a cache miss into the handler.
+
+The default store of the response cache is limited to 100 MB and 100,000 entries, and deletes
+the oldest entries once it is full. Register a store to set your own limits:
+
+.. code-block:: python
+    :caption: 3.x
+
+    from litestar.stores.memory import MemoryStore
+
+    app = Litestar([index], stores={"response_cache": MemoryStore(max_size=500_000_000)})
+
+
+Request data
+------------
+
+- Multipart form fields in another charset than UTF-8, ASCII or ISO-8859-1 are rejected with
+  a ``400``. Add the charsets you need:
+
+  .. code-block:: python
+      :caption: 3.x
+
+      from litestar.constants import DEFAULT_MULTIPART_FORM_ALLOWED_CHARSETS
+
+      app = Litestar(
+          [upload],
+          multipart_form_allowed_charsets=[*DEFAULT_MULTIPART_FORM_ALLOWED_CHARSETS, "windows-1252"],
+      )
+
+- An empty file input in ``await request.form()`` is ``None`` instead of ``""``.
+- Exceeding ``multipart_form_part_limit`` returns a ``413`` instead of a ``400``.
+- Of several cookies with the same name, the first one is used instead of the last one.
+- The ``key`` of a validation error includes the index of an invalid item, in brackets. For a
+  ``list[int]`` body it is ``[1]`` instead of ``data``.
+
+
+Response media type
+-------------------
+
+A handler annotated with a :obj:`~typing.Literal` of strings returns ``text/plain`` like one
+annotated with ``str``, instead of ``application/json``. In 2.x the string was sent without
+quotes, which is not valid JSON. To send JSON, return an object:
+
+.. code-block:: python
+    :caption: 2.x
+
+    @get("/status")
+    async def status() -> Literal["enabled", "disabled"]:
+        return "enabled"
+
+.. code-block:: python
+    :caption: 3.x
+
+    @get("/status")
+    async def status() -> dict[str, Literal["enabled", "disabled"]]:
+        return {"status": "enabled"}
+
+
+Metrics and OpenAPI schema
+--------------------------
+
+The ``path`` label of the Prometheus metrics is the path template, ``/users/{user_id}``
+instead of ``/users/1``, so that the number of time series stays limited. Update dashboards
+and alerts that filter on it, or restore the 2.x label with ``group_path=False``:
+
+.. code-block:: python
+    :caption: 3.x
+
+    from litestar.plugins.prometheus import PrometheusMiddleware
+
+    app = Litestar([index], middleware=[PrometheusMiddleware(group_path=False)])
+
+The generated OpenAPI schema differs as well. Regenerate clients created from it:
+
+- The schemas of DTOs are named after the DTO, not the handler: ``UserDTOResponseBody``
+  instead of ``GetUserUserResponseBody``.
+- Nullable values of simple types, such as ``int | None``, are declared as
+  ``{"type": ["integer", "null"]}`` instead of ``oneOf``.
+- The paths of a controller are listed in the order its handlers are defined.
+- The ``http`` security scheme of ``JWTAuth`` no longer has a ``name``.
+
+
+Channels
+--------
+
+:class:`~litestar.channels.backends.redis.RedisChannelsStreamBackend` no longer upper-cases
+the channel name in its keys, and
+:class:`~litestar.channels.backends.redis.RedisChannelsPubSubBackend` no longer ignores
+``key_prefix``. Instances running 2.x and 3.0 therefore do not exchange events for a channel
+whose key changes, and its stored history is not returned after the upgrade. Avoid running
+both versions side by side during a deployment. If you pass ``key_prefix`` to
+``RedisChannelsPubSubBackend``, remove it to keep the channel names of 2.x.
+
+A subscriber's backlog is also
+:ref:`limited by default <release-notes/whats-new-3:Channels subscriber backlog is limited by default>`.
+
+
+Imports
+-------
+
+The ``litestar.contrib`` namespace was removed. Every module warned on 2.x with its
+replacement, and the full mapping is in
+:ref:`the import table <release-notes/whats-new-3:Imports>`. Since those warnings fire once
+per process and only if your warning filters are installed first, a plain
+``grep -rn "litestar\.contrib" .`` over your project is a more reliable check.
+
+
+.. _finding-the-rest:
+
+Finding the rest
+----------------
+
+The last 2.x release warns about many of the changes above. Litestar's deprecations use
+``LitestarDeprecationWarning``, which subclasses ``DeprecationWarning``, but some
+upgrade-relevant warnings use ``LitestarWarning``, which subclasses ``UserWarning`` instead,
+so configure all three categories:
+
+.. code-block:: toml
+    :caption: pyproject.toml
+
+    [tool.pytest.ini_options]
+    filterwarnings = [
+      "error::DeprecationWarning",
+      "error::PendingDeprecationWarning",
+      "error::litestar.exceptions.LitestarWarning",
+    ]
+
+Prefer this over ``python -W error::DeprecationWarning``: pytest applies its
+``filterwarnings`` configuration after ``-W``, so an existing block in your project silently
+overrides the command line.
+
+Most of these warnings are emitted while the application is being constructed, not while a
+request is handled, because they come from route and signature processing. A test suite that
+only calls handler functions directly will surface almost nothing, so make sure your tests
+build a ``Litestar`` instance. Finally, unset ``LITESTAR_WARN_IMPLICIT_SYNC_TO_THREAD``,
+``LITESTAR_WARN_SYNC_TO_THREAD_WITH_ASYNC``, ``LITESTAR_WARN_SYNC_TO_THREAD_WITH_GENERATOR``
+and ``LITESTAR_WARN_SIGNATURE_NAMESPACE_OVERRIDE`` while you work through them.
