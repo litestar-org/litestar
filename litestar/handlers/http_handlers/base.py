@@ -193,9 +193,8 @@ class HTTPRouteHandler(BaseRouteHandler):
             path: A path fragment for the route handler function or a sequence of path fragments.
                 If not given defaults to ``/``
             fn: The handler function
-            after_request: A sync or async function executed before a :class:`Request <.connection.Request>` is passed
-                to any route handler. If this function returns a value, the request will not reach the route handler,
-                and instead this value will be used.
+            after_request: A sync or async function executed after the route handler function returned and the response
+                object has been resolved. Receives the response object and must return a response.
             after_response: A sync or async function called after the response has been awaited. It receives the
                 :class:`Request <.connection.Request>` object and should not return any values.
             background: A :class:`BackgroundTask <.background_tasks.BackgroundTask>` instance or
@@ -232,9 +231,9 @@ class HTTPRouteHandler(BaseRouteHandler):
                 a '413 - Request Entity Too Large' error response is returned.
             response_class: A custom subclass of :class:`Response <.response.Response>` to be used as route handler's
                 default response.
-            response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>` instances.
-            response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
-                instances.
+            response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>`, or a mapping of cookie names to values.
+            response_headers: A sequence of :class:`ResponseHeader <.datastructures.ResponseHeader>`, or a mapping of
+                header names to values.
             responses: A mapping of additional status codes and a description of their expected content.
                 This information will be included in the OpenAPI schema
             return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
@@ -253,7 +252,8 @@ class HTTPRouteHandler(BaseRouteHandler):
             operation_class: :class:`Operation <.openapi.spec.operation.Operation>` to be used with the route's OpenAPI schema.
             operation_id: Either a string or a callable returning a string. An identifier used for the route's schema operationId.
 
-            raises:  A list of exception classes extending from litestar.HttpException that is used for the OpenAPI documentation.
+            raises:  A list of exception classes extending from
+                :class:`HTTPException <.exceptions.HTTPException>` that is used for the OpenAPI documentation.
                 This list should describe all exceptions raised within the route handler's function/method. The Litestar
                 ValidationException will be added automatically for the schema if any validation is involved.
             response_description: Text used for the route's response schema description section.
@@ -312,10 +312,12 @@ class HTTPRouteHandler(BaseRouteHandler):
         self.after_response: AsyncAfterResponseHookHandler | None = (  # pyright: ignore[reportAttributeAccessIssue]
             ensure_async_callable(after_response) if after_response else None
         )
+        """The after response hook of the route handler, or of the closest layer that declares one"""
         self.background = background
         self.before_request: AsyncBeforeRequestHookHandler | None = (
             ensure_async_callable(before_request) if before_request else None
         )
+        """The before request hook of the route handler, or of the closest layer that declares one"""
         self._resolved_before_request: AsyncAnyCallable | None = self.before_request
         self.cache = cache
         self.cache_control = cache_control
@@ -326,11 +328,13 @@ class HTTPRouteHandler(BaseRouteHandler):
         self._response_class = response_class
         self._upload_file_class = upload_file_class
         self.response_cookies = frozenset(narrow_response_cookies(response_cookies if response_cookies else ()))
+        """The response cookies of the handler, including those of its controller, routers and app once registered"""
         self.response_headers: frozenset[ResponseHeader] = self._resolve_response_headers(
             response_headers,
             self.etag,
             self.cache_control,
         )
+        """The response headers of the handler, including those of its controller, routers and app once registered"""
         self._request_max_body_size = request_max_body_size
 
         # OpenAPI related attributes
@@ -345,7 +349,9 @@ class HTTPRouteHandler(BaseRouteHandler):
         self.response_description = response_description
         self.summary = summary
         self.tags = frozenset(tags) if tags else frozenset()
+        """The OpenAPI tags of the handler, including those of its controller, routers and app once registered"""
         self.security = tuple(security) if security else ()
+        """The security requirements of the handler, including those of its controller, routers and app once registered"""
         self.responses = responses
         # memoized attributes, defaulted to Empty
         self._default_response_handler: Callable[[Any], Awaitable[ASGIApp]] | EmptyType = Empty
@@ -428,11 +434,15 @@ class HTTPRouteHandler(BaseRouteHandler):
 
     @property
     def request_class(self) -> type[Request]:
+        """The :class:`Request <.connection.Request>` class of the route handler."""
         return self._request_class or Request
 
     @litestar_deprecated("3.0", removal_in="4.0", alternative=".response_class property")
     def resolve_response_class(self) -> type[Response]:
         """Return the closest custom Response class in the owner graph or the default Response class.
+
+        .. deprecated:: 3.0
+            Use :attr:`response_class` instead
 
         This method is memoized so the computation occurs only once.
 
@@ -443,10 +453,12 @@ class HTTPRouteHandler(BaseRouteHandler):
 
     @property
     def response_class(self) -> type[Response]:
+        """The :class:`Response <.response.Response>` class of the route handler."""
         return self._response_class or Response
 
     @property
     def upload_file_class(self) -> type[UploadFile]:
+        """The :class:`UploadFile <.datastructures.UploadFile>` class of the route handler."""
         return self._upload_file_class or UploadFile
 
     @litestar_deprecated("3.0", removal_in="4.0", alternative=".response_headers attribute")
@@ -486,6 +498,9 @@ class HTTPRouteHandler(BaseRouteHandler):
     def resolve_before_request(self) -> AsyncAnyCallable | None:
         """Resolve the before_handler handler by starting from the route handler and moving up.
 
+        .. deprecated:: 3.0
+            Use :attr:`before_request` instead
+
         If a handler is found it is returned, otherwise None is set.
         This method is memoized so the computation occurs only once.
 
@@ -497,6 +512,9 @@ class HTTPRouteHandler(BaseRouteHandler):
     @litestar_deprecated("3.0", removal_in="4.0", alternative=".after_response attribute")
     def resolve_after_response(self) -> AsyncAnyCallable | None:
         """Resolve the after_response handler by starting from the route handler and moving up.
+
+        .. deprecated:: 3.0
+            Use :attr:`after_response` instead
 
         If a handler is found it is returned, otherwise None is set.
         This method is memoized so the computation occurs only once.
@@ -510,6 +528,9 @@ class HTTPRouteHandler(BaseRouteHandler):
     def resolve_include_in_schema(self) -> bool:
         """Resolve the 'include_in_schema' property by starting from the route handler and moving up.
 
+        .. deprecated:: 3.0
+            Use :attr:`include_in_schema` instead
+
         If 'include_in_schema' is found in any of the ownership layers, the last value found is returned.
         If not found in any layer, the default value ``True`` is returned.
 
@@ -520,11 +541,15 @@ class HTTPRouteHandler(BaseRouteHandler):
 
     @property
     def include_in_schema(self) -> bool:
+        """Whether the route handler is documented in the OpenAPI schema."""
         return self._include_in_schema if self._include_in_schema is not Empty else True
 
     @litestar_deprecated("3.0", removal_in="4.0", alternative=".security attribute")
     def resolve_security(self) -> tuple[SecurityRequirement, ...]:
         """Resolve the security property by starting from the route handler and moving up.
+
+        .. deprecated:: 3.0
+            Use :attr:`security` instead
 
         Security requirements are additive, so the security requirements of the route handler are the sum of all
         security requirements of the ownership layers.
@@ -538,6 +563,9 @@ class HTTPRouteHandler(BaseRouteHandler):
     def resolve_tags(self) -> frozenset[str]:
         """Resolve the tags property by starting from the route handler and moving up.
 
+        .. deprecated:: 3.0
+            Use :attr:`tags` instead
+
         Tags are additive, so the tags of the route handler are the sum of all tags of the ownership layers.
         """
         return self.tags
@@ -548,6 +576,7 @@ class HTTPRouteHandler(BaseRouteHandler):
 
     @property
     def request_max_body_size(self) -> int | None:
+        """Maximum allowed size of the request body in bytes, or ``None`` for no limit."""
         return value_or_default(self._request_max_body_size, None)  # pyright: ignore[reportReturnType]
 
     def _instrument_callables(self, injection_targets: HandlerInjectionTargets) -> None:
@@ -694,7 +723,7 @@ class HTTPRouteHandler(BaseRouteHandler):
         """ASGI app that creates a :class:`~.connection.Request` from the passed in args, determines which handler function to call and then
             handles the call.
 
-        .. versionadded: 3.0
+        .. versionadded:: 3.0
 
         Args:
                 connection: The request

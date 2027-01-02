@@ -123,9 +123,8 @@ class Router:
         """Initialize a ``Router``.
 
         Args:
-            after_request: A sync or async function executed before a :class:`Request <.connection.Request>` is passed
-                to any route handler. If this function returns a value, the request will not reach the route handler,
-                and instead this value will be used.
+            after_request: A sync or async function executed after the route handler function returned and the response
+                object has been resolved. Receives the response object and must return a response.
             after_response: A sync or async function called after the response has been awaited. It receives the
                 :class:`Request <.connection.Request>` object and should not return any values.
             before_request: A sync or async function called immediately before calling the route handler. Receives
@@ -155,9 +154,9 @@ class Router:
                 a '413 - Request Entity Too Large" error response is returned.
             response_class: A custom subclass of :class:`Response <.response.Response>` to be used as the default for
                 all route handlers, controllers and other routers associated with the router instance.
-            response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>` instances.
-            response_headers: A string keyed mapping of :class:`ResponseHeader <.datastructures.ResponseHeader>`
-                instances.
+            response_cookies: A sequence of :class:`Cookie <.datastructures.Cookie>`, or a mapping of cookie names to values.
+            response_headers: A sequence of :class:`ResponseHeader <.datastructures.ResponseHeader>`, or a mapping of
+                header names to values.
             return_dto: :class:`AbstractDTO <.dto.base_dto.AbstractDTO>` to use for serializing
                 outbound response data.
             route_handlers: A required sequence of route handlers, which can include instances of

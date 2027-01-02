@@ -14,6 +14,9 @@ class Provide:
     """A dependency declaration, converted at handler registration to a
     :class:`~litestar.di.Provider` of ``dependency`` under the key it is declared with: scope
     ``"app"`` with ``use_cache=True``, ``"handler"`` otherwise, and ``sync_to_thread`` as given.
+
+    .. deprecated:: 3.0
+        Use :class:`~litestar.di.Provider` instead
     """
 
     __slots__ = ("dependency", "sync_to_thread", "use_cache")
