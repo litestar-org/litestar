@@ -8,6 +8,7 @@ from re import Pattern
 from typing import TYPE_CHECKING, Any, Final, Literal
 
 from litestar.constants import DEFAULT_ALLOWED_CORS_HEADERS
+from litestar.exceptions import ImproperlyConfiguredException
 
 __all__ = ("CORSConfig",)
 
@@ -73,6 +74,11 @@ def _build_simple_headers(
     """Build the headers set on a non-pre-flight ("simple") response."""
     simple_headers = {}
     if "*" in allow_origins:
+        if allow_credentials:
+            raise ImproperlyConfiguredException(
+                "'allow_credentials' cannot be used if 'allow_origins' contains '*', which is the default. "
+                "Set 'allow_origins' to the origins to allow, or to an empty list if using 'allow_origin_regex'."
+            )
         simple_headers["Access-Control-Allow-Origin"] = "*"
     if allow_credentials:
         simple_headers["Access-Control-Allow-Credentials"] = "true"
@@ -105,7 +111,10 @@ class CORSConfig:
     Sets the 'Access-Control-Allow-Headers' header.
     """
     allow_credentials: bool = field(default=False)
-    """Boolean dictating whether or not to set the 'Access-Control-Allow-Credentials' header."""
+    """Boolean dictating whether or not to set the 'Access-Control-Allow-Credentials' header.
+
+    Requires ``allow_origins`` to be set to a list without ``"*"``.
+    """
     allow_origin_regex: str | None = field(default=None)
     """Regex to match origins against."""
     expose_headers: Sequence[str] = field(default_factory=list)

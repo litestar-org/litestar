@@ -1,0 +1,15 @@
+.. change:: Raise if ``allow_credentials`` is used with ``"*"`` in ``allow_origins``
+    :type: bugfix
+    :breaking:
+
+    With ``allow_credentials=True`` and ``"*"`` in ``allow_origins`` of
+    :class:`~litestar.config.cors.CORSConfig`, which is the default, any website could read
+    responses to requests sent with the cookies of a user. An
+    :exc:`~litestar.exceptions.ImproperlyConfiguredException` is now raised at startup.
+
+    Set ``allow_origins`` to the origins that are allowed to send credentials, or to an empty
+    list if only ``allow_origin_regex`` is used:
+
+    .. code-block:: python
+
+        CORSConfig(allow_origins=["https://example.com"], allow_credentials=True)

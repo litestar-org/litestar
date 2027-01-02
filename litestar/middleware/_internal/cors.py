@@ -48,7 +48,8 @@ class CORSMiddleware(ASGIMiddleware):
             allow_methods: Allowed HTTP methods, or ``"*"`` to allow all of them.
             allow_headers: Allowed headers. A single string is treated as one header.
             allow_credentials: Boolean dictating whether to set the
-                ``Access-Control-Allow-Credentials`` header.
+                ``Access-Control-Allow-Credentials`` header. Requires ``allow_origins`` to be set to a list
+                without ``"*"``.
             allow_origin_regex: Regex to match origins against.
             expose_headers: Headers that are exposed via the
                 ``Access-Control-Expose-Headers`` header. A single string is treated as one header.
