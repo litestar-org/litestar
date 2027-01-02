@@ -1,15 +1,16 @@
 import enum
+from collections import deque
 from collections.abc import Callable
 from pathlib import Path, PurePath, PureWindowsPath
-from typing import Any, cast
+from typing import Any, Generic, TypeVar, cast
 
 import msgspec
 import pytest
 from pytest import FixtureRequest
 
 from litestar import MediaType, Response
-from litestar.exceptions import ImproperlyConfiguredException
-from litestar.serialization import get_serializer
+from litestar.exceptions import ImproperlyConfiguredException, SerializationException
+from litestar.serialization import decode_json, default_deserializer, get_serializer
 from tests.models import DataclassPersonFactory, MsgSpecStructPerson
 
 person = DataclassPersonFactory.build()
@@ -89,3 +90,26 @@ def test_response_validation_of_unknown_media_types(
     else:
         rendered = response.render(content, media_type=media_type)
         assert rendered == (content if isinstance(content, bytes) else content.encode("utf-8"))
+
+
+def test_decode_json_path() -> None:
+    assert decode_json(b'"a/b"', target_type=Path) == Path("a/b")
+
+
+def test_decode_json_unsupported_generic() -> None:
+    with pytest.raises(SerializationException, match="Unsupported type"):
+        decode_json(b"[1]", target_type=deque[int])
+
+
+def test_default_deserializer_subscripted_generic() -> None:
+    T = TypeVar("T")
+
+    class Foo(Generic[T]): ...
+
+    foo = Foo[int]()
+    assert default_deserializer(Foo[int], foo) is foo
+
+
+def test_default_deserializer_reraises_non_generic_type_error() -> None:
+    with pytest.raises(TypeError, match="cannot be used with isinstance"):
+        default_deserializer(Any, 1)
