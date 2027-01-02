@@ -147,6 +147,7 @@ class LoggingMiddleware(ASGIMiddleware):
         )
         self.response_extractor = ResponseDataExtractor(
             extract_body="body" in self.response_log_fields,
+            extract_cookies="cookies" in self.response_log_fields,
             extract_headers="headers" in self.response_log_fields,
             extract_status_code="status_code" in self.response_log_fields,
             obfuscate_cookies=self.response_cookies_to_obfuscate,

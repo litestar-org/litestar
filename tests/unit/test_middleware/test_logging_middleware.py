@@ -1,4 +1,4 @@
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from logging import INFO
 from typing import TYPE_CHECKING, Annotated, Any
 
@@ -9,6 +9,7 @@ from structlog.testing import capture_logs
 from litestar import Response, get, post
 from litestar.config.compression import CompressionConfig
 from litestar.connection import Request
+from litestar.data_extractors import ResponseDataExtractor, ResponseExtractorField
 from litestar.datastructures import Cookie, UploadFile
 from litestar.enums import RequestEncodingType
 from litestar.exceptions import NotAuthorizedException, PermissionDeniedException
@@ -22,6 +23,7 @@ from tests.helpers import cleanup_logging_impl
 if TYPE_CHECKING:
     from _pytest.logging import LogCaptureFixture
     from pytest import MonkeyPatch
+    from pytest_mock import MockerFixture
 
     from litestar.middleware.session.server_side import ServerSideSessionConfig
 
@@ -444,3 +446,27 @@ def test_logging_middleware_records_generic_exception_as_500(caplog: "LogCapture
         assert any("HTTP Request" in msg for msg in caplog.messages), (
             f"Expected 'HTTP Request' in logs, but got: {caplog.messages}"
         )
+
+
+@pytest.mark.parametrize(
+    "response_log_fields, expected",
+    [
+        (("status_code",), False),
+        (("status_code", "cookies"), True),
+    ],
+)
+def test_logging_middleware_response_extract_cookies_wiring(
+    handler: HTTPRouteHandler,
+    mocker: "MockerFixture",
+    response_log_fields: Sequence[ResponseExtractorField],
+    expected: bool,
+) -> None:
+    spy = mocker.spy(ResponseDataExtractor, "extract_cookies")
+    middleware = LoggingMiddleware("litestar.test", response_log_fields=response_log_fields)
+    assert ("cookies" in middleware.response_extractor.extractors) is expected
+
+    with create_test_client(route_handlers=[handler], middleware=[middleware]) as client:
+        response = client.get("/")
+        assert response.status_code == HTTP_200_OK
+
+    assert spy.call_count == (1 if expected else 0)

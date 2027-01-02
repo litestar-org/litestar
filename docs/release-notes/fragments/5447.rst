@@ -1,0 +1,8 @@
+.. change:: Skip extracting response cookies when omitted from ``response_log_fields``
+    :type: bugfix
+    :issue: 5433
+
+    :class:`~litestar.middleware.logging.LoggingMiddleware` now passes
+    ``extract_cookies="cookies" in self.response_log_fields`` to
+    :class:`~litestar.data_extractors.ResponseDataExtractor`, avoiding unnecessary
+    cookie extraction on responses when ``"cookies"`` is not logged.
