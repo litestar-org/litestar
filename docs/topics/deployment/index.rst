@@ -2,8 +2,7 @@ Deployment
 ==========
 
 This section contains articles about deploying Litestar applications
-to various platforms and environments; this includes deploying with
-``systemd``, Docker, Kubernetes, serverless, and more.
+with an ASGI server, Docker or Supervisor.
 
 Contents
 --------
