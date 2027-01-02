@@ -63,7 +63,7 @@ class ErrorMessage(TypedDict):
     source: NotRequired[Literal["body"] | ParamType]
 
 
-ERR_RE = re.compile(r".* - at (?:`key` in )?`\$(.*)`$", re.DOTALL)
+ERR_RE = re.compile(r".* - at (?:`key` in )?`\$([^`]*)`$", re.DOTALL)
 
 DEFAULT_TYPE_DECODERS = [
     (lambda x: is_class_and_subclass(x, (Path, PurePath, ImmutableState, UUID)), lambda t, v: t(v)),

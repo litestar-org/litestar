@@ -1,0 +1,6 @@
+.. change:: Fix slow validation errors for long invalid values
+    :type: bugfix
+
+    Reading the location out of a validation error took quadratic time, so a long crafted
+    value for an ``Enum`` or ``Literal`` parameter or body could block the event loop. It
+    now takes linear time.
