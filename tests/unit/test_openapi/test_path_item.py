@@ -129,6 +129,24 @@ def test_routes_with_different_paths_should_generate_unique_operation_ids(
     assert schema_v1.get.operation_id != schema_v2.get.operation_id
 
 
+@pytest.mark.parametrize(
+    "path, other_path, expected_ids",
+    [
+        ("/users", "/users/user", {"UsersHandler", "UsersUserHandler"}),
+        ("/users", "/users/{user:str}", {"UsersHandler", "UsersUserHandler"}),
+        ("/users", "/users/users", {"UsersHandler", "UsersUsersHandler"}),
+        ("/a/b", "/a/b/a", {"ABHandler", "ABAHandler"}),
+    ],
+)
+def test_default_operation_id_includes_every_path_component(path: str, other_path: str, expected_ids: set[str]) -> None:
+    @get([path, other_path])
+    async def handler() -> None: ...
+
+    paths = Litestar([handler]).openapi_schema.paths
+    assert paths
+    assert {item.get.operation_id for item in paths.values() if item.get} == expected_ids
+
+
 def test_create_path_item_use_handler_docstring_false(
     http_route: HTTPRoute, create_factory: CreateFactoryFixture
 ) -> None:
