@@ -1,0 +1,24 @@
+.. change:: Cache the output of route handlers instead of their ASGI response
+    :type: feature
+    :pr: 5278
+    :breaking:
+
+    The route handler caches the status code, media type, encoding, body and headers
+    of its response and rebuilds the response on every request. Cookies, headers and
+    background tasks set on the handler or its layers, ``after_request`` hooks and
+    middleware apply to cached responses too. ``ResponseCacheMiddleware`` is removed.
+
+    Breaking changes:
+
+    - Streamed responses such as :class:`~litestar.response.Stream` and
+      :class:`~litestar.response.File`, responses that set cookies and the responses
+      of a handler that overrides ``to_response`` are not cached. See
+      :doc:`/usage/caching`.
+    - A subclass of :class:`~litestar.response.Response`, including
+      :class:`~litestar.response.Template` and a custom ``response_class``, is only
+      cached if it sets ``is_cacheable = True``.
+    - ``after_request`` hooks receive cacheable responses with the body rendered to
+      ``bytes``, and run on cache hits.
+    - The cache entry format changed. Entries written by earlier versions are
+      ignored and overwritten; earlier versions cannot read new entries, so do not
+      share a response cache store across versions during a rolling upgrade.

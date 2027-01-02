@@ -34,13 +34,11 @@ class ScopeState:
         "cookies",
         "csrf_token",
         "dependency_context",
-        "do_cache",
         "exception_handlers",
         "exception_hooks_called_for",
         "form",
         "handler_dependency_context",
         "headers",
-        "is_cached",
         "json",
         "log_context",
         "msgpack",
@@ -59,13 +57,11 @@ class ScopeState:
         self.cookies = Empty
         self.csrf_token = Empty
         self.dependency_context = Empty
-        self.do_cache = Empty
         self.exception_handlers = Empty
         self.exception_hooks_called_for = Empty
         self.form = Empty
         self.handler_dependency_context = Empty
         self.headers = Empty
-        self.is_cached = Empty
         self.json = Empty
         self.log_context: dict[str, Any] = {}
         self.msgpack = Empty
@@ -82,13 +78,11 @@ class ScopeState:
     cookies: dict[str, str] | EmptyType
     csrf_token: str | EmptyType
     dependency_context: DIContext | EmptyType
-    do_cache: bool | EmptyType
     exception_handlers: ExceptionHandlersMap | EmptyType
     exception_hooks_called_for: Exception | EmptyType
     form: dict[str, str | list[str] | UploadFile | None] | EmptyType
     handler_dependency_context: DIContext | EmptyType
     headers: Headers | EmptyType
-    is_cached: bool | EmptyType
     json: Any | EmptyType
     log_context: dict[str, Any]
     msgpack: Any | EmptyType

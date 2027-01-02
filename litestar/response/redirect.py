@@ -82,6 +82,8 @@ class Redirect(Response[Any]):
 
     __slots__ = ("url",)
 
+    is_cacheable = True
+
     def __init__(
         self,
         path: str,
