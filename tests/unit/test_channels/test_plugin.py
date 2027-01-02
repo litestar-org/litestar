@@ -982,3 +982,19 @@ async def test_ws_handler_does_not_wait_for_a_stalled_send(memory_backend: Memor
         await plugin._ws_handler_func(channel_name="foo", socket=cast(WebSocket, StalledSocket()))
 
         assert not plugin._channels.get("foo")
+
+
+async def test_race_condition_on_unsubscription(memory_backend: MemoryChannelsBackend, mocker: MockerFixture) -> None:
+    backend_unsubscribe = memory_backend.unsubscribe
+
+    async def unsubscribe(channels: Iterable[str]) -> None:
+        await asyncio.sleep(0)
+        await backend_unsubscribe(channels)
+
+    mocker.patch.object(memory_backend, "unsubscribe", side_effect=unsubscribe)
+
+    async with ChannelsPlugin(arbitrary_channels_allowed=True, backend=memory_backend) as plugin:
+        first_subscriber = await plugin.subscribe("42")
+        _, subscriber = await asyncio.gather(plugin.unsubscribe(first_subscriber, "42"), plugin.subscribe("42"))
+        await plugin.wait_published("42", "42")
+        assert await asyncio.wait_for(anext(subscriber.iter_events()), timeout=1.0) == b"42"

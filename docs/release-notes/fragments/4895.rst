@@ -1,0 +1,9 @@
+.. change:: Channels: Keep delivering events when unsubscribing and subscribing at the same time
+    :type: bugfix
+    :pr: 4895
+    :issue: 4894
+
+    When the last subscriber of a channel unsubscribed while another one was
+    subscribing to it, the :class:`~litestar.channels.plugin.ChannelsPlugin` could
+    unsubscribe from the channel on the backend last, and the new subscriber never
+    received an event. Subscribing now waits until the channel is unsubscribed from.
