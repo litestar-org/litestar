@@ -110,11 +110,10 @@ class ASGIFileResponse(ASGIStreamingResponse):
             status_code: The response status code.
         """
         headers = headers or {}
+        content_encoding = None
         if not media_type:
             mimetype, content_encoding = guess_type(filename) if filename else (None, None)
             media_type = mimetype or "application/octet-stream"
-            if content_encoding is not None:
-                headers.update({"content-encoding": content_encoding})
 
         self._file_system = file_system
 
@@ -138,6 +137,8 @@ class ASGIFileResponse(ASGIStreamingResponse):
             content_disposition = f"{content_disposition_type}; filename*=utf-8''{quoted_filename}"
 
         self.headers.setdefault("content-disposition", content_disposition)
+        if content_encoding is not None:
+            self.headers.setdefault("content-encoding", content_encoding)
 
         self.chunk_size = chunk_size
         self.etag = etag

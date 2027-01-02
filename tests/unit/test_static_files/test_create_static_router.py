@@ -94,3 +94,13 @@ def test_cache_control(tmp_path: Path, cache_control: Optional[CacheControlHeade
             assert response.headers["cache-control"] == cache_control.to_header()
         else:
             assert "cache-control" not in response.headers
+
+
+def test_content_encoding_is_not_kept_for_later_responses(tmp_path: Path) -> None:
+    tmp_path.joinpath("app.js").write_text("content")
+    tmp_path.joinpath("app.js.gz").write_bytes(b"compressed")
+    router = create_static_files_router("/static", [tmp_path], cache_control=CacheControlHeader(max_age=3600))
+
+    with create_test_client(router) as client:
+        assert client.head("/static/app.js.gz").headers["content-encoding"] == "gzip"
+        assert "content-encoding" not in client.head("/static/app.js").headers
