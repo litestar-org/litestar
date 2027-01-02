@@ -32,18 +32,8 @@ from typing import NewType, NotRequired, Required, get_args, get_origin, get_typ
 
 from msgspec import UnsetType
 from typing_extensions import (
-    TypeAliasType as TeTypeAliasType,
-)
-from typing_extensions import (
     is_typeddict,
 )
-
-try:
-    from typing import TypeAliasType  # type: ignore[attr-defined]
-
-    TypeAliasTypes = (TypeAliasType, TeTypeAliasType)
-except ImportError:
-    TypeAliasTypes = (TeTypeAliasType,)  # type: ignore[assignment]
 
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.params import KwargDefinition, ParameterKwarg, ParameterMarker
@@ -57,6 +47,7 @@ from litestar.utils.predicates import (
     is_union,
 )
 from litestar.utils.typing import (
+    TypeAliasTypes,
     get_instantiable_origin,
     get_safe_generic_origin,
     get_type_hints_with_generics_resolved,
