@@ -1,6 +1,8 @@
 # pyright: reportUnnecessaryTypeIgnoreComment=false
 
+from datetime import date
 from typing import Any, cast
+from unittest.mock import AsyncMock
 
 import pytest
 from _pytest.fixtures import FixtureRequest
@@ -11,25 +13,29 @@ from opentelemetry.sdk.metrics._internal.aggregation import (
 )
 from opentelemetry.sdk.metrics._internal.export import InMemoryMetricReader
 from opentelemetry.sdk.metrics._internal.instrument import Counter
+from opentelemetry.sdk.metrics.export import Histogram
 from opentelemetry.sdk.resources import SERVICE_NAME, Resource
 from opentelemetry.sdk.trace import Span as SdkSpan
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
-from opentelemetry.trace import Span
+from opentelemetry.trace import Span, SpanKind
+from pytest_mock import MockerFixture
 
-from litestar import Router, WebSocket, get, websocket
+from litestar import Litestar, Router, WebSocket, asgi, get, websocket
 from litestar.config.app import AppConfig
 from litestar.enums import ScopeType
 from litestar.exceptions import http_exceptions
-from litestar.params import JSONBody
+from litestar.params import FromPath, JSONBody
 from litestar.plugins.opentelemetry import (
     OpenTelemetryConfig,
     OpenTelemetryInstrumentationMiddleware,
     OpenTelemetryPlugin,
 )
+from litestar.plugins.opentelemetry._utils import get_route_details_from_scope
+from litestar.response.base import ASGIResponse
 from litestar.status_codes import HTTP_200_OK
-from litestar.testing import create_test_client
+from litestar.testing import TestClient, create_test_client
 from litestar.types.asgi_types import ASGIApp, Receive, Scope, Send
 
 
@@ -102,9 +108,10 @@ def test_open_telemetry_middleware_with_http_route(
             "http.user_agent": "testclient",
             "net.peer.ip": "testclient",
             "net.peer.port": 50000,
-            "http.route": "GET /",
+            "http.route": "/",
             "http.status_code": 200,
         }
+        assert third_span.name == "GET /"
 
         metric_data = reader.get_metrics_data()
         assert metric_data
@@ -122,21 +129,17 @@ def test_open_telemetry_middleware_with_http_route(
 
 def test_open_telemetry_middleware_with_websocket_route(
     app_config: AppConfig,
-    reader: InMemoryMetricReader,
     exporter: InMemorySpanExporter,
 ) -> None:
-    @websocket("/")
-    async def handler(socket: "WebSocket") -> None:
+    @websocket("/ws/{room_id:str}")
+    async def handler(socket: "WebSocket", room_id: FromPath[str]) -> None:
         await socket.accept()
-        await socket.send_json({"hello": "world"})
+        await socket.send_json(room_id)
         await socket.close()
 
-    with (
-        create_test_client(handler, middleware=app_config.middleware, plugins=app_config.plugins) as client,
-        client.websocket_connect("/") as ws_client,
-    ):
-        data = ws_client.receive_json()
-        assert data == {"hello": "world"}
+    with create_test_client(handler, middleware=app_config.middleware, plugins=app_config.plugins) as client:
+        with client.websocket_connect("/ws/general") as ws_client:
+            assert ws_client.receive_json() == "general"
 
         first_span, second_span, third_span, fourth_span, fifth_span = cast(
             "tuple[SdkSpan, SdkSpan, SdkSpan, SdkSpan, SdkSpan]", exporter.get_finished_spans()
@@ -149,20 +152,20 @@ def test_open_telemetry_middleware_with_websocket_route(
             "http.scheme": "ws",
             "http.host": "testserver.local",
             "net.host.port": 80,
-            "http.target": "/",
-            "http.url": "ws://testserver.local/",
+            "http.target": "/ws/general",
+            "http.url": "ws://testserver.local/ws/general",
             "http.server_name": "testserver.local",
             "http.user_agent": "testclient",
             "net.peer.ip": "testclient",
             "net.peer.port": 50000,
-            "http.route": "/",
+            "http.route": "/ws/{room_id}",
             "http.status_code": 200,
         }
+        assert fifth_span.name == "/ws/{room_id}"
 
 
 def test_open_telemetry_middleware_handles_route_not_found_under_span_http(
     app_config: AppConfig,
-    reader: InMemoryMetricReader,
     exporter: InMemorySpanExporter,
 ) -> None:
     @get("/")
@@ -171,7 +174,7 @@ def test_open_telemetry_middleware_handles_route_not_found_under_span_http(
 
     with create_test_client(handler, middleware=app_config.middleware, plugins=app_config.plugins) as client:
         response = client.get("/route_that_does_not_exist")
-        assert response.status_code
+        assert response.status_code == 404
 
         first_span, second_span, third_span = cast("tuple[SdkSpan, SdkSpan, SdkSpan]", exporter.get_finished_spans())
         assert dict(first_span.attributes) == {  # type: ignore[arg-type]
@@ -191,14 +194,13 @@ def test_open_telemetry_middleware_handles_route_not_found_under_span_http(
             "http.user_agent": "testclient",
             "net.peer.ip": "testclient",
             "net.peer.port": 50000,
-            "http.route": "GET /route_that_does_not_exist",
             "http.status_code": 404,
         }
+        assert third_span.name == "GET"
 
 
 def test_open_telemetry_middleware_handles_method_not_allowed_under_span_http(
     app_config: AppConfig,
-    reader: InMemoryMetricReader,
     exporter: InMemorySpanExporter,
 ) -> None:
     @get("/")
@@ -207,7 +209,7 @@ def test_open_telemetry_middleware_handles_method_not_allowed_under_span_http(
 
     with create_test_client(handler, middleware=app_config.middleware, plugins=app_config.plugins) as client:
         response = client.post("/")
-        assert response.status_code
+        assert response.status_code == 405
 
         first_span, second_span, third_span = cast("tuple[SdkSpan, SdkSpan, SdkSpan]", exporter.get_finished_spans())
         assert dict(first_span.attributes) == {  # type: ignore[arg-type]
@@ -227,9 +229,16 @@ def test_open_telemetry_middleware_handles_method_not_allowed_under_span_http(
             "http.user_agent": "testclient",
             "net.peer.ip": "testclient",
             "net.peer.port": 50000,
-            "http.route": "POST /",
             "http.status_code": 405,
         }
+        assert third_span.name == "POST"
+
+
+@pytest.mark.parametrize("method, expected_name", [("GET", "GET /"), ("FOO", "HTTP /")])
+def test_span_details_sanitize_method(scope: Scope, method: str, expected_name: str) -> None:
+    cast("dict[str, Any]", scope)["method"] = method
+    scope["path_template"] = "/"
+    assert get_route_details_from_scope(scope) == (expected_name, {"http.route": "/"})
 
 
 def test_open_telemetry_middleware_handles_errors_caused_on_middleware(
@@ -275,9 +284,10 @@ def test_open_telemetry_middleware_handles_errors_caused_on_middleware(
             "http.user_agent": "testclient",
             "net.peer.ip": "testclient",
             "net.peer.port": 50000,
-            "http.route": "GET /",
+            "http.route": "/",
             "http.status_code": 401,
         }
+        assert third_span.name == "GET /"
 
 
 def test_after_exception_hook_handler_called_on_exception(
@@ -503,6 +513,159 @@ def test_tracer_config_param_accepted() -> None:
     tracer = get_tracer("test")
     config = OpenTelemetryConfig(tracer=tracer)
     assert config.tracer is tracer
+
+
+@pytest.mark.parametrize("root_path", ["", "/api/v1"])
+def test_parameterized_http_route(
+    config: OpenTelemetryConfig, app_config: AppConfig, exporter: InMemorySpanExporter, root_path: str
+) -> None:
+    hook_templates: list[str] = []
+    config.server_request_hook_handler = lambda span, scope: hook_templates.append(scope["path_template"])
+
+    @get("/articles/{article_id:int}")
+    async def handler(article_id: FromPath[int]) -> int:
+        return article_id
+
+    with create_test_client(
+        handler, middleware=app_config.middleware, plugins=app_config.plugins, root_path=root_path
+    ) as client:
+        assert client.get(f"{root_path}/articles/9041").json() == 9041
+
+    server_span = next(span for span in exporter.get_finished_spans() if span.kind == SpanKind.SERVER)
+    assert server_span.name == "GET /articles/{article_id}"
+    assert server_span.attributes is not None
+    assert server_span.attributes["http.route"] == "/articles/{article_id}"
+    assert hook_templates == ["/articles/{article_id}"]
+
+
+def test_middleware_on_handlers_and_routers(config: OpenTelemetryConfig, exporter: InMemorySpanExporter) -> None:
+    @get("/articles/{article_id:int}", middleware=[config.middleware])
+    async def handler(article_id: FromPath[int]) -> int:
+        return article_id
+
+    @get("/items/{item_id:int}")
+    async def router_handler(item_id: FromPath[int]) -> int:
+        return item_id
+
+    @asgi("/mount", is_mount=True, middleware=[config.middleware])
+    async def mount(scope: Scope, receive: Receive, send: Send) -> None:
+        await ASGIResponse(body=b"")(scope, receive, send)
+
+    router = Router("/router", route_handlers=[router_handler], middleware=[config.middleware])
+    with create_test_client([handler, mount, router]) as client:
+        assert client.get("/articles/9041").status_code == 200
+        assert client.get("/router/items/1").status_code == 200
+        # The path left to the mount also matches a route of the app.
+        assert client.get("/mount/articles/9041").status_code == 200
+
+    server_spans = [span for span in exporter.get_finished_spans() if span.kind == SpanKind.SERVER]
+    assert [span.name for span in server_spans] == [
+        "GET /articles/{article_id}",
+        "GET /router/items/{item_id}",
+        "GET /mount",
+    ]
+
+
+def test_middleware_wrapping_litestar_app(config: OpenTelemetryConfig, exporter: InMemorySpanExporter) -> None:
+    @get("/")
+    async def handler() -> str:
+        return "hello"
+
+    app = config.middleware_class(config=config)(Litestar([handler]))
+    with TestClient(app) as client:
+        assert client.get("/").text == "hello"
+
+    server_span = next(span for span in exporter.get_finished_spans() if span.kind == SpanKind.SERVER)
+    assert server_span.name == "GET"
+
+
+async def test_unmatched_websocket_route(app_config: AppConfig, exporter: InMemorySpanExporter, scope: Scope) -> None:
+    app = Litestar([], middleware=app_config.middleware, plugins=app_config.plugins)
+    scope_dict = cast("dict[str, Any]", scope)
+    scope_dict["type"] = "websocket"
+    scope_dict.pop("method")
+    await app(scope, AsyncMock(return_value={"type": "websocket.connect"}), AsyncMock())
+
+    server_span = next(span for span in exporter.get_finished_spans() if span.kind == SpanKind.SERVER)
+    assert server_span.name == "websocket"
+    assert server_span.attributes is not None
+    assert "http.route" not in server_span.attributes
+
+
+def test_http_metrics_use_route_templates(
+    app_config: AppConfig, reader: InMemoryMetricReader, request: FixtureRequest, mocker: MockerFixture
+) -> None:
+    from opentelemetry.instrumentation._semconv import _StabilityMode
+
+    # Include stable HTTP metrics.
+    mocker.patch(
+        "opentelemetry.instrumentation.asgi._OpenTelemetrySemanticConventionStability."
+        "_get_opentelemetry_stability_opt_in_mode",
+        return_value=_StabilityMode.HTTP_DUP,
+    )
+
+    @get("/articles/{article_id:int}")
+    async def handler(article_id: FromPath[int]) -> int:
+        return article_id
+
+    with create_test_client(handler, middleware=app_config.middleware, plugins=app_config.plugins) as client:
+        assert client.get("/articles/9041").status_code == 200
+        assert client.get("/articles/9042").status_code == 200
+        assert client.get("/missing").status_code == 404
+
+    metrics_data = reader.get_metrics_data()
+    assert metrics_data is not None
+    scope_metrics = next(
+        sm
+        for rm in metrics_data.resource_metrics
+        for sm in rm.scope_metrics
+        if sm.scope.name == f"litestar-test-{request.node.nodeid}"
+    )
+    metric = next(metric for metric in scope_metrics.metrics if metric.name == "http.server.request.duration")
+    assert isinstance(metric.data, Histogram)
+    routes = {
+        cast("str | None", point.attributes.get("http.route")) for point in metric.data.data_points if point.attributes
+    }
+    assert routes == {"/articles/{article_id}", None}
+
+
+def test_route_resolution_error_is_handled_by_the_app(app_config: AppConfig, exporter: InMemorySpanExporter) -> None:
+    @get("/on/{day:date}")
+    async def handler(day: FromPath[date]) -> str:
+        return day.isoformat()
+
+    with create_test_client(handler, middleware=app_config.middleware, plugins=app_config.plugins) as client:
+        assert client.get("/on/tomorrow").status_code == 500
+
+    server_span = next(span for span in exporter.get_finished_spans() if span.kind == SpanKind.SERVER)
+    assert server_span.name == "GET"
+
+
+@pytest.mark.parametrize(
+    "child_path, child_template", [("/articles/9041", "/articles/{article_id}"), ("/missing", None)]
+)
+def test_mounted_litestar_app(
+    config: OpenTelemetryConfig, app_config: AppConfig, child_path: str, child_template: str | None
+) -> None:
+    templates: list[tuple[Litestar, str | None]] = []
+
+    def request_hook(span: Span, scope: dict[str, Any]) -> None:
+        templates.append((scope["litestar_app"], scope.get("path_template")))
+
+    config.server_request_hook_handler = request_hook
+
+    @get("/articles/{article_id:int}")
+    async def handler(article_id: FromPath[int]) -> int:
+        return article_id
+
+    child_app = Litestar([handler], plugins=[OpenTelemetryPlugin(config)])
+
+    mount = asgi("/mount", is_mount=True, lifespan=True)(child_app)
+
+    with create_test_client(mount, middleware=app_config.middleware, plugins=app_config.plugins) as client:
+        assert client.get(f"/mount{child_path}").status_code == (200 if child_template else 404)
+
+    assert templates == [(client.app, "/mount"), (child_app, child_template)]
 
 
 def test_exclude_skips_tracing(config: OpenTelemetryConfig, exporter: InMemorySpanExporter) -> None:
