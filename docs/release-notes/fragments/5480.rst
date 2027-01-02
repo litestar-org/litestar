@@ -1,0 +1,6 @@
+.. change:: Export public CLI plugin helpers from ``litestar.cli``
+    :type: feature
+
+    Export ``LitestarCLIException``, ``LitestarEnv``, ``LitestarGroup``,
+    ``create_ssl_files``, ``show_app_info``, and ``validate_ssl_file_paths``
+    from ``litestar.cli`` so CLI plugins do not need to import private modules.
