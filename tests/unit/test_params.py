@@ -2,6 +2,7 @@ import pickle
 from collections.abc import Generator
 from copy import deepcopy
 from dataclasses import dataclass
+from threading import Lock
 from typing import Annotated, Any, Optional
 
 import pytest
@@ -348,6 +349,12 @@ def test_marker_hash_depends_on_values() -> None:
     assert hash(QueryParameter(ge=1)) == hash(QueryParameter(ge=1))
     assert hash(QueryParameter(ge=1)) != hash(QueryParameter(ge=2))
     assert hash(Body(title="a")) != hash(Body(title="b"))
+
+
+def test_marker_hash_does_not_copy_values() -> None:
+    value = Lock()
+    assert hash(QueryParameter(annotation=value)) == hash(QueryParameter(annotation=value))
+    assert hash(Body(schema_extra={"foo": value})) == hash(Body(schema_extra={"foo": value}))
 
 
 def test_kwarg_definition_repr_omits_defaults() -> None:

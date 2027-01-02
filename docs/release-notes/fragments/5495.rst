@@ -1,0 +1,7 @@
+.. change:: Do not copy field values when hashing parameter and body markers
+    :type: bugfix
+    :issue: 5494
+
+    Fix a bug where hashing a :class:`~litestar.params.ParameterKwarg` or :class:`~litestar.params.BodyKwarg`
+    copied its field values, which raised a :exc:`TypeError` for values that cannot be copied, and could
+    return a different hash on each call for values hashed by identity.
