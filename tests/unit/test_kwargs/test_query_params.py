@@ -3,12 +3,14 @@ from datetime import datetime
 from typing import (
     Annotated,
     Any,
+    NewType,
     Optional,
     Union,
 )
 from urllib.parse import urlencode
 
 import pytest
+from typing_extensions import TypeAliasType
 
 from litestar import MediaType, Request, get, post
 from litestar.datastructures import MultiDict
@@ -130,6 +132,9 @@ def test_query_params(params_dict: dict, should_raise: bool) -> None:
     [
         (Union[int, list[int]], [1, 2, 3], None, HTTP_200_OK),
         (Union[int, list[int]], [1], None, HTTP_200_OK),
+        (TypeAliasType("Ids", list[int]), [1, 2, 3], None, HTTP_200_OK),  # pyright: ignore[reportGeneralTypeIssues]
+        (Optional[TypeAliasType("Ids", list[int])], [1, 2, 3], None, HTTP_200_OK),  # pyright: ignore[reportGeneralTypeIssues]
+        (NewType("Ids", list[int]), [1, 2, 3], None, HTTP_200_OK),
     ],
 )
 def test_query_param_arrays(expected_type: Any, provided_value: Any, default: Any, expected_response_code: int) -> None:

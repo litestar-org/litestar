@@ -11,7 +11,7 @@ from litestar import connection, datastructures, params, types
 from litestar.exceptions import ImproperlyConfiguredException
 from litestar.types import Empty
 from litestar.typing import FieldDefinition
-from litestar.utils.typing import expand_type_var_in_type_hint
+from litestar.utils.typing import expand_type_var_in_type_hint, resolve_aliases
 from litestar.utils.warnings import warn_signature_namespace_override
 
 if TYPE_CHECKING:
@@ -52,7 +52,11 @@ def get_fn_type_hints(fn: Any, namespace: dict[str, Any] | None = None) -> dict[
         namespace: Extra names for resolution of forward references.
 
     Returns:
-        Mapping of names to types.
+        Mapping of names to types, with each type variable in ``namespace`` replaced with its type, and each type
+        alias replaced with its value.
+
+    Raises:
+        ImproperlyConfiguredException: If a type alias cannot be resolved.
     """
     fn_to_inspect: Any = fn
 
@@ -70,15 +74,16 @@ def get_fn_type_hints(fn: Any, namespace: dict[str, Any] | None = None) -> dict[
         fn_to_inspect = fn_to_inspect.__func__  # pyright: ignore[reportFunctionMemberAccess]
     # Order important. If a litestar name has been overridden in the function module, we want
     # to use that instead of the litestar one.
-    namespace = {
+    names = {
         **_GLOBAL_NAMES,
         **vars(typing),
         **vars(sys.modules[module_name]),
         **(namespace or {}),
     }
-    hints = get_type_hints(fn_to_inspect, globalns=namespace, include_extras=True)
+    # type variables first, as the value of an alias depends on its type arguments
+    hints = expand_type_var_in_type_hint(get_type_hints(fn_to_inspect, globalns=names, include_extras=True), namespace)
 
-    return hints
+    return {name: resolve_aliases(hint, namespace=names, strict=True) for name, hint in hints.items()}
 
 
 @dataclass(frozen=True)
@@ -110,11 +115,7 @@ class ParsedSignature:
         Returns:
             ParsedSignature
         """
-        signature = Signature.from_callable(fn)
-        fn_type_hints = get_fn_type_hints(fn, namespace=signature_namespace)
-        expanded_type_hints = expand_type_var_in_type_hint(fn_type_hints, signature_namespace)
-
-        return cls.from_signature(signature, expanded_type_hints)
+        return cls.from_signature(Signature.from_callable(fn), get_fn_type_hints(fn, namespace=signature_namespace))
 
     @classmethod
     def from_property(cls, prop: property, signature_namespace: dict[str, Any]) -> Self:
@@ -130,10 +131,7 @@ class ParsedSignature:
         fn = prop.fget
         if fn is None:
             raise ImproperlyConfiguredException(f"Property {prop} has no getter function")
-        signature = Signature()
-        fn_type_hints = get_fn_type_hints(fn, namespace=signature_namespace)
-        expanded_type_hints = expand_type_var_in_type_hint(fn_type_hints, signature_namespace)
-        return cls.from_signature(signature, expanded_type_hints)
+        return cls.from_signature(Signature(), get_fn_type_hints(fn, namespace=signature_namespace))
 
     @classmethod
     def from_signature(cls, signature: Signature, fn_type_hints: dict[str, type]) -> Self:

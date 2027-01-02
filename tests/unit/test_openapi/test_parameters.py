@@ -515,7 +515,7 @@ def test_unwrap_new_type() -> None:
     ]
     assert app.openapi_schema.paths["/{path_param}"].get.parameters[2].schema.type == OpenAPIType.STRING  # type: ignore[index, union-attr]
     assert (
-        app.openapi_schema.paths["/{path_param}"].get.responses["200"].content["application/json"].schema.type  # type: ignore[index, union-attr]
+        app.openapi_schema.paths["/{path_param}"].get.responses["200"].content["text/plain"].schema.type  # type: ignore[index, union-attr]
         == OpenAPIType.STRING
     )
 

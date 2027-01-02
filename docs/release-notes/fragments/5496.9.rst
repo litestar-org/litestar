@@ -1,0 +1,9 @@
+.. change:: Fix a constraint of a parameter marker being replaced by an earlier one
+    :type: bugfix
+    :breaking:
+
+    Fix a constraint declared more than once for a type not being taken from the last
+    declaration.
+
+    For example, ``Bounded = Annotated[int, Le(10)]`` wrapped in
+    ``Annotated[Bounded, QueryParameter(le=5)]`` accepted ``7``

@@ -7,9 +7,10 @@ import threading
 from collections.abc import AsyncGenerator, AsyncIterator, Generator, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
-from typing import Annotated, Any, Optional, get_args
+from typing import Annotated, Any, NewType, Optional, get_args
 
 import pytest
+from typing_extensions import TypeAliasType
 
 from litestar import Litestar, Request, WebSocket
 from litestar.connection import ASGIConnection
@@ -394,6 +395,7 @@ class CustomState(ImmutableState):
     [
         pytest.param(Request, Request, id="request"),
         pytest.param(Request[Any, Any, State], Request, id="generic-request"),
+        pytest.param(TypeAliasType("RequestAlias", Request), Request, id="request-alias"),  # pyright: ignore[reportGeneralTypeIssues]
         pytest.param(CustomRequest, CustomRequest, id="request-subclass"),
         pytest.param(WebSocket, WebSocket, id="websocket"),
         pytest.param(ASGIConnection, ASGIConnection, id="asgi-connection"),
@@ -425,6 +427,7 @@ def test_reserved_request_value_annotation_reads_as_type_dependency(annotation: 
         pytest.param(dict[str, str], id="other-type"),
         pytest.param(Optional[Request], id="optional-reserved-request-value"),
         pytest.param(Request | WebSocket, id="union-of-connection-classes"),
+        pytest.param(NewType("NewRequest", Request), id="new-type-of-reserved-request-value"),
         pytest.param(Litestar, id="app"),
     ],
 )
@@ -842,13 +845,81 @@ def test_name_key_inferred_from_function_name() -> None:
 
 
 @pytest.mark.parametrize(
-    "annotation", [pytest.param(Database, id="plain"), pytest.param(Annotated[Database, "meta"], id="annotated")]
+    "annotation",
+    [
+        pytest.param(Database, id="plain"),
+        pytest.param(Annotated[Database, "meta"], id="annotated"),
+        pytest.param(TypeAliasType("DatabaseAlias", Database), id="alias"),  # pyright: ignore[reportGeneralTypeIssues]
+    ],
 )
 def test_type_key_inferred_from_return_annotation(annotation: Any) -> None:
     async def factory() -> annotation:  # pyright: ignore[reportInvalidTypeForm]
         return Database()
 
     assert Provider(factory, kind="type").key is Database
+
+
+DatabaseId = NewType("DatabaseId", int)
+DatabaseIdAlias = TypeAliasType("DatabaseIdAlias", DatabaseId)
+
+
+def test_type_key_inferred_from_return_annotation_keeps_new_type() -> None:
+    async def factory() -> DatabaseId:
+        return DatabaseId(1)
+
+    async def factory_with_alias() -> DatabaseIdAlias:
+        return DatabaseId(1)
+
+    async def generator() -> AsyncGenerator[DatabaseId, None]:
+        yield DatabaseId(1)
+
+    assert Provider(factory, kind="type").key is DatabaseId
+    assert Provider(factory_with_alias, kind="type").key is DatabaseId
+    assert Provider(generator, kind="type").key is DatabaseId
+
+
+DatabaseOrConfig = NewType("DatabaseOrConfig", Database | Config)  # type: ignore[valid-newtype]
+MaybeDatabase = NewType("MaybeDatabase", Database | None)  # type: ignore[valid-newtype]
+
+
+def test_type_key_of_new_type_of_union() -> None:
+    async def factory() -> DatabaseOrConfig:  # pyright: ignore[reportInvalidTypeForm]
+        return DatabaseOrConfig(Database())
+
+    async def generator() -> AsyncGenerator[DatabaseOrConfig, None]:  # pyright: ignore[reportInvalidTypeForm]
+        yield DatabaseOrConfig(Database())
+
+    async def dependant(
+        union: TypeDependency[DatabaseOrConfig],  # pyright: ignore[reportInvalidTypeForm]
+        optional_union: TypeDependency[MaybeDatabase],  # pyright: ignore[reportInvalidTypeForm]
+        optional: TypeDependency[DatabaseOrConfig] | None = None,  # pyright: ignore[reportInvalidTypeForm]
+    ) -> str:
+        return "value"
+
+    assert Provider(factory, kind="type").key is DatabaseOrConfig
+    assert Provider(generator, kind="type").key is DatabaseOrConfig
+    assert [dependency.key for dependency in Provider(dependant, kind="named").dependencies] == [
+        DatabaseOrConfig,
+        MaybeDatabase,
+        DatabaseOrConfig,
+    ]
+
+
+def test_type_key_of_dependency_keeps_new_type() -> None:
+    async def factory(
+        plain: TypeDependency[DatabaseId],
+        alias: TypeDependency[DatabaseIdAlias],
+        type_argument: TypeDependency[list[DatabaseIdAlias]],
+        optional: TypeDependency[DatabaseId] | None = None,
+    ) -> str:
+        return "value"
+
+    assert [dependency.key for dependency in Provider(factory, kind="named").dependencies] == [
+        DatabaseId,
+        DatabaseId,
+        list[DatabaseId],
+        DatabaseId,
+    ]
 
 
 @pytest.mark.parametrize(
@@ -903,6 +974,7 @@ def test_type_key_inferred_builtin_constant_raises(annotation: Any) -> None:
         Optional[Database],
         Database | Config,
         Annotated[Database | None, "meta"],
+        TypeAliasType("DatabaseOrConfigAlias", Database | Config),  # pyright: ignore[reportGeneralTypeIssues]
     ],
 )
 def test_type_key_inferred_union_raises(annotation: Any) -> None:

@@ -1,0 +1,17 @@
+.. change:: Fix constraints of parameters not being applied depending on their order
+    :type: bugfix
+    :breaking:
+    :issue: 5127
+
+    Fix constraints of a request parameter or request body not being applied, depending
+    on where and how they were declared:
+
+    - Inside ``msgspec.Meta()``, e.g. ``FromQuery[Annotated[int, Meta(gt=0)]]`` accepted
+      ``0``, and the constraint was missing from the OpenAPI schema
+    - On union member, e.g. ``FromQuery[Annotated[int, Gt(0)] | None]`` accepted ``0``
+    - On a type argument, e.g.``FromQuery[list[Annotated[int, Gt(0)]]]`` accepted ``0``
+    - ``tz`` of ``msgspec.Meta()``, e.g. ``FromQuery[Annotated[datetime, Meta(tz=True)]]``
+      accepted a datetime without a timezone
+
+    A constraint that msgspec does not support for its type was ignored in these
+    places, and is now an error

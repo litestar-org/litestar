@@ -3,14 +3,31 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, make_dataclass
+from datetime import datetime
 from types import ModuleType
-from typing import TYPE_CHECKING, Annotated, Generic, Optional, TypeVar, cast
+from typing import (
+    TYPE_CHECKING,
+    Annotated,
+    Any,
+    ClassVar,
+    Final,
+    Generic,
+    NamedTuple,
+    NewType,
+    Optional,
+    TypedDict,
+    TypeVar,
+    Union,
+    cast,
+)
 from unittest.mock import MagicMock
 
+import annotated_types
 import msgspec
 import pytest
 from msgspec import Struct
+from typing_extensions import TypeAliasType
 
 from litestar import Controller, Response, get, patch, post
 from litestar.connection.request import Request
@@ -18,14 +35,12 @@ from litestar.datastructures import UploadFile
 from litestar.dto import DataclassDTO, DTOConfig, DTOData, MsgspecDTO, dto_field
 from litestar.dto.types import RenameStrategy
 from litestar.enums import MediaType
-from litestar.params import JSONBody, MultipartBody, URLEncodedBody
+from litestar.params import JSONBody, KwargDefinition, MultipartBody, URLEncodedBody
 from litestar.serialization import encode_json
 from litestar.testing import create_test_client
 from tests.helpers import not_none
 
 if TYPE_CHECKING:
-    from typing import Any
-
     from litestar import Litestar
 
 
@@ -592,6 +607,56 @@ def test_dto_concrete_builtin_collection_types() -> None:
         assert response.json() == {"bar": {"a": 1, "b": [1, 2, 3]}, "baz": [4, 5, 6]}
 
 
+class Movie(TypedDict):
+    title: str
+
+
+class Point(NamedTuple):
+    x: int
+    y: int
+
+
+@dataclass
+class WithTypedDictAndNamedTuple:
+    movie: Movie
+    point: Point
+    movies: list[Movie]
+
+
+def test_dto_field_of_typed_dict_and_named_tuple() -> None:
+    @post(dto=DataclassDTO[WithTypedDictAndNamedTuple])
+    def handler(data: JSONBody[WithTypedDictAndNamedTuple]) -> WithTypedDictAndNamedTuple:
+        return data
+
+    with create_test_client(route_handlers=[handler]) as client:
+        response = client.post("/", json={"movie": {"title": "a"}, "point": [1, 2], "movies": [{"title": "b"}]})
+        assert response.status_code == 201
+        assert response.json() == {"movie": {"title": "a"}, "point": [1, 2], "movies": [{"title": "b"}]}
+
+        response = client.post("/", json={"movie": {"title": 1}, "point": [1, 2], "movies": []})
+        assert response.status_code == 400
+
+
+class Scores(dict[str, int]):
+    pass
+
+
+@dataclass
+class WithDictSubclass:
+    scores: Scores
+
+
+def test_return_dto_field_of_dict_subclass() -> None:
+    @get(return_dto=DataclassDTO[WithDictSubclass])
+    def handler() -> WithDictSubclass:
+        return WithDictSubclass(scores=Scores(a=1))
+
+    with create_test_client(route_handlers=[handler]) as client:
+        response = client.get("/")
+        assert response.status_code == 200
+        assert response.json() == {"scores": {"a": 1}}
+
+
 @dataclass
 class WrappedUser:
     name: str
@@ -754,6 +819,38 @@ def test_schema_required_fields_with_dataclass_dto() -> None:
         assert len(required) == 2
 
 
+def test_schema_of_dataclass_dto_with_final_field() -> None:
+    @dataclass
+    class WithFinal:
+        value: Final[int] = 1
+
+    @post(dto=DataclassDTO[WithFinal], return_dto=None, signature_types=[WithFinal])
+    def handler(data: JSONBody[WithFinal]) -> None:
+        return None
+
+    with create_test_client(handler) as client:
+        (schema,) = not_none(client.app.openapi_schema.components.schemas).values()
+        assert not_none(schema.properties)["value"].to_schema() == {"type": "integer", "default": 1}
+
+
+def test_dataclass_dto_with_type_alias_in_final_and_class_var() -> None:
+    int_alias: Any = TypeAliasType("int_alias", int)  # pyright: ignore[reportGeneralTypeIssues]
+    model = make_dataclass(
+        "Model", [("value", Final[int_alias], field(default=1)), ("shared", ClassVar[int_alias], field(default=2))]
+    )
+
+    @post(dto=DataclassDTO[model], return_dto=None, signature_namespace={"model": model})  # type: ignore[valid-type]
+    def handler(data: JSONBody[model]) -> None:  # type: ignore[valid-type]
+        return None
+
+    with create_test_client(handler) as client:
+        (schema,) = client.app.openapi_schema.to_schema()["components"]["schemas"].values()
+        invalid = client.post("/", json={"value": "a"})
+
+    assert schema["properties"] == {"value": {"type": "integer", "default": 1}}
+    assert invalid.status_code == 400
+
+
 def test_schema_required_fields_with_msgspec_dto_and_default_fields() -> None:
     class MsgspecUser(Struct):
         age: int
@@ -882,7 +979,7 @@ def test_msgspec_dto_copies_constraints(
         assert client.post("/", json={"bar": request_data}).status_code == 400
 
 
-def test_msgspec_dto_dont_copy_length_constraint_for_partial_dto() -> None:
+def test_msgspec_dto_partial_applies_length_constraint_to_sent_value() -> None:
     class Foo(msgspec.Struct):
         bar: Annotated[str, msgspec.Meta(min_length=2)]
         baz: Annotated[str, msgspec.Meta(max_length=2)]
@@ -890,12 +987,89 @@ def test_msgspec_dto_dont_copy_length_constraint_for_partial_dto() -> None:
     class FooDTO(MsgspecDTO[Foo]):
         config = DTOConfig(partial=True)
 
-    @post("/", dto=FooDTO, signature_types={Foo})
-    def handler(data: JSONBody[Foo]) -> None:
+    @patch("/", dto=FooDTO, return_dto=None, signature_types={Foo})
+    def handler(data: JSONBody[DTOData[Foo]]) -> dict[str, str]:
+        return data.as_builtins()  # type: ignore[no-any-return]
+
+    with create_test_client([handler]) as client:
+        assert client.patch("/", json={"bar": "12"}).json() == {"bar": "12"}
+        assert client.patch("/", json={"bar": "1"}).status_code == 400
+        assert client.patch("/", json={"baz": "123"}).status_code == 400
+
+
+_min_five = Annotated[str, msgspec.Meta(min_length=5)]
+_aware = Annotated[datetime, msgspec.Meta(tz=True)]
+_described = Annotated[str, msgspec.Meta(title="Nick", description="Shown publicly", examples=["jo"])]
+
+
+@pytest.mark.parametrize("dto_type, make_model", [(DataclassDTO, make_dataclass), (MsgspecDTO, msgspec.defstruct)])
+@pytest.mark.parametrize(
+    "annotation, valid, invalid",
+    [
+        pytest.param(Optional[_min_five], "12345", "123", id="optional"),
+        pytest.param(Annotated[Optional[str], annotated_types.MinLen(5)], "12345", "123", id="on-optional"),
+        pytest.param(Union[_min_five, int], 1, "123", id="member-of-union"),
+        pytest.param(Union[_min_five, msgspec.UnsetType], "12345", "123", id="union-with-unset"),
+        pytest.param(list[_min_five], ["12345"], ["123"], id="in-list"),
+        pytest.param(dict[str, _min_five], {"a": "12345"}, {"a": "123"}, id="in-dict"),
+        pytest.param(tuple[_min_five, int], ["12345", 1], ["123", 1], id="in-tuple"),
+        pytest.param(Annotated[list[str], annotated_types.MinLen(2)], ["a", "b"], ["a"], id="on-list"),
+        pytest.param(Annotated[list[str], KwargDefinition(min_items=2)], ["a", "b"], ["a"], id="items-on-list"),
+        pytest.param(_aware, "2026-01-01T00:00:00Z", "2026-01-01T00:00:00", id="timezone"),
+        pytest.param(list[_aware], ["2026-01-01T00:00:00Z"], ["2026-01-01T00:00:00"], id="timezone-in-list"),
+    ],
+)
+def test_dto_applies_constraint_on_each_part_of_type(
+    dto_type: Any, make_model: Any, annotation: Any, valid: Any, invalid: Any
+) -> None:
+    # https://github.com/litestar-org/litestar/issues/4181
+    # https://github.com/litestar-org/litestar/issues/4195
+    # https://github.com/litestar-org/litestar/issues/5025
+    # https://github.com/litestar-org/litestar/issues/5031
+    # https://github.com/litestar-org/litestar/issues/5051
+    model = make_model("Foo", [("bar", annotation)])
+
+    @post("/", dto=dto_type[model], return_dto=None, signature_namespace={"model": model})
+    def handler(data: JSONBody[model]) -> None:  # type: ignore[valid-type]
         pass
 
     with create_test_client([handler]) as client:
-        assert client.post("/", json={"bar": "1", "baz": "123"}).status_code == 201
+        assert client.post("/", json={"bar": valid}).status_code == 201
+        assert client.post("/", json={"bar": invalid}).status_code == 400
+
+
+@pytest.mark.parametrize("dto_type, make_model", [(DataclassDTO, make_dataclass), (MsgspecDTO, msgspec.defstruct)])
+@pytest.mark.parametrize(
+    "annotation, expected",
+    [
+        pytest.param(
+            Optional[_described],
+            {"type": ["string", "null"], "title": "Nick", "description": "Shown publicly", "examples": ["jo"]},
+            id="member-of-union",
+        ),
+        pytest.param(
+            list[_described],
+            {
+                "type": "array",
+                "items": {"type": "string", "title": "Nick", "description": "Shown publicly", "examples": ["jo"]},
+            },
+            id="in-list",
+        ),
+    ],
+)
+def test_dto_documents_title_description_and_examples_on_each_part_of_type(
+    dto_type: Any, make_model: Any, annotation: Any, expected: dict[str, Any]
+) -> None:
+    model = make_model("Foo", [("bar", annotation)])
+
+    @post("/", dto=dto_type[model], return_dto=None, signature_namespace={"model": model})
+    def handler(data: JSONBody[model]) -> None:  # type: ignore[valid-type]
+        pass
+
+    with create_test_client([handler]) as client:
+        (schema,) = client.app.openapi_schema.to_schema()["components"]["schemas"].values()
+
+    assert schema["properties"]["bar"] == expected
 
 
 def test_openapi_schema_for_type_with_custom_generic_type(create_module: Callable[[str], ModuleType]) -> None:
@@ -1060,3 +1234,44 @@ def test_forbid_unknown_fields(forbid_unknown_fields: bool, expected_status_code
     with create_test_client(route_handlers=[handler]) as client:
         response = client.post("/", json={"bar": "hello", "baz": "given"})
         assert response.status_code == expected_status_code
+
+
+@dataclass
+class WithSecret:
+    name: str
+    secret: str = "default"
+
+
+WithSecretAlias: Any = TypeAliasType("WithSecretAlias", WithSecret)  # pyright: ignore[reportGeneralTypeIssues]
+WithSecretNewType = NewType("WithSecretNewType", WithSecret)
+WithSecretDTO = DataclassDTO[Annotated[WithSecret, DTOConfig(exclude={"secret"})]]
+
+type_alias_and_new_type_annotations = pytest.mark.parametrize(
+    "annotation",
+    [
+        pytest.param(WithSecretAlias, id="alias"),
+        pytest.param(Optional[WithSecretAlias], id="optional-alias"),
+        pytest.param(WithSecretNewType, id="new-type"),
+        pytest.param(Optional[WithSecretNewType], id="optional-new-type"),
+    ],
+)
+
+
+@type_alias_and_new_type_annotations
+def test_dto_for_type_alias_and_new_type(annotation: Any) -> None:
+    @post("/", dto=WithSecretDTO, return_dto=None, signature_namespace={"annotation": annotation})
+    def handler(data: JSONBody[annotation]) -> str:  # pyright: ignore[reportInvalidTypeForm]
+        return cast("WithSecret", data).secret
+
+    with create_test_client([handler]) as client:
+        assert client.post("/", json={"name": "a", "secret": "sent"}).text == "default"
+
+
+@type_alias_and_new_type_annotations
+def test_return_dto_for_type_alias_and_new_type(annotation: Any) -> None:
+    @get("/", return_dto=WithSecretDTO, signature_namespace={"annotation": annotation})
+    def handler() -> annotation:  # pyright: ignore[reportInvalidTypeForm]
+        return WithSecret(name="a")
+
+    with create_test_client([handler]) as client:
+        assert client.get("/").json() == {"name": "a"}

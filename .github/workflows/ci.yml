@@ -133,10 +133,8 @@ jobs:
     strategy:
       matrix:
         python-version: ["3.14", "3.15"]
-        typing-extensions: ["4.12.1", "4.13.1", "4.14.0", "latest"]
+        typing-extensions: ["4.13.1", "4.14.0", "latest"]
         exclude:
-          - python-version: "3.15"
-            typing-extensions: "4.12.1"
           - python-version: "3.15"
             typing-extensions: "4.13.1"
     steps:

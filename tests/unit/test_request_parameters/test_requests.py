@@ -1,6 +1,9 @@
 from dataclasses import dataclass
-from typing import Annotated, Any
+from datetime import datetime
+from typing import Annotated, Any, Optional
 
+import annotated_types
+import msgspec
 import pytest
 
 from litestar import Litestar, Router, get, post
@@ -179,6 +182,30 @@ def test_documentation_only_handler_parameter_constraint_not_applied() -> None:
 
     with TestClient(Litestar([handler], openapi_config=None)) as client:
         assert client.get("/?limit=2").json() == 2
+
+
+_aware = Annotated[datetime, msgspec.Meta(tz=True)]
+
+
+@pytest.mark.parametrize(
+    "annotation, valid, invalid",
+    [
+        pytest.param(Annotated[int, msgspec.Meta(gt=0)], "?value=1", "?value=0", id="msgspec-meta"),
+        pytest.param(Optional[Annotated[int, annotated_types.Gt(0)]], "?value=1", "?value=0", id="member-of-union"),
+        pytest.param(Annotated[Optional[int], annotated_types.Gt(0)], "?value=1", "?value=0", id="on-union"),
+        pytest.param(list[Annotated[int, annotated_types.Gt(0)]], "?value=1&value=2", "?value=1&value=0", id="in-list"),
+        pytest.param(Annotated[list[int], msgspec.Meta(min_length=2)], "?value=1&value=2", "?value=1", id="on-list"),
+        pytest.param(_aware, "?value=2026-01-01T00:00:00Z", "?value=2026-01-01T00:00:00", id="timezone"),
+        pytest.param(list[_aware], "?value=2026-01-01T00:00:00Z", "?value=2026-01-01T00:00:00", id="timezone-in-list"),
+    ],
+)
+def test_constraint_applied_in_each_notation_and_part_of_type(annotation: Any, valid: str, invalid: str) -> None:
+    @get("/")
+    async def handler(value: FromQuery[annotation]) -> None: ...  # pyright: ignore[reportInvalidTypeForm]
+
+    with TestClient(Litestar([handler], openapi_config=None)) as client:
+        assert client.get(f"/{valid}").status_code == 200
+        assert client.get(f"/{invalid}").status_code == 400
 
 
 def test_only_bare_marker_of_layer_parameter_type_binds_it() -> None:

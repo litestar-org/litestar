@@ -1,16 +1,18 @@
 # pyright: reportUnnecessaryTypeIgnoreComment=false
 
 import codecs
+import sys
 from collections import defaultdict
 from dataclasses import asdict, dataclass
 from os import path
 from os.path import dirname, join, realpath
 from pathlib import Path
-from typing import Annotated, Any, Optional
+from typing import Annotated, Any, NewType, Optional
 
 import msgspec
 import pytest
 from httpx import Response
+from typing_extensions import TypeAliasType
 
 from litestar import Controller, Request, Router, post
 from litestar._multipart import get_charset_table
@@ -677,7 +679,17 @@ def test_optional_upload_files_without_file_submitted(request_kwargs: dict[str, 
         assert response.text == "none"
 
 
-@pytest.mark.parametrize("annotation", [list[UploadFile], Optional[list[UploadFile]]])
+@pytest.mark.parametrize(
+    "annotation",
+    [
+        list[UploadFile],
+        Optional[list[UploadFile]],
+        TypeAliasType("Files", list[UploadFile]),  # pyright: ignore[reportGeneralTypeIssues]
+        Optional[TypeAliasType("Files", list[UploadFile])],  # pyright: ignore[reportGeneralTypeIssues]
+        NewType("Files", list[UploadFile]),
+        list[NewType("File", UploadFile)],  # type: ignore[misc]
+    ],
+)
 @pytest.mark.parametrize("file_count", (1, 2))
 def test_upload_files_with_other_field(file_count: int, annotation: Any) -> None:
     @post("/", signature_namespace={"annotation": annotation})
@@ -782,6 +794,27 @@ def test_optional_upload_files_in_model_without_file_submitted() -> None:
         )
         assert response.status_code == HTTP_201_CREATED
         assert response.text == "none"
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="typing.TypeAliasType not available before 3.12")
+def test_optional_model_of_type_alias() -> None:
+    import typing
+
+    # with an alias of 'typing', '|' makes a 'types.UnionType', which before Python 3.14 is not a 'typing.Union'
+    annotation = typing.TypeAliasType("FormAlias", Form) | None  # type: ignore[attr-defined]
+
+    @post("/", signature_namespace={"annotation": annotation})
+    async def handler(data: MultipartBody[annotation]) -> str:  # type: ignore[valid-type]
+        return "none" if data is None else data.name
+
+    with create_test_client([handler]) as client:
+        sent = client.post(
+            "/", files={"name": (None, "a"), "age": (None, "1"), "programmer": (None, "1"), "value": (None, "v")}
+        )
+        not_sent = client.post("/")
+
+    assert sent.text == "a"
+    assert not_sent.text == "none"
 
 
 def test_optional_formdata() -> None:

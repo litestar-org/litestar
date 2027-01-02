@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import dataclasses
 import re
 from functools import partial
 from pathlib import Path, PurePath
-from typing import TYPE_CHECKING, Annotated, Any, Literal, Optional, TypedDict, Union
+from typing import TYPE_CHECKING, Any, Literal, TypedDict
 from uuid import UUID
 
-from msgspec import NODEFAULT, UNSET, Meta, ValidationError, convert, defstruct
+from msgspec import NODEFAULT, UNSET, ValidationError, convert, defstruct
 
 from litestar._request_parameters.extraction import RequestParameterExtractor
 from litestar.datastructures.state import ImmutableState
@@ -17,7 +16,6 @@ from litestar.datastructures.url import URL
 from litestar.dto import DTOData
 from litestar.enums import ParamType, ScopeType
 from litestar.exceptions import ClientException, SerializationException, ValidationException
-from litestar.params import ParameterKwarg, SkipValidationMarker
 from litestar.serialization import default_deserializer
 from litestar.utils import get_origin_or_inner_type, is_class_and_subclass
 
@@ -38,13 +36,6 @@ class ExtendedMsgSpecValidationError(ValidationError):
     def __init__(self, errors: list[dict[str, Any]]) -> None:
         self.errors = errors
         super().__init__(errors)
-
-
-def _normalize_annotation(field_definition: FieldDefinition) -> Any:
-    if field_definition.has_metadata(SkipValidationMarker):
-        return Any
-
-    return field_definition.annotation
 
 
 def _get_decoder_for_type(target_type: Any, type_decoders: TypeDecodersSequence) -> Callable[[type, Any], Any] | None:
@@ -114,25 +105,6 @@ def _create_validation_exception(connection: ASGIConnection, messages: list[Erro
     return ValidationException(detail=f"Validation failed for {method} {path}", extra=messages)
 
 
-def _create_annotation(field_definition: FieldDefinition, meta_data: Meta | None = None) -> Any:
-    annotation = _normalize_annotation(field_definition=field_definition)
-
-    if annotation is Any:
-        return annotation
-
-    if field_definition.is_union:
-        types = [
-            _create_annotation(field_definition=inner_type, meta_data=meta_data)
-            for inner_type in field_definition.inner_types
-            if not inner_type.is_none_type
-        ]
-        return Optional[Union[tuple(types)]] if field_definition.is_optional else Union[tuple(types)]  # pyright: ignore # noqa: UP045
-
-    if meta_data:
-        annotation = Annotated[annotation, meta_data]
-    return annotation
-
-
 class RequestParameterValidationError(Exception):
     """Request parameters are missing or invalid"""
 
@@ -140,16 +112,6 @@ class RequestParameterValidationError(Exception):
         super().__init__(messages)
         self.messages = messages
         """One message per missing or invalid parameter"""
-
-
-def _annotation_for(field_definition: FieldDefinition) -> Any:
-    kwarg_definition = field_definition.kwarg_definition
-    documentation_only = isinstance(kwarg_definition, ParameterKwarg) and kwarg_definition.documentation_only
-    return _create_annotation(
-        # the name of a declaring parameter must not decide how the value is validated
-        field_definition=dataclasses.replace(field_definition, name=""),
-        meta_data=kwarg_definition._msgspec_meta if kwarg_definition and not documentation_only else None,
-    )
 
 
 def _struct_default(field_definition: FieldDefinition) -> Any:
@@ -184,7 +146,9 @@ class RequestParameterValidator:
         for index, definition in enumerate(definitions):
             attribute = f"p{index}"
             annotation = (
-                Any if definition.is_body and skip_body_validation else _annotation_for(definition.field_definition)
+                Any
+                if definition.is_body and skip_body_validation
+                else definition.field_definition.to_msgspec_annotation()
             )
             fields.append((attribute, definition))
             struct_fields.append((attribute, annotation, _struct_default(definition.field_definition)))

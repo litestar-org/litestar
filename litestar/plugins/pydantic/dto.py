@@ -37,12 +37,15 @@ T = TypeVar("T", bound="ModelType | Collection[ModelType]")
 __all__ = ("PydanticDTO",)
 
 _down_types: dict[Any, Any] = {
-    pydantic.EmailStr: str,
-    pydantic.IPvAnyAddress: str,
-    pydantic.IPvAnyInterface: str,
-    pydantic.IPvAnyNetwork: str,
-    pydantic.JsonValue: Any,
-    pydantic.AwareDatetime: str,
+    FieldDefinition.from_annotation(type_).annotation: down_type
+    for type_, down_type in (
+        (pydantic.EmailStr, str),
+        (pydantic.IPvAnyAddress, str),
+        (pydantic.IPvAnyInterface, str),
+        (pydantic.IPvAnyNetwork, str),
+        (pydantic.JsonValue, Any),
+        (pydantic.AwareDatetime, str),
+    )
 }
 
 

@@ -1,0 +1,6 @@
+.. change:: DTO: Apply length constraints with ``partial=True``
+    :type: bugfix
+    :breaking:
+
+    Fix a DTO with ``DTOConfig(partial=True)`` not applying ``min_length`` and
+    ``max_length``
