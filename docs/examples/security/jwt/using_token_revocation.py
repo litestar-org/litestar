@@ -50,7 +50,7 @@ async def revoked_token_handler(token: Token, connection: "ASGIConnection[Any, A
 jwt_auth = JWTAuth[User](
     retrieve_user_handler=retrieve_user_handler,
     revoked_token_handler=revoked_token_handler,
-    token_secret=environ.get("JWT_SECRET", "abcd123"),
+    token_secret=environ["JWT_SECRET"],
     # we are specifying which endpoints should be excluded from authentication. In this case the login endpoint
     # and our openAPI docs.
     exclude=["/login", "/schema"],
@@ -60,6 +60,8 @@ jwt_auth = JWTAuth[User](
 # Given an instance of 'JWTAuth' we can create a login handler function:
 @post("/login")
 async def login_handler(data: JSONBody[User]) -> Response[User]:
+    # this example trusts the data it receives. A real login handler has to look up the user and verify
+    # their credentials, e.g. compare the password hash, and raise a 'NotAuthorizedException' if they do not match.
     MOCK_DB[str(data.id)] = data
     # you can do whatever you want to update the response instance here
     # e.g. response.set_cookie(...)
@@ -84,7 +86,7 @@ async def logout_handler(request: Request["User", Token, Any]) -> dict[str, str]
 
 
 # We also have some other routes, for example:
-@get("/some-path", sync_to_thread=False, middleware=[jwt_auth.middleware])
+@get("/some-path", sync_to_thread=False)
 def some_route_handler(request: "Request[User, Token, Any]") -> Any:
     # request.user is set to the instance of user returned by the middleware
     assert isinstance(request.user, User)

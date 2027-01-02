@@ -64,4 +64,4 @@ generation:
 
 .. literalinclude:: /examples/security/simple_guards.py
     :language: python
-    :caption: A guard reading an option of its route handler
+    :caption: A guard reading the required role from an option of its route handler

@@ -1,4 +1,3 @@
-import secrets
 from os import environ
 from typing import Any
 from uuid import UUID
@@ -37,7 +36,7 @@ async def retrieve_user_handler(token: "Token", connection: "ASGIConnection[Any,
 
 jwt_cookie_auth = JWTCookieAuth[User](
     retrieve_user_handler=retrieve_user_handler,
-    token_secret=environ.get("JWT_SECRET", secrets.token_hex()),
+    token_secret=environ["JWT_SECRET"],
     # we are specifying which endpoints should be excluded from authentication. In this case the login endpoint
     # and our openAPI docs.
     exclude=["/login", "/schema"],
@@ -49,6 +48,8 @@ jwt_cookie_auth = JWTCookieAuth[User](
 # Given an instance of 'JWTCookieAuth' we can create a login handler function:
 @post("/login")
 async def login_handler(data: "JSONBody[User]") -> "Response[User]":
+    # this example trusts the data it receives. A real login handler has to look up the user and verify
+    # their credentials, e.g. compare the password hash, and raise a 'NotAuthorizedException' if they do not match.
     MOCK_DB[str(data.id)] = data
     return jwt_cookie_auth.login(identifier=str(data.id), response_body=data)
 

@@ -11,6 +11,16 @@ packages, or simply install Litestar with the ``jwt``
 
     pip install 'litestar[jwt]'
 
+The examples on this page read the secret used to sign the tokens from the ``JWT_SECRET`` environment variable, and do
+not start without it. Set it before running them:
+
+.. code-block:: shell
+    :caption: Generate a secret
+
+    export JWT_SECRET=$(python -c "import secrets; print(secrets.token_hex(32))")
+
+All workers and instances of an application need the same secret, and changing it invalidates all tokens.
+
 :class:`JWT Auth <.security.jwt.JWTAuth>` Backend
 -------------------------------------------------
 

@@ -41,7 +41,7 @@ class SessionAuthMiddleware(AbstractAuthenticationMiddleware):
             exclude_path_pattern: A pattern or list of patterns to skip in the authentication middleware, matched
                 against the handler path at startup.
             exclude_http_methods: A sequence of http methods that do not require authentication.
-            exclude_opt_key: An identifier to use on routes to disable authentication and authorization checks for a particular route.
+            exclude_opt_key: An identifier to use on routes to disable authentication for a particular route.
             scopes: ASGI scopes processed by the authentication middleware.
             retrieve_user_handler: Callable that receives the ``session`` value from the authentication middleware and returns a ``user`` value.
         """
