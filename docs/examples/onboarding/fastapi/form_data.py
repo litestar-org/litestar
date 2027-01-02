@@ -1,14 +1,9 @@
-from typing import Annotated
-
 from litestar import Litestar, post
-from litestar.enums import RequestEncodingType
-from litestar.params import Body
+from litestar.params import URLEncodedBody
 
 
 @post("/login")
-async def login(
-    data: Annotated[dict[str, str], Body(media_type=RequestEncodingType.URL_ENCODED)],
-) -> dict[str, str]:
+async def login(data: URLEncodedBody[dict[str, str]]) -> dict[str, str]:
     return {"user": data["username"]}
 
 
