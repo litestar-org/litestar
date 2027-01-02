@@ -4,6 +4,7 @@ import abc
 import os
 import os.path
 import pathlib
+import sys
 from datetime import datetime
 from stat import S_ISDIR
 from typing import TYPE_CHECKING, Any, ClassVar, Final, NotRequired, TypeAlias, Union, cast
@@ -134,6 +135,10 @@ class LinkableFileSystem(BaseFileSystem, abc.ABC):
         if isinstance(fs, (FsspecAsyncWrapper, FsspecSyncWrapper)):
             fs = fs.wrapped_fs
 
+        fsspec_local = getattr(sys.modules.get("fsspec.implementations.local"), "LocalFileSystem", None)
+        if fsspec_local and isinstance(fs, fsspec_local):
+            return cls._registry.get(fsspec_local) or _resolve_symlink_fsspec_local
+
         for fs_type, resolver in cls._registry.items():
             if isinstance(fs, fs_type):
                 return resolver
@@ -141,15 +146,8 @@ class LinkableFileSystem(BaseFileSystem, abc.ABC):
         return None
 
 
-try:
-    from fsspec.implementations.local import LocalFileSystem as FsspecLocalFileSystem
-
-    async def _resolve_symlink_fsspec_local(fs: AnyFileSystem, path: PathType) -> str:
-        return os.path.realpath(path)
-
-    LinkableFileSystem.register_as_linkable(FsspecLocalFileSystem, _resolve_symlink_fsspec_local)
-except ImportError:
-    pass
+async def _resolve_symlink_fsspec_local(fs: AnyFileSystem, path: PathType) -> str:
+    return os.path.realpath(path)
 
 
 class BaseLocalFileSystem(LinkableFileSystem):
@@ -421,6 +419,8 @@ def maybe_wrap_fsspec_file_system(file_system: AnyFileSystem) -> BaseFileSystem:
     is not installed or ``file_system`` is not an fsspec file system, return
     ``file_system``
     """
+    if "fsspec" not in sys.modules:
+        return cast("BaseFileSystem", file_system)
     try:
         from fsspec import AbstractFileSystem
         from fsspec.asyn import AsyncFileSystem

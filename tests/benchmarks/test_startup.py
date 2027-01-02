@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Annotated, Any
@@ -192,6 +194,11 @@ def create_layered_app(api_router: Router) -> Litestar:
         type_decoders=[(lambda target_type: target_type is Decimal, lambda target_type, value: Decimal(value))],
         type_encoders={Decimal: str},
     )
+
+
+def test_import_time(benchmark: BenchmarkFixture) -> None:
+    command = [sys.executable, "-c", "from litestar import Litestar; Litestar()"]
+    benchmark(lambda: subprocess.run(command, check=True))
 
 
 def test_app_init_500_routes(benchmark: BenchmarkFixture) -> None:
